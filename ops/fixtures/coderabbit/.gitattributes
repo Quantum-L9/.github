@@ -1,0 +1,4 @@
+# Vendored upstream bytes are pinned by sha256 in schema.v2.provenance.json.
+# No end-of-line conversion on any checkout (core.autocrlf included), so the
+# recorded digest holds on every platform.
+* -text

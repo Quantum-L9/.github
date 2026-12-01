@@ -48,6 +48,8 @@ Exclusive write paths (this lane only):
 - `ops/test-render-coderabbit.js`
 - `ops/fixtures/coderabbit/schema.v2.json` (vendored schema)
 - `ops/fixtures/coderabbit/schema.v2.provenance.json` (provenance)
+- `ops/fixtures/coderabbit/.gitattributes` (`* -text`: no end-of-line
+  conversion for the vendored bytes; added by CTO ANSWER on PR #287)
 - `ops/coderabbit-schema-drift.js` (manual drift check)
 - `docs/candidates/coderabbit-schema-vendor-v1/**`
 
@@ -121,6 +123,12 @@ separate decision (CTO-QUESTION if wanted).
 - L-2 Provenance is a sibling JSON file, not a header: the vendored file stays
   byte-identical to what CodeRabbit served, so its sha256 is the upstream
   digest and a drift check can compare bytes directly.
+- L-4 `ops/fixtures/coderabbit/.gitattributes` sets `* -text`. Review on
+  PR #287 (CodeRabbit) found that a `core.autocrlf=true` checkout rewrites the
+  LF bytes, so the recorded sha256 fails on unchanged content. The repository
+  has no `.gitattributes`. A root file is outside this lane, so the CTO
+  approved one scoped to this directory: it binds only the vendored schema and
+  its provenance, with no conversion on any platform.
 - L-3 Drift check is a manual Node script (`ops/coderabbit-schema-drift.js`)
   with its comparison exported for the offline test; no workflow added.
 
