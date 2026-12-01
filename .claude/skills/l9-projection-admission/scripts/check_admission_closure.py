@@ -105,8 +105,13 @@ STATUS_LINE = re.compile(r"^(?:release )?status:", re.IGNORECASE)
 STATUS_LABEL = re.compile(
     r"^(?:release )?status:\s*\*\*(?P<label>[^*\n]+)\*\*", re.IGNORECASE
 )
-# The whole bold label: "admitted" alone or followed by plain words, in any case.
-ADMITTED_LABEL = re.compile(r"^admitted(?: [a-z][a-z -]*[a-z])?$", re.IGNORECASE)
+# The whole bold label, in any case: "admitted" alone, or "admitted <kind> successor" for a
+# kind a candidate label names. Any other suffix ("admitted but revoked") is not recognised
+# and fails closed, rather than reading as admitted.
+ADMITTED_LABEL = re.compile(
+    r"^admitted(?: (?:additive|corrective|registry-only|replacement) successor)?$",
+    re.IGNORECASE,
+)
 # Words that make a release status line a recognised not-admitted form.
 NOT_ADMITTED = re.compile(
     r"\bcandidate\b|\bnot (?:yet )?admitted\b|\bunadmitted\b|does not admit"
