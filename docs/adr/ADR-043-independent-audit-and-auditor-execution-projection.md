@@ -206,7 +206,7 @@ Profile digests were computed by `CanonicalAuthority.resolve_profile` of the pin
 - `l9.projection/contracts-conformance@1` (a domain profile) selects the whole contract catalog (`$.contracts`) but an enumerated invariant list. RC-034 DOMAIN-006 requires that list to close over every selected contract's `source_invariants`, and `independent-audit@1` cites `L9-AUDIT-001`. Per D6, v3.46.0 registers:
   - `l9.projection/contracts-conformance@2` (`successor_of` @1), which adds `L9-AUDIT-001` in ledger order and emits `l9.projection.domain.contracts-conformance/v2`;
   - `l9.compose/contracts-conformance@2`, which emits `l9.composed-projection.domain.contracts-conformance/v2`.
-- @1 and compose @1 are unchanged. RC-034 now declares domain successors (`DOMAIN_SUCCESSORS`) and checks @1 against the contract catalog it was admitted with (`DOMAIN_V1_CONTRACT_CATALOG`, 31 contracts), and @2 against the live catalog. Negative cases D33–D39 cover the successor path.
+- @1 and compose @1 are unchanged. RC-034 now declares domain successors (`DOMAIN_SUCCESSORS`) and checks @1 against the contract catalog it was admitted with (`DOMAIN_V1_CONTRACT_CATALOG`, 31 contracts), and @2 against the live catalog. Negative cases D33–D46 cover the successor path.
 - Consumers re-project. Nothing here mutates another repository.
 
 ## Known follow-up: option C
