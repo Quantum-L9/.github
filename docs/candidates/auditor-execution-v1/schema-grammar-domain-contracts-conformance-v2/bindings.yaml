@@ -8,12 +8,12 @@ bindings:
 - source_class: conformance_model
   source_ref: l9.source/conformance-model@1
   source_path: semantics/conformance_model.yaml
-  source_revision: 50c6a585422a82a18a437e7c0d1e7f75c0acd8d5
+  source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
   source_digest: sha256:e777a3cb7b8d94e044934d4778045d697bcdd85ecb2ebe241e95fe60bd7141c5
   grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/conformance-model@1
   grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/conformance_model.yaml
-  grammar_revision: b74aef10e1f2130e640d37cce76274ec2fe52d42
-  grammar_digest: sha256:3278fa59a8e59b4634610a1b87f6d4094b0e484295f5668fb75dca339a11f8a5
+  grammar_revision: 585064e3452f8118ab61ead6b9a94146e18830d5
+  grammar_digest: sha256:e50cb2cfbcf29a232dc8ea6d700d72d7985e19e5e53e10698d1760cb2b6e997d
   grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
   applies_to_selectors:
   - $.ownership_boundary
@@ -25,12 +25,12 @@ bindings:
 - source_class: requirement_model
   source_ref: l9.source/requirement-model@1
   source_path: semantics/requirement_model.yaml
-  source_revision: 50c6a585422a82a18a437e7c0d1e7f75c0acd8d5
+  source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
   source_digest: sha256:7865723e78b7f02817db9d5f54aedb1350cb08b45d42759c8bdafeba1320c7c2
   grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/requirement-model@1
   grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/requirement_model.yaml
-  grammar_revision: b74aef10e1f2130e640d37cce76274ec2fe52d42
-  grammar_digest: sha256:13ef820f5f85f3887705ef03d0fd7740c7363c6786424952e62529c06f63342f
+  grammar_revision: 585064e3452f8118ab61ead6b9a94146e18830d5
+  grammar_digest: sha256:e0a54d642fc2361ddbe13c8bbf97fa139dd3e4d965635e99f233529cca392f1c
   grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
   applies_to_selectors:
   - $.global_rules
@@ -41,12 +41,12 @@ bindings:
 - source_class: resolution_model
   source_ref: l9.source/resolution-model@1
   source_path: semantics/resolution_model.yaml
-  source_revision: 50c6a585422a82a18a437e7c0d1e7f75c0acd8d5
+  source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
   source_digest: sha256:3c0636b0eaca00789d6ced5425fb1c3a314319dd00525dd5f811f38f81c365fc
   grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/resolution-model@1
   grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/resolution_model.yaml
-  grammar_revision: b74aef10e1f2130e640d37cce76274ec2fe52d42
-  grammar_digest: sha256:28d2fd4c2e1c7960ba79509d3be6a81a456beca9b7adcaa68e8901ec0187d3d7
+  grammar_revision: 585064e3452f8118ab61ead6b9a94146e18830d5
+  grammar_digest: sha256:2ad2163a308a8897005cf9abeb66584105dbdb6d4f0352f0d93c89c44e7f437d
   grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
   applies_to_selectors:
   - $.global_rules
@@ -57,12 +57,12 @@ bindings:
 - source_class: invariants
   source_ref: l9.source/invariants@1
   source_path: semantics/invariants.yaml
-  source_revision: 50c6a585422a82a18a437e7c0d1e7f75c0acd8d5
+  source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
   source_digest: sha256:a2d454c13e0eada529490f2c1584f79e4d90da4a30155b2ee35cc28e388274e4
   grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/invariants@1
   grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/invariants.yaml
-  grammar_revision: b74aef10e1f2130e640d37cce76274ec2fe52d42
-  grammar_digest: sha256:6fd258160ba305096cd2d95d4111d093f6fc90b74b1b9aab76b4f352b9979926
+  grammar_revision: 585064e3452f8118ab61ead6b9a94146e18830d5
+  grammar_digest: sha256:7dd3a3a80df839955e4d57730e835913fdb4becd5fa98960df27ef808b8d29b5
   grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
   applies_to_selectors:
   - $.invariants[?(@.id=="L9-AUTH-001")]
@@ -103,12 +103,12 @@ bindings:
 - source_class: contracts
   source_ref: l9.source/contracts@1
   source_path: semantics/contracts.yaml
-  source_revision: 50c6a585422a82a18a437e7c0d1e7f75c0acd8d5
+  source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
   source_digest: sha256:58e74507660191e2169bf54de763907c56a3562b4b48a0212c5fa59a8bda945a
   grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/contracts@1
   grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/contracts.yaml
-  grammar_revision: b74aef10e1f2130e640d37cce76274ec2fe52d42
-  grammar_digest: sha256:a1e56598fb812cafa0b2c97ac36bfb56f80442c90cc0a6f1f6f29d1db1c4f2d8
+  grammar_revision: 585064e3452f8118ab61ead6b9a94146e18830d5
+  grammar_digest: sha256:0485e39b1baa0c0ab09557d7ddd92ea421b058ef3ec447b6071f9d3a5292e402
   grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
   applies_to_selectors:
   - $.contracts

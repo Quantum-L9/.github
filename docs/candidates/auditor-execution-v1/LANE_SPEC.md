@@ -98,16 +98,16 @@ D1–D5 were answered by the master CTO on 2026-12-01; the operator approved "al
 | Engine | `Quantum-L9/l9-semantic-compiler-engine@eeac5d28f9f1a44e72287190b9087d06aeb4d574` (0.10.0), the revision that rendered the admitted @1 domain schemas. It was fetched read-only into a disposable checkout; nothing was written to the engine. |
 | Engine executable digest | `sha256:f8a444ddb191c254f7d90151f155e0db60599355606df19cf3d2ef4b108d3a95` (sha256 of `git archive <revision> src`) |
 | Render command | `<engine>/.venv/bin/python docs/candidates/auditor-execution-v1/rehearse.py --disposable <new dir> --compiler-root <engine> --emit`; `--check` reproduces all 16 emitted files with 0 differing |
-| Rehearsal base | Parentless commit `50c6a585422a82a18a437e7c0d1e7f75c0acd8d5`: HEAD's `semantics/` tree without the two `/v2` schemas |
-| Rehearsal commits | G1 `b74aef10e1f2130e640d37cce76274ec2fe52d42`, G2 `9c7cbd387024ca606fac995caeb8ed553a68610e`, R `096480db711151f6c918ae65301c563b2441dcd3` |
-| `semantics/domain_contracts_conformance_projection_v2.schema.yaml` | sha256 `fbebee198279a20e74afa92ae5323a3ccfe645064e8d35cba91ac395b9463405` (`l9.schema/domain-contracts-conformance-projection@2`) |
-| `semantics/domain_contracts_conformance_composition_v2.schema.yaml` | sha256 `aa2d4b6b396c96132dc503031715e290bf1afb28e74ca53743e3210ebf1cb27e` (`l9.schema/domain-contracts-conformance-composition@2`) |
+| Rehearsal base | Parentless commit `596b510b710a6748dc6bd65ac8ac0dbd9717626f`: HEAD's `semantics/` tree without the two `/v2` schemas |
+| Rehearsal commits | G1 `585064e3452f8118ab61ead6b9a94146e18830d5`, G2 `f3728f018d828fc514ee09604bee08518fdb0b19`, R `feac7c9321246d69385cded0385560ea24248c57` |
+| `semantics/domain_contracts_conformance_projection_v2.schema.yaml` | sha256 `955ac31773be9fa07c616753853754b7b8a1dff02364b86c2fb3678b686382b1` (`l9.schema/domain-contracts-conformance-projection@2`) |
+| `semantics/domain_contracts_conformance_composition_v2.schema.yaml` | sha256 `2a249c70268d5aa67a3a0554c0857159a8cb1e789c8d4999619dc1aad9085495` (`l9.schema/domain-contracts-conformance-composition@2`) |
 | Result | 5 grammars written, 0 inexpressible; synthesis produced the pair. Projections over 5 sources and 1 composition, each `pass`: coverage complete, `unresolved_criteria` empty, payload schema pass. Two producer runs were byte-identical (12 files). |
-| Evidence | `evidence/rehearsal.json` (sha256 `d011530d…`), `evidence/synthesis.tar.gz`, `evidence/producer.tar.gz`; grammar pack in `schema-grammar-domain-contracts-conformance-v2/` |
+| Evidence | `evidence/rehearsal.json` (sha256 `c4f26fd5…`), `evidence/synthesis.tar.gz`, `evidence/producer.tar.gz`; grammar pack in `schema-grammar-domain-contracts-conformance-v2/` |
 
 ## Producer rehearsal of `auditor-execution@1` (stage A)
 
-Stage A addresses review finding 4747948521 on #286. `rehearse.py` runs the real producer for `l9.projection/auditor-execution@1` at the same engine (`eeac5d28`) and the same rehearsal R commit `096480db711151f6c918ae65301c563b2441dcd3`:
+Stage A addresses review finding 4747948521 on #286. `rehearse.py` runs the real producer for `l9.projection/auditor-execution@1` at the same engine (`eeac5d28`) and the same rehearsal R commit `feac7c9321246d69385cded0385560ea24248c57`:
 
 - **Projections.** Three: `invariants`, `contracts`, `authority_model`. Each receipt is `pass` with coverage complete and empty `unresolved_criteria`. Every criterion passes, including `payload_schema`, `selection_equivalence`, and all five declared forbidden categories.
 - **Independent verification.** The compiler's `verify-projection` accepts every artifact (exit 0).
