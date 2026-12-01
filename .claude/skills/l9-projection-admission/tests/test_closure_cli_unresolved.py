@@ -25,11 +25,24 @@ SCRIPT = Path(cac.__file__)
 class ClosureCliUnresolved(_Fixture):
     def run_cli(self, *extra: str) -> subprocess.CompletedProcess:
         subject = self.repo.root.parent / "subject.json"
-        subject.write_text(json.dumps({"schema": cac.SUBJECT_SCHEMA, "invariants": ["L9-Y-001"]}))
+        subject.write_text(
+            json.dumps({"schema": cac.SUBJECT_SCHEMA, "invariants": ["L9-Y-001"]})
+        )
         return subprocess.run(
-            [sys.executable, str(SCRIPT), "--checkout", str(self.repo.root),
-             "--subject", str(subject), "--main-ref", "origin/main", *extra],
-            capture_output=True, text=True, check=False,
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--checkout",
+                str(self.repo.root),
+                "--subject",
+                str(subject),
+                "--main-ref",
+                "origin/main",
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
         )
 
     def assert_unresolved(self, done: subprocess.CompletedProcess, needle: str) -> None:
@@ -47,7 +60,9 @@ class ClosureCliUnresolved(_Fixture):
     def test_named_base_that_is_not_admitted_is_unresolved(self) -> None:
         self.repo.release("v1.1.0", "**ADDITIVE SUCCESSOR CANDIDATE**")
         self.repo.commit("candidate v1.1.0")
-        self.assert_unresolved(self.run_cli("--admitted-base", "v1.1.0"), "is not ADMITTED")
+        self.assert_unresolved(
+            self.run_cli("--admitted-base", "v1.1.0"), "is not ADMITTED"
+        )
 
 
 if __name__ == "__main__":
