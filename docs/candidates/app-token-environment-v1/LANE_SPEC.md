@@ -26,7 +26,9 @@ The 99 `push` failures of `enforce-policies.yml` are the earlier invalid-YAML ze
 ## Change
 
 1. `sync-labels-all.yml` job `sync` and `enforce-policies.yml` job `enforce`: add `environment: governance-distribution`, the same binding `secret-drift.yml` and `registry-completeness.yml` use.
-2. `app-id:` → `client-id:` in the token steps of `sync-labels-all.yml`, `enforce-policies.yml` and `secret-drift.yml` (evidence in §3). The value is unchanged: `${{ vars.GOVERNANCE_APP_ID }}`.
+2. `app-id:` → `client-id:` in the token steps of `sync-labels-all.yml`, `enforce-policies.yml`, `secret-drift.yml` and `continuous-sync.yml` (evidence in §3). The value is unchanged: `${{ vars.GOVERNANCE_APP_ID }}`. After this change no workflow in the repository passes `app-id:`.
+
+`continuous-sync.yml` joined the lane by CTO answer on #294: L5's merged test requires `client-id` in every `create-github-app-token` step, and `continuous-sync.yml:75` was the last `app-id:`. Its job `sync` is manual only (`workflow_dispatch`; no schedule, no push), **already declares `environment: governance-distribution` (`:68`)**, and mints the seeder App token with `owner: Quantum-L9` (`:72-77`) to detect governance-file drift across the org: Preview (`dry_run: true`, the default) reports drift and writes nothing; Apply opens one reviewable PR per drifted repository. Only the input name at `:75` changes, so its behavior and when it runs do not.
 
 Nothing else in any workflow changes. No workflow is dispatched by this lane.
 
@@ -89,7 +91,9 @@ gh api -X POST repos/Quantum-L9/.github/actions/workflows/enforce-policies.yml/d
 
 #### Pre-existing defect found while reading it (not changed by this lane)
 
-`has_vulnerability_alerts` is not a field of the `GET /repos/{owner}/{repo}` response (verified on `Quantum-L9/.github`: the key is absent). So `current.data.has_vulnerability_alerts !== true` holds for every repository on every run: the dry run reports `has_vulnerability_alerts=undefined→true` everywhere, and an applying run sends it in the PATCH and reports `settings fixed: has_vulnerability_alerts` whatever the true state. Dependabot alerts are read and enabled through `GET`/`PUT /repos/{owner}/{repo}/vulnerability-alerts`. Fixing it changes `enforce-policies.yml` beyond this lane's change and is raised to the CTO.
+`has_vulnerability_alerts` is not a field of the `GET /repos/{owner}/{repo}` response (verified on `Quantum-L9/.github`: the key is absent). So `current.data.has_vulnerability_alerts !== true` holds for every repository on every run: the dry run reports `has_vulnerability_alerts=undefined→true` everywhere, and an applying run sends it in the PATCH and reports `settings fixed: has_vulnerability_alerts` whatever the true state. Dependabot alerts are read and enabled through `GET`/`PUT /repos/{owner}/{repo}/vulnerability-alerts`. CodeRabbit raised the same defect on #294 (Major, `enforce-policies.yml:167-168`).
+
+**Known defect and merge-sequencing dependency (CTO answer on #294).** The fix is not in this PR: it goes to the master as its own lane, with a failing test first. Because this PR is what makes the defect reachable (it lets enforce-policies run), **#294 must not merge before that fix lands, unless the operator explicitly accepts merging with the defect.**
 
 ## 2. Does `governance-distribution` require approval for, or block, scheduled runs?
 
@@ -103,7 +107,7 @@ Indirect evidence (observed, not the rules themselves): `registry-completeness.y
 
 ## 3. `app-id` → `client-id` evidence
 
-Pinned action in all three workflows: `actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510` (`# v3.3.0`).
+Pinned action in all four workflows: `actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510` (`# v3.3.0`).
 
 - `action.yml` at that sha declares `client-id` ("GitHub App Client ID", `required: false`) and `app-id` ("GitHub App ID", `required: false`, `deprecationMessage: "Use 'client-id' instead."`).
 - The code that runs (`runs.main: dist/main.cjs`) reads `const clientId = getInput("client-id") || getInput("app-id");` (`dist/main.cjs:24219`) and passes it as `createAppAuth({ appId: clientId, … })` (`dist/main.cjs:24001`); source `main.js:21`, `lib/main.js:36-37`.
@@ -117,6 +121,7 @@ Exclusive write paths:
 - `.github/workflows/sync-labels-all.yml`
 - `.github/workflows/enforce-policies.yml`
 - `.github/workflows/secret-drift.yml` (the `client-id` rename only)
+- `.github/workflows/continuous-sync.yml` (the `client-id` rename at `:75` only; CTO answer on #294)
 - `docs/candidates/app-token-environment-v1/**`
 - L5's guard test, merged unedited from `audit/d19-app-token-environment`
 
@@ -125,13 +130,20 @@ Non-goals: no workflow is dispatched; `registry-completeness.yml` and every othe
 ## Acceptance criteria
 
 - A1 Both token-minting jobs declare `environment: governance-distribution`.
-- A2 No `app-id:` input remains in the three workflows; each passes `client-id: ${{ vars.GOVERNANCE_APP_ID }}`.
+- A2 No `app-id:` input remains in any workflow; the four token-minting workflows pass `client-id: ${{ vars.GOVERNANCE_APP_ID }}`.
 - A3 L5's test passes, merged unedited.
 - A4 `make validate` and `make check` exit 0; the starter suite (`bash ops/validate-starters.sh` after `make setup`) passes; actionlint is clean.
 - A5 CI green on everything the lane can affect; `Analyze (central Core)` reported as blocked-by-Core.
+
+## Merge sequencing
+
+- The `has_vulnerability_alerts` fix (its own lane) lands first, or the operator explicitly accepts #294 without it (§1b).
+- Dependabot #282 bumps `create-github-app-token` from `64ab729a…` (v3.3.0) to `f418cff3…` (v3.4.0) in five workflows, four of them in this PR. L5's test records only `64ab729a` in `APP_TOKEN_PINS` and fails closed on any other pin. The master decides the order between #282 and #294.
 
 ## Decisions
 
 - **D19:** A — build and audit; the merge is the operator's, because it turns two org-wide mutating workflows back on after about three months dormant.
 - L-1 `client-id` rename taken (§3): the pinned action supports it and maps it to the same parameter.
+- L-3 `continuous-sync.yml:75` renamed in this lane (CTO answer on #294): the same concern, required by L5's test.
+- L-4 `has_vulnerability_alerts` not fixed here (CTO answer on #294): a separate lane, and a merge-sequencing dependency of this PR.
 - L-2 The environment protection rules are recorded as UNKNOWN with the operator's path (§2), not inferred from the indirect evidence.
