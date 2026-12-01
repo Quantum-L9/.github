@@ -1,6 +1,6 @@
-3396f69b01a871366b2f5798839ed038a83e9dcaf602fc0ba923ad820c55aa2e  ./MANIFEST.md
-e73719d7780579009501fa07a4903a447dd06d6c5ff2c1ab5f5998dc99d024b7  ./README.md
-ef182fca414535a55888d0852535f9381fc4a187ec7c85ecae78de964d2efd47  ./RELEASE_VALIDATION.md
+843d122a8276c28517538f5387bc761818e15df5cb97d9c6fd1c827484099f25  ./MANIFEST.md
+87fc43c42953656c2a3a0042ebcb64c99912f45ab46001dae21a775f2d5bcf44  ./README.md
+c98c533c1ce88939273299fc6a256a6146b28ba0afff0b2f9db71ca7fc99f6d4  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -43,7 +43,7 @@ ee9d53fb3e8c331b4fa77a7507e4d1f5b38d94676b791924a1815b40617fcd5a  ./docs/adr/ADR
 a8f0fafb0a8000d9e4922ddfb6c8b3ce971b8df84d342bfead3671d9f9d5b289  ./docs/adr/ADR-040-organization-complete-repository-registry.md
 e5ea987b0ae10484fda609b6d08d5d9e4a98c9528011a13d14d09e00b91bf6f4  ./docs/adr/ADR-041-claude-code-surface-correction-and-admission-of-v3.44.0.md
 ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR-042-manus-host-admission.md
-8dcc941bbe913a5827c7170e3886b7d7bf99443a42bc9bddaf7fdc0e5ff8a56b  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
+9732d2cbfbbae1e3ae83fda0560125926e3deef7c90ba0df4980990b3d73ee45  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
 e4cac4ecc57240727aecaa1e967633fb50adc866454aff2a0e96d19b9084de4a  ./docs/adr/README.md
 942f9274770c44a28083645782715b5dd5b81cd2b4dfd0c4abc8cf0421ec5ddf  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml

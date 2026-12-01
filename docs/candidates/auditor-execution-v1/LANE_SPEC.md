@@ -45,7 +45,7 @@ Non-goals:
 ## Acceptance criteria and required tests
 
 - `make validate check test` passes.
-- RC-037 passes, and all RC-037-NEG cases fail closed at their intended field (25 at this draft).
+- RC-037 passes, and all RC-037-NEG cases fail closed at their intended field (28 at this draft).
 - `python3 .claude/skills/l9-projection-admission/scripts/check_admission_closure.py --checkout . --subject subject.json --require released` exits 0 with verdict `RELEASED_CANDIDATE`.
 - The subject digest from `discover_admission_subject.py` is reported on the pull request.
 - The skill suite passes: `python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests`.
@@ -90,7 +90,7 @@ The master merges, through `stack_safe_merge.py`. The lane never merges.
 - D7: A — Quantum-L9/l9-semantic-compiler-engine joins the campaign repository set READ-ONLY; the two /v2 payload schemas of contracts-conformance@2 are rendered with payload_validation.registered_schema_documents() at the pinned engine commit; never hand-copy a descriptor. (Answered by the master 2026-12-01 01:03Z, relayed by the CTO.)
 - D11: B — admission of the v3.46.0 candidate runs with an explicit `--admitted-base v3.45.0`; ADR-042 is not edited and no new record is added for it. (Answered 2026-12-01, relayed by the CTO.)
 - D12: A — `contracts-conformance@1` is non-producible after v3.46.0; it stays admitted and addressable at its admitted catalog revision; new production uses @2; consumers re-bind at admission. (Answered by the master 2026-12-01, relayed by the CTO as campaign D12.)
-- D13: A — #286 does not merge until the Cursor-Governance re-bind lane (G27) is a ready PR proven against the candidate; then #286 and G27 merge back to back, operator informed first, STALE window bounded.
+- D13: A — #286 does not merge until the Cursor-Governance re-bind lane (G27) is a ready PR proven against the candidate; then #286 and G27 merge back to back, operator informed first, STALE window bounded. [lane later renumbered G28]
 
 D1–D5 were answered by the master CTO on 2026-12-01; the operator approved "all A". D6 was answered by the master on 2026-12-01.
 
@@ -182,7 +182,7 @@ What a pinned consumer sees:
 - **Every Cursor-Governance load gate in admitted mode fails closed at the v3.46.0 merge.** That covers CTO mode, architect mode, the Cursor host binding and coding-agent mode. Each gate resolves the authority's main independently, so it fails with or without a pin advance, by name (`STALE`), never silently (E3, E5).
 - **The cause is general, not specific to @1.** `invariants.yaml` and `contracts.yaml` change, and all 14 committed Cursor-Governance bundles project at least one of them.
 - **What restores the gates.** Re-producing the 13 other bundles at the merge revision does; their selections are unchanged. `contracts-conformance@1` cannot be re-produced at the live catalog (D12), so its consumers re-bind to @2.
-- **Admission must therefore be sequenced with the Cursor-Governance re-bind and re-production lane (G27).** If v3.46.0 merges first, CTO, architect and coding-agent sessions stop loading until G27 lands.
+- **Admission must therefore be sequenced with the Cursor-Governance re-bind and re-production lane (G28).** If v3.46.0 merges first, CTO, architect and coding-agent sessions stop loading until G28 lands.
 
 ## Standing admission-procedure finding (decision D13)
 
@@ -205,20 +205,20 @@ Any merge that changes a projected source, `invariants.yaml` or `contracts.yaml`
 | `.github` domain record `l9.domain/contracts-conformance@1` (`domain_projection_model.yaml:205-208`) | none required by RC-034, which maps @2 to this record; whether a successor record is added is an owner decision | UNKNOWN |
 | `.github` agent views `cto`, `architect`, `coding_agent` (`strategy/alignment/agent_views.yaml:108`, `:139`, `:162`) | `@1` becomes `@2` | PENDING |
 | `.github` `l9.compose/contracts-conformance@1` (`composition_profiles.yaml:411`) | none; stays bound to @1 | READY |
-| Cursor-Governance `governance/projection-bindings/contracts-conformance.yaml` (`:27`, `:31`, `:33`, `:34`, `:59`, `:66`) | refs, payload schemas (`/v2`), candidate digests and admission decisions for @2 | PENDING (G27) |
-| Cursor-Governance `governance/cto-mode/MODE.yaml:68` | `ref` becomes @2 | PENDING (G27) |
-| Cursor-Governance `governance/architect-mode/MODE.yaml:70` | `ref` becomes @2 | PENDING (G27) |
-| Cursor-Governance `governance/host-bindings/cursor.yaml:63` | `ref` becomes @2 | PENDING (G27) |
-| Cursor-Governance `governance/planner-mode/MODE.yaml:49` | comment text only | PENDING (G27) |
-| Cursor-Governance `governance/authority-bindings/coding-agent-domain-binding.yaml:43` | pin @2 `sha256:9d403d41…`, rebind `binding_digest` | PENDING (G27) |
-| Cursor-Governance `generated/governance/domain_contracts_conformance/` | re-produce under @2 and compose @2 at the admitted revision | PENDING (G27) |
-| Cursor-Governance `tools/authority/produce_projection_bundle.py:81-83` | map @2 to `l9.compose/contracts-conformance@2` | PENDING (G27) |
-| Cursor-Governance tests (`tests/ops/autonomy/test_cto_mode.py:75`, `test_host_binding.py:27`, `test_planner_mode.py:51`) | expected id becomes @2 | PENDING (G27) |
-| Cursor-Governance docs (`commands/architect.md:21`, `commands/lcto.md:46`, `skills/l9-strategic-plan/references/l9-consumer-binding.md:21`) | id becomes @2 | PENDING (G27) |
-| Cursor-Governance's other 13 committed bundles (E3/E5 scope) | re-produce at the merge revision (selections unchanged) | PENDING (G27) |
+| Cursor-Governance `governance/projection-bindings/contracts-conformance.yaml` (`:27`, `:31`, `:33`, `:34`, `:59`, `:66`) | refs, payload schemas (`/v2`), candidate digests and admission decisions for @2 | PENDING (G28) |
+| Cursor-Governance `governance/cto-mode/MODE.yaml:68` | `ref` becomes @2 | PENDING (G28) |
+| Cursor-Governance `governance/architect-mode/MODE.yaml:70` | `ref` becomes @2 | PENDING (G28) |
+| Cursor-Governance `governance/host-bindings/cursor.yaml:63` | `ref` becomes @2 | PENDING (G28) |
+| Cursor-Governance `governance/planner-mode/MODE.yaml:49` | comment text only | PENDING (G28) |
+| Cursor-Governance `governance/authority-bindings/coding-agent-domain-binding.yaml:43` | pin @2 `sha256:9d403d41…`, rebind `binding_digest` | PENDING (G28) |
+| Cursor-Governance `generated/governance/domain_contracts_conformance/` | re-produce under @2 and compose @2 at the admitted revision | PENDING (G28) |
+| Cursor-Governance `tools/authority/produce_projection_bundle.py:81-83` | map @2 to `l9.compose/contracts-conformance@2` | PENDING (G28) |
+| Cursor-Governance tests (`tests/ops/autonomy/test_cto_mode.py:75`, `test_host_binding.py:27`, `test_planner_mode.py:51`) | expected id becomes @2 | PENDING (G28) |
+| Cursor-Governance docs (`commands/architect.md:21`, `commands/lcto.md:46`, `skills/l9-strategic-plan/references/l9-consumer-binding.md:21`) | id becomes @2 | PENDING (G28) |
+| Cursor-Governance's other 13 committed bundles (E3/E5 scope) | re-produce at the merge revision (selections unchanged) | PENDING (G28) |
 | Consumers outside these two repositories | not enumerated | UNKNOWN |
 
-G27 stays PENDING until it is proven against the candidate coordinates below.
+G28 stays PENDING until it is proven against the candidate coordinates below.
 
 ## Candidate coordinates (decision D12, condition 3)
 
@@ -284,7 +284,23 @@ Other consumers beyond these two repositories: UNKNOWN (not enumerated).
    - What the CTO ruled: no in-place amendment of `contracts-conformance@1`.
    - Who decides: the master chooses the resolution.
    - Resolution (D6): successor `@2` and `l9.compose/contracts-conformance@2`; @1 is pinned to its admitted catalog in RC-034.
-3. **`contracts-conformance@2` payload schemas (resolved by D7).** Rendered by the pinned compiler; see Rendered payload schemas.
-2. **v3.45.0 lowercase status line (resolved by #284 and D11; see Admitted base for admission).**
+2. **v3.45.0 lowercase status line (resolved by #284, superseded by #298, and D11; see Admitted base for admission).**
    - What happens: the v3.45.0 README reads `Release status: **admitted additive successor**`, so the admission tooling does not recognise v3.45.0 as admitted. It resolves the admitted base to v3.44.0 (`08b2d07`), and discovery also lists `l9.source/domain-consumer-bindings@1`, which ADR-042 admitted.
    - Why it is not fixed here: that release directory is immutable.
+3. **`contracts-conformance@2` payload schemas (resolved by D7).** Rendered by the pinned compiler; see Rendered payload schemas.
+4. **OPEN FINDING: the v3.45.0 evidence gap (owner: operator).**
+   - What happens: ADR-042, which admits v3.45.0, carries no decision reference. Every discovery and closure run with `--admitted-base v3.45.0` reports it in `admitted_base.verification_gaps` as "ADR-042-manus-host-admission.md: the decision record carries no decision reference".
+   - Why it is not fixed here: ADR-042 is an admitted, immutable record, and editing it is a hard stop for this lane (decision D11).
+   - Who decides: the operator. The gap stays reported until the operator decides how the v3.45.0 decision reference is recorded.
+
+## Deferred: consumer-binding rows (CTO decision, acceptance check 18, option A)
+
+Neither `semantics/domain_consumer_bindings.yaml` (seven rows: `manus@2`, `gar@2`, `strategic-planner@2`, `cursor@2`, `coding-agent@2`, `simple-plan@2`, `claude-code@3`) nor `strategy/alignment/agent_views.yaml` (three `global_profiles` rows: `cto`, `architect`, `coding_agent`) changes in this candidate. The reasons:
+
+- ADR-043 (Deliberately excluded) puts no domain consumer binding in this release.
+- ADR-043 (Blast radius) records that the binding catalog is not edited in this lane.
+- D12 re-binds consumers at admission, not before it.
+- Editing them would widen the subject and touch `l9.source/domain-consumer-bindings@1`, which v3.45.0 admitted.
+- Live views must not point at an unadmitted @2: ADR-043 (Consumer coordinates) makes @2 usable only after admission and downstream confirmation.
+
+The rows stay PENDING. Their executor at admission is the admission-record step together with the Cursor-Governance lanes G28 and G26.

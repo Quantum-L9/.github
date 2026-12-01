@@ -50,7 +50,7 @@ Proposed definitions:
 - D7: A — Quantum-L9/l9-semantic-compiler-engine joins the campaign repository set READ-ONLY; the two /v2 payload schemas of contracts-conformance@2 are rendered with payload_validation.registered_schema_documents() at the pinned engine commit; never hand-copy a descriptor. (Answered by the master 2026-12-01 01:03Z, relayed by the CTO.)
 - D11: B — admission of the v3.46.0 candidate runs with an explicit `--admitted-base v3.45.0`; ADR-042 is not edited and no new record is added for it. (Answered 2026-12-01, relayed by the CTO.)
 - D12: A — `contracts-conformance@1` is non-producible after v3.46.0; it stays admitted and addressable at its admitted catalog revision; new production uses @2; consumers re-bind at admission. (Answered by the master 2026-12-01, relayed by the CTO as campaign D12.)
-- D13: A — #286 does not merge until the Cursor-Governance re-bind lane (G27) is a ready PR proven against the candidate; then #286 and G27 merge back to back, operator informed first, STALE window bounded.
+- D13: A — #286 does not merge until the Cursor-Governance re-bind lane (G27) is a ready PR proven against the candidate; then #286 and G27 merge back to back, operator informed first, STALE window bounded. [lane later renumbered G28]
 
 ## Selection and closure
 
@@ -96,7 +96,7 @@ Forbidden categories, each resolving to the criterion ADR-020 declared: `obligat
 - no composition;
 - `independent-audit@1` citing `L9-AUDIT-001`.
 
-**RC-037-NEG** carries 25 mutations, and each one fails closed at its intended field. `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`, so the DOMAIN-010 predecessor digest stays exact. This is validation tooling, not admitted meaning (ADR-041's classification).
+**RC-037-NEG** carries 28 mutations, and each one fails closed at its intended field. `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`, so the DOMAIN-010 predecessor digest stays exact. This is validation tooling, not admitted meaning (ADR-041's classification).
 
 ## Admitted base for admission (decision D11)
 
@@ -150,7 +150,7 @@ What a pinned consumer sees:
 - **Every Cursor-Governance load gate in admitted mode fails closed at the v3.46.0 merge.** That covers CTO mode, architect mode, the Cursor host binding and coding-agent mode. Each gate resolves the authority's main independently, so it fails with or without a pin advance, by name (`STALE`), never silently (E3, E5).
 - **The cause is general, not specific to @1.** `invariants.yaml` and `contracts.yaml` change, and all 14 committed Cursor-Governance bundles project at least one of them.
 - **What restores the gates.** Re-producing the 13 other bundles at the merge revision does; their selections are unchanged. `contracts-conformance@1` cannot be re-produced at the live catalog (D12), so its consumers re-bind to @2.
-- **Admission must therefore be sequenced with the Cursor-Governance re-bind and re-production lane (G27).** If v3.46.0 merges first, CTO, architect and coding-agent sessions stop loading until G27 lands.
+- **Admission must therefore be sequenced with the Cursor-Governance re-bind and re-production lane (G28).** If v3.46.0 merges first, CTO, architect and coding-agent sessions stop loading until G28 lands.
 
 ## Standing admission-procedure finding (decision D13)
 
@@ -173,20 +173,20 @@ Any merge that changes a projected source, `invariants.yaml` or `contracts.yaml`
 | `.github` domain record `l9.domain/contracts-conformance@1` (`domain_projection_model.yaml:205-208`) | none required by RC-034, which maps @2 to this record; whether a successor record is added is an owner decision | UNKNOWN |
 | `.github` agent views `cto`, `architect`, `coding_agent` (`strategy/alignment/agent_views.yaml:108`, `:139`, `:162`) | `@1` becomes `@2` | PENDING |
 | `.github` `l9.compose/contracts-conformance@1` (`composition_profiles.yaml:411`) | none; stays bound to @1 | READY |
-| Cursor-Governance `governance/projection-bindings/contracts-conformance.yaml` (`:27`, `:31`, `:33`, `:34`, `:59`, `:66`) | refs, payload schemas (`/v2`), candidate digests and admission decisions for @2 | PENDING (G27) |
-| Cursor-Governance `governance/cto-mode/MODE.yaml:68` | `ref` becomes @2 | PENDING (G27) |
-| Cursor-Governance `governance/architect-mode/MODE.yaml:70` | `ref` becomes @2 | PENDING (G27) |
-| Cursor-Governance `governance/host-bindings/cursor.yaml:63` | `ref` becomes @2 | PENDING (G27) |
-| Cursor-Governance `governance/planner-mode/MODE.yaml:49` | comment text only | PENDING (G27) |
-| Cursor-Governance `governance/authority-bindings/coding-agent-domain-binding.yaml:43` | pin @2 `sha256:9d403d41…`, rebind `binding_digest` | PENDING (G27) |
-| Cursor-Governance `generated/governance/domain_contracts_conformance/` | re-produce under @2 and compose @2 at the admitted revision | PENDING (G27) |
-| Cursor-Governance `tools/authority/produce_projection_bundle.py:81-83` | map @2 to `l9.compose/contracts-conformance@2` | PENDING (G27) |
-| Cursor-Governance tests (`tests/ops/autonomy/test_cto_mode.py:75`, `test_host_binding.py:27`, `test_planner_mode.py:51`) | expected id becomes @2 | PENDING (G27) |
-| Cursor-Governance docs (`commands/architect.md:21`, `commands/lcto.md:46`, `skills/l9-strategic-plan/references/l9-consumer-binding.md:21`) | id becomes @2 | PENDING (G27) |
-| Cursor-Governance's other 13 committed bundles (E3/E5 scope) | re-produce at the merge revision (selections unchanged) | PENDING (G27) |
+| Cursor-Governance `governance/projection-bindings/contracts-conformance.yaml` (`:27`, `:31`, `:33`, `:34`, `:59`, `:66`) | refs, payload schemas (`/v2`), candidate digests and admission decisions for @2 | PENDING (G28) |
+| Cursor-Governance `governance/cto-mode/MODE.yaml:68` | `ref` becomes @2 | PENDING (G28) |
+| Cursor-Governance `governance/architect-mode/MODE.yaml:70` | `ref` becomes @2 | PENDING (G28) |
+| Cursor-Governance `governance/host-bindings/cursor.yaml:63` | `ref` becomes @2 | PENDING (G28) |
+| Cursor-Governance `governance/planner-mode/MODE.yaml:49` | comment text only | PENDING (G28) |
+| Cursor-Governance `governance/authority-bindings/coding-agent-domain-binding.yaml:43` | pin @2 `sha256:9d403d41…`, rebind `binding_digest` | PENDING (G28) |
+| Cursor-Governance `generated/governance/domain_contracts_conformance/` | re-produce under @2 and compose @2 at the admitted revision | PENDING (G28) |
+| Cursor-Governance `tools/authority/produce_projection_bundle.py:81-83` | map @2 to `l9.compose/contracts-conformance@2` | PENDING (G28) |
+| Cursor-Governance tests (`tests/ops/autonomy/test_cto_mode.py:75`, `test_host_binding.py:27`, `test_planner_mode.py:51`) | expected id becomes @2 | PENDING (G28) |
+| Cursor-Governance docs (`commands/architect.md:21`, `commands/lcto.md:46`, `skills/l9-strategic-plan/references/l9-consumer-binding.md:21`) | id becomes @2 | PENDING (G28) |
+| Cursor-Governance's other 13 committed bundles (E3/E5 scope) | re-produce at the merge revision (selections unchanged) | PENDING (G28) |
 | Consumers outside these two repositories | not enumerated | UNKNOWN |
 
-G27 stays PENDING until it is proven against the candidate coordinates below.
+G28 stays PENDING until it is proven against the candidate coordinates below.
 
 ## Candidate coordinates (decision D12, condition 3)
 
