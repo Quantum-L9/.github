@@ -89,6 +89,7 @@ The master merges, through `stack_safe_merge.py`. The lane never merges.
 - D6: A — within v3.46.0, register successor l9.projection/contracts-conformance@2 whose enumerated invariant list includes L9-AUDIT-001; @1 stays immutable and pinned to its admitted catalog revision, and RC-034 validates @2 against the live catalog. No in-place edit of any admitted profile. Register l9.compose/contracts-conformance@2 as successor of the composition rather than editing it. Record option C (selecting invariants by closure instead of enumeration) as a known follow-up. (Answered by the master 2026-12-01, relayed by the CTO.)
 - D7: A — Quantum-L9/l9-semantic-compiler-engine joins the campaign repository set READ-ONLY; the two /v2 payload schemas of contracts-conformance@2 are rendered with payload_validation.registered_schema_documents() at the pinned engine commit; never hand-copy a descriptor. (Answered by the master 2026-12-01 01:03Z, relayed by the CTO.)
 - D11: B — admission of the v3.46.0 candidate runs with an explicit `--admitted-base v3.45.0`; ADR-042 is not edited and no new record is added for it. (Answered 2026-12-01, relayed by the CTO.)
+- D12: A — `contracts-conformance@1` is non-producible after v3.46.0; it stays admitted and addressable at its admitted catalog revision; new production uses @2; consumers re-bind at admission. (Answered by the master 2026-12-01, relayed by the CTO as campaign D12.)
 
 D1–D5 were answered by the master CTO on 2026-12-01; the operator approved "all A". D6 was answered by the master on 2026-12-01.
 
@@ -140,6 +141,68 @@ Evidence: `evidence/auditor-producer.tar.gz`, plus `auditor_execution` in `evide
 | Closure | `check_admission_closure.py --checkout . --subject evidence/subject.json --admitted-base v3.45.0 --require released` exits 0 with verdict **`RELEASED_CANDIDATE`**. Registration, validator, release and scope pass, and `make` validate, check and test all exit 0. Admission fails only because the subject is not admitted. |
 | Subject digest | `sha256:5a1d69099644423ea4ed2fdc39bb57bf3ecd1ab35bad7672c5a3cc1243ee2e44` (canonical-JSON digest of the subject's registration records at `34451f6c92f07006d8882233cc3430f2d9c58841`) |
 
+## Pinned consumers after admission (decision D12, condition 1)
+
+Evidence comes from the committed Cursor-Governance bundle `generated/governance/domain_contracts_conformance`, read at Cursor-Governance `943a7e7`. Its lock pins authority `f8e44d1536cb218de41dde4685c606a4d6460915`, `contracts-conformance@1` `sha256:b94e40e8…` and compose @1 `sha256:2335519e…`. It was checked with Cursor-Governance's own binding verifier (`skills/l9-global-architect/scripts/verify_architecture_intelligence.py --binding governance/projection-bindings/contracts-conformance.yaml`). The authority was disposable clones of `Quantum-L9/.github` in scratch. Nothing was written to Cursor-Governance; its worktree had 0 changes after every run.
+
+| Case | Authority | Result |
+|---|---|---|
+| E1: pinned bundle verified at its own revision (candidate mode, `--expect-revision f8e44d1`) | main `d0d2927` | `BUNDLE_VERIFIED`, exit 5. The lock, digests and receipts verify. |
+| E2: load gate today (admitted mode) | main `d0d2927` (v3.45.0) | `ADMITTED_AND_CURRENT`, exit 0 |
+| E3: load gate after the v3.46.0 merge, with no re-bind (admitted mode) | main = candidate head `6763d2ee62a27a512e4afc312e83fb658669cea9` | `STALE`, exit 4, `NOT_CURRENT_AT_AUTHORITY_MAIN`, cause `SOURCE_DIGEST_NOT_CURRENT` on `l9.source/invariants@1` (bundle `sha256:d3eb316e…`, current `sha256:a2d454c1…`) |
+| E4: the consumer advances its pinned revision to the merge without re-binding (candidate mode, `--expect-revision 6763d2e`) | same | `STALE`, exit 4, `AUTHORITY_REVISION_MISMATCH` (bundle `f8e44d1`, expected `6763d2e`) |
+| E5: coding-agent mode (`coding_agent_mode.py status`), same two authorities | `d0d2927` / `6763d2e` | `ACTIVE` / `BLOCKED`, with `coding-agent-execution@1` `STALE`: "changed on local origin/main @6763d2ee62a2 … since the bundle: ['invariants', 'contracts']" |
+
+What a pinned consumer sees:
+- **Its bundle is unchanged and still verifies at its pinned revision (E1).** The admitted @1 profile digests are byte-identical at the candidate head (`b94e40e8…`, `2335519e…`), so @1 stays addressable at its admitted catalog revision.
+- **Every Cursor-Governance load gate in admitted mode fails closed at the v3.46.0 merge.** That covers CTO mode, architect mode, the Cursor host binding and coding-agent mode. Each gate resolves the authority's main independently, so it fails with or without a pin advance, by name (`STALE`), never silently (E3, E5).
+- **The cause is general, not specific to @1.** `invariants.yaml` and `contracts.yaml` change, and all 14 committed Cursor-Governance bundles project at least one of them.
+- **What restores the gates.** Re-producing the 13 other bundles at the merge revision does; their selections are unchanged. `contracts-conformance@1` cannot be re-produced at the live catalog (D12), so its consumers re-bind to @2.
+- **Admission must therefore be sequenced with the Cursor-Governance re-bind and re-production lane (G27).** If v3.46.0 merges first, CTO, architect and coding-agent sessions stop loading until G27 lands.
+
+## Consumer re-bind readiness (decision D12, condition 2)
+
+| Consumer of `contracts-conformance@1` | Re-bind step at admission | Readiness |
+|---|---|---|
+| `.github` binding `manus@1` (`domain_consumer_bindings.yaml:88`) | new binding version `manus@2` requiring @2 | PENDING |
+| `.github` binding `gar@1` (`:117`) | `gar@2` naming @2 | PENDING |
+| `.github` binding `strategic-planner@1` (`:150`) | `strategic-planner@2` naming @2 | PENDING |
+| `.github` binding `cursor@1` (`:179`) | `cursor@2` naming @2 | PENDING |
+| `.github` binding `coding-agent@1` (`:214`) | `coding-agent@2` naming @2 | PENDING |
+| `.github` binding `simple-plan@1` (`:251`) | `simple-plan@2` naming @2 | PENDING |
+| `.github` binding `claude-code@1` (`:275`) | none; already superseded by `claude-code@2` | READY |
+| `.github` binding `claude-code@2` (`:302`) | `claude-code@3` naming @2 | PENDING |
+| `.github` domain record `l9.domain/contracts-conformance@1` (`domain_projection_model.yaml:205-208`) | none required by RC-034, which maps @2 to this record; whether a successor record is added is an owner decision | UNKNOWN |
+| `.github` agent views `cto`, `architect`, `coding_agent` (`strategy/alignment/agent_views.yaml:108`, `:139`, `:162`) | `@1` becomes `@2` | PENDING |
+| `.github` `l9.compose/contracts-conformance@1` (`composition_profiles.yaml:411`) | none; stays bound to @1 | READY |
+| Cursor-Governance `governance/projection-bindings/contracts-conformance.yaml` (`:27`, `:31`, `:33`, `:34`, `:59`, `:66`) | refs, payload schemas (`/v2`), candidate digests and admission decisions for @2 | PENDING (G27) |
+| Cursor-Governance `governance/cto-mode/MODE.yaml:68` | `ref` becomes @2 | PENDING (G27) |
+| Cursor-Governance `governance/architect-mode/MODE.yaml:70` | `ref` becomes @2 | PENDING (G27) |
+| Cursor-Governance `governance/host-bindings/cursor.yaml:63` | `ref` becomes @2 | PENDING (G27) |
+| Cursor-Governance `governance/planner-mode/MODE.yaml:49` | comment text only | PENDING (G27) |
+| Cursor-Governance `governance/authority-bindings/coding-agent-domain-binding.yaml:43` | pin @2 `sha256:9d403d41…`, rebind `binding_digest` | PENDING (G27) |
+| Cursor-Governance `generated/governance/domain_contracts_conformance/` | re-produce under @2 and compose @2 at the admitted revision | PENDING (G27) |
+| Cursor-Governance `tools/authority/produce_projection_bundle.py:81-83` | map @2 to `l9.compose/contracts-conformance@2` | PENDING (G27) |
+| Cursor-Governance tests (`tests/ops/autonomy/test_cto_mode.py:75`, `test_host_binding.py:27`, `test_planner_mode.py:51`) | expected id becomes @2 | PENDING (G27) |
+| Cursor-Governance docs (`commands/architect.md:21`, `commands/lcto.md:46`, `skills/l9-strategic-plan/references/l9-consumer-binding.md:21`) | id becomes @2 | PENDING (G27) |
+| Cursor-Governance's other 13 committed bundles (E3/E5 scope) | re-produce at the merge revision (selections unchanged) | PENDING (G27) |
+| Consumers outside these two repositories | not enumerated | UNKNOWN |
+
+G27 stays PENDING until it is proven against the candidate coordinates below.
+
+## Candidate coordinates (decision D12, condition 3)
+
+| Coordinate | Value |
+|---|---|
+| Candidate commit (#286 head) | recorded on the pull request: it cannot be recorded inside the bytes it hashes |
+| `l9.projection/auditor-execution@1` | `sha256:67dc9b094ae69554c40349213122739777dc9b78391a2b4708d880e52b854937`, output `l9.projection.auditor-execution/v1` |
+| `l9.projection/contracts-conformance@2` | `sha256:9d403d41c7dfabf9c29eb8e53a20c6056a565f54a8846c6aeef2c91b36ab38df`, output `l9.projection.domain.contracts-conformance/v2` |
+| `l9.compose/contracts-conformance@2` | `sha256:a7f9598045a7e04e053f33bdf6f312f0ec46afe382ed5f72860cf70d588387ce`, output `l9.composed-projection.domain.contracts-conformance/v2` |
+| `l9.contract/independent-audit@1`, `L9-AUDIT-001` | records in `semantics/contracts.yaml` and `semantics/invariants.yaml`, bound by the subject digest |
+| Unchanged @1 pair | `contracts-conformance@1` `sha256:b94e40e8e76cc9b7db97d5a1c15e9e64d090d9ba7869638796a85cd954a5d312`, compose @1 `sha256:2335519ed06fb37316baad61e7b57b80c38728c983711a1cafc48f6dd4a17056` |
+
+Profile digests were computed by `CanonicalAuthority.resolve_profile` of the pinned compiler (`eeac5d28`). The subject digest and the closure verdict (`--admitted-base v3.45.0`, `--require released`) are reported with the head commit on the pull request.
+
 ## Known follow-up: option C
 
 Option C would select a domain profile's invariants by computed closure instead of an enumerated list. It is not taken here. The reason: every future contract that cites a new invariant breaks the same closure in every whole-catalog domain profile, and each time that forces another successor version. Adopting it needs a selector or closure semantics the compiler supports, and the owner's decision.
@@ -186,7 +249,7 @@ Other consumers beyond these two repositories: UNKNOWN (not enumerated).
 
 ## Open items
 
-1. **`contracts-conformance@1` closure (resolved by D6).**
+1. **`contracts-conformance@1` closure (resolved by D6 and D12).**
    - What fails: `contracts-conformance@1` selects `$.contracts` whole, so it now includes `independent-audit@1`. Its enumerated invariant list does not select `L9-AUDIT-001`, and RC-034 DOMAIN-006 fails.
    - What the CTO ruled: no in-place amendment of `contracts-conformance@1`.
    - Who decides: the master chooses the resolution.
