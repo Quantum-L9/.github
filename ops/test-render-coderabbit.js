@@ -619,15 +619,13 @@ console.log(
 		/^\*\s+(-text|binary)\s*$/m,
 		"ops/fixtures/coderabbit/.gitattributes must set `* -text` (or binary) for the vendored bytes",
 	);
-	const inTree = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
-		cwd: root,
-		encoding: "utf8",
-	});
+	// git is resolved from PATH on purpose, like python3 above: the runner's
+	// git reads this checkout's attributes; it is local and never fetches.
+	const git = (args) =>
+		spawnSync("git", args, { cwd: root, encoding: "utf8" }); // NOSONAR S4036: runner PATH by design (see above)
+	const inTree = git(["rev-parse", "--is-inside-work-tree"]);
 	if (inTree.status === 0 && inTree.stdout.trim() === "true") {
-		const checked = spawnSync("git", ["check-attr", "text", "--", ...pinned], {
-			cwd: root,
-			encoding: "utf8",
-		});
+		const checked = git(["check-attr", "text", "--", ...pinned]);
 		assert.strictEqual(checked.status, 0, checked.stderr);
 		for (const file of pinned) {
 			assert.ok(
