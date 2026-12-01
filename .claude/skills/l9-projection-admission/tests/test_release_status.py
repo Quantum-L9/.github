@@ -190,29 +190,37 @@ class AdmittedBaseSelection(_Fixture):
         self.assertIn("UNRESOLVED release status", done.stdout)
 
 
-def _main_has(rel: str) -> bool:
-    return (
-        subprocess.run(
-            ["git", "-C", str(REPO), "cat-file", "-e", f"origin/main:{rel}"],
-            capture_output=True,
-            check=False,
-        ).returncode
-        == 0
+# The first main commit on which v3.45.0 is the newest release (it carries the v3.45.0
+# record and the PR #280 change after it). Pinned so this regression stays valid after a
+# newer release is admitted: on a later main, admitted_base would select that release.
+PINNED_MAIN = "d0d292721046cc5e6e5083ee798aa652728d9af1"
+
+
+def _pinned_tree() -> cac.Tree:
+    present = subprocess.run(
+        ["git", "-C", str(REPO), "cat-file", "-e", f"{PINNED_MAIN}^{{commit}}"],
+        capture_output=True,
+        check=False,
     )
+    if present.returncode != 0:
+        raise AssertionError(
+            f"{PINNED_MAIN} must be fetched with full history for this regression"
+        )
+    return cac.Tree(REPO, PINNED_MAIN)
 
 
 class RealTree(unittest.TestCase):
-    """The v3.45.0 case on this repository's own release records."""
-
-    V345 = "docs/semantic-foundation/v3.45.0/README.md"
+    """The v3.45.0 case on this repository's own release records, at a pinned main."""
 
     def test_v3_45_0_readme_is_admitted(self):
-        tree = cac.Tree(REPO)
+        tree = _pinned_tree()
+        self.assertEqual(cac.release_versions(tree)[-1], "v3.45.0")
         self.assertEqual(cac.release_status(tree, "v3.45.0"), "ADMITTED")
         self.assertEqual(cac.release_status(tree, "v3.44.0"), "ADMITTED")
         self.assertEqual(cac.release_status(tree, "v3.43.0"), "CANDIDATE")
 
     def test_every_release_record_resolves(self):
+        # The working tree, not the pin: a release record added later must also resolve.
         tree = cac.Tree(REPO)
         for version in cac.release_versions(tree):
             self.assertIn(
@@ -222,21 +230,17 @@ class RealTree(unittest.TestCase):
             )
 
     def test_named_admitted_base_resolves_to_v3_45_0(self):
-        if not _main_has(self.V345):
-            self.fail(
-                "origin/main must be fetched and carry v3.45.0 for this regression"
-            )
-        main = cac.Tree(REPO, "origin/main")
-        base = das.named_admitted_base(REPO, main, "v3.45.0")
+        base = das.named_admitted_base(REPO, _pinned_tree(), "v3.45.0")
         self.assertEqual(base["release"], "v3.45.0")
         self.assertIsNotNone(base["admission_commit"])
 
     def test_v3_45_0_is_considered_before_any_older_base(self):
-        # admitted_base must try v3.45.0 first; any fallback is recorded, never silent.
-        main = cac.Tree(REPO, "origin/main")
-        base = das.admitted_base(REPO, main)
+        # At the pin v3.45.0 is the newest release, so admitted_base must try it first;
+        # any fallback to an older base is recorded in `tried`, never silent.
+        base = das.admitted_base(REPO, _pinned_tree())
         if base["release"] != "v3.45.0":
             self.assertEqual(base["tried"][0]["release"], "v3.45.0", base["tried"])
+            self.assertEqual(base["release"], "v3.44.0", base)
 
 
 if __name__ == "__main__":
