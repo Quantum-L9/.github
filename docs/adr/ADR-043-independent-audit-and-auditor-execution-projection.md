@@ -35,6 +35,44 @@ Proposed definitions:
 - **D4 — one additive successor and one ADR.** v3.46.0 plus this ADR, in a single semantics lane. The admission flip happens only after the owner decides, and the admission step returns to the master CTO as a question first.
 - **D5 — one-lane launch exception.** The lane child that drafted this release was launched with `Quantum-L9/.github` as its source, not `Quantum-L9/Cursor-Governance`. That departs from the 2026-11-20 source ruling. It is recorded here as an exception for this one lane only, and it sets no precedent.
 
+### Operator decisions, verbatim (decisions.json, answered by the master CTO 2026-12-01, operator approved "all A")
+
+- D1: A — new law (L9-AUDIT-001 + l9.contract/independent-audit@1) + new runtime profile l9.projection/auditor-execution@1; pr-audit@1 bound alongside, unchanged
+- D2: A — none at @1 (parity with coding-agent-execution@1)
+- D3: A — audit criteria are governing criteria added as a separate contribution, never product implementation; contract states it
+- D4: A — one additive successor v3.46.0 + ADR-043, single semantics lane, admission flip after owner decision (admission step returns to master as CTO-QUESTION before it happens)
+- D5: A — launch the lane child with source_url Quantum-L9/.github as a recorded exception to the 2026-11-20 source ruling (one-lane exception, recorded in ADR/lane notes)
+
+## Selection and closure
+
+| Source | Selected by exact id |
+|---|---|
+| `invariants` (`l9.invariants/global@1`) | `L9-AUTH-001`, `L9-AUTH-002`, `L9-OWNER-001`, `L9-MONOTONIC-001`, `L9-PROMOTION-001`, `L9-DERIVED-001`, `L9-EVIDENCE-001`, `L9-ASSURANCE-001`, `L9-UNKNOWN-001`, `L9-DEGRADE-001`, `L9-PROV-001`, `L9-COORD-001`, `L9-COMPAT-001`, `L9-REVISION-001`, `L9-ADMISSION-001`, `L9-PROJECTION-001`, `L9-VALIDATION-001`, `L9-CORRECTNESS-001`, `L9-GLOBALIZATION-001`, `L9-AUDIT-001`, `L9-INTEGRATION-001`, `L9-HARD-001`, `L9-SCOPE-001` |
+| `contracts` (`l9.contracts/global@1`) | `authority-boundary@1`, `monotonic-subordination@1`, `admission-and-promotion@1`, `derived-artifact@1`, `evidence-and-receipt@1`, `assurance-and-verification@1`, `unknown-and-degradation@1`, `provenance-and-coordinate@1`, `projection@1`, `validation-and-correctness@1`, `independent-audit@1`, `revision-and-supersession@1`, `hard-constraint@1`, `conformance-resolution@1` (all `l9.contract/…`) |
+| `authority_model` (`l9.authority-model/global@1`) | `$.agent_authority`, `$.human_authority`, `$.escalation_rules`, `$.admission_rules` |
+
+Closure: every selected contract's `source_invariants` is selected. `hard-constraint@1` needs `L9-HARD-001` and `L9-UNKNOWN-001`. `revision-and-supersession@1` needs `L9-REVISION-001`, `L9-ADMISSION-001` and `L9-COORD-001`. `conformance-resolution@1` needs `L9-PROV-001` and the correctness, validation, evidence, assurance and Unknown law. `independent-audit@1` needs `L9-AUDIT-001` and `L9-AUTH-001`. `L9-INTEGRATION-001` and `L9-SCOPE-001` are selected as direct law and are not required by closure.
+
+Forbidden categories, each resolving to the criterion ADR-020 declared: `obligation_not_admitted_in_a_selected_source` (`source_authority`), `skill_command_or_routing_semantics`, `adapter_host_or_surface_specific_semantics`, `repository_local_policy_as_global_law` and `execution_publication_or_merge_authority_grant` (each `payload_excludes`).
+
+## Deliberately excluded
+
+- No actor or surface identity, and no domain consumer binding.
+- No tool, command, skill, file path, host, adapter or verdict format in canonical text. How a verdict is encoded, where criteria live and which integration path a consumer declares are consumer decisions bounded by the contract.
+- No composition profile (D2), and no change to `pr-audit@1` or any other admitted profile.
+
+## Consumer coordinates (Cursor-Governance)
+
+| Coordinate | Value |
+|---|---|
+| Projection profile | `l9.projection/auditor-execution@1` (class `runtime`, consumer `Cursor-Governance`) |
+| Output schema id | `l9.projection.auditor-execution/v1` |
+| Payload schema | `l9.schema/auditor-execution-projection@1` (`semantics/auditor_execution_projection.schema.yaml`) |
+| Source refs | `l9.source/invariants@1`, `l9.source/contracts@1`, `l9.source/authority-model@1` as registered in `semantics/canonical_sources.yaml` |
+| Governing law | `L9-AUDIT-001`, `l9.contract/independent-audit@1` |
+| Bound alongside | `l9.projection/pr-audit@1` (unchanged) |
+| Usable from | Only after admission and downstream confirmation. Until then this is a candidate coordinate. |
+
 ## Validation
 
 `scripts/validate-semantics.py` gains **RC-037**, which is modelled on RC-028. It checks:

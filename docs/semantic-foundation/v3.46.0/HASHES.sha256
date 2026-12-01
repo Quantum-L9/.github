@@ -43,7 +43,7 @@ ee9d53fb3e8c331b4fa77a7507e4d1f5b38d94676b791924a1815b40617fcd5a  ./docs/adr/ADR
 a8f0fafb0a8000d9e4922ddfb6c8b3ce971b8df84d342bfead3671d9f9d5b289  ./docs/adr/ADR-040-organization-complete-repository-registry.md
 e5ea987b0ae10484fda609b6d08d5d9e4a98c9528011a13d14d09e00b91bf6f4  ./docs/adr/ADR-041-claude-code-surface-correction-and-admission-of-v3.44.0.md
 ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR-042-manus-host-admission.md
-1941c381e93861855e1c92d1b3378b89a7e0474be244ff3a28c8960b5e51ade9  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
+d82af764a62ec5cf75db08244a635d6b640822a32f8c89bdb16966faa4cebcb0  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
 aebbb0c205da5416fc39c9cfdc2de3b6584e92987f41ed0267881ea7d1e985d1  ./docs/adr/README.md
 942f9274770c44a28083645782715b5dd5b81cd2b4dfd0c4abc8cf0421ec5ddf  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
