@@ -88,7 +88,6 @@ From [semantics/projection_profiles.yaml](../../../semantics/projection_profiles
 | Profile | Technology selector | Repository selector | Collides today |
 | --- | --- | --- | --- |
 | `l9.projection/architecture-intelligence@1` | :1772-1779, classes language, framework, datastore, **transport** | :1788-1794 `$.repositories` | **yes**: transport `gate-sdk` and repository `gate-sdk` |
-| `l9.projection/technical-coordination@1` | :3470-3471, `$.technologies[?(@.class=="target")]` | :3508-3509, `$.repositories[*]` | no: `gate-sdk` is class `transport`, not `target`. Any future `target` technology whose id equals a repository id would collide |
 | `l9.projection/stage-architecture@1` | :944-948, `$.technologies[*].id` etc. | none | no: technology catalog only |
 | `l9.projection/stage-provider-bindings@1` | :1014-1016, `$.technologies` | none | no: technology catalog only |
 | `l9.projection/repository-operations-compiler@1` | :1424-1428, python, toml, makefile only | none | no: does not select `gate-sdk` |
@@ -96,12 +95,19 @@ From [semantics/projection_profiles.yaml](../../../semantics/projection_profiles
 Source-class declarations: `technology_capabilities` at :97-98 and `repository_registry` at
 :139-140.
 
-Compositions over the two profiles that select both catalogs, from
-[semantics/composition_profiles.yaml](../../../semantics/composition_profiles.yaml): both
-apply `semantic_identity_collision: require_equivalence`.
+`l9.projection/architecture-intelligence@1` is the only profile that selects both catalogs.
+Each row above was checked by walking the YAML nesting up from the selector to the
+profile's `sources:` key. Lines :3470-3471 (`$.technologies[?(@.class=="target")]`) and
+:3508-3509 (`$.repositories[*]`) are not profile sources: they sit under the catalog-wide
+`forbidden_constraints.definitions` block, starting at :3455, as `excluded_selections` of
+`target_rendering_details` and `repository_local_policy_as_global_law`. They exclude content
+from payloads; they select nothing, so they cannot collide.
+
+The one composition over that profile, from
+[semantics/composition_profiles.yaml](../../../semantics/composition_profiles.yaml), applies
+`semantic_identity_collision: require_equivalence`:
 
 - `l9.compose/architecture-intelligence@1` (:62-76): fails today.
-- `l9.compose/technical-coordination@1` (:463-475): at risk only.
 
 `stage-architecture@1` and `stage-provider-bindings@1` select `gate-sdk` (the technology), so
 their projection digests change with the rename even though they do not collide.
