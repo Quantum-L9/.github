@@ -2034,4 +2034,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # discover_admission_subject and verify_admission_evidence import this module by name.
+    # Run as a script, that import would load a second copy whose InputError is a different
+    # class, which `except InputError` in main() would miss (F-284-1). Register this
+    # __main__ module under its import name so they share one InputError.
+    sys.modules.setdefault("check_admission_closure", sys.modules[__name__])
     sys.exit(main())
