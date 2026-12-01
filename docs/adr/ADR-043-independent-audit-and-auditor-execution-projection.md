@@ -96,7 +96,7 @@ Forbidden categories, each resolving to the criterion ADR-020 declared: `obligat
 - no composition;
 - `independent-audit@1` citing `L9-AUDIT-001`.
 
-**RC-037-NEG** carries 28 mutations, and each one fails closed at its intended field. `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`, so the DOMAIN-010 predecessor digest stays exact. This is validation tooling, not admitted meaning (ADR-041's classification).
+**RC-037-NEG** carries 30 mutations, and each one fails closed at its intended field. `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`, so the DOMAIN-010 predecessor digest stays exact. This is validation tooling, not admitted meaning (ADR-041's classification).
 
 ## Admitted base for admission (decision D11)
 

@@ -45,8 +45,8 @@ Non-goals:
 ## Acceptance criteria and required tests
 
 - `make validate check test` passes.
-- RC-037 passes, and all RC-037-NEG cases fail closed at their intended field (28 at this draft).
-- `python3 .claude/skills/l9-projection-admission/scripts/check_admission_closure.py --checkout . --subject subject.json --require released` exits 0 with verdict `RELEASED_CANDIDATE`.
+- RC-037 passes, and all RC-037-NEG cases fail closed at their intended field (30 at this draft).
+- `python3 .claude/skills/l9-projection-admission/scripts/check_admission_closure.py --checkout . --subject subject.json --admitted-base v3.45.0 --require released` exits 0 with verdict `RELEASED_CANDIDATE`.
 - The subject digest from `discover_admission_subject.py` is reported on the pull request.
 - The skill suite passes: `python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests`.
 

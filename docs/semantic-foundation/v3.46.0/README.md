@@ -3,7 +3,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (ADR-043, Candidate). Not admitted. Adm
 ## What this release adds
 Independent-audit law and the runtime projection an auditor binds. These are new global invariant `L9-AUDIT-001`, new contract `l9.contract/independent-audit@1`, new runtime profile `l9.projection/auditor-execution@1` (consumer `Cursor-Governance`, no composition) and its payload schema `l9.schema/auditor-execution-projection@1`. `l9.projection/pr-audit@1` is bound alongside and unchanged. Per decision D6, it also registers the domain successors `l9.projection/contracts-conformance@2` and `l9.compose/contracts-conformance@2`, so the whole-catalog contracts domain closes over the new law without editing the existing @1 pair.
 ## Bounded delta
-Four new identities, plus the D6 domain successor pair. Four derived-coordinate rebinds: `contracts.yaml#derivation`, `capabilities.yaml`, `lifecycle.yaml`, `receipt_catalog.yaml`. One validator check, RC-037, with 28 negative cases. No identity is removed or redefined, and no existing profile changes.
+Four new identities, plus the D6 domain successor pair. Four derived-coordinate rebinds: `contracts.yaml#derivation`, `capabilities.yaml`, `lifecycle.yaml`, `receipt_catalog.yaml`. One validator check, RC-037, with 30 negative cases. No identity is removed or redefined, and no existing profile changes.
 ## Evidence
 See `RELEASE_VALIDATION.md`.
 ## Outstanding unknowns

@@ -142,7 +142,7 @@ Operator decisions D1–D5 (2026-12-01), recorded in ADR-043. Nothing is removed
 - `semantics/composition_profiles.yaml`: new `l9.compose/contracts-conformance@2` composing @2. Compose @1 is unchanged.
 - `semantics/domain_contracts_conformance_projection_v2.schema.yaml` (`l9.schema/domain-contracts-conformance-projection@2`) and `semantics/domain_contracts_conformance_composition_v2.schema.yaml` (`l9.schema/domain-contracts-conformance-composition@2`): compiler-rendered source-class payload schemas for the @2 pair (decision D7), listed in `generic_compiler_manifest.yaml#requires.artifact_schemas`.
 - Derived coordinates only: `semantics/capabilities.yaml`, `semantics/lifecycle.yaml`, `semantics/receipt_catalog.yaml`.
-- `scripts/validate-semantics.py`: RC-037 and RC-037-NEG; `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`; RC-034 declares domain successors, pins @1 to its contract catalog as of v3.45.0, and gains negative cases D33–D43; RC-037-REC pins the negative-case counts stated in this record, ADR-043 and the lane spec. Validation tooling, not canonical meaning.
+- `scripts/validate-semantics.py`: RC-037 and RC-037-NEG; `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`; RC-034 declares domain successors, pins @1 to its contract catalog as of v3.45.0, pins the admitted @1 pair by digest, and gains negative cases D33–D45; RC-037-REC pins the negative-case counts stated in this record, ADR-043 and the lane spec. Validation tooling, not canonical meaning.
 
 ## Replacement basis
 

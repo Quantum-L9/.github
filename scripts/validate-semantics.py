@@ -10579,6 +10579,102 @@ def _rc037_bindings(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+RC037_SELECTOR = re.compile(r"^\$\.(?P<coll>[A-Za-z_]\w*)(?P<rest>.*)$")
+RC037_EXCLUSION_FILTER = re.compile(
+    r'^\[\?\(@\.(?P<field>[A-Za-z_]\w*)=="(?P<value>[^"]*)"\)\]$'
+)
+RC037_EXCLUSION_CHILD = re.compile(r"^\.(?P<child>[A-Za-z_]\w*)$")
+
+
+def _rc037_excluded_overlaps(
+    excluded: str, selectors: list[str], ledger: dict
+) -> list[str]:
+    """Return the selections of one source that an excluded selection covers.
+
+    Fails closed: an excluded selector outside the forms read here, or a selection
+    that cannot be parsed, counts as overlapping.
+    """
+    ex = RC037_SELECTOR.fullmatch(excluded)
+    if ex is None:
+        return list(selectors)
+    collection, rest = ex["coll"], ex["rest"]
+    record_filter = RC037_EXCLUSION_FILTER.fullmatch(rest)
+    child = RC037_EXCLUSION_CHILD.fullmatch(rest)
+    if rest not in ("", "[*]") and record_filter is None and child is None:
+        return list(selectors)
+    records = ledger.get(collection)
+    by_id = {
+        r["id"]: r
+        for r in (records if isinstance(records, list) else [])
+        if isinstance(r, dict) and isinstance(r.get("id"), str)
+    }
+    overlapping: list[str] = []
+    for selector in selectors:
+        selected = RC037_SELECTOR.fullmatch(selector)
+        if selected is None:
+            overlapping.append(selector)
+            continue
+        if selected["coll"] != collection:
+            continue
+        if rest in ("", "[*]"):
+            overlapping.append(selector)
+        elif record_filter is not None:
+            by_selector = ID_EQUALITY_SELECTOR.fullmatch(selector)
+            record = by_id.get(by_selector["id"]) if by_selector else None
+            if record is None or str(record.get(record_filter["field"])) == (
+                record_filter["value"]
+            ):
+                overlapping.append(selector)
+        elif child is not None:
+            name = child["child"]
+            tail = selected["rest"]
+            if tail == "" or tail == f".{name}" or tail.startswith((f".{name}.", f".{name}[")):
+                overlapping.append(selector)
+    return overlapping
+
+
+def _rc037_exclusions(profile: dict, docs: dict[str, dict], report: Report) -> None:
+    """No payload_excludes entry of a declared forbidden category may cover a selection.
+
+    The producer decides each criterion against the canonical source, so an
+    exclusion that overlaps what the profile selects would fail the receipt; the
+    profile digest does not cover the shared forbidden_constraints block.
+    """
+    definitions = _mapping(
+        _mapping((docs.get(PROFILES_PATH) or {}).get("forbidden_constraints")).get(
+            "definitions"
+        )
+    )
+    sources = _mapping(profile.get("sources"))
+    for category in sorted(CODING_FORBIDDEN):
+        definition = _mapping(definitions.get(category))
+        if definition.get("criterion") != "payload_excludes":
+            continue
+        for entry in _list(definition.get("excluded_selections")):
+            if not isinstance(entry, dict):
+                continue
+            source_class = entry.get("source_class")
+            if source_class not in sources:
+                continue
+            excluded = str(entry.get("selector", ""))
+            selectors = [
+                str(s)
+                for s in _list(_mapping(sources.get(source_class)).get("selectors"))
+            ]
+            ledger_path = CODING_SOURCES.get(str(source_class), (None,))[0]
+            ledger = _mapping(docs.get(ledger_path)) if ledger_path else {}
+            overlapping = _rc037_excluded_overlaps(excluded, selectors, ledger)
+            if overlapping:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    f"forbidden_constraints.definitions.{category}",
+                    excluded,
+                    f"{AUDITOR_PROFILE_ID} {source_class} exclusion overlaps its own "
+                    f"selections {overlapping}",
+                    report,
+                )
+
+
 def _evaluate_rc037(docs: dict[str, dict], report: Report) -> None:
     profile, count = _unique_entry(
         (docs.get(PROFILES_PATH) or {}).get("projection_profiles"),
@@ -10597,6 +10693,7 @@ def _evaluate_rc037(docs: dict[str, dict], report: Report) -> None:
     _rc037_shape(profile, report)
     _rc037_sources(profile, docs, report)
     _rc037_bindings(docs, report)
+    _rc037_exclusions(profile, docs, report)
 
 
 def _rc037_negative_cases(
@@ -10806,10 +10903,37 @@ def _rc037_negative_cases(
     )
     registration["projection_allowed"] = False
     add("source not projectable", case, PROFILES_PATH, "source_classes.contracts")
+    definitions = "forbidden_constraints.definitions.{}"
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "execution_publication_or_merge_authority_grant"
+    ]["excluded_selections"].append(
+        {"source_class": "authority_model", "selector": "$.human_authority"}
+    )
+    add(
+        "exclusion overlaps a selected section",
+        case,
+        PROFILES_PATH,
+        definitions.format("execution_publication_or_merge_authority_grant"),
+        "overlaps",
+    )
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "repository_local_policy_as_global_law"
+    ]["excluded_selections"].append(
+        {"source_class": "invariants", "selector": '$.invariants[?(@.scope=="global")]'}
+    )
+    add(
+        "exclusion filter covers selected records",
+        case,
+        PROFILES_PATH,
+        definitions.format("repository_local_policy_as_global_law"),
+        "overlaps",
+    )
     return cases
 
 
-def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> None:
+def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> int:
     cases = _rc037_negative_cases(docs)
     for label, candidate, target, reason in cases:
         candidate_report = Report()
@@ -10833,9 +10957,21 @@ def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "RC-037-NEG",
             f"{len(cases)} auditor execution projection negative cases fail closed at their intended field",
         )
+    return len(cases)
 
 
-def check_rc037(docs: dict[str, dict], report: Report) -> None:
+def check_rc037(docs: dict[str, dict], report: Report) -> int | None:
+    """Validate the auditor-execution@1 profile and run its RC-037-NEG suite.
+
+    Args:
+        docs: Parsed canonical sources keyed by repository path.
+        report: Receives an RC-037 failure for each structural defect, then one
+            RC-037 and one RC-037-NEG pass line when the baseline holds.
+
+    Returns:
+        The number of RC-037-NEG cases that ran, or None when the baseline failed
+        and the negative suite therefore did not run.
+    """
     before = len(report.failures)
     _evaluate_rc037(docs, report)
     if len(report.failures) == before:
@@ -10848,7 +10984,8 @@ def check_rc037(docs: dict[str, dict], report: Report) -> None:
             f"projectable ledgers, emits {AUDITOR_OUTPUT_SCHEMA} governed by one registered payload schema, "
             "resolves every forbidden category to a declared criterion, has no composition, and names no skill",
         )
-        _check_rc037_negative_cases(docs, report)
+        return _check_rc037_negative_cases(docs, report)
+    return None
 
 
 # RC-037-REC release-record counts. The v3.46.0 record, ADR-043 and the lane spec
@@ -10889,17 +11026,67 @@ RC034_SUCCESSOR_RANGE_STATEMENT = (
     r"including (D\d+)\u2013(D\d+) for the successor path",
 )
 RC034_FIRST_SUCCESSOR_CASE = 33
+# The statements above belong to this release record and are bound to it.
+RC037_RECORD_RELEASE = "v3.46.0"
+
+
+def _release_under_validation(root: Path, release: str | None) -> str | None:
+    """The release SC-008 validates: the named one, else the highest version directory."""
+    if release is not None:
+        return release
+    base = root / "docs" / "semantic-foundation"
+    versions = sorted(
+        (p.name for p in base.iterdir() if p.is_dir()) if base.is_dir() else [],
+        key=lambda name: ([int(n) for n in re.findall(r"\d+", name)], name),
+    )
+    return versions[-1] if versions else None
 
 
 def check_rc037_release_record(
-    root: Path, docs: dict[str, dict], report: Report
+    root: Path,
+    release: str | None,
+    rc037_cases: int | None,
+    rc034_cases: int | None,
+    report: Report,
 ) -> None:
-    labels = [case[0].split()[0] for case in _rc034_negative_cases()]
-    counts = {
-        "RC-037-NEG": len(_rc037_negative_cases(docs)),
-        "RC-034-NEG": len(labels),
-    }
+    """Compare the negative-case counts the v3.46.0 record states with the suites that ran.
+
+    The statements are bound to the v3.46.0 record, so the check applies only while
+    v3.46.0 is the release under validation; a later release validates its own
+    record. The counts come from the suites check_rc037 and check_rc034 actually
+    ran, never from rebuilding fixtures on an invalid baseline.
+
+    Args:
+        root: Repository root.
+        release: The --release argument, or None for the highest release.
+        rc037_cases: RC-037-NEG cases that ran, or None when the baseline failed.
+        rc034_cases: RC-034-NEG cases that ran, or None when the baseline failed.
+        report: Receives one RC-037-REC failure per differing, missing or
+            uncomparable statement, else one pass line.
+    """
+    validated = _release_under_validation(root, release)
+    if validated != RC037_RECORD_RELEASE:
+        report.ok(
+            "RC-037-REC",
+            f"not applicable to release {validated}: the counts it compares are bound to the "
+            f"{RC037_RECORD_RELEASE} record",
+        )
+        return
     before = len(report.failures)
+    for check, ran in (("RC-037-NEG", rc037_cases), ("RC-034-NEG", rc034_cases)):
+        if ran is None:
+            report.fail(
+                "RC-037-REC",
+                VALIDATOR_PATH,
+                check,
+                None,
+                f"the {check} suite did not run because its baseline failed, so the stated "
+                "count cannot be compared",
+            )
+    if len(report.failures) != before:
+        return
+    labels = [case[0].split()[0] for case in _rc034_negative_cases()]
+    counts = {"RC-037-NEG": rc037_cases, "RC-034-NEG": rc034_cases}
     texts: dict[str, str | None] = {}
     for rel in {rel for rel, _, _ in RC037_RECORD_STATEMENTS} | {
         RC034_SUCCESSOR_RANGE_STATEMENT[0]
@@ -15371,6 +15558,17 @@ DOMAIN_010_LATER_PROFILES = frozenset(
 DOMAIN_010_LATER_COMPOSITIONS = frozenset(
     {"l9.compose/technical-coordination@1"}
 )  # v3.39.0
+# Admitted predecessors of declared domain successors (ADR-043, D6 and D12): the
+# canonical-JSON sha256 of each entry as v3.45.0 admitted it. An admitted profile never
+# changes in place (PROJECTION-013); DOMAIN-010 above leaves domain profiles out.
+DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS = {
+    (PROFILES_PATH, "projection_profiles", "l9.projection/contracts-conformance@1"): (
+        "b94e40e8e76cc9b7db97d5a1c15e9e64d090d9ba7869638796a85cd954a5d312"
+    ),
+    (COMPOSITION_PROFILES_PATH, "profiles", "l9.compose/contracts-conformance@1"): (
+        "2335519ed06fb37316baad61e7b57b80c38728c983711a1cafc48f6dd4a17056"
+    ),
+}
 DOMAIN_FORBIDDEN_CRITERIA = frozenset({"payload_excludes", "source_authority"})
 DOMAIN_SELECTOR_FILTER = re.compile(
     r'^\$\.(?P<coll>[A-Za-z0-9_-]+)\[\?\(@\.(?P<field>[A-Za-z0-9_-]+)\s*(?P<op>==|contains)\s*"(?P<value>[^"]*)"\)\](?P<rest>(\.[A-Za-z0-9_-]+(\[\*\])?)*)$'
@@ -16057,6 +16255,31 @@ def _rc034_compositions(
 
 
 def _rc034_predecessors(docs: dict[str, dict], report: Report) -> None:
+    pinned = {pid for _, _, pid in DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS}
+    for name, versions in DOMAIN_SUCCESSORS.items():
+        for version in versions:
+            for pid in (
+                f"l9.projection/{name}@{version - 1}",
+                f"l9.compose/{name}@{version - 1}",
+            ):
+                if pid not in pinned:
+                    _rc034_fail(
+                        VALIDATOR_PATH,
+                        "DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS",
+                        pid,
+                        "DOMAIN-010 every admitted predecessor of a declared successor is pinned",
+                        report,
+                    )
+    for (path, key, pid), expected in DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS.items():
+        entry, count = _unique_entry(_mapping(docs.get(path)).get(key), "id", pid)
+        if count != 1 or entry is None or _rc034_digest(entry) != expected:
+            _rc034_fail(
+                path,
+                f"{key}[{pid}]",
+                "digest",
+                "DOMAIN-010 an admitted predecessor of a declared successor changed in place",
+                report,
+            )
     profiles = [
         p
         for p in _mapping(docs.get(PROFILES_PATH)).get("projection_profiles") or []
@@ -16932,6 +17155,24 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
             lambda d: successor(d)["forbidden"].append({"category": "x"}),
         ),
         (
+            "D44 admitted predecessor profile changed in place",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@1]",
+            lambda d: profile(d, "contracts-conformance").update(
+                purpose="Expose the global contract catalog"
+            ),
+        ),
+        (
+            "D45 admitted predecessor composition changed in place",
+            COMPOSITION_PROFILES_PATH,
+            "profiles[l9.compose/contracts-conformance@1]",
+            lambda d: next(
+                c
+                for c in d[COMPOSITION_PROFILES_PATH]["profiles"]
+                if c.get("id") == "l9.compose/contracts-conformance@1"
+            ).update(canonical=True),
+        ),
+        (
             "D39 successor composition composes the predecessor",
             COMPOSITION_PROFILES_PATH,
             "profiles[l9.compose/contracts-conformance@2].merge_strategy",
@@ -16946,7 +17187,7 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
     ]
 
 
-def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
+def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int:
     cases = _rc034_negative_cases()
     for label, path, field, mutate in cases:
         candidate = copy.deepcopy(docs)
@@ -16998,9 +17239,10 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
             f"{len(cases)} domain projection negative cases fail closed at their intended field, and mapping order "
             f"leaves all {expected_digests} domain profile digests unchanged",
         )
+    return len(cases)
 
 
-def check_rc034(docs: dict[str, dict], report: Report) -> None:
+def check_rc034(docs: dict[str, dict], report: Report) -> int | None:
     before = len(report.failures)
     summary = _evaluate_rc034(docs, report)
     if len(report.failures) == before:
@@ -17017,7 +17259,8 @@ def check_rc034(docs: dict[str, dict], report: Report) -> None:
             "migration by declared unresolved coordinates; both composition contracts state their v1 obligations; "
             "no pre-existing projection or composition profile changed",
         )
-        _check_rc034_negative_cases(docs, report)
+        return _check_rc034_negative_cases(docs, report)
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -18177,11 +18420,11 @@ def main(argv: list[str]) -> int:
     check_rc030(docs, report)
     check_rc032(docs, report)
     check_rc033(docs, report)
-    check_rc034(docs, report)
+    rc034_cases = check_rc034(docs, report)
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
-    check_rc037(docs, report)
-    check_rc037_release_record(root, docs, report)
+    rc037_cases = check_rc037(docs, report)
+    check_rc037_release_record(root, args.release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
         print(line)

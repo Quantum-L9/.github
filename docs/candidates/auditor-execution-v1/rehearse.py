@@ -296,7 +296,7 @@ def configure(base: Any) -> Any:
 
         work = root / ".auditor-rehearsal"
         first, run1, artifacts = auditor_produce_once(root, revision, cli, work / "1")
-        _, run2, _ = auditor_produce_once(root, revision, cli, work / "2")
+        second, run2, _ = auditor_produce_once(root, revision, cli, work / "2")
         first["replay"] = {
             "files": len(run1),
             "byte_identical": run1 == run2,
@@ -346,6 +346,7 @@ def configure(base: Any) -> Any:
         first["negative_controls"] = controls
         first["all_pass"] = (
             first["project_exit"] == 0
+            and second["project_exit"] == 0
             and len(first["receipts"]) == len(AUDITOR_SOURCES)
             and all(
                 r["result"] == "pass" and not r["unresolved_criteria"]
