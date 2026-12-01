@@ -95,3 +95,23 @@ before the v3.46.0 admission step.
 - Lane-local: an unresolved status raises `InputError` from `release_status` itself, rather
   than returning a new value each caller must check. That makes every caller fail closed,
   including `verify_admission_evidence.py`, which is outside this lane's paths.
+
+## Audit finding F-284-1 (replacement PR #298)
+
+The independent audit of #284@cbfd9986 returned FAIL with one finding, carried into #298 by
+the cherry-picks. Run as a script, `check_admission_closure.py` is `__main__`, while
+`discover_admission_subject.py` and `verify_admission_evidence.py` import it by name as
+`check_admission_closure`, a second module copy with a second `InputError` class.
+`except InputError` in `main()` missed the copy discover raised, so a named
+`--admitted-base` that is not admitted, or an unrecognised status on the default base,
+died with a traceback and exit 1 instead of verdict `UNRESOLVED` and exit 2. That broke
+objective 2.
+
+- Test first: `tests/test_closure_cli_unresolved.py` (supplied by the CTO, verbatim) runs the
+  CLI as a subprocess on both cases. It failed 2/2 at 6802e2c.
+- Fix (lane-local): before `main()`, the script's `__main__` block registers itself as
+  `sys.modules["check_admission_closure"]` (`setdefault`), so every importer shares one
+  `InputError`. The other two CLIs already catch `cac.InputError` from the one imported
+  module and need no change.
+- On the real tree, `--admitted-base v3.0.0` now exits 2 with
+  `UNRESOLVED: v3.0.0 is not ADMITTED on <main>`; `--admitted-base v3.45.0` still exits 0.
