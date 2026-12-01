@@ -15959,6 +15959,46 @@ def _rc034_profiles(
                     "a domain successor keeps exactly its predecessor's forbidden list",
                     report,
                 )
+            # ADR-043 D6: a successor keeps its predecessor's source classes and every
+            # selector; it may only add exact-id invariant selectors.
+            theirs_sources = _mapping((predecessor or {}).get("sources"))
+            mine_sources = _mapping(profile.get("sources"))
+            narrowed = sorted(set(theirs_sources) ^ set(mine_sources))
+            for source_class in sorted(set(theirs_sources) & set(mine_sources)):
+                before = [
+                    str(x)
+                    for x in _list(
+                        _mapping(theirs_sources[source_class]).get("selectors")
+                    )
+                ]
+                after = [
+                    str(x)
+                    for x in _list(
+                        _mapping(mine_sources[source_class]).get("selectors")
+                    )
+                ]
+                added = [x for x in after if x not in before]
+                if [x for x in after if x in before] != before or (
+                    added
+                    and (
+                        source_class != "invariants"
+                        or not all(
+                            (m := ID_EQUALITY_SELECTOR.fullmatch(x)) is not None
+                            and m["collection"] == "invariants"
+                            for x in added
+                        )
+                    )
+                ):
+                    narrowed.append(source_class)
+            if predecessor is None or narrowed:
+                _rc034_fail(
+                    path,
+                    f"{field}.sources",
+                    narrowed,
+                    "a domain successor keeps its predecessor's source classes and selectors "
+                    "and only adds exact-id invariant selectors (ADR-043 D6)",
+                    report,
+                )
         # DOMAIN-001 / DOMAIN-002
         if consumers.count(profile.get("consumer")) != 1 + len(
             DOMAIN_SUCCESSORS.get(name, ())
@@ -16277,12 +16317,19 @@ def _rc034_predecessors(docs: dict[str, dict], report: Report) -> None:
                     )
     for (path, key, pid), expected in DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS.items():
         entry, count = _unique_entry(_mapping(docs.get(path)).get(key), "id", pid)
-        if count != 1 or entry is None or _rc034_digest(entry) != expected:
+        try:
+            observed = (
+                _rc034_digest(entry) if count == 1 and entry is not None else None
+            )
+        except (TypeError, ValueError) as exc:
+            observed = f"unhashable: {exc}"
+        if observed != expected:
             _rc034_fail(
                 path,
                 f"{key}[{pid}]",
-                "digest",
-                "DOMAIN-010 an admitted predecessor of a declared successor changed in place",
+                observed if count == 1 else f"found {count}",
+                "DOMAIN-010 an admitted predecessor of a declared successor changed in place "
+                f"(expected digest {expected})",
                 report,
             )
     profiles = [
@@ -17178,6 +17225,16 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
             ).update(canonical=True),
         ),
         (
+            "D46 domain successor narrows a predecessor selector",
+            P,
+            f"{cc2}.sources",
+            lambda d: successor(d)["sources"]["contracts"].update(
+                selectors=[
+                    '$.contracts[?(@.id=="l9.contract/validation-and-correctness@1")]'
+                ]
+            ),
+        ),
+        (
             "D39 successor composition composes the predecessor",
             COMPOSITION_PROFILES_PATH,
             "profiles[l9.compose/contracts-conformance@2].merge_strategy",
@@ -17192,8 +17249,9 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
     ]
 
 
-def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int:
+def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int | None:
     cases = _rc034_negative_cases()
+    unbuilt = 0
     for label, path, field, mutate in cases:
         candidate = copy.deepcopy(docs)
         try:
@@ -17206,6 +17264,7 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int:
                 label,
                 f"mutation could not be applied: {exc!r}",
             )
+            unbuilt += 1
             continue
         candidate_report = Report()
         _evaluate_rc034(candidate, candidate_report)
@@ -17244,7 +17303,8 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int:
             f"{len(cases)} domain projection negative cases fail closed at their intended field, and mapping order "
             f"leaves all {expected_digests} domain profile digests unchanged",
         )
-    return len(cases)
+    # A fixture that could not be built never reached the evaluator: no count to report.
+    return None if unbuilt else len(cases)
 
 
 def check_rc034(docs: dict[str, dict], report: Report) -> int | None:
@@ -18391,7 +18451,8 @@ def main(argv: list[str]) -> int:
     check_sc005(docs, report)
     check_sc006(docs, report)
     check_sc007(docs, report)
-    check_sc008(root, args.release, report)
+    release = _release_under_validation(root, args.release)
+    check_sc008(root, release, report)
     check_derivation_sources(
         "RC-001", "semantics/capabilities.yaml", root, docs, report
     )
@@ -18429,7 +18490,7 @@ def main(argv: list[str]) -> int:
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
     rc037_cases = check_rc037(docs, report)
-    check_rc037_release_record(root, args.release, rc037_cases, rc034_cases, report)
+    check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
         print(line)

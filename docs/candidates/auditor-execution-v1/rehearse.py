@@ -152,6 +152,8 @@ def _load(path: Path, name: str) -> Any:
 def configure(base: Any) -> Any:
     """Point the precedent rehearsal at the @2 pair; its stage code is otherwise unchanged."""
     base_register, base_rehearse = base._register, base.rehearse
+    # Stage A's verdict, read by main() so a failed rehearsal never exits 0.
+    state: dict[str, bool] = {}
     # The derived, parentless base commit is the technical-coordination precedent's own
     # clone_at_base, pointed at this pair's schema files.
     coordination = _load(COORDINATION_MODULE, "coordination_rehearsal")
@@ -211,6 +213,7 @@ def configure(base: Any) -> Any:
             lambda *a: base._cli(compiler, python, *a),
         )
         result["report"]["auditor_execution"] = auditor
+        state["auditor_all_pass"] = auditor["all_pass"]
         result["report"]["auditor_archive"] = f"{base.PACK_REL}/{AUDITOR_ARCHIVE}"
         result["auditor_tar"] = base._deterministic_tar(members)
         return result
@@ -360,6 +363,18 @@ def configure(base: Any) -> Any:
         return {"profile": AUDITOR_PROFILE, "revision": revision, **first}, run1
 
     base_outputs = base._outputs
+    base_main = base.main
+
+    def main() -> int:
+        """The precedent CLI, failing when stage A did not pass in any mode."""
+        code = base_main()
+        if code == 0 and state.get("auditor_all_pass") is False:
+            print(
+                f"FAIL {AUDITOR_PROFILE} rehearsal: auditor_execution.all_pass is false",
+                file=sys.stderr,
+            )
+            return 1
+        return code
 
     def outputs(dest: Path, result: dict[str, Any]) -> dict[str, bytes]:
         out = base_outputs(dest, result)
@@ -382,6 +397,7 @@ def configure(base: Any) -> Any:
     base._register = register
     base.rehearse = rehearse
     base._outputs = outputs
+    base.main = main
     return base
 
 
