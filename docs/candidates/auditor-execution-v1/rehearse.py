@@ -6,8 +6,10 @@ l9.compose/contracts-conformance@2 are rendered by the compiler, never hand-writ
 the domain-projection-architecture-v1 rehearsal
 (`docs/candidates/domain-projection-architecture-v1/rehearse.py`) run for one successor pair,
 in the way `docs/candidates/technical-coordination-v1/rehearse.py` runs it for one new pair.
-It loads that module and overrides only what differs: the pair and its version (@2), the pack
-paths, the schema file and artifact names (`_v2` / `@2`), the base, and the report schema.
+It loads that module, and the technical-coordination module for its derived base, and
+overrides only what differs: the pair version (@1 references are rewritten to @2 at the
+precedent's own tool, CLI and coordinate calls), the pack paths, the schema file and artifact
+names (`_v2` / `@2`), and the report schema. No precedent stage code is copied.
 
 The base is derived, not pinned to a branch commit that a squash merge would discard: it is a
 parentless commit, with the precedent's fixed identity and dates, whose tree is the
@@ -32,6 +34,7 @@ from typing import Any
 
 PACK = Path(__file__).resolve().parent
 BASE_MODULE = PACK.parent / "domain-projection-architecture-v1" / "rehearse.py"
+COORDINATION_MODULE = PACK.parent / "technical-coordination-v1" / "rehearse.py"
 
 PAIR = "contracts-conformance"
 VERSION = 2
@@ -129,9 +132,13 @@ NEGATIVE_CONTROLS = (
 
 
 def _load_base() -> Any:
-    spec = importlib.util.spec_from_file_location("domain_rehearsal", BASE_MODULE)
+    return _load(BASE_MODULE, "domain_rehearsal")
+
+
+def _load(path: Path, name: str) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
-        raise SystemExit(f"refusing: precedent rehearsal missing: {BASE_MODULE}")
+        raise SystemExit(f"refusing: precedent rehearsal missing: {path}")
     module = importlib.util.module_from_spec(spec)
     # The precedent pack is committed evidence; loading it must leave no residue there.
     previous, sys.dont_write_bytecode = sys.dont_write_bytecode, True
@@ -145,6 +152,13 @@ def _load_base() -> Any:
 def configure(base: Any) -> Any:
     """Point the precedent rehearsal at the @2 pair; its stage code is otherwise unchanged."""
     base_register, base_rehearse = base._register, base.rehearse
+    # The derived, parentless base commit is the technical-coordination precedent's own
+    # clone_at_base, pointed at this pair's schema files.
+    coordination = _load(COORDINATION_MODULE, "coordination_rehearsal")
+    coordination.PAIR = PROJECTION
+    coordination.SCHEMA_FILES = SCHEMA_FILES
+    coordination.MANIFEST = MANIFEST
+    coordination.configure(base)
 
     def register(dest: Path, synthesized: list[str], work: Path) -> dict[str, bytes]:
         from l9_semantic_compiler.passes import payload_validation
@@ -163,167 +177,33 @@ def configure(base: Any) -> Any:
         finally:
             payload_validation.registered_schema_documents = render
 
-    def draft_grammars(
-        dest: Path, compiler: Path, python: Path, authority: str, report: dict[str, Any]
-    ) -> None:
-        for name in base.PAIRS:
-            proc = base._tool(
-                compiler,
-                python,
-                "grammars",
-                "--github-root",
-                str(dest),
-                "--authority-revision",
-                authority,
-                "--projection",
-                PROJECTION,
-                "--composition",
-                COMPOSITION,
-                "--pack-dir",
-                base._pack_dir(name),
-            )
-            if proc.returncode not in (0, 3):
-                raise SystemExit(f"grammars failed for {name}: {proc.stderr[-800:]}")
-            draft = base._yaml_load(
-                dest / base._pack_dir(name) / "grammar-draft-report.yaml"
-            )
-            report["pairs"][name] = {
-                "projection": PROJECTION,
-                "composition": COMPOSITION,
-                "grammars_written": len(draft["written"]),
-                "inexpressible": draft["inexpressible"],
-                "grammars_exit": proc.returncode,
-            }
+    def bump(value: Any) -> Any:
+        # The precedent stages name the @1 pair; this rehearsal runs its @2 successor.
+        if not isinstance(value, str):
+            return value
+        return value.replace(f"l9.projection/{PAIR}@1", PROJECTION).replace(
+            f"l9.compose/{PAIR}@1", COMPOSITION
+        )
 
-    def produce_once(
-        root: Path, revision: str, name: str, cli: Any, out: Path
-    ) -> tuple[dict[str, Any], dict[str, bytes]]:
-        spec = {"repository": base.REPOSITORY, "root": str(root), "revision": revision}
-        located = cli(
-            "projection-coordinates",
-            "--authority-root",
-            str(root),
-            "--revision",
-            revision,
-            "--repository",
-            base.REPOSITORY,
-            "--profile",
-            PROJECTION,
-        )
-        if located.returncode:
-            raise SystemExit(
-                f"projection-coordinates failed for {name}: {located.stderr[-600:]}"
-            )
-        coords = base.yaml.safe_load(located.stdout)
-        out.mkdir(parents=True)
-        request = out / "project-request.json"
-        request.write_text(
-            json.dumps(
-                {
-                    "schema": "l9.semantic-projection-request/v1",
-                    "authority": spec,
-                    "projection_profile": coords["projection_profile"],
-                    "sources": coords["sources"],
-                    "output_root": str(out / "projections"),
-                }
-            )
-        )
-        project = cli("project", str(request))
-        artifacts = sorted((out / "projections").rglob("*.projection.json"))
-        request = out / "compose-request.json"
-        request.write_text(
-            json.dumps(
-                {
-                    "schema": "l9.semantic-composition-request/v1",
-                    "authority": spec,
-                    "composition_profile": base._coordinate(
-                        root, revision, COMPOSITION
-                    ),
-                    "components": [str(p) for p in artifacts],
-                    "output_root": str(out / "composed"),
-                }
-            )
-        )
-        compose = cli("compose", str(request))
-        summary: dict[str, Any] = {
-            "project_exit": project.returncode,
-            "compose_exit": compose.returncode,
-            "project_stderr": project.stderr[-1500:] if project.returncode else "",
-            "compose_stderr": compose.stderr[-1500:] if compose.returncode else "",
-            "receipts": {},
-        }
-        members: dict[str, bytes] = {}
-        for path in sorted(p for p in out.rglob("*.json") if "request" not in p.name):
-            members[str(path.relative_to(out))] = path.read_bytes()
-            if path.parent.name != "receipts":
-                continue
-            receipt = json.loads(path.read_text("utf-8"))
-            basis = receipt["verification_basis"]
-            criterion = basis["criteria"].get("payload_schema", {})
-            summary["receipts"][receipt["exact_subject_ref"]] = {
-                "operation": receipt["operation"],
-                "result": receipt["result"],
-                "coverage": basis["coverage"],
-                "unresolved_criteria": basis["unresolved_criteria"],
-                "selection_equivalence": basis["criteria"]
-                .get("selection_equivalence", {})
-                .get("status"),
-                "payload_schema": criterion.get("status"),
-                "dispatch_basis": criterion.get("dispatch_basis"),
-            }
-        return summary, members
+    base_tool, base_cli, base_coordinate = base._tool, base._cli, base._coordinate
 
-    def clone_at_base(dest: Path) -> str:
-        # The worktree starts empty and only the derived semantics tree is ever checked out,
-        # so no other file of the source revision can reach a rehearsal commit.
-        repo = base._repo_root()
-        base._run(
-            [
-                "git",
-                "clone",
-                "-q",
-                "--no-checkout",
-                "--no-hardlinks",
-                str(repo),
-                str(dest),
-            ]
-        )
-        source = base._git(repo, "rev-parse", "HEAD")
-        base._git(dest, "read-tree", "--empty")
-        base._git(dest, "read-tree", "--prefix=semantics/", f"{source}:semantics")
-        for name in SCHEMA_FILES:
-            base._git(
-                dest, "rm", "-q", "--cached", "--ignore-unmatch", f"semantics/{name}"
-            )
-        manifest = dest / MANIFEST
-        manifest.parent.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(
-            "".join(
-                line
-                for line in base._run(
-                    ["git", "-C", str(dest), "show", f"{source}:{MANIFEST}"]
-                ).stdout.splitlines(True)
-                if line.strip().removeprefix("- ") not in SCHEMA_FILES
-            ),
-            "utf-8",
-        )
-        base._git(dest, "add", "--", MANIFEST)
-        tree = base._git(dest, "write-tree")
-        commit = base._git(
-            dest,
-            "commit-tree",
-            tree,
-            "-m",
-            f"rehearsal base: semantics without {PROJECTION} payload schemas",
-        )
-        base._git(dest, "checkout", "-q", "-f", "--detach", commit)
-        return commit
+    def tool(compiler: Path, python: Path, *args: str) -> Any:
+        return base_tool(compiler, python, *map(bump, args))
+
+    def cli(compiler: Path, python: Path, *args: str) -> Any:
+        return base_cli(compiler, python, *map(bump, args))
+
+    def coordinate(root: Path, revision: str, ref: str) -> dict[str, str]:
+        return base_coordinate(root, revision, bump(ref))
 
     def rehearse(
         dest: Path, compiler: Path, revision: str, python: Path
     ) -> dict[str, Any]:
         result = base_rehearse(dest, compiler, revision, python)
         result["report"]["schema"] = REPORT_SCHEMA
+        for entry in result["report"]["pairs"].values():
+            entry["projection"] = bump(entry["projection"])
+            entry["composition"] = bump(entry["composition"])
         # Stage A: the new runtime profile itself, produced from the same R commit.
         auditor, members = auditor_stage(
             dest,
@@ -495,9 +375,9 @@ def configure(base: Any) -> Any:
     base._schema_file = lambda name, kind: (
         f"domain_{name.replace('-', '_')}_{kind}_v{VERSION}.schema.yaml"
     )
-    base._clone_at_base = clone_at_base
-    base._draft_grammars = draft_grammars
-    base._produce_once = produce_once
+    base._tool = tool
+    base._cli = cli
+    base._coordinate = coordinate
     base._register = register
     base.rehearse = rehearse
     base._outputs = outputs
