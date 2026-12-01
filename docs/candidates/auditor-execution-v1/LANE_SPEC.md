@@ -88,6 +88,7 @@ The master merges, through `stack_safe_merge.py`. The lane never merges.
 
 - D6: A — within v3.46.0, register successor l9.projection/contracts-conformance@2 whose enumerated invariant list includes L9-AUDIT-001; @1 stays immutable and pinned to its admitted catalog revision, and RC-034 validates @2 against the live catalog. No in-place edit of any admitted profile. Register l9.compose/contracts-conformance@2 as successor of the composition rather than editing it. Record option C (selecting invariants by closure instead of enumeration) as a known follow-up. (Answered by the master 2026-12-01, relayed by the CTO.)
 - D7: A — Quantum-L9/l9-semantic-compiler-engine joins the campaign repository set READ-ONLY; the two /v2 payload schemas of contracts-conformance@2 are rendered with payload_validation.registered_schema_documents() at the pinned engine commit; never hand-copy a descriptor. (Answered by the master 2026-12-01 01:03Z, relayed by the CTO.)
+- D11: B — admission of the v3.46.0 candidate runs with an explicit `--admitted-base v3.45.0`; ADR-042 is not edited and no new record is added for it. (Answered 2026-12-01, relayed by the CTO.)
 
 D1–D5 were answered by the master CTO on 2026-12-01; the operator approved "all A". D6 was answered by the master on 2026-12-01.
 
@@ -126,6 +127,18 @@ Stage A addresses review finding 4747948521 on #286. `rehearse.py` runs the real
 | `weaken-audit-invariant` | `l9.source/invariants@1` | exit 2, `l9.semantic-compiler.error/SEMANTIC_DIVERGENCE` |
 
 Evidence: `evidence/auditor-producer.tar.gz`, plus `auditor_execution` in `evidence/rehearsal.json`.
+
+## Admitted base for admission (decision D11)
+
+| Item | Value |
+|---|---|
+| Flag | `--admitted-base v3.45.0`, passed to `discover_admission_subject.py` and to `check_admission_closure.py` |
+| Reason | ADR-042, which admits v3.45.0, carries no decision reference. Default discovery therefore skips v3.45.0 and resolves the admitted base to v3.44.0 (`08b2d072651083011a708c1ffd07497fc0d0e6b3`), even with #284's status parser. Measured from v3.44.0, the subject would wrongly include `l9.source/domain-consumer-bindings@1`, which ADR-042 admitted. ADR-042 is not edited, and no new record is added for it. |
+| Resolved base | `9257e4566fcb7c4e70c36ac03cf2779e302e68d0` (the v3.45.0 admission commit, PR #278). The verification gap stays in the report as `admitted_base.verification_gaps`: "ADR-042-manus-host-admission.md: the decision record carries no decision reference". |
+| Scripts | The release-status parser of #284 (`fix/admission-status-parser`, head `cbfd9986821ae4e91e7c2326024376c140482549`), run read-only against this checkout. On `main` at `d0d2927`, before #284, `--admitted-base v3.45.0` fails: discovery returns UNRESOLVED ("v3.45.0 is not ADMITTED on d0d292721046"). After #284 merges, the in-tree scripts give the same result. |
+| Discovery | `discover_admission_subject.py --checkout . --admitted-base v3.45.0 --write-subject evidence/subject.json` exits 0 with `status: pass` and no gaps. Subject: `L9-AUDIT-001`; `l9.contract/independent-audit@1`; `l9.projection/auditor-execution@1`; `l9.projection/contracts-conformance@2`; `l9.compose/contracts-conformance@2`; and the three payload schemas. `--declared` exits 0. |
+| Closure | `check_admission_closure.py --checkout . --subject evidence/subject.json --admitted-base v3.45.0 --require released` exits 0 with verdict **`RELEASED_CANDIDATE`**. Registration, validator, release and scope pass, and `make` validate, check and test all exit 0. Admission fails only because the subject is not admitted. |
+| Subject digest | `sha256:5a1d69099644423ea4ed2fdc39bb57bf3ecd1ab35bad7672c5a3cc1243ee2e44` (canonical-JSON digest of the subject's registration records at `34451f6c92f07006d8882233cc3430f2d9c58841`) |
 
 ## Known follow-up: option C
 
@@ -179,6 +192,6 @@ Other consumers beyond these two repositories: UNKNOWN (not enumerated).
    - Who decides: the master chooses the resolution.
    - Resolution (D6): successor `@2` and `l9.compose/contracts-conformance@2`; @1 is pinned to its admitted catalog in RC-034.
 3. **`contracts-conformance@2` payload schemas (resolved by D7).** Rendered by the pinned compiler; see Rendered payload schemas.
-2. **v3.45.0 lowercase status line.**
+2. **v3.45.0 lowercase status line (resolved by #284 and D11; see Admitted base for admission).**
    - What happens: the v3.45.0 README reads `Release status: **admitted additive successor**`, so the admission tooling does not recognise v3.45.0 as admitted. It resolves the admitted base to v3.44.0 (`08b2d07`), and discovery also lists `l9.source/domain-consumer-bindings@1`, which ADR-042 admitted.
    - Why it is not fixed here: that release directory is immutable.
