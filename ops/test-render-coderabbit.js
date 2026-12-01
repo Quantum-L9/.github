@@ -8,8 +8,12 @@
  * exclusions-only contract (an include pattern throws, the bug class that
  * silenced CodeRabbit in cryptoxdog/IB-Odoo_19); fail-closed input handling;
  * that tests and docs stay reviewable; validity against CodeRabbit's published
- * schema (fetched with `curl -L`, validated by python3 jsonschema); and the
+ * schema (the copy vendored at ops/fixtures/coderabbit/schema.v2.json, pinned by
+ * the sha256 in its provenance file, validated by python3 jsonschema); and the
  * missing-only `coderabbit` seed category.
+ *
+ * No network: upstream drift is checked outside this suite, manually, by
+ * node ops/coderabbit-schema-drift.js.
  *
  * Run from the Quantum-L9/.github repo root:
  *   node ops/test-render-coderabbit.js
@@ -17,13 +21,13 @@
 const assert = require("node:assert");
 const { spawnSync } = require("node:child_process");
 
-// python3 and curl are resolved from PATH on purpose: `make validate` prepends
-// the .venv that `make setup` provisions with PyYAML and jsonschema
-// (Repo.mk USE_VENV), and CI puts the pinned interpreter first. Python runs
-// isolated (-I). No credential is in this suite's environment.
-const tool = (cmd, args, opts) =>
-	spawnSync(cmd, args, { encoding: "utf8", ...opts }); // NOSONAR S4036: runner PATH by design (see above)
-const python = (args, opts) => tool("python3", ["-I", ...args], opts);
+// python3 is resolved from PATH on purpose: `make test` prepends the .venv
+// that `make setup` provisions with PyYAML and jsonschema (Repo.mk USE_VENV),
+// and CI puts the pinned interpreter first. Python runs isolated (-I). No
+// credential is in this suite's environment, and it spawns no network tool.
+const python = (args, opts) =>
+	spawnSync("python3", ["-I", ...args], { encoding: "utf8", ...opts }); // NOSONAR S4036: runner PATH by design (see above)
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -44,11 +48,14 @@ const {
 	renderCoderabbit: reexported,
 } = require("./build-seed-payload.js");
 const { loadRepoClasses, resolveProfile } = require("./repo-class-profile.js");
+const drift = require("./coderabbit-schema-drift.js");
 
 const root = path.resolve(__dirname, "..");
 process.chdir(root);
 
 const SCHEMA_URL = "https://coderabbit.ai/integrations/schema.v2.json";
+const SCHEMA_FILE = "ops/fixtures/coderabbit/schema.v2.json";
+const PROVENANCE_FILE = "ops/fixtures/coderabbit/schema.v2.provenance.json";
 const DEST = ".coderabbit.yaml";
 
 /** fs whose reads of the named repository paths are overridden. */
@@ -329,30 +336,32 @@ console.log(
 	"ok: an include pattern, a double negation, a match-everything exclusion, a missing or malformed fragment, and a header without inheritance all throw",
 );
 
-// ── 4. schema validity (CodeRabbit schema.v2.json; the URL 301-redirects) ───
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "coderabbit-schema-"));
-try {
-	const schemaFile = path.join(tmp, "schema.v2.json");
-	const curl = tool(
-		"curl",
-		[
-			"-sSL",
-			"--fail",
-			"--retry",
-			"3",
-			"--max-time",
-			"60",
-			"-o",
-			schemaFile,
-			SCHEMA_URL,
-		],
-		{ encoding: "utf8" },
-	);
-	assert.strictEqual(
-		curl.status,
-		0,
-		`could not fetch ${SCHEMA_URL} with curl -L (${curl.error?.message || curl.stderr}) — schema validity is unproven`,
-	);
+// ── 4. schema validity (vendored CodeRabbit schema.v2.json, sha256-pinned) ─
+// The schema is read from the repository, never fetched: the required test
+// phase is network-free. Its bytes must match the sha256 the provenance file
+// records, computed here independently of ops/coderabbit-schema-drift.js.
+const provenance = JSON.parse(fs.readFileSync(PROVENANCE_FILE, "utf8"));
+assert.strictEqual(
+	provenance.source_url,
+	SCHEMA_URL,
+	"provenance names the upstream schema URL",
+);
+assert.strictEqual(provenance.file, SCHEMA_FILE, "provenance names the file");
+assert.match(provenance.sha256, /^[0-9a-f]{64}$/, "provenance records a sha256");
+assert.match(
+	provenance.retrieved_at,
+	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+	"provenance records the retrieval time",
+);
+const schemaBytes = fs.readFileSync(SCHEMA_FILE);
+const schemaSha = crypto.createHash("sha256").update(schemaBytes).digest("hex");
+assert.strictEqual(
+	schemaSha,
+	provenance.sha256,
+	`${SCHEMA_FILE} sha256 ${schemaSha} does not match ${PROVENANCE_FILE} (${provenance.sha256}) — the vendored schema was altered; refresh schema and provenance together (see ops/coderabbit-schema-drift.js)`,
+);
+assert.strictEqual(schemaBytes.length, provenance.bytes, "recorded size");
+{
 	const check = python(
 		[
 			"-c",
@@ -365,21 +374,21 @@ try {
 				"[print(e.json_path, e.message) for e in errors]",
 				"sys.exit(1 if errors else 0)",
 			].join("\n"),
-			schemaFile,
+			SCHEMA_FILE,
 		],
 		{ input: out },
 	);
 	assert.strictEqual(
 		check.status,
 		0,
-		`render is not valid against ${SCHEMA_URL}:\n${check.stdout}${check.stderr}`,
+		`render is not valid against ${SCHEMA_FILE} (${SCHEMA_URL} @ sha256 ${schemaSha}):\n${check.stdout}${check.stderr}`,
 	);
 	// The validator is live: a document the schema forbids is rejected.
 	const negative = python(
 		[
 			"-c",
 			"import json, sys\nfrom jsonschema import Draft202012Validator\nschema = json.load(open(sys.argv[1]))\nsys.exit(0 if list(Draft202012Validator(schema).iter_errors({'inheritance': 'yes', 'reviews': {'path_filters': [1]}})) else 1)",
-			schemaFile,
+			SCHEMA_FILE,
 		],
 		{ encoding: "utf8" },
 	);
@@ -388,10 +397,121 @@ try {
 		0,
 		`schema validator accepted an invalid document: ${negative.stderr}`,
 	);
+}
+console.log(
+	`ok: render validates against the vendored ${SCHEMA_URL} (sha256 ${schemaSha})`,
+);
+
+// ── 4b. the pin fails closed; drift detection stays offline-testable ────────
+assert.strictEqual(drift.SCHEMA_FILE, SCHEMA_FILE);
+assert.strictEqual(drift.PROVENANCE_FILE, PROVENANCE_FILE);
+assert.strictEqual(drift.loadVendored({ fs, root }).sha256, schemaSha);
+const vendoredFs = (schema, prov = provenance) =>
+	fsWith({
+		[path.join(root, SCHEMA_FILE)]: schema,
+		[path.join(root, PROVENANCE_FILE)]: JSON.stringify(prov),
+	});
+const original = schemaBytes.toString("utf8");
+assert.throws(
+	() =>
+		drift.loadVendored({
+			fs: vendoredFs(original.replace('"type": "object"', '"type": "array"')),
+			root,
+		}),
+	/does not match the recorded/,
+	"a tampered vendored schema is refused",
+);
+assert.throws(
+	() =>
+		drift.loadVendored({
+			fs: vendoredFs(original, { ...provenance, sha256: "0".repeat(64) }),
+			root,
+		}),
+	/does not match the recorded/,
+	"a provenance digest that does not match is refused",
+);
+assert.throws(
+	() =>
+		drift.loadVendored({
+			fs: vendoredFs(original, { ...provenance, sha256: undefined }),
+			root,
+		}),
+	/no valid sha256/,
+	"provenance without a sha256 is refused",
+);
+assert.throws(
+	() =>
+		drift.loadVendored({
+			fs: vendoredFs(original, { ...provenance, file: "elsewhere.json" }),
+			root,
+		}),
+	/expected ops\/fixtures\/coderabbit\/schema\.v2\.json/,
+	"provenance for another file is refused",
+);
+const same = drift.compareSchemas(schemaBytes, Buffer.from(original));
+assert.deepStrictEqual(
+	[same.same, same.paths],
+	[true, []],
+	"identical bytes are no drift",
+);
+const reformatted = drift.compareSchemas(
+	schemaBytes,
+	Buffer.from(JSON.stringify(JSON.parse(original))),
+);
+assert.deepStrictEqual(
+	[reformatted.same, reformatted.paths],
+	[false, []],
+	"reformatted bytes are drift with no semantic path",
+);
+const upstream = JSON.parse(original);
+upstream.properties.language.default = "de";
+upstream.properties.zz_new = { type: "string" };
+delete upstream.properties.reviews;
+const changed = drift.compareSchemas(
+	schemaBytes,
+	Buffer.from(JSON.stringify(upstream)),
+);
+assert.strictEqual(changed.same, false);
+assert.deepStrictEqual(
+	changed.paths,
+	[
+		"$.properties.language.default",
+		"$.properties.reviews (removed upstream)",
+		"$.properties.zz_new (added upstream)",
+	],
+	"semantic drift names each changed path",
+);
+// The drift CLI against a local stand-in for upstream: 0, 1 and 2, offline.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "coderabbit-drift-test-"));
+try {
+	const runDrift = (file) =>
+		spawnSync(
+			process.execPath,
+			["ops/coderabbit-schema-drift.js", "--live-file", file],
+			{ encoding: "utf8" },
+		);
+	const sameFile = path.join(tmp, "same.json");
+	fs.writeFileSync(sameFile, schemaBytes);
+	assert.strictEqual(runDrift(sameFile).status, 0, "CLI: no drift exits 0");
+	const driftFile = path.join(tmp, "drift.json");
+	fs.writeFileSync(driftFile, JSON.stringify(upstream));
+	const d = runDrift(driftFile);
+	assert.strictEqual(d.status, 1, "CLI: drift exits 1");
+	assert.match(d.stdout, /\$\.properties\.language\.default/);
+	const badFile = path.join(tmp, "bad.json");
+	fs.writeFileSync(badFile, "<html>not json</html>");
+	assert.strictEqual(runDrift(badFile).status, 2, "CLI: unparseable exits 2");
+	assert.strictEqual(
+		runDrift(path.join(tmp, "missing.json")).status,
+		2,
+		"CLI: unreadable live copy exits 2",
+	);
 } finally {
 	fs.rmSync(tmp, { recursive: true, force: true });
 }
-console.log(`ok: render validates against ${SCHEMA_URL}`);
+console.log(
+	"ok: a tampered schema or provenance fails closed; drift is reported by path, offline",
+);
 
 // ── 5. seed payload: the coderabbit category, missing-only ──────────────────
 assert.ok(DEFAULT_CATEGORIES.includes("coderabbit"));

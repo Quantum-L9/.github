@@ -123,3 +123,41 @@ separate decision (CTO-QUESTION if wanted).
   digest and a drift check can compare bytes directly.
 - L-3 Drift check is a manual Node script (`ops/coderabbit-schema-drift.js`)
   with its comparison exported for the offline test; no workflow added.
+
+## Evidence (2026-12-01, this container)
+
+Vendored: `ops/fixtures/coderabbit/schema.v2.json`, 91626 bytes, sha256
+`0da22aeb1a5166761a9fbd8913edad352b4604e49c920afd696739da2f832996`, fetched with
+`curl -sSL --fail` from `https://coderabbit.ai/integrations/schema.v2.json`
+(301 to `https://www.coderabbit.ai/integrations/schema.v2.json`, 200,
+`last-modified: Tue, 01 Dec 2026 01:41:01 GMT`). Recorded in
+`ops/fixtures/coderabbit/schema.v2.provenance.json`.
+
+Offline method: `unshare -n` (a fresh network namespace with no interfaces).
+Inside it a `curl` probe to `https://coderabbit.ai` fails with exit 7, so the
+namespace has no network. This container signs git commits through a loopback
+signing service (`commit.gpgsign=true`, `gpg.ssh.program`), which `unshare -n`
+also cuts off; `ops/test-seed-pr-body.js` makes commits in temporary
+repositories and inherits that global config. The offline run therefore uses
+`GIT_CONFIG_GLOBAL=<neutral file: user identity, commit.gpgsign=false>` and
+`GIT_CONFIG_NOSYSTEM=1`. That controls the host environment only; no suite and
+no assertion changes. The PR-body composer is pre-fetched into
+`.cache/composer` by an online run (its fetch is lane L3's, PR #285).
+
+| Run | Result |
+| --- | --- |
+| Before, lane L3: starter suite under `unshare -n` | 26 of 27; only `ops/test-render-coderabbit.js` failed |
+| Before, this lane: `origin/main` `ops/test-render-coderabbit.js` under `unshare -n` | exit 1: `could not fetch https://coderabbit.ai/integrations/schema.v2.json with curl -L` |
+| After: `ops/test-render-coderabbit.js` under `unshare -n` | exit 0 |
+| After: `bash ops/validate-starters.sh` online, after `make setup` | 26 passed, 0 failed |
+| After: `bash ops/validate-starters.sh` under `unshare -n` (method above) | 26 passed, 0 failed |
+| Fail-closed: one byte of the vendored schema changed | exit 1, both sha256 digests named |
+| `node ops/coderabbit-schema-drift.js` (live, manual) | exit 0, no drift |
+| `make validate`, `make check` | exit 0 |
+
+The suite total here is 26, L3 reported 27; the difference is the counting at
+L3's base, not a suite this lane removed (this lane does not edit
+`ops/validate-starters.sh`). `make test` itself is refused in a chat turn by
+the governance gate; the starter suite was run directly, as above.
+
+`semantics/`: not touched (`git diff --stat origin/main -- semantics` is empty).

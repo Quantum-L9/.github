@@ -1,0 +1,13 @@
+{
+	"schema": "l9.fixture/vendored-upstream@1",
+	"file": "ops/fixtures/coderabbit/schema.v2.json",
+	"source_url": "https://coderabbit.ai/integrations/schema.v2.json",
+	"resolved_url": "https://www.coderabbit.ai/integrations/schema.v2.json",
+	"retrieved_at": "2026-12-01T05:07:00Z",
+	"retrieved_by": "curl -sSL --fail (HTTP 301 then 200, content-type application/json)",
+	"upstream_last_modified": "Tue, 01 Dec 2026 01:41:01 GMT",
+	"upstream_etag": "\"913f2a2c2b05601053477345b9f48baf\"",
+	"bytes": 91626,
+	"sha256": "0da22aeb1a5166761a9fbd8913edad352b4604e49c920afd696739da2f832996",
+	"note": "Bytes are exactly as served; do not reformat. Refresh only by replacing the file with a fresh download and updating bytes, sha256 and retrieval fields together (node ops/coderabbit-schema-drift.js reports drift)."
+}
