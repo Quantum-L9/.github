@@ -304,9 +304,9 @@ function prerequisitesOf(text, target) {
 		.split("\n")
 		.filter((line) => line.startsWith(`${target}:`) && !line.startsWith(`${target}:=`));
 	assert.strictEqual(rules.length, 1, `expected exactly one ${target} rule line`);
-	return rules[0]
-		.slice(target.length + 1)
-		.replace(/#.*$/, "")
+	const afterColon = rules[0].slice(target.length + 1);
+	const hash = afterColon.indexOf("#");
+	return (hash === -1 ? afterColon : afterColon.slice(0, hash))
 		.split(/[\s|]+/)
 		.filter(Boolean);
 }
