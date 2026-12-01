@@ -1,0 +1,343 @@
+# Lane spec: central-core-analyze-v1 (L3)
+
+| Field | Value |
+|---|---|
+| Lane id | `auditor-profile-01 / L3-central-core-analyze` |
+| CTO session | `session_017xwbxwwt3vXzKi2TLeyo2b` |
+| Master | the campaign master that issued D8 (CTO ANSWER 2026-12-01 01:03Z) |
+| Repository | `Quantum-L9/.github` (write); `Quantum-L9/l9-ci-core` (read-only) |
+| Branch | `agent/claude-code/l3-central-core-analyze` off `origin/main` @ `d0d2927` |
+
+## Problem evidence
+
+The required check `Analyze (central Core)` fails on every pull request opened
+since #280 merged at `d0d2927` (#281, #282, #284). On #284 (head `5b2d41c`,
+job 142309571270) the step `Judge pull-request test expense` prints:
+
+```text
+UNKNOWN_SCRIPT make test runs no command the judge can classify: set -euo pipefail; for tool in node git python3 curl; do ...
+UNKNOWN_SCRIPT script escapes the revision /tmp/download-actionlint.bash
+UNKNOWN_SCRIPT
+```
+
+The judge is Core's `tools/pr_expense_guard.py`, fetched at the required
+workflow's own revision (`CORE_SHA` `20261b6`).
+
+## Objective
+
+1. Diagnose both defects and assign each to the side that owns it: this
+   repository (`Repo.mk`, a `.github` workflow) or Core (the classifier, the
+   central workflow).
+2. Fix only what this repository owns. The root `Makefile` is Core's make-v1
+   facade and is never edited.
+3. For what Core owns, publish an exact upstream report in
+   `UPSTREAM_REPORT.md` beside this file: file:line, repro, observed versus
+   expected, proposed fix. The master routes it. This lane never writes to
+   `l9-ci-core`.
+
+## Scope and exclusive write paths
+
+- `Repo.mk`
+- `docs/candidates/central-core-analyze-v1/**`
+- `.github/workflows/actionlint.yml` (named in a CTO-STATUS before editing:
+  the diagnosis shows it writes the `/tmp` script the judge rejects)
+
+## Non-goals
+
+- No edit to the root `Makefile` or to `l9-ci-core`.
+- No change to which tests run in the required test phase, except to make
+  them classifiable. No required test moves out of the required phase, is
+  skipped or is weakened (rule 95).
+- No `workflow_dispatch` on main (the composer-cache dispatch is with the
+  operator).
+- No edit to `semantics/`, `scripts/validate-semantics.py`, `.claude/skills/**`,
+  `docs/adr/**` or `docs/semantic-foundation/**` (lanes L1 and L2).
+
+## Acceptance criteria
+
+- Each defect has an owner with file:line evidence on both sides and a local
+  reproduction.
+- The repository-owned defect is fixed, and the judge, run locally exactly as
+  the required workflow runs it, no longer reports it.
+- `make validate`, `make check` and `make test` are green on the lane head.
+- Either `Analyze (central Core)` is green on the PR head, or
+  `UPSTREAM_REPORT.md` is published and the residual red is classified as
+  blocked-by-Core with evidence.
+
+## Merge
+
+The master merges through `stack_safe_merge.py`. This lane never merges.
+Ordering: this PR merges before L2 (#284) and L1 (auditor semantics).
+
+## Decisions
+
+- **D5 (A):** this lane's session is launched with `Quantum-L9/.github` as its
+  source, a recorded exception to the 2026-11-20 source ruling.
+- **D8 (B):** open a `.github` lane for the `Repo.mk` test recipe under this
+  campaign: diagnose `Repo.mk` versus the Core classifier, fix only what this
+  repository owns (the root `Makefile` is Core's), otherwise an exact upstream
+  report for `l9-ci-core`; spec first; L3 merges before L2 and L1.
+- **D10 (A), CTO ANSWER 2026-12-01:** Defect A (`make test` unclassifiable)
+  is fixed in Core by a policy change, not by adopting make-v2, and nothing
+  takes the full suite off the required check. This lane makes
+  `UPSTREAM_REPORT.md` exact and complete: Core file:line, repro, observed
+  versus expected, the proposed policy change (a budgeted full suite), and
+  the rejected make-v2 alternative with its reasons. The master routes the
+  report to the operator for `l9-ci-core`. This PR is not merged while a
+  required check is red. It waits on the operator's composer-cache dispatch,
+  and on the Core fix or the operator's explicit acceptance of the red check.
+
+## X0: composer out of the judged test phase
+
+CTO ASSIGN `X0-composer-out-of-judged-test`, 2026-12-01. It folds into this
+PR (#285) on its existing branch: no rebase, no force-push, and main is
+merged in only on a conflict.
+
+### Context
+
+Core's fix for Defect A (l9-ci-core #381) adds an optional
+`pr_test_budget_seconds` to `l9.repo-execution/v2`. Under a budget, the
+judged test phase, and every make prerequisite it reaches, may run no git
+network operation. The Core CTO ran #285's tree with a 60 s budget. The only
+failure was `git fetch escapes the revision`:
+
+- `ops/validate-starters.sh` calls `ops/fetch-composer.sh` (a `git fetch`)
+  when `SEED_COMPOSER_ROOT` is unset;
+- `repo-test: repo-setup` (`Repo.mk:52`) pulls `repo-setup` into the judged
+  tree.
+
+Core runs `setup`, then `validate`, `check` and `test`, so whatever
+`make setup` provides is present by the test phase. In Core's own required
+run, Core prefetches the composer and exports `SEED_COMPOSER_ROOT` to every
+phase (the #280 Analyze log: `composer prefetch: 5039c37… ->
+$RUNNER_TEMP/l9-composer-…`).
+
+### Shapes Core tested
+
+| Shape | Change | Core's result |
+|---|---|---|
+| V1 | the fetch moves into `repo-setup`; `repo-test` keeps its `repo-setup` prerequisite | fails: the prerequisite pulls the fetch back into the judged tree |
+| V2 | the fetch moves into `repo-setup`, `repo-test` drops the prerequisite, and `validate-starters.sh` uses `.cache/composer` | `BUDGETED_FULL`, passes |
+| V3 | `validate-starters.sh` fails closed when `SEED_COMPOSER_ROOT` is unset | fails at runtime in Core's required run |
+
+This lane builds V2.
+
+### Design (binding; any deviation is a CTO-QUESTION)
+
+1. `Repo.mk` `repo-setup`: when `SEED_COMPOSER_ROOT` is unset, it also runs
+   `bash ops/fetch-composer.sh .cache/composer`. That script is idempotent
+   and short-circuits on a fresh `.pin`. This is the only network step.
+2. `Repo.mk` `repo-test`: drops the `repo-setup` prerequisite. The recipe
+   reaches no network.
+3. `ops/fetch-composer.sh` gains a network-free `--check <dest>` mode. It
+   exits 0 when both composer files are present and `<dest>/.pin` equals the
+   pin read from `.github/workflows/governance-pr.yml`. Otherwise it exits
+   non-zero with a named reason (missing or stale). It reuses the existing pin
+   parsing; there is no second copy.
+4. `ops/validate-starters.sh` no longer fetches. With `SEED_COMPOSER_ROOT`
+   unset, it exports `SEED_COMPOSER_ROOT=.cache/composer` when
+   `fetch-composer.sh --check .cache/composer` passes. Otherwise it fails
+   closed with:
+   `❌ pinned PR-body composer missing or stale in .cache/composer — run make setup`.
+5. A developer who has not run setup gets explicit fail-closed messages that
+   say to run `make setup`: one for the composer, and one for PyYAML or
+   jsonschema when either is absent. No silent fetch, no skip.
+6. Tests: `ops/test-fetch-composer.js` covers `--check` (fresh, missing,
+   stale pin; no network). A new test proves that `validate-starters.sh`
+   fails closed without a composer and does not fetch. All 26 existing
+   starter suites still run and pass.
+7. Every CI path that runs `ops/validate-starters.sh` or
+   `ops/fetch-composer.sh`, or uses the composer, is audited and kept passing
+   (see the audit step).
+
+Invariants: the root `Makefile` is never edited; nothing leaves the required
+phase; no test is weakened, skipped or removed; `pr_test_budget_seconds` is
+not declared here (lane X1); this lane never writes to l9-ci-core.
+
+### Exclusive write paths
+
+- `Repo.mk`
+- `ops/validate-starters.sh`
+- `ops/fetch-composer.sh`
+- `ops/composer-pin.sh` and its tests (added by the CTO ANSWER to the X0
+  finding below)
+- `ops/test-fetch-composer.js`, and any new `ops/test-*.js` file
+- `docs/candidates/central-core-analyze-v1/LANE_SPEC.md` and
+  `docs/candidates/central-core-analyze-v1/UPSTREAM_REPORT.md`
+
+### Acceptance criteria
+
+- `make validate` and `make check` exit 0.
+- The starter suite runs 26 of 26 existing suites plus the new tests, all
+  passing, and the count is reported.
+- After `make setup`, `make test` runs no composer fetch, no git network
+  operation and no setup step (narrowed by F-285-2: one suite still downloads
+  a schema with curl); the PR records how that was proved.
+- Without setup, `make test` prints the composer fail-closed message and
+  exits non-zero without fetching.
+- `repo-test` has no prerequisite that fetches, and the root `Makefile` is
+  unchanged.
+- Every CI job in the audit is green or explained on the PR head.
+
+### Audit step
+
+List every workflow and job that runs `ops/validate-starters.sh` or
+`ops/fetch-composer.sh`, or reads `.cache/composer`, and record how each one
+gets the composer. Note that the CI cache restores only
+`.cache/composer/ops/scripts`, without `.pin`. Keep each job passing, and
+report the result per job in the PR.
+
+The X0 head is not declared ready-to-merge by this lane: a separate pool
+agent audits #285 at that head first (`l9-pr-audit`). A failing test from
+that audit is a finding, and the fix goes into the product code; the test is
+never weakened.
+
+### X0 CI audit (CTO condition 2)
+
+Which jobs run `ops/validate-starters.sh` or `ops/fetch-composer.sh`, or read
+`.cache/composer`, and how each gets the composer. The CI cache restores only
+`.cache/composer/ops/scripts`, with no `.pin`.
+
+| Job | Runs validate-starters / fetch-composer? | How it gets the composer | Needs `.pin`? | After X0 |
+|---|---|---|---|---|
+| `Analyze (central Core)`: the org required workflow (Core `org-ci.yml`), running `make setup`, `validate`, `check`, `test` | yes: `make test` runs `validate-starters.sh` | Core's `run-repository-verification --prefetch-composer` checks the pin out under `$RUNNER_TEMP` and exports `SEED_COMPOSER_ROOT` to every phase (#280 job 137025354517, log lines 626-670: `composer prefetch: 5039c37… -> /home/runner/work/_temp/l9-composer-…`) | no: with `SEED_COMPOSER_ROOT` set, `validate-starters.sh` runs no `--check`, and `repo-setup` skips its fetch | unchanged. The phase is red only from the expense judge with no budget declared (job 142406413771 on 6c09036, Core 63eda1b: `make test runs no command the judge can classify`); the budget is lane X1 |
+| `validate-starters-composer.yml` / `fetch-composer` (push to main, dispatch) | neither | `actions/checkout` of Cursor-Governance at the pin into `.cache/composer` (sparse, lines 30-37); saves `.cache/composer/ops/scripts` as `l9-composer-<pin>` (lines 46-48) | no: it only produces the cache | unchanged |
+| `governance-pr.yml` / `body`, called by `pr-files.yml` / `body` with `composer_from_cache: true` | neither | restores `.cache/composer/ops/scripts` (lines 106-108) and runs `compose_pr_body.py` from that path (line 153), or checks the pin out when not from the cache (lines 115-123) | no | passes on 6c09036 (`body / body` success) |
+| `seed-governance.yml` / `seed`, `auto-seed-new-repo.yml` / `seed`, `continuous-sync.yml` / `sync` | neither | `actions/checkout` of the pin, sparse (seed-governance 98-105, auto-seed 98-105, continuous-sync 83-90) | no | unchanged; they do not run on pull requests |
+| `registration-e2e.yml` / `suite` (matrix) | neither; it runs the three registration suites with `python3 "${SUITE}"` (lines 63-69) | does not use the composer | no | reported per head in the PR |
+
+No job runs `validate-starters.sh` with `SEED_COMPOSER_ROOT` unset, so none
+depends on `.pin`, and none fails closed after X0. The only path that reads
+`.pin` is a developer's `make test`, and there `make setup` writes it.
+
+### X0 finding: design steps 3/4 and Core #381's provenance scan
+
+Core #381 (`tools/pr_expense_guard.py` @`4d35a36`, lines 2378-2410) re-reads,
+under a budget, every shell script the judged phase runs, and fails on any
+`git fetch|clone|pull|submodule` in it. Step 4 calls
+`bash ops/fetch-composer.sh --check`, so the scan reads `fetch-composer.sh`,
+whose fetch branch holds `git -C "$repo" fetch`, even though `--check`
+never reaches it. On a scratch copy of the X0 tree with
+`pr_test_budget_seconds: 60` (scratch only, never committed), the verdict is
+`UNKNOWN_SCRIPT git fetch escapes the revision`. With that one call replaced
+by a check outside `fetch-composer.sh`, the verdict is
+`BUDGETED_FULL make test runs under pr_test_budget_seconds=60`. Raised as a
+CTO-QUESTION. The fix is not to hide the fetch from the scanner.
+
+**Decision (CTO ANSWER, 2026-12-01, approved).** The scan is right: the
+judged phase must not invoke a script that can fetch. Design steps 3 and 4
+change as follows:
+
+- `ops/composer-pin.sh` (new, network-free) is the one copy of the pin
+  logic. `composer-pin.sh pin` reads the `COMPOSER:` pin from
+  `.github/workflows/governance-pr.yml`, and `composer-pin.sh check <dest>`
+  gives the verdict: fresh (exit 0), or missing or stale (named, exit 1). It
+  invokes no git and no downloader.
+- `ops/fetch-composer.sh` sources `composer-pin.sh` for the pin and the
+  freshness check. It keeps the composer's only git network operation and no
+  second copy of the parsing. Its `--check` mode is removed.
+- `ops/validate-starters.sh` calls `bash ops/composer-pin.sh check
+  .cache/composer` and never calls `fetch-composer.sh`.
+- `ops/test-fetch-composer.js` runs the check cases (fresh, missing, no
+  `.pin`, stale) against `composer-pin.sh`, with git, curl and wget stubbed.
+  It also asserts that `composer-pin.sh` names no git or downloader, that
+  `fetch-composer.sh` sources it and holds no second pin parser, and that
+  `validate-starters.sh` calls no `fetch-composer.sh`. The fail-closed
+  `run make setup` assertions and their negative control (the pre-X0
+  `validate-starters.sh` fails `ops/test-validate-starters-setup.js`) are
+  kept.
+
+**Evidence (scratch copies only, never committed; Core #381 judge
+`tools/pr_expense_guard.py` @`4d35a36`, `pr_test_budget_seconds: 60`):**
+
+| X0 tree | Verdict |
+|---|---|
+| before: step 4 calls `fetch-composer.sh --check` | `UNKNOWN_SCRIPT git fetch escapes the revision` (fails) |
+| after: step 4 calls `composer-pin.sh check` | `BUDGETED_FULL make test runs under pr_test_budget_seconds=60` (passes) |
+
+### Authoritative Core result (CTO DIRECTIVE, 2026-12-01)
+
+Run by the master through the Core CTO, with the judge
+`tools/pr_expense_guard.py` at l9-ci-core #381 head `e8252c0d`, run as org-ci
+runs it, against #285 at `5579279d520238729b160f6a163d9cb5c0692cc6`:
+
+- No budget: `UNKNOWN_SCRIPT`, exit 1. This is expected and is the same
+  class as main.
+- `pr_test_budget_seconds=60`: `BUDGETED_FULL`, exit 0,
+  `selected_suite=budgeted:test:60s`, no blocking lines.
+- Reachability confirmed: `repo-test` (`Repo.mk:62-63`) has no `repo-setup`
+  prerequisite, and no shell script reachable from the test phase runs a git
+  network subcommand or curl/wget.
+- Core's recorded caveat: the judge does not read JavaScript, so network I/O
+  inside a JS test is not statically excluded. #287 removes the one known
+  case.
+
+This supersedes the scratch verdicts above as the proof of X0.
+
+### Audit (L5, `l9-pr-audit` at `5579279`)
+
+Verdict: PASS, with one coverage finding. No regression test protected
+"`repo-test` has no `repo-setup` prerequisite": re-adding it passed every
+test. L5's guard (`61061065`, branch `audit/pr285-5579279`, merged here
+without edits) adds `assertTestPhaseHasNoPrerequisite` to
+`ops/test-phase-partition.js`. It asserts that `repo-test` has no
+prerequisite, normal or order-only, with `repo-test: repo-setup` (shape V1)
+and `repo-test: | repo-setup` as negative controls. It passes on this tree,
+so no product code changed.
+
+### Audit finding F-285-2 (L5, `l9-pr-audit` at `89cd2e5`): FAIL, Low
+
+`Repo.mk:19`, `Repo.mk:59` and `ops/validate-starters.sh:25` said the
+required test phase reaches "no network". That phase runs
+`ops/test-render-coderabbit.js`, which still downloads the CodeRabbit schema
+with curl (see Open). The claim was false. Removing the download is #287's
+lane, and this lane does not touch that file.
+
+The failing test is L5's audit PR #292 (`dd451307`, +66 lines in
+`ops/test-phase-partition.js`), merged here without edits.
+`assertNoNetworkClaimHolds` fails when `Repo.mk` or `validate-starters.sh`
+says "no network" while a suite the phase runs spawns curl or wget, requires
+a node network module, or calls `fetch()`.
+
+The fix narrows the claim to what X0 guarantees: no composer fetch, no git
+network operation, and no setup step in the judged phase. The narrowing is in
+`Repo.mk` (the `make setup` and `make test` header lines and the comment above
+`repo-test`), `ops/validate-starters.sh` (the preflight comment and its
+fail-closed message), `ops/fetch-composer.sh` (header), and
+`ops/test-validate-starters-setup.js` (header and ok line). Each comment that
+mentions the remaining download names `ops/test-render-coderabbit.js` and
+#287. It supersedes "the only network step" and "reaches no network" in
+design steps 1 and 2 above; the mechanics are unchanged. No product behavior
+changed. The guard passes, and so do `ops/test-validate-starters-setup.js` and
+`ops/test-fetch-composer.js`.
+
+### Open
+
+**The CodeRabbit schema download in the test phase** (outside X0; routed by
+the CTO to the master as its own lane; this lane does not touch the file).
+
+- File:line: `ops/test-render-coderabbit.js:332-355`. Section 4 ("schema
+  validity") runs `curl -sSL --fail --retry 3 --max-time 60 -o <tmp>/schema.v2.json
+  https://coderabbit.ai/integrations/schema.v2.json` (`SCHEMA_URL`, line 51)
+  and asserts that it exits 0.
+- Offline failure output (`unshare -n` after `make setup`, commit signing
+  off for the proof run; 26 of 27 suites pass):
+
+  ```text
+  AssertionError [ERR_ASSERTION]: could not fetch https://coderabbit.ai/integrations/schema.v2.json with curl -L (curl: (7) Failed to connect to 127.0.0.1 port 36533 after 0 ms: Couldn't connect to server
+  ❌ ops/test-render-coderabbit.js
+  Results: 26 passed, 1 failed
+  ```
+
+- Why it does not block the budget: Core #381's provenance scan flags git
+  fetches and downloads that run code (for example `curl | sh`). A `curl`
+  inside a node suite that fetches data is not in that scan, so the
+  budgeted verdict above is `BUDGETED_FULL`. It is still network access in
+  the required test phase.
+- Proposed fix: fetch the schema in `make setup`, beside the composer, into
+  `.cache/coderabbit/schema.v2.json`, pinned by a content hash recorded in
+  the repository. The suite then reads that file offline and fails closed
+  with `run make setup` when it is missing or its hash differs. The
+  alternative is to vendor the schema under `ops/fixtures/` with the same
+  hash check and a scheduled refresh. Either way the assertion that the
+  rendered `.coderabbit.yaml` validates against the schema is kept.
