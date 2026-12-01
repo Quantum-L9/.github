@@ -136,8 +136,10 @@ Operator decisions D1–D5 (2026-12-01), recorded in ADR-043. Nothing is removed
 - `semantics/contracts.yaml`: new `l9.contract/independent-audit@1`, with `source_invariants` `L9-AUDIT-001`, `L9-CORRECTNESS-001`, `L9-VALIDATION-001`, `L9-EVIDENCE-001`, `L9-ASSURANCE-001`, `L9-UNKNOWN-001`, `L9-AUTH-001`; derivation coordinates rebound (45 invariants).
 - `semantics/projection_profiles.yaml`: new runtime profile `l9.projection/auditor-execution@1` (consumer `Cursor-Governance`, output `l9.projection.auditor-execution/v1`, 23 invariants, 14 contracts, 4 `authority_model` sections, the five coding-agent forbidden categories). No composition profile. No admitted profile is edited; one comment in `forbidden_constraints` notes the reuse.
 - `semantics/auditor_execution_projection.schema.yaml`: new payload schema `l9.schema/auditor-execution-projection@1`, listed in `semantics/generic_compiler_manifest.yaml#requires.artifact_schemas`.
+- `semantics/projection_profiles.yaml`: new domain successor `l9.projection/contracts-conformance@2` (`successor_of` @1; adds `L9-AUDIT-001`; output `l9.projection.domain.contracts-conformance/v2`) per decision D6. @1 is unchanged.
+- `semantics/composition_profiles.yaml`: new `l9.compose/contracts-conformance@2` composing @2. Compose @1 is unchanged.
 - Derived coordinates only: `semantics/capabilities.yaml`, `semantics/lifecycle.yaml`, `semantics/receipt_catalog.yaml`.
-- `scripts/validate-semantics.py`: RC-037 and RC-037-NEG; `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`. Validation tooling, not admitted meaning.
+- `scripts/validate-semantics.py`: RC-037 and RC-037-NEG; `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`; RC-034 declares domain successors, pins @1 to its admitted contract catalog, and gains negative cases D33–D39. Validation tooling, not admitted meaning.
 
 ## Replacement basis
 

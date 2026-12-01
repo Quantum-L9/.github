@@ -43,6 +43,7 @@ Proposed definitions:
 - D3: A — audit criteria are governing criteria added as a separate contribution, never product implementation; contract states it
 - D4: A — one additive successor v3.46.0 + ADR-043, single semantics lane, admission flip after owner decision (admission step returns to master as CTO-QUESTION before it happens)
 - D5: A — launch the lane child with source_url Quantum-L9/.github as a recorded exception to the 2026-11-20 source ruling (one-lane exception, recorded in ADR/lane notes)
+- D6: A — within v3.46.0, register successor l9.projection/contracts-conformance@2 whose enumerated invariant list includes L9-AUDIT-001; @1 stays immutable and pinned to its admitted catalog revision, and RC-034 validates @2 against the live catalog. No in-place edit of any admitted profile. Register l9.compose/contracts-conformance@2 as successor of the composition rather than editing it. Record option C (selecting invariants by closure instead of enumeration) as a known follow-up. (Answered by the master 2026-12-01, relayed by the CTO.)
 
 ## Selection and closure
 
@@ -92,12 +93,59 @@ Forbidden categories, each resolving to the criterion ADR-020 declared: `obligat
 
 ## Consequences
 
-- `l9.projection/contracts-conformance@1` (a domain profile) selects the whole contract catalog (`$.contracts`) but an enumerated invariant list. RC-034 DOMAIN-006 requires that list to close over every selected contract's `source_invariants`. `independent-audit@1` cites `L9-AUDIT-001`, so the admitted @1 list no longer closes. This is the first contract added since the domain profiles were admitted. How to resolve it is an open owner question (see Outstanding). The candidate does not edit that admitted profile.
+- `l9.projection/contracts-conformance@1` (a domain profile) selects the whole contract catalog (`$.contracts`) but an enumerated invariant list. RC-034 DOMAIN-006 requires that list to close over every selected contract's `source_invariants`, and `independent-audit@1` cites `L9-AUDIT-001`. Per D6, v3.46.0 registers:
+  - `l9.projection/contracts-conformance@2` (`successor_of` @1), which adds `L9-AUDIT-001` in ledger order and emits `l9.projection.domain.contracts-conformance/v2`;
+  - `l9.compose/contracts-conformance@2`, which emits `l9.composed-projection.domain.contracts-conformance/v2`.
+- @1 and compose @1 are unchanged. RC-034 now declares domain successors (`DOMAIN_SUCCESSORS`) and checks @1 against the contract catalog it was admitted with (`DOMAIN_V1_CONTRACT_CATALOG`, 31 contracts), and @2 against the live catalog. Negative cases D33–D39 cover the successor path.
 - Consumers re-project. Nothing here mutates another repository.
+
+## Known follow-up: option C
+
+Option C would select a domain profile's invariants by computed closure instead of an enumerated list. It is not taken here. The reason: every future contract that cites a new invariant breaks the same closure in every whole-catalog domain profile, and each time that forces another successor version. Adopting it needs a selector or closure semantics the compiler supports, and the owner's decision.
+
+## Blast radius: consumers of `l9.projection/contracts-conformance@1`
+
+Every consumer of @1 stays valid: @1 and `l9.compose/contracts-conformance@1` are unchanged. RC-034 checks @1 against the contract catalog it was admitted with. A consumer that wants the live catalog, which now includes `independent-audit@1` and `L9-AUDIT-001`, re-binds to @2 at admission. Verified at `.github` `d0d2927` and Cursor-Governance `a993170`.
+
+### `Quantum-L9/.github`
+
+| Consumer | Location | What it must do to re-bind at admission |
+|---|---|---|
+| `l9.domain-consumer-binding/manus@1` | `semantics/domain_consumer_bindings.yaml:88` | Admitted bindings are immutable. A `manus@2` binding that requires `contracts-conformance@2` is needed. |
+| `l9.domain-consumer-binding/gar@1` | `semantics/domain_consumer_bindings.yaml:117` | A `gar@2` binding naming @2. |
+| `l9.domain-consumer-binding/strategic-planner@1` | `semantics/domain_consumer_bindings.yaml:150` | A `strategic-planner@2` binding naming @2. |
+| `l9.domain-consumer-binding/cursor@1` | `semantics/domain_consumer_bindings.yaml:179` | A `cursor@2` binding naming @2. |
+| `l9.domain-consumer-binding/coding-agent@1` | `semantics/domain_consumer_bindings.yaml:214` | A `coding-agent@2` binding naming @2. |
+| `l9.domain-consumer-binding/simple-plan@1` | `semantics/domain_consumer_bindings.yaml:251` | A `simple-plan@2` binding naming @2. |
+| `l9.domain-consumer-binding/claude-code@1` | `semantics/domain_consumer_bindings.yaml:275` | Already superseded by `claude-code@2`. No action. |
+| `l9.domain-consumer-binding/claude-code@2` | `semantics/domain_consumer_bindings.yaml:302` | A `claude-code@3` binding naming @2. |
+| Domain record `l9.domain/contracts-conformance@1` | `semantics/domain_projection_model.yaml:205-208` | Names `projection_profile` @1 and `composition_profile` @1. RC-034 maps @2 to the same record. Whether the model gains a successor record is an owner decision. |
+| Agent views `cto`, `architect`, `coding_agent` | `strategy/alignment/agent_views.yaml:108`, `:139`, `:162` (`global_profiles`) | Replace `@1` with `@2`. |
+| Composition `l9.compose/contracts-conformance@1` | `semantics/composition_profiles.yaml:411` | None. It stays bound to @1, and `l9.compose/contracts-conformance@2` composes @2. |
+
+The binding catalog is not edited in this lane. RC-034 does not require a binding to name @2, and every binding change is a new immutable version for each consumer.
+
+### `Quantum-L9/Cursor-Governance` (read-only here; re-binds at admission)
+
+| Consumer | Location | What it must do |
+|---|---|---|
+| Projection binding | `governance/projection-bindings/contracts-conformance.yaml:27`, `:31`, `:33`, `:34`, `:59`, `:66` | Point `projection_profile_ref`, `composition_profile_ref`, both payload schema ids (`/v2`) and the candidate refs at @2. |
+| Architect mode | `governance/architect-mode/MODE.yaml:70` | `ref` becomes @2. |
+| CTO mode | `governance/cto-mode/MODE.yaml:68` | `ref` becomes @2. Every CTO mode session depends on it. |
+| Planner mode | `governance/planner-mode/MODE.yaml:49` | Comment only: states that @1 is not selected. Update the text. |
+| Cursor host binding | `governance/host-bindings/cursor.yaml:63` | `ref` becomes @2, following the canonical `cursor@2` binding once it exists. |
+| Coding-agent domain authority binding | `governance/authority-bindings/coding-agent-domain-binding.yaml:43` | Replace the pin `sha256:b94e40e8…` with the @2 profile digest at the admitted revision, and rebind `binding_digest`. |
+| Generated bundle | `generated/governance/domain_contracts_conformance/` (bundle lock, five projections, receipts, `composed.json`) | Re-produce from the admitted revision under @2 and compose @2. |
+| Bundle producer | `tools/authority/produce_projection_bundle.py:81-83` | Map @2 to `l9.compose/contracts-conformance@2`. |
+| Tests | `tests/ops/autonomy/test_cto_mode.py:75`, `test_host_binding.py:27`, `test_planner_mode.py:51` | Expected profile id becomes @2. |
+| Docs | `commands/architect.md:21`, `commands/lcto.md:46` | Profile id becomes @2. |
+| Strategic-plan migration guide | `skills/l9-strategic-plan/references/l9-consumer-binding.md:21` | Says to preserve the conditional `contracts-conformance@1` in a future `strategic-planner@2` binding. That planned binding should name @2. |
+
+Other consumers beyond these two repositories: UNKNOWN (not enumerated).
 
 ## Outstanding
 
-- **contracts-conformance@1 closure.** Unresolved; raised to the CTO as a question.
+- **contracts-conformance@2 payload schemas.** The `/v2` projection and composition schemas (`l9.source-class-payload-schema/v1`) must be rendered by the compiler (`payload_validation.registered_schema_documents()`), never hand-written. The compiler engine is outside this lane's repository set, so they are not yet registered. Raised to the CTO.
 - **v3.45.0 admission is not machine-recognised.** The v3.45.0 README status line is lowercase (`Release status: **admitted additive successor**`), so the admission tooling resolves the admitted base to v3.44.0 (`08b2d07`). As a result, discovery also lists `l9.source/domain-consumer-bindings@1`, which ADR-042 already admitted. That historical record is immutable and is not edited here.
 
 ## What this record does not establish

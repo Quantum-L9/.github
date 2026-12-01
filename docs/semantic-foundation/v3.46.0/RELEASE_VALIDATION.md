@@ -5,7 +5,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (ADR-043, Candidate). Not admitted.
 - **RC-028** is unchanged: `coding-agent-execution@1` keeps its admitted digest.
 - **SC-004, RC-001, RC-002, RC-011**: digest cascade rebound from final bytes (45 invariants, 32 contracts).
 - **RC-034 DOMAIN-010**: the predecessor digest stays exact, and `auditor-execution@1` is named in `DOMAIN_010_LATER_PROFILES`.
-- **RC-034 DOMAIN-006**: see the README Outstanding unknowns (`contracts-conformance@1`).
+- **RC-034**: declared domain successors. `contracts-conformance@1` is checked against its admitted contract catalog (31 contracts), and `contracts-conformance@2` against the live catalog (32). **RC-034-NEG** has 40 cases, including D33–D39 for the successor path. DOMAIN-008 is red until the compiler-rendered `/v2` payload schemas are registered (README Outstanding unknowns).
 - **SC-008** proves this release record: **118** canonical sources, **43** ADRs (ADR-001 to ADR-043), and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
