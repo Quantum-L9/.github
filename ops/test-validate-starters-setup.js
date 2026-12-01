@@ -24,6 +24,7 @@ const { spawnSync } = require("node:child_process");
 const root = path.resolve(__dirname, "..");
 const copied = [
 	"ops/validate-starters.sh",
+	"ops/composer-pin.sh",
 	"ops/fetch-composer.sh",
 	".github/workflows/governance-pr.yml",
 ];

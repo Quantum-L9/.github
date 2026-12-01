@@ -29,7 +29,7 @@ echo "=== Quantum-L9 Workflow Starter Validation ==="
 # it, offline. Anything missing is named and fails closed before a suite runs.
 setup_missing=0
 if [[ -z "${SEED_COMPOSER_ROOT:-}" ]]; then
-  if bash ops/fetch-composer.sh --check .cache/composer; then
+  if bash ops/composer-pin.sh check .cache/composer; then
     export SEED_COMPOSER_ROOT=.cache/composer
   else
     echo "❌ pinned PR-body composer missing or stale in .cache/composer — run \`make setup\`"

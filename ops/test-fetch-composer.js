@@ -95,7 +95,8 @@ console.log(
 	"ok: fetch-composer.sh keeps L9_GITHUB_READ_TOKEN out of argv and the remote URL",
 );
 
-// --check <dest> is network-free: it runs no git and no downloader, and it
+// ops/composer-pin.sh check <dest> is network-free: it runs no git and no
+// downloader, and it
 // names what is missing or stale. git, curl and wget are stubs that record any call.
 const workflow = fs.readFileSync(
 	path.join(root, ".github/workflows/governance-pr.yml"),
@@ -134,7 +135,7 @@ function check(prepare) {
 	fs.writeFileSync(stubs, stubFunctions(["git", "curl", "wget"]), { mode: 0o600 });
 	fs.mkdirSync(dest);
 	prepare(dest);
-	const result = spawnSync("/bin/bash", ["ops/fetch-composer.sh", "--check", dest], {
+	const result = spawnSync("/bin/bash", ["ops/composer-pin.sh", "check", dest], {
 		cwd: root,
 		env: {
 			PATH: SYSTEM_PATH,
@@ -160,29 +161,70 @@ function writeComposer(dest, pinText) {
 
 const fresh = check((dest) => writeComposer(dest, `${pin}\n`));
 assert.strictEqual(fresh.result.status, 0, fresh.result.stderr);
-assert.strictEqual(fresh.calls, "", "--check on a fresh composer runs no git or downloader");
+assert.strictEqual(fresh.calls, "", "check on a fresh composer runs no git or downloader");
 
 const empty = check(() => {});
-assert.strictEqual(empty.result.status, 1, "--check on an empty destination fails");
+assert.strictEqual(empty.result.status, 1, "check on an empty destination fails");
 assert.match(empty.result.stderr, /composer missing: .*compose_pr_body\.py/);
 assert.match(empty.result.stderr, /org_dotgithub\.py/);
 assert.match(empty.result.stderr, /\.pin/);
-assert.strictEqual(empty.calls, "", "--check never fetches a missing composer");
-assert.deepStrictEqual(empty.entries, [], "--check writes nothing");
+assert.strictEqual(empty.calls, "", "check never fetches a missing composer");
+assert.deepStrictEqual(empty.entries, [], "check writes nothing");
 
 const noPin = check((dest) => writeComposer(dest, null));
-assert.strictEqual(noPin.result.status, 1, "--check without .pin fails");
+assert.strictEqual(noPin.result.status, 1, "check without .pin fails");
 assert.match(noPin.result.stderr, /composer missing: .*\/\.pin/);
 assert.doesNotMatch(noPin.result.stderr, /compose_pr_body\.py/);
 assert.strictEqual(noPin.calls, "");
 
 const other = "0".repeat(40);
 const stale = check((dest) => writeComposer(dest, `${other}\n`));
-assert.strictEqual(stale.result.status, 1, "--check on a stale pin fails");
+assert.strictEqual(stale.result.status, 1, "check on a stale pin fails");
 assert.match(stale.result.stderr, new RegExp(`composer stale: .*names ${other}, the pin is ${pin}`));
 assert.doesNotMatch(stale.result.stderr, /composer missing/);
-assert.strictEqual(stale.calls, "", "--check never refreshes a stale composer");
+assert.strictEqual(stale.calls, "", "check never refreshes a stale composer");
 
 console.log(
-	"ok: fetch-composer.sh --check is network-free and names a missing or stale composer",
+	"ok: composer-pin.sh check is network-free and names a missing or stale composer",
+);
+
+// One copy of the pin logic, and the network on one side of it. The required
+// test phase calls ops/composer-pin.sh, and Core's budgeted judge reads every
+// script that phase runs for git fetch/clone/pull/submodule and downloaders,
+// so composer-pin.sh must invoke none. fetch-composer.sh sources it instead of
+// parsing the pin itself.
+const pinScript = fs.readFileSync(path.join(root, "ops/composer-pin.sh"), "utf8");
+const pinCode = pinScript
+	.split("\n")
+	.filter((line) => !line.trimStart().startsWith("#"))
+	.join("\n");
+assert.doesNotMatch(
+	pinCode,
+	/\b(?:git|curl|wget)\b/,
+	"ops/composer-pin.sh invokes no git or downloader",
+);
+const fetchScript = fs.readFileSync(path.join(root, "ops/fetch-composer.sh"), "utf8");
+assert.match(
+	fetchScript,
+	/^source "\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)\/composer-pin\.sh"$/m,
+	"fetch-composer.sh sources composer-pin.sh",
+);
+assert.doesNotMatch(
+	fetchScript,
+	/COMPOSER: Quantum-L9/,
+	"fetch-composer.sh holds no second copy of the pin parsing",
+);
+const starters = fs.readFileSync(path.join(root, "ops/validate-starters.sh"), "utf8");
+assert.doesNotMatch(
+	starters
+		.split("\n")
+		.filter((line) => !line.trimStart().startsWith("#"))
+		.join("\n"),
+	/fetch-composer\.sh/,
+	"the test phase (validate-starters.sh) never calls fetch-composer.sh",
+);
+assert.match(starters, /bash ops\/composer-pin\.sh check \.cache\/composer/);
+
+console.log(
+	"ok: composer-pin.sh is the one network-free pin parser; fetch-composer.sh sources it and the test phase never calls the fetch",
 );

@@ -159,6 +159,8 @@ not declared here (lane X1); this lane never writes to l9-ci-core.
 - `Repo.mk`
 - `ops/validate-starters.sh`
 - `ops/fetch-composer.sh`
+- `ops/composer-pin.sh` and its tests (added by the CTO ANSWER to the X0
+  finding below)
 - `ops/test-fetch-composer.js`, and any new `ops/test-*.js` file
 - `docs/candidates/central-core-analyze-v1/LANE_SPEC.md` and
   `docs/candidates/central-core-analyze-v1/UPSTREAM_REPORT.md`
@@ -220,3 +222,65 @@ never reaches it. On a scratch copy of the X0 tree with
 by a check outside `fetch-composer.sh`, the verdict is
 `BUDGETED_FULL make test runs under pr_test_budget_seconds=60`. Raised as a
 CTO-QUESTION. The fix is not to hide the fetch from the scanner.
+
+**Decision (CTO ANSWER, 2026-12-01, approved).** The scan is right: the
+judged phase must not invoke a script that can fetch. Design steps 3 and 4
+change as follows:
+
+- `ops/composer-pin.sh` (new, network-free) is the one copy of the pin
+  logic. `composer-pin.sh pin` reads the `COMPOSER:` pin from
+  `.github/workflows/governance-pr.yml`, and `composer-pin.sh check <dest>`
+  gives the verdict: fresh (exit 0), or missing or stale (named, exit 1). It
+  invokes no git and no downloader.
+- `ops/fetch-composer.sh` sources `composer-pin.sh` for the pin and the
+  freshness check. It keeps the only network step and no second copy of the
+  parsing. Its `--check` mode is removed.
+- `ops/validate-starters.sh` calls `bash ops/composer-pin.sh check
+  .cache/composer` and never calls `fetch-composer.sh`.
+- `ops/test-fetch-composer.js` runs the check cases (fresh, missing, no
+  `.pin`, stale) against `composer-pin.sh`, with git, curl and wget stubbed.
+  It also asserts that `composer-pin.sh` names no git or downloader, that
+  `fetch-composer.sh` sources it and holds no second pin parser, and that
+  `validate-starters.sh` calls no `fetch-composer.sh`. The fail-closed
+  `run make setup` assertions and their negative control (the pre-X0
+  `validate-starters.sh` fails `ops/test-validate-starters-setup.js`) are
+  kept.
+
+**Evidence (scratch copies only, never committed; Core #381 judge
+`tools/pr_expense_guard.py` @`4d35a36`, `pr_test_budget_seconds: 60`):**
+
+| X0 tree | Verdict |
+|---|---|
+| before: step 4 calls `fetch-composer.sh --check` | `UNKNOWN_SCRIPT git fetch escapes the revision` (fails) |
+| after: step 4 calls `composer-pin.sh check` | `BUDGETED_FULL make test runs under pr_test_budget_seconds=60` (passes) |
+
+### Open
+
+**The CodeRabbit schema download in the test phase** (outside X0; routed by
+the CTO to the master as its own lane; this lane does not touch the file).
+
+- File:line: `ops/test-render-coderabbit.js:332-355`. Section 4 ("schema
+  validity") runs `curl -sSL --fail --retry 3 --max-time 60 -o <tmp>/schema.v2.json
+  https://coderabbit.ai/integrations/schema.v2.json` (`SCHEMA_URL`, line 51)
+  and asserts that it exits 0.
+- Offline failure output (`unshare -n` after `make setup`, commit signing
+  off for the proof run; 26 of 27 suites pass):
+
+  ```text
+  AssertionError [ERR_ASSERTION]: could not fetch https://coderabbit.ai/integrations/schema.v2.json with curl -L (curl: (7) Failed to connect to 127.0.0.1 port 36533 after 0 ms: Couldn't connect to server
+  ❌ ops/test-render-coderabbit.js
+  Results: 26 passed, 1 failed
+  ```
+
+- Why it does not block the budget: Core #381's provenance scan flags git
+  fetches and downloads that run code (for example `curl | sh`). A `curl`
+  inside a node suite that fetches data is not in that scan, so the
+  budgeted verdict above is `BUDGETED_FULL`. It is still network access in
+  the required test phase.
+- Proposed fix: fetch the schema in `make setup`, beside the composer, into
+  `.cache/coderabbit/schema.v2.json`, pinned by a content hash recorded in
+  the repository. The suite then reads that file offline and fails closed
+  with `run make setup` when it is missing or its hash differs. The
+  alternative is to vendor the schema under `ops/fixtures/` with the same
+  hash check and a scheduled refresh. Either way the assertion that the
+  rendered `.coderabbit.yaml` validates against the schema is kept.
