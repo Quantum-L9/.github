@@ -75,7 +75,8 @@ function diffPaths(a, b, at = "$", out = []) {
 		return out;
 	}
 	const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-	for (const k of [...keys].sort()) {
+	// Code-point order (keys are unique): deterministic, locale-independent.
+	for (const k of [...keys].sort((x, y) => (x < y ? -1 : 1))) {
 		const sub = Array.isArray(a) ? `${at}[${k}]` : `${at}.${k}`;
 		if (!Object.hasOwn(a, k)) out.push(`${sub} (added upstream)`);
 		else if (!Object.hasOwn(b, k)) out.push(`${sub} (removed upstream)`);
@@ -104,11 +105,14 @@ function compareSchemas(vendoredBytes, liveBytes) {
 }
 
 function fetchLive(url, dest) {
+	// curl is resolved from PATH on purpose, as in the ops/test-*.js suites:
+	// this is a manual operator script run on the operator's own toolchain,
+	// never in a required phase, and it fetches only the constant SOURCE_URL.
 	const r = spawnSync(
 		"curl",
 		["-sSL", "--fail", "--retry", "3", "--max-time", "60", "-o", dest, url],
 		{ encoding: "utf8" },
-	);
+	); // NOSONAR S4036: operator PATH by design (see above)
 	if (r.status !== 0)
 		throw new Error(
 			`could not fetch ${url} (${r.error?.message || r.stderr.trim()})`,
