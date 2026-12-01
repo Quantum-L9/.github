@@ -40,6 +40,18 @@ v3.28.0 was admitted by one ADR and one commit that touched no `semantics/` file
 
 ADR-026 shows the opposite case: a candidate release whose ADR says it "does not admit itself".
 
+## Release status line
+
+`release_status` reads the first line of a release `README.md` that starts with `Status:` or `Release status:` (any case). Accepted forms:
+
+| Form | Example on `main` | Result |
+| --- | --- | --- |
+| Bold label that is `admitted` alone or followed by plain words, any case | `Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, 2026-11-08).`, `Release status: **admitted additive successor** (ADR-042, 2026-11-21).` | `ADMITTED` |
+| Line naming `candidate` | `Status: **ADDITIVE SUCCESSOR CANDIDATE**`, `**REPLACEMENT CANDIDATE / RELEASE-READY**` | `CANDIDATE` |
+| Line naming `not admitted`, `unadmitted`, `pending`, `awaiting`, `withdrawn`, `superseded`, `draft` or `not accepted` | `Status: **NOT ADMITTED**` | `NOT_ADMITTED` |
+
+Anything else fails closed: a status line that matches none of these, an admitted label contradicted on the same line by a not-admitted word (quoted words and code spans aside), or a README with no status line raises `InputError`, which every script reports as `UNRESOLVED`. A caller choosing an admitted base never skips such a release to fall back to an older one. A missing README is `MISSING`.
+
 ## Admission evidence (`l9.projection-admission-evidence/v1`)
 
 `scripts/verify_admission_evidence.py` produces this record, and the checker requires it for ADMITTED. The status line and an `Accepted` ADR only *nominate* a release. Each field below must bind:

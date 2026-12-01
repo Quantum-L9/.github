@@ -96,8 +96,24 @@ KIND_LEDGER = {
 }
 RELEASES = "docs/semantic-foundation"
 VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-# The only admitted form in use: "Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, ...)".
-ADMITTED_STATUS = re.compile(r"^Status:\s*\*\*ADMITTED(?: [A-Z][A-Z ]*)?\*\*")
+# A release README's status line. Both labels are in use on main:
+#   "Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, 2026-11-08)."
+#   "Release status: **admitted additive successor** (ADR-042, 2026-11-21). ..."
+# and every candidate form ("**ADDITIVE SUCCESSOR CANDIDATE**", "**CORRECTIVE SUCCESSOR
+# CANDIDATE**", "**REPLACEMENT CANDIDATE / RELEASE-READY**", ...) names "candidate".
+STATUS_LINE = re.compile(r"^(?:release )?status:", re.IGNORECASE)
+STATUS_LABEL = re.compile(
+    r"^(?:release )?status:\s*\*\*(?P<label>[^*\n]+)\*\*", re.IGNORECASE
+)
+# The whole bold label: "admitted" alone or followed by plain words, in any case.
+ADMITTED_LABEL = re.compile(r"^admitted(?: [a-z][a-z -]*[a-z])?$", re.IGNORECASE)
+# Words that make a release status line a recognised not-admitted form.
+NOT_ADMITTED = re.compile(
+    r"\bcandidate\b|\bnot (?:yet )?admitted\b|\bunadmitted\b|does not admit"
+    r"|\bnot accepted\b|\bpending\b|\bawaiting\b|\bwithdrawn\b|\bsuperseded\b"
+    r"|\bdraft\b",
+    re.IGNORECASE,
+)
 MAKE_GATES = ("validate", "check", "test")
 # Words that turn an "Accepted for vX" status line into something other than acceptance.
 NOT_ACCEPTED = re.compile(
@@ -1232,12 +1248,37 @@ def release_status(tree: Tree, version: str) -> str:
     data = tree.read(f"{RELEASES}/{version}/README.md")
     if data is None:
         return "MISSING"
+    where = f"{tree.label()}:{RELEASES}/{version}/README.md"
     for line in data.decode("utf-8", "replace").splitlines():
-        if line.startswith("Status:"):
-            if ADMITTED_STATUS.match(line):
-                return "ADMITTED"
-            return "CANDIDATE" if "CANDIDATE" in line.upper() else "OTHER"
-    return "OTHER"
+        if STATUS_LINE.match(line):
+            return classify_status_line(line, where)
+    raise InputError(f"UNRESOLVED release status: {where} has no status line")
+
+
+def classify_status_line(line: str, where: str = "status line") -> str:
+    """ADMITTED, CANDIDATE or NOT_ADMITTED for a recognised form; InputError otherwise.
+
+    Fails closed: a line that is neither a recognised admitted form nor a recognised
+    not-admitted form, or an admitted label contradicted on the same line, is UNRESOLVED.
+    A caller choosing an admitted base must never skip such a release and fall back to an
+    older one, so this raises rather than returning a value a caller could pass over.
+    """
+    label = STATUS_LABEL.match(line)
+    unquoted = QUOTED.sub("", line)
+    marked = NOT_ADMITTED.search(unquoted)
+    if label and ADMITTED_LABEL.match(label.group("label").strip()):
+        if marked:
+            raise InputError(
+                f"UNRESOLVED release status: {where} labels the release admitted but "
+                f"also says {marked.group(0)!r}: {line.strip()!r}"
+            )
+        return "ADMITTED"
+    if marked:
+        return "CANDIDATE" if re.search(r"\bcandidate\b", unquoted, re.I) else "NOT_ADMITTED"
+    raise InputError(
+        f"UNRESOLVED release status: {where} is neither a recognised admitted form nor a "
+        f"recognised candidate or not-admitted form: {line.strip()!r}"
+    )
 
 
 def accepted_adr(tree: Tree, version: str) -> str | None:
