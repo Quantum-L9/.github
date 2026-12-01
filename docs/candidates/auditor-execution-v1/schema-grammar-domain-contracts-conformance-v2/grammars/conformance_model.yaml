@@ -7,7 +7,7 @@ admission: not_granted
 source_class: conformance_model
 source_ref: l9.source/conformance-model@1
 source_path: semantics/conformance_model.yaml
-source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
+source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
 source_digest: sha256:e777a3cb7b8d94e044934d4778045d697bcdd85ecb2ebe241e95fe60bd7141c5
 applies_to_selectors:
 - $.ownership_boundary

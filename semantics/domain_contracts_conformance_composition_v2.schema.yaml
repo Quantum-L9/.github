@@ -357,5 +357,5 @@ source_shapes:
     type: object
 derivation:
   method: l9.schema-candidate-synthesis
-  candidate_digest: sha256:70ba217221baf2d10862ef178bc6feabf4dcf06e03588b59a0066119a51fc6d3
+  candidate_digest: sha256:d51c52537a2a304baa047b4168d0cee0858ce1774db9e5154d9bbf58bbaa3e76
 admission: not_granted

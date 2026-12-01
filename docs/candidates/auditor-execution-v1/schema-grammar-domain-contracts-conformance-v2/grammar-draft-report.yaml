@@ -1,27 +1,27 @@
 authority_repository: Quantum-L9/.github
-authority_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
+authority_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
 projection_profile: l9.projection/contracts-conformance@2
 composition_profile: l9.compose/contracts-conformance@2
 written:
 - source_class: conformance_model
   path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/conformance_model.yaml
-  digest: sha256:e50cb2cfbcf29a232dc8ea6d700d72d7985e19e5e53e10698d1760cb2b6e997d
+  digest: sha256:6c6c983bcbae1a61e7d915a6c7b3f5547bfaacda77f12c9d1380210cbbeb5a1f
   normative_overlay: []
 - source_class: requirement_model
   path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/requirement_model.yaml
-  digest: sha256:e0a54d642fc2361ddbe13c8bbf97fa139dd3e4d965635e99f233529cca392f1c
+  digest: sha256:8802728ea300f192f918727f5289d2f4290f50d410ae10759fa4082e579d1250
   normative_overlay: []
 - source_class: resolution_model
   path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/resolution_model.yaml
-  digest: sha256:2ad2163a308a8897005cf9abeb66584105dbdb6d4f0352f0d93c89c44e7f437d
+  digest: sha256:4875278121d595a860576e646d927f860a14e7b55d049dcc40bdd3860edbf97e
   normative_overlay: []
 - source_class: invariants
   path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/invariants.yaml
-  digest: sha256:7dd3a3a80df839955e4d57730e835913fdb4becd5fa98960df27ef808b8d29b5
+  digest: sha256:fe003ac99fc26595558d996eb2476ca4a0a06bd38659852a06574ae1319a39e9
   normative_overlay: []
 - source_class: contracts
   path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/contracts.yaml
-  digest: sha256:0485e39b1baa0c0ab09557d7ddd92ea421b058ef3ec447b6071f9d3a5292e402
+  digest: sha256:18273c291a6fdb4eb57d23199fb4e942725173e5b138ffc6cf2b00583986982b
   normative_overlay: []
 inexpressible: []
 pack_dir: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2

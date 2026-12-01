@@ -7,7 +7,7 @@ admission: not_granted
 source_class: requirement_model
 source_ref: l9.source/requirement-model@1
 source_path: semantics/requirement_model.yaml
-source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
+source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
 source_digest: sha256:7865723e78b7f02817db9d5f54aedb1350cb08b45d42759c8bdafeba1320c7c2
 applies_to_selectors:
 - $.global_rules

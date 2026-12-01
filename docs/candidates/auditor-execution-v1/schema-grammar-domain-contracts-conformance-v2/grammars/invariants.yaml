@@ -7,7 +7,7 @@ admission: not_granted
 source_class: invariants
 source_ref: l9.source/invariants@1
 source_path: semantics/invariants.yaml
-source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
+source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
 source_digest: sha256:a2d454c13e0eada529490f2c1584f79e4d90da4a30155b2ee35cc28e388274e4
 applies_to_selectors:
 - $.invariants[?(@.id=="L9-AUTH-001")]

@@ -7,7 +7,7 @@ admission: not_granted
 source_class: resolution_model
 source_ref: l9.source/resolution-model@1
 source_path: semantics/resolution_model.yaml
-source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
+source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
 source_digest: sha256:3c0636b0eaca00789d6ced5425fb1c3a314319dd00525dd5f811f38f81c365fc
 applies_to_selectors:
 - $.global_rules

@@ -7,8 +7,8 @@ admission: not_granted
 source_class: contracts
 source_ref: l9.source/contracts@1
 source_path: semantics/contracts.yaml
-source_revision: 596b510b710a6748dc6bd65ac8ac0dbd9717626f
-source_digest: sha256:58e74507660191e2169bf54de763907c56a3562b4b48a0212c5fa59a8bda945a
+source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
+source_digest: sha256:6c3b72233ff41e9919bb186d2f1bd3efdabdb81cabd638956452b623bec8c700
 applies_to_selectors:
 - $.contracts
 grammar:
