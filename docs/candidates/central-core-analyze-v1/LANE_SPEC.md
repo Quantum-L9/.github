@@ -188,3 +188,35 @@ The X0 head is not declared ready-to-merge by this lane: a separate pool
 agent audits #285 at that head first (`l9-pr-audit`). A failing test from
 that audit is a finding, and the fix goes into the product code; the test is
 never weakened.
+
+### X0 CI audit (CTO condition 2)
+
+Which jobs run `ops/validate-starters.sh` or `ops/fetch-composer.sh`, or read
+`.cache/composer`, and how each gets the composer. The CI cache restores only
+`.cache/composer/ops/scripts`, with no `.pin`.
+
+| Job | Runs validate-starters / fetch-composer? | How it gets the composer | Needs `.pin`? | After X0 |
+|---|---|---|---|---|
+| `Analyze (central Core)`: the org required workflow (Core `org-ci.yml`), running `make setup`, `validate`, `check`, `test` | yes: `make test` runs `validate-starters.sh` | Core's `run-repository-verification --prefetch-composer` checks the pin out under `$RUNNER_TEMP` and exports `SEED_COMPOSER_ROOT` to every phase (#280 job 137025354517, log lines 626-670: `composer prefetch: 5039c37… -> /home/runner/work/_temp/l9-composer-…`) | no: with `SEED_COMPOSER_ROOT` set, `validate-starters.sh` runs no `--check`, and `repo-setup` skips its fetch | unchanged. The phase is red only from the expense judge with no budget declared (job 142406413771 on 6c09036, Core 63eda1b: `make test runs no command the judge can classify`); the budget is lane X1 |
+| `validate-starters-composer.yml` / `fetch-composer` (push to main, dispatch) | neither | `actions/checkout` of Cursor-Governance at the pin into `.cache/composer` (sparse, lines 30-37); saves `.cache/composer/ops/scripts` as `l9-composer-<pin>` (lines 46-48) | no: it only produces the cache | unchanged |
+| `governance-pr.yml` / `body`, called by `pr-files.yml` / `body` with `composer_from_cache: true` | neither | restores `.cache/composer/ops/scripts` (lines 106-108) and runs `compose_pr_body.py` from that path (line 153), or checks the pin out when not from the cache (lines 115-123) | no | passes on 6c09036 (`body / body` success) |
+| `seed-governance.yml` / `seed`, `auto-seed-new-repo.yml` / `seed`, `continuous-sync.yml` / `sync` | neither | `actions/checkout` of the pin, sparse (seed-governance 98-105, auto-seed 98-105, continuous-sync 83-90) | no | unchanged; they do not run on pull requests |
+| `registration-e2e.yml` / `suite` (matrix) | neither; it runs the three registration suites with `python3 "${SUITE}"` (lines 63-69) | does not use the composer | no | reported per head in the PR |
+
+No job runs `validate-starters.sh` with `SEED_COMPOSER_ROOT` unset, so none
+depends on `.pin`, and none fails closed after X0. The only path that reads
+`.pin` is a developer's `make test`, and there `make setup` writes it.
+
+### X0 finding: design steps 3/4 and Core #381's provenance scan
+
+Core #381 (`tools/pr_expense_guard.py` @`4d35a36`, lines 2378-2410) re-reads,
+under a budget, every shell script the judged phase runs, and fails on any
+`git fetch|clone|pull|submodule` in it. Step 4 calls
+`bash ops/fetch-composer.sh --check`, so the scan reads `fetch-composer.sh`,
+whose fetch branch holds `git -C "$repo" fetch`, even though `--check`
+never reaches it. On a scratch copy of the X0 tree with
+`pr_test_budget_seconds: 60` (scratch only, never committed), the verdict is
+`UNKNOWN_SCRIPT git fetch escapes the revision`. With that one call replaced
+by a check outside `fetch-composer.sh`, the verdict is
+`BUDGETED_FULL make test runs under pr_test_budget_seconds=60`. Raised as a
+CTO-QUESTION. The fix is not to hide the fetch from the scanner.
