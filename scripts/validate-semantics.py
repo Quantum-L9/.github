@@ -15646,7 +15646,10 @@ def _rc034_digest(value: object) -> str:
             value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode("utf-8")
     except (TypeError, ValueError) as exc:
-        return f"{RC034_UNHASHABLE}{exc}"
+        shown = repr(value)
+        if len(shown) > 200:
+            shown = shown[:200] + "..."
+        return f"{RC034_UNHASHABLE}{exc}; value={shown}"
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -16827,6 +16830,17 @@ def _rc034_bindings(
                         if isinstance(value, dict) and isinstance(value.get("id"), str):
                             key = (source_class, value["id"])
                             digest = _rc034_digest(value)
+                            if digest.startswith(RC034_UNHASHABLE):
+                                # Two unencodable records must never compare equal.
+                                _rc034_fail(
+                                    path,
+                                    f"{field}.composition",
+                                    digest,
+                                    "COMPOSE-001 a shared identity-bearing record has no "
+                                    "canonical-JSON digest",
+                                    report,
+                                )
+                                continue
                             if seen.setdefault(key, digest) != digest:
                                 _rc034_fail(
                                     path,
