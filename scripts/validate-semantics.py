@@ -10599,7 +10599,9 @@ def _evaluate_rc037(docs: dict[str, dict], report: Report) -> None:
     _rc037_bindings(docs, report)
 
 
-def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> None:
+def _rc037_negative_cases(
+    docs: dict[str, dict],
+) -> list[tuple[str, dict, str, str]]:
     field = AUDITOR_PROFILE_LABEL
     selectors = f"{field}.sources.{{}}.selectors"
     cases: list[tuple[str, dict, str, str]] = []
@@ -10804,6 +10806,11 @@ def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> None:
     )
     registration["projection_allowed"] = False
     add("source not projectable", case, PROFILES_PATH, "source_classes.contracts")
+    return cases
+
+
+def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> None:
+    cases = _rc037_negative_cases(docs)
     for label, candidate, target, reason in cases:
         candidate_report = Report()
         _evaluate_rc037(candidate, candidate_report)
@@ -10842,6 +10849,112 @@ def check_rc037(docs: dict[str, dict], report: Report) -> None:
             "resolves every forbidden category to a declared criterion, has no composition, and names no skill",
         )
         _check_rc037_negative_cases(docs, report)
+
+
+# RC-037-REC release-record counts. The v3.46.0 record, ADR-043 and the lane spec
+# state how many RC-037 and RC-034 negative cases exist; RC-037-NEG and RC-034-NEG
+# report that number as len(cases). The record went stale once (25 and 40 stated,
+# 28 and 44 run), so each statement is read back and compared with the count the
+# validator computes. A statement that cannot be found is a failure, never a pass.
+RC037_RECORD_STATEMENTS: tuple[tuple[str, str, str], ...] = (
+    (
+        "docs/semantic-foundation/v3.46.0/README.md",
+        "RC-037-NEG",
+        r"RC-037, with (\d+) negative cases",
+    ),
+    (
+        "docs/semantic-foundation/v3.46.0/RELEASE_VALIDATION.md",
+        "RC-037-NEG",
+        r"\*\*RC-037-NEG\*\*: all (\d+) mutations",
+    ),
+    (
+        "docs/semantic-foundation/v3.46.0/RELEASE_VALIDATION.md",
+        "RC-034-NEG",
+        r"\*\*RC-034-NEG\*\* has (\d+) cases",
+    ),
+    (
+        "docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md",
+        "RC-037-NEG",
+        r"\*\*RC-037-NEG\*\* carries (\d+) mutations",
+    ),
+    (
+        "docs/candidates/auditor-execution-v1/LANE_SPEC.md",
+        "RC-037-NEG",
+        r"all RC-037-NEG cases fail closed at their intended field \((\d+) at this draft\)",
+    ),
+)
+# RELEASE_VALIDATION.md names the label range of the RC-034 successor-path cases.
+RC034_SUCCESSOR_RANGE_STATEMENT = (
+    "docs/semantic-foundation/v3.46.0/RELEASE_VALIDATION.md",
+    r"including (D\d+)\u2013(D\d+) for the successor path",
+)
+RC034_FIRST_SUCCESSOR_CASE = 33
+
+
+def check_rc037_release_record(
+    root: Path, docs: dict[str, dict], report: Report
+) -> None:
+    labels = [case[0].split()[0] for case in _rc034_negative_cases()]
+    counts = {
+        "RC-037-NEG": len(_rc037_negative_cases(docs)),
+        "RC-034-NEG": len(labels),
+    }
+    before = len(report.failures)
+    texts: dict[str, str | None] = {}
+    for rel in {rel for rel, _, _ in RC037_RECORD_STATEMENTS} | {
+        RC034_SUCCESSOR_RANGE_STATEMENT[0]
+    }:
+        try:
+            texts[rel] = (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            texts[rel] = None
+            report.fail("RC-037-REC", rel, "read", "-", f"unreadable: {exc}")
+    for rel, check, pattern in RC037_RECORD_STATEMENTS:
+        text = texts[rel]
+        if text is None:
+            continue
+        found = re.findall(pattern, text)
+        if len(found) != 1:
+            report.fail(
+                "RC-037-REC",
+                rel,
+                check,
+                len(found),
+                f"expected exactly one statement of the {check} count matching {pattern!r}",
+            )
+            continue
+        if int(found[0]) != counts[check]:
+            report.fail(
+                "RC-037-REC",
+                rel,
+                check,
+                int(found[0]),
+                f"states {found[0]} cases but the validator runs {counts[check]}",
+            )
+    successors = sorted(
+        (label for label in labels if int(label[1:3]) >= RC034_FIRST_SUCCESSOR_CASE),
+        key=lambda label: int(label[1:3]),
+    )
+    rel, pattern = RC034_SUCCESSOR_RANGE_STATEMENT
+    text = texts[rel]
+    if text is not None:
+        found = re.findall(pattern, text)
+        expected = (successors[0], successors[-1]) if successors else None
+        if len(found) != 1 or tuple(found[0]) != expected:
+            report.fail(
+                "RC-037-REC",
+                rel,
+                "RC-034-NEG successor range",
+                found,
+                f"must state exactly one successor-path range {expected!r}",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-037-REC",
+            f"the v3.46.0 record, ADR-043 and the lane spec state {counts['RC-037-NEG']} RC-037-NEG and "
+            f"{counts['RC-034-NEG']} RC-034-NEG cases, as the validator runs them, and the RC-034 "
+            f"successor-path range {successors[0]}\u2013{successors[-1]}",
+        )
 
 
 # RC-029 ProductKind exception closure. A product-kind exception is canonical
@@ -18068,6 +18181,7 @@ def main(argv: list[str]) -> int:
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
     check_rc037(docs, report)
+    check_rc037_release_record(root, docs, report)
     check_sc009(observed, root, report)
     for line in report.passes:
         print(line)
