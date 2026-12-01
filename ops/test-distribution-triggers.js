@@ -612,9 +612,13 @@ function appTokenSteps(text) {
 		const envLine = body.findIndex((line) => /^ {4}environment:/.test(line));
 		let environment = null;
 		if (envLine !== -1) {
-			const inline = /^ {4}environment:\s*(\S.*?)\s*$/.exec(body[envLine]);
-			const named = inline ? null : /^\s+name:\s*(\S+)\s*$/.exec(body[envLine + 1] || "");
-			environment = inline ? inline[1] : named ? named[1] : null;
+			const inline = body[envLine].slice(body[envLine].indexOf(":") + 1).trim();
+			if (inline) {
+				environment = inline;
+			} else {
+				const next = (body[envLine + 1] || "").trim();
+				if (next.startsWith("name:")) environment = next.slice("name:".length).trim() || null;
+			}
 		}
 		body.forEach((line, i) => {
 			const use = /uses:\s*actions\/create-github-app-token@([0-9a-f]{40}|\S+)/.exec(line);
@@ -648,7 +652,10 @@ function appTokenViolations(workflows) {
 			const pin = APP_TOKEN_PINS[step.sha];
 			if (!pin) {
 				out.push(`${where} pins create-github-app-token@${step.sha}, which is not recorded in APP_TOKEN_PINS`);
-			} else if (pin.clientId && /^\s*app-id:/m.test(step.text)) {
+			} else if (
+				pin.clientId &&
+				step.text.split("\n").some((line) => line.trimStart().startsWith("app-id:"))
+			) {
 				out.push(`${where} uses the deprecated app-id input; ${pin.version} accepts client-id`);
 			}
 		}
