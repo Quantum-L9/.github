@@ -607,8 +607,8 @@ function stripYamlComment(line) {
 	let prev = ""; // last non-whitespace character outside quotes
 	for (let i = 0; i < line.length; i++) {
 		const ch = line[i];
-		if (quote === '"' && ch === "\\") {
-			i++;
+		if ((quote === '"' && ch === "\\") || (quote === "'" && ch === "'" && line[i + 1] === "'")) {
+			i++; // a \ escape in "...", or '' (an escaped apostrophe) in '...'
 		} else if (quote) {
 			if (ch === quote) {
 				quote = null;
@@ -802,6 +802,10 @@ function appTokenViolations(workflows) {
 	const apostrophe = otherCreds.replace("      - id: app-token", "      - id: app-token\n        name: Owner's token # do not use vars.GOVERNANCE_APP_ID");
 	assert.notStrictEqual(apostrophe, otherCreds, "control did not change its fixture");
 	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": apostrophe }), []);
+	// '' inside a single-quoted value is an escaped apostrophe: the quote, and the read, continue.
+	const doubled = otherCreds.replace("      - id: app-token", "      - id: app-token\n        name: 'Owner''s token # ${{ vars.GOVERNANCE_APP_ID }}'");
+	assert.notStrictEqual(doubled, otherCreds, "control did not change its fixture");
+	assert.match(appTokenViolations({ "fixture.yml": doubled })[0], /without environment/);
 	// A commented job header starts a new job: it cannot inherit the previous job's environment.
 	const twoJobs = [
 		"on:",
