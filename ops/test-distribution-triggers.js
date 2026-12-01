@@ -593,24 +593,33 @@ const APP_TOKEN_ENV = "governance-distribution";
 // against the step's code only (see stripYamlComments): a name in a comment is no read.
 const APP_CREDENTIAL = /\b(?:vars|secrets)(?:\.|\[\s*["'])GOVERNANCE_APP_(?:ID|PRIVATE_KEY)\b/;
 
-/** YAML lines with comments removed: a # at line start or after whitespace. */
-function stripYamlComments(text) {
-	return text
-		.split("\n")
-		.map((line) => {
-			if (line.trimStart().startsWith("#")) return "";
-			const at = line.search(/\s#/);
-			return at === -1 ? line : line.slice(0, at);
-		})
-		.join("\n");
+/**
+ * One YAML line with its comment removed. A # starts a comment only outside
+ * quotes and at line start or after whitespace; inside '...' or "..." it is content.
+ */
+function stripYamlComment(line) {
+	let quote = null;
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i];
+		if (quote === '"' && ch === "\\") {
+			i++;
+		} else if (quote) {
+			if (ch === quote) quote = null;
+		} else if (ch === '"' || ch === "'") {
+			quote = ch;
+		} else if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]))) {
+			return line.slice(0, i);
+		}
+	}
+	return line;
 }
+
+/** YAML text with every comment removed (quote-aware, line by line). */
+const stripYamlComments = (text) => text.split("\n").map(stripYamlComment).join("\n");
 
 /** A YAML plain or quoted scalar as written after a key, trailing comment removed. */
 function yamlScalar(raw) {
-	let value = raw.trim();
-	if (value.startsWith("#")) return "";
-	const comment = value.search(/\s#/);
-	if (comment !== -1) value = value.slice(0, comment).trim();
+	let value = stripYamlComment(raw.trim()).trim();
 	if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) {
 		value = value.slice(1, -1);
 	}
@@ -774,6 +783,10 @@ function appTokenViolations(workflows) {
 		.replace("secrets.GOVERNANCE_APP_PRIVATE_KEY", "secrets.OTHER_APP_KEY")
 		.replace("        with:", "        # Do not use GOVERNANCE_APP_ID here\n        with:");
 	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": otherCreds }), []);
+	// A # inside a quoted value is content: this step still reads the credential.
+	const quotedHash = otherCreds.replace("      - id: app-token", '      - id: app-token\n        name: "Token #1 for ${{ vars.GOVERNANCE_APP_ID }}"');
+	assert.notStrictEqual(quotedHash, otherCreds, "control did not change its fixture");
+	assert.match(appTokenViolations({ "fixture.yml": quotedHash })[0], /without environment/);
 	// A commented job header starts a new job: it cannot inherit the previous job's environment.
 	const twoJobs = [
 		"on:",
