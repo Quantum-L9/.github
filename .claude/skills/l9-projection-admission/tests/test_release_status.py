@@ -64,6 +64,10 @@ CONTRADICTED_FORMS = (
     "Status: **admitted but revoked**",
     "Release status: **ADMITTED THEN RESCINDED**",
     "Status: **admitted additive successor revoked**",
+    # An admitted label contradicted by a not-admitted word inside the label itself.
+    "Status: **admitted but withdrawn**",
+    "Status: **ADMITTED, superseded**",
+    "Release status: **admitted pending review**",
 )
 
 
@@ -163,6 +167,17 @@ class AdmittedBaseSelection(_Fixture):
         self.repo.release("v1.1.0", "**RELEASED** (ADR-002, 2026-11-21).")
         self.repo.commit("v1.1.0 with an unrecognised status")
         # v1.0.0 is still a verifiable admitted release; it must not be chosen silently.
+        with self.assertRaisesRegex(cac.InputError, "UNRESOLVED.*v1.1.0"):
+            das.admitted_base(self.repo.root, self.main_tree())
+
+    def test_contradicted_admitted_label_stops_selection_instead_of_falling_back(
+        self,
+    ) -> None:
+        self.add_invariant("L9-Y-001")
+        self.repo.adr(2, "v1.1.0", ["L9-Y-001"])
+        self.repo.release("v1.1.0", "**admitted but withdrawn** (ADR-002, 2026-11-21).")
+        self.repo.commit("v1.1.0 with a contradicted admitted label")
+        # Not NOT_ADMITTED: v1.0.0 must not be chosen silently.
         with self.assertRaisesRegex(cac.InputError, "UNRESOLVED.*v1.1.0"):
             das.admitted_base(self.repo.root, self.main_tree())
 
