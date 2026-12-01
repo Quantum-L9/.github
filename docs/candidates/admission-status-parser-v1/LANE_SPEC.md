@@ -129,3 +129,10 @@ kind a candidate label names (`additive`, `corrective`, `registry-only`, `replac
 any case. Any other suffix fails closed as `UNRESOLVED`. Every admitted release on `main`
 uses `admitted additive successor`. Tests first: three label-internal contradictions added
 to `CONTRADICTED_FORMS` in `tests/test_release_status.py` failed, then passed.
+
+Follow-up (CodeRabbit): `Status: **admitted but withdrawn**` fell through the allow-list to
+the not-admitted branch and returned `NOT_ADMITTED`, so `admitted_base` could skip it and
+select an older base. A bold label that opens with the word `admitted` but is not an
+allow-listed admitted form now raises `UNRESOLVED` before the not-admitted fallback.
+Tests first: three such labels in `CONTRADICTED_FORMS`, plus a base-selection test that
+expects `UNRESOLVED` rather than a fallback to v1.0.0.
