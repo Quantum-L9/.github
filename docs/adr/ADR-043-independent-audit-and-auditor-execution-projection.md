@@ -44,6 +44,7 @@ Proposed definitions:
 - D4: A — one additive successor v3.46.0 + ADR-043, single semantics lane, admission flip after owner decision (admission step returns to master as CTO-QUESTION before it happens)
 - D5: A — launch the lane child with source_url Quantum-L9/.github as a recorded exception to the 2026-11-20 source ruling (one-lane exception, recorded in ADR/lane notes)
 - D6: A — within v3.46.0, register successor l9.projection/contracts-conformance@2 whose enumerated invariant list includes L9-AUDIT-001; @1 stays immutable and pinned to its admitted catalog revision, and RC-034 validates @2 against the live catalog. No in-place edit of any admitted profile. Register l9.compose/contracts-conformance@2 as successor of the composition rather than editing it. Record option C (selecting invariants by closure instead of enumeration) as a known follow-up. (Answered by the master 2026-12-01, relayed by the CTO.)
+- D7: OPEN (raised 2026-12-01, with the master). Question: how the `contracts-conformance@2` `/v2` projection and composition payload schemas are rendered. (a) Add `Quantum-L9/l9-semantic-compiler-engine` (read) to the campaign set and render them with the rehearsal at the pinned engine commit; the lane and the CTO recommend this. (b) The master supplies the rendered files. (c) Accept a copied descriptor recorded as unrendered; the CTO has ruled out copying the @1 descriptor.
 
 ## Selection and closure
 
