@@ -109,10 +109,10 @@ function fetchLive(url, dest) {
 	// this is a manual operator script run on the operator's own toolchain,
 	// never in a required phase, and it fetches only the constant SOURCE_URL.
 	const r = spawnSync(
-		"curl",
+		"curl", // NOSONAR S4036: operator PATH by design (see above)
 		["-sSL", "--fail", "--retry", "3", "--max-time", "60", "-o", dest, url],
 		{ encoding: "utf8" },
-	); // NOSONAR S4036: operator PATH by design (see above)
+	);
 	if (r.status !== 0)
 		throw new Error(
 			`could not fetch ${url} (${r.error?.message || r.stderr.trim()})`,
