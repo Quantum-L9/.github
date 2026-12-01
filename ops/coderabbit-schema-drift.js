@@ -29,6 +29,10 @@ const { spawnSync } = require("node:child_process");
 
 const SCHEMA_FILE = "ops/fixtures/coderabbit/schema.v2.json";
 const PROVENANCE_FILE = "ops/fixtures/coderabbit/schema.v2.provenance.json";
+// The only URL this script fetches. It is a constant, never read from a file:
+// the provenance record must name it, and a record naming another URL is
+// refused rather than followed.
+const SOURCE_URL = "https://coderabbit.ai/integrations/schema.v2.json";
 
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 
@@ -43,6 +47,10 @@ function loadVendored({ fs: fsImpl = fs, root }) {
 	if (provenance.file !== SCHEMA_FILE)
 		throw new Error(
 			`${PROVENANCE_FILE} names ${provenance.file}, expected ${SCHEMA_FILE}`,
+		);
+	if (provenance.source_url !== SOURCE_URL)
+		throw new Error(
+			`${PROVENANCE_FILE} names source_url ${provenance.source_url}, expected ${SOURCE_URL}`,
 		);
 	if (!/^[0-9a-f]{64}$/.test(provenance.sha256 ?? ""))
 		throw new Error(`${PROVENANCE_FILE} has no valid sha256`);
@@ -124,10 +132,7 @@ function main(argv) {
 		live =
 			i >= 0
 				? fs.readFileSync(argv[i + 1])
-				: fetchLive(
-						vendored.provenance.source_url,
-						path.join(tmp, "schema.v2.json"),
-					);
+				: fetchLive(SOURCE_URL, path.join(tmp, "schema.v2.json"));
 	} catch (e) {
 		console.error(`error: ${e.message} — drift is unknown`);
 		return 2;
@@ -157,6 +162,7 @@ function main(argv) {
 module.exports = {
 	SCHEMA_FILE,
 	PROVENANCE_FILE,
+	SOURCE_URL,
 	compareSchemas,
 	diffPaths,
 	loadVendored,

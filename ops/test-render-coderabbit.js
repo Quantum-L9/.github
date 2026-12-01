@@ -405,6 +405,7 @@ console.log(
 // ── 4b. the pin fails closed; drift detection stays offline-testable ────────
 assert.strictEqual(drift.SCHEMA_FILE, SCHEMA_FILE);
 assert.strictEqual(drift.PROVENANCE_FILE, PROVENANCE_FILE);
+assert.strictEqual(drift.SOURCE_URL, SCHEMA_URL, "drift fetches only SCHEMA_URL");
 assert.strictEqual(drift.loadVendored({ fs, root }).sha256, schemaSha);
 const vendoredFs = (schema, prov = provenance) =>
 	fsWith({
@@ -438,6 +439,18 @@ assert.throws(
 		}),
 	/no valid sha256/,
 	"provenance without a sha256 is refused",
+);
+assert.throws(
+	() =>
+		drift.loadVendored({
+			fs: vendoredFs(original, {
+				...provenance,
+				source_url: "https://example.invalid/schema.json",
+			}),
+			root,
+		}),
+	/names source_url https:\/\/example\.invalid\/schema\.json, expected/,
+	"provenance naming another URL is refused, never fetched",
 );
 assert.throws(
 	() =>
