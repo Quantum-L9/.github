@@ -96,8 +96,32 @@ KIND_LEDGER = {
 }
 RELEASES = "docs/semantic-foundation"
 VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-# The only admitted form in use: "Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, ...)".
-ADMITTED_STATUS = re.compile(r"^Status:\s*\*\*ADMITTED(?: [A-Z][A-Z ]*)?\*\*")
+# A release README's status line. Both labels are in use on main:
+#   "Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, 2026-11-08)."
+#   "Release status: **admitted additive successor** (ADR-042, 2026-11-21). ..."
+# and every candidate form ("**ADDITIVE SUCCESSOR CANDIDATE**", "**CORRECTIVE SUCCESSOR
+# CANDIDATE**", "**REPLACEMENT CANDIDATE / RELEASE-READY**", ...) names "candidate".
+STATUS_LINE = re.compile(r"^(?:release )?status:", re.IGNORECASE)
+STATUS_LABEL = re.compile(
+    r"^(?:release )?status:\s*\*\*(?P<label>[^*\n]+)\*\*", re.IGNORECASE
+)
+# The whole bold label, in any case: "admitted" alone, or "admitted <kind> successor" for a
+# kind a candidate label names. Any other suffix ("admitted but revoked") is not recognised
+# and fails closed, rather than reading as admitted.
+ADMITTED_LABEL = re.compile(
+    r"^admitted(?: (?:additive|corrective|registry-only|replacement) successor)?$",
+    re.IGNORECASE,
+)
+# A bold label that opens with the word "admitted" claims admission; if it is not an
+# ADMITTED_LABEL form it is contradicted or unknown, and fails closed.
+ADMITTED_PREFIX = re.compile(r"^admitted\b", re.IGNORECASE)
+# Words that make a release status line a recognised not-admitted form.
+NOT_ADMITTED = re.compile(
+    r"\bcandidate\b|\bnot (?:yet )?admitted\b|\bunadmitted\b|does not admit"
+    r"|\bnot accepted\b|\bpending\b|\bawaiting\b|\bwithdrawn\b|\bsuperseded\b"
+    r"|\bdraft\b",
+    re.IGNORECASE,
+)
 MAKE_GATES = ("validate", "check", "test")
 # Words that turn an "Accepted for vX" status line into something other than acceptance.
 NOT_ACCEPTED = re.compile(
@@ -1232,12 +1256,49 @@ def release_status(tree: Tree, version: str) -> str:
     data = tree.read(f"{RELEASES}/{version}/README.md")
     if data is None:
         return "MISSING"
+    where = f"{tree.label()}:{RELEASES}/{version}/README.md"
     for line in data.decode("utf-8", "replace").splitlines():
-        if line.startswith("Status:"):
-            if ADMITTED_STATUS.match(line):
-                return "ADMITTED"
-            return "CANDIDATE" if "CANDIDATE" in line.upper() else "OTHER"
-    return "OTHER"
+        if STATUS_LINE.match(line):
+            return classify_status_line(line, where)
+    raise InputError(f"UNRESOLVED release status: {where} has no status line")
+
+
+def classify_status_line(line: str, where: str = "status line") -> str:
+    """ADMITTED, CANDIDATE or NOT_ADMITTED for a recognised form; InputError otherwise.
+
+    Fails closed: a line that is neither a recognised admitted form nor a recognised
+    not-admitted form, or an admitted label contradicted on the same line, is UNRESOLVED.
+    A caller choosing an admitted base must never skip such a release and fall back to an
+    older one, so this raises rather than returning a value a caller could pass over.
+    """
+    label = STATUS_LABEL.match(line)
+    unquoted = QUOTED.sub("", line)
+    marked = NOT_ADMITTED.search(unquoted)
+    if label and ADMITTED_LABEL.match(label.group("label").strip()):
+        if marked:
+            raise InputError(
+                f"UNRESOLVED release status: {where} labels the release admitted but "
+                f"also says {marked.group(0)!r}: {line.strip()!r}"
+            )
+        return "ADMITTED"
+    if label and ADMITTED_PREFIX.match(label.group("label").strip()):
+        # A label that opens "admitted" but is not a recognised admitted form
+        # ("admitted but withdrawn"): never read as NOT_ADMITTED, which would let a caller
+        # skip the release and fall back to an older admitted base.
+        raise InputError(
+            f"UNRESOLVED release status: {where} opens its label with 'admitted' but is "
+            f"not a recognised admitted form: {line.strip()!r}"
+        )
+    if marked:
+        return (
+            "CANDIDATE"
+            if re.search(r"\bcandidate\b", unquoted, re.IGNORECASE)
+            else "NOT_ADMITTED"
+        )
+    raise InputError(
+        f"UNRESOLVED release status: {where} is neither a recognised admitted form nor a "
+        f"recognised candidate or not-admitted form: {line.strip()!r}"
+    )
 
 
 def accepted_adr(tree: Tree, version: str) -> str | None:
@@ -1989,4 +2050,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # discover_admission_subject and verify_admission_evidence import this module by name.
+    # Run as a script, that import would load a second copy whose InputError is a different
+    # class, which `except InputError` in main() would miss (F-284-1). Register this
+    # __main__ module under its import name so they share one InputError.
+    sys.modules.setdefault("check_admission_closure", sys.modules[__name__])
     sys.exit(main())
