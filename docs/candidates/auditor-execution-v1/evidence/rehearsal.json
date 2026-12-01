@@ -1,5 +1,135 @@
 {
 	"admission": "not_granted",
+	"auditor_archive": "docs/candidates/auditor-execution-v1/evidence/auditor-producer.tar.gz",
+	"auditor_execution": {
+		"all_pass": true,
+		"independent_verification": {
+			"l9.source_authority-model_1.projection.json": 0,
+			"l9.source_contracts_1.projection.json": 0,
+			"l9.source_invariants_1.projection.json": 0
+		},
+		"negative_controls": {
+			"drop-audit-invariant": {
+				"reason": "typed_failure: l9.semantic-compiler.error/SEMANTIC_DIVERGENCE",
+				"rejected": true,
+				"source": "l9.source/invariants@1",
+				"verify_exit": 2
+			},
+			"drop-independent-audit-contract": {
+				"reason": "typed_failure: l9.semantic-compiler.error/SEMANTIC_DIVERGENCE",
+				"rejected": true,
+				"source": "l9.source/contracts@1",
+				"verify_exit": 2
+			},
+			"inject-publication-authority": {
+				"reason": "typed_failure: l9.semantic-compiler.error/SEMANTIC_DIVERGENCE",
+				"rejected": true,
+				"source": "l9.source/authority-model@1",
+				"verify_exit": 2
+			},
+			"retarget-profile": {
+				"reason": "typed_failure: l9.semantic-compiler.error/REVISION_MISMATCH",
+				"rejected": true,
+				"source": "l9.source/invariants@1",
+				"verify_exit": 2
+			},
+			"stale-source-digest": {
+				"reason": "typed_failure: l9.semantic-compiler.error/REVISION_MISMATCH",
+				"rejected": true,
+				"source": "l9.source/contracts@1",
+				"verify_exit": 2
+			},
+			"strip-audit-forbidden": {
+				"reason": "typed_failure: l9.semantic-compiler.error/SEMANTIC_DIVERGENCE",
+				"rejected": true,
+				"source": "l9.source/contracts@1",
+				"verify_exit": 2
+			},
+			"strip-human-authority": {
+				"reason": "typed_failure: l9.semantic-compiler.error/SEMANTIC_DIVERGENCE",
+				"rejected": true,
+				"source": "l9.source/authority-model@1",
+				"verify_exit": 2
+			},
+			"weaken-audit-invariant": {
+				"reason": "typed_failure: l9.semantic-compiler.error/SEMANTIC_DIVERGENCE",
+				"rejected": true,
+				"source": "l9.source/invariants@1",
+				"verify_exit": 2
+			}
+		},
+		"profile": "l9.projection/auditor-execution@1",
+		"project_exit": 0,
+		"project_stderr": "",
+		"receipts": {
+			"l9.projection/auditor-execution@1#l9.source/authority-model@1": {
+				"coverage": "complete",
+				"criteria": {
+					"declared_constraint:forbidden:adapter_host_or_surface_specific_semantics": "pass",
+					"declared_constraint:forbidden:execution_publication_or_merge_authority_grant": "pass",
+					"declared_constraint:forbidden:obligation_not_admitted_in_a_selected_source": "pass",
+					"declared_constraint:forbidden:repository_local_policy_as_global_law": "pass",
+					"declared_constraint:forbidden:skill_command_or_routing_semantics": "pass",
+					"delivered_bytes": "pass",
+					"envelope_schema": "pass",
+					"payload_schema": "pass",
+					"profile_currentness": "pass",
+					"projection_digest": "pass",
+					"selection_equivalence": "pass",
+					"source_currentness": "pass",
+					"source_identity": "pass"
+				},
+				"result": "pass",
+				"unresolved_criteria": []
+			},
+			"l9.projection/auditor-execution@1#l9.source/contracts@1": {
+				"coverage": "complete",
+				"criteria": {
+					"declared_constraint:forbidden:adapter_host_or_surface_specific_semantics": "pass",
+					"declared_constraint:forbidden:execution_publication_or_merge_authority_grant": "pass",
+					"declared_constraint:forbidden:obligation_not_admitted_in_a_selected_source": "pass",
+					"declared_constraint:forbidden:repository_local_policy_as_global_law": "pass",
+					"declared_constraint:forbidden:skill_command_or_routing_semantics": "pass",
+					"delivered_bytes": "pass",
+					"envelope_schema": "pass",
+					"payload_schema": "pass",
+					"profile_currentness": "pass",
+					"projection_digest": "pass",
+					"selection_equivalence": "pass",
+					"source_currentness": "pass",
+					"source_identity": "pass"
+				},
+				"result": "pass",
+				"unresolved_criteria": []
+			},
+			"l9.projection/auditor-execution@1#l9.source/invariants@1": {
+				"coverage": "complete",
+				"criteria": {
+					"declared_constraint:forbidden:adapter_host_or_surface_specific_semantics": "pass",
+					"declared_constraint:forbidden:execution_publication_or_merge_authority_grant": "pass",
+					"declared_constraint:forbidden:obligation_not_admitted_in_a_selected_source": "pass",
+					"declared_constraint:forbidden:repository_local_policy_as_global_law": "pass",
+					"declared_constraint:forbidden:skill_command_or_routing_semantics": "pass",
+					"delivered_bytes": "pass",
+					"envelope_schema": "pass",
+					"payload_schema": "pass",
+					"profile_currentness": "pass",
+					"projection_digest": "pass",
+					"selection_equivalence": "pass",
+					"source_currentness": "pass",
+					"source_identity": "pass"
+				},
+				"result": "pass",
+				"unresolved_criteria": []
+			}
+		},
+		"replay": {
+			"byte_identical": true,
+			"differing": [],
+			"files": 6
+		},
+		"revision": "096480db711151f6c918ae65301c563b2441dcd3"
+	},
 	"base": {
 		"repository": "Quantum-L9/.github",
 		"revision": "50c6a585422a82a18a437e7c0d1e7f75c0acd8d5"

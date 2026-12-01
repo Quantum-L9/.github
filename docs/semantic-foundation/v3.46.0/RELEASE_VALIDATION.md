@@ -12,7 +12,8 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (ADR-043, Candidate). Not admitted.
 - G1 drafted grammars with 0 inexpressible, and G2 wrote the catalog.
 - S synthesis produced the pair, and R rendered both schemas with `payload_validation.registered_schema_documents()`.
 - P ran the producer twice. Five projections and one composition each returned `result: pass` with complete coverage, empty `unresolved_criteria`, and payload schema pass. The two runs were byte-identical (12 files).
-- `--check` reproduced all 15 emitted files.
+- Stage A ran the producer for `l9.projection/auditor-execution@1` from the same commit. Three projections returned `pass` with complete coverage and empty `unresolved_criteria`, and every criterion passed, including the payload schema and all five forbidden categories. `verify-projection` accepted each artifact, and the two runs were byte-identical (6 files). Eight re-digested tampering controls were all refused (`SEMANTIC_DIVERGENCE` or `REVISION_MISMATCH`).
+- `--check` reproduced all 16 emitted files.
 
 Evidence is in `docs/candidates/auditor-execution-v1/evidence/`.
 ## Release integrity
