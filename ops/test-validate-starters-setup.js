@@ -31,6 +31,12 @@ const pin = /^ *COMPOSER: Quantum-L9\/Cursor-Governance@([0-9a-f]{40}) *$/m.exec
 	fs.readFileSync(path.join(root, ".github/workflows/governance-pr.yml"), "utf8"),
 )[1];
 
+// The stubs first, then fixed system directories only: nothing writable
+// from the caller's PATH can shadow bash or sed. The preflight needs no node;
+// the "ready" case asserts only that no setup message is printed and nothing
+// is fetched, whatever the suites after it find.
+const SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin";
+
 /**
  * Run validate-starters.sh in a scratch tree.
  * composer: "none" | "fresh" | "stale"; python: "ok" | "no-modules".
@@ -50,21 +56,21 @@ function run({ composer, python }) {
 			path.join(bin, tool),
 			`#!/bin/sh\nprintf '${tool} %s\\n' "$*" >> "$CALL_LOG"\nexit 1\n`,
 		);
-		fs.chmodSync(path.join(bin, tool), 0o755);
+		fs.chmodSync(path.join(bin, tool), 0o700);
 	}
 	// python3 answers only the import probes; anything else is recorded.
 	const imports = python === "ok" ? "exit 0" : "exit 1";
 	fs.writeFileSync(
 		path.join(bin, "python3"),
-		`#!/bin/sh
+		String.raw`#!/bin/sh
 case "$*" in
   "-c import yaml"|"-c import jsonschema") ${imports} ;;
 esac
-printf 'python3 %s\\n' "$*" >> "$CALL_LOG"
+printf 'python3 %s\n' "$*" >> "$CALL_LOG"
 exit 1
 `,
 	);
-	fs.chmodSync(path.join(bin, "python3"), 0o755);
+	fs.chmodSync(path.join(bin, "python3"), 0o700);
 	if (composer !== "none") {
 		const dest = path.join(tree, ".cache/composer");
 		for (const file of ["ops/scripts/compose_pr_body.py", "ops/scripts/org_dotgithub.py"]) {
@@ -77,7 +83,7 @@ exit 1
 		);
 	}
 	const env = {
-		PATH: `${bin}:${process.env.PATH}`,
+		PATH: `${bin}:${SYSTEM_PATH}`,
 		HOME: process.env.HOME,
 		CALL_LOG: log,
 	};

@@ -110,6 +110,10 @@ assert.strictEqual(pins.length, 1, "governance-pr.yml names exactly one composer
 const [pin] = pins;
 const composerFiles = ["ops/scripts/compose_pr_body.py", "ops/scripts/org_dotgithub.py"];
 
+// The stubs first, then fixed system directories only: nothing writable
+// from the caller's PATH can shadow bash, sed or cat.
+const SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin";
+
 function check(prepare) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fetch-composer-check-"));
 	const bin = path.join(dir, "bin");
@@ -121,14 +125,14 @@ function check(prepare) {
 			path.join(bin, tool),
 			`#!/bin/sh\nprintf '${tool} %s\\n' "$*" >> "$CALL_LOG"\nexit 1\n`,
 		);
-		fs.chmodSync(path.join(bin, tool), 0o755);
+		fs.chmodSync(path.join(bin, tool), 0o700);
 	}
 	fs.mkdirSync(dest);
 	prepare(dest);
 	const result = spawnSync("bash", ["ops/fetch-composer.sh", "--check", dest], {
 		cwd: root,
 		env: {
-			PATH: `${bin}:${process.env.PATH}`,
+			PATH: `${bin}:${SYSTEM_PATH}`,
 			HOME: process.env.HOME,
 			CALL_LOG: log,
 		},
