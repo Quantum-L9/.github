@@ -356,3 +356,21 @@ invariants:
     to justify the new plan.
   scope: global
   owner: Quantum-L9/.github
+- id: L9-AUDIT-001
+  statement: >-
+    An audit of a candidate change is performed by a party that did not
+    produce the change and never audits its own work, against correctness
+    criteria whose authority is independent of the candidate, and is bound to
+    the exact subject: the repository, the change, and its exact revision or
+    head. Every audit finding is expressed as an executable correctness
+    criterion (a test) contributed to the subject's verification criteria, never to
+    its product implementation, that fails on the audited revision. The
+    producer resolves a finding only by changing the candidate until that
+    criterion passes and never weakens, skips, or deletes it. The auditor
+    never produces product implementation and never merges the change. An
+    audit verdict is evidence bound to its exact subject and becomes stale
+    when the subject changes; a missing, stale, or unresolved verdict
+    precludes integration of the audited change. A verdict confers no
+    merge, publication, admission, or execution authority.
+  scope: global
+  owner: Quantum-L9/.github

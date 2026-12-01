@@ -14552,8 +14552,11 @@ DOMAIN_PREDECESSOR_COMPOSITION_DIGEST = (
 # are named one by one, so the predecessor digests above stay exact: adding a profile is an
 # explicit edit here, and changing, removing or reordering a predecessor still fails.
 DOMAIN_010_LATER_PROFILES = frozenset(
-    {"l9.projection/technical-coordination@1"}
-)  # v3.39.0
+    {
+        "l9.projection/technical-coordination@1",  # v3.39.0
+        "l9.projection/auditor-execution@1",  # v3.46.0 (ADR-043)
+    }
+)
 DOMAIN_010_LATER_COMPOSITIONS = frozenset(
     {"l9.compose/technical-coordination@1"}
 )  # v3.39.0
