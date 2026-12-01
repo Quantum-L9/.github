@@ -3312,6 +3312,80 @@ projection_profiles:
   - obligation_not_admitted_in_a_selected_source
   payload_validation:
     protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/contracts-conformance@2
+  class: domain
+  consumer: semantic_domain.contracts_conformance
+  purpose: 'Expose the global contract catalog with the invariants its contracts operationalize, and the requirement,
+    resolution and conformance models: what must hold and how satisfaction or violation is established. A candidate
+    never defines its own correctness, validation never mutates its subject, and conformance is not authorization.'
+  sources:
+    conformance_model:
+      selectors:
+      - $.ownership_boundary
+      - $.global_rules
+      - $.requirement_derivation_inputs
+      - $.conformance_requirement_shape
+      - $.output
+    requirement_model:
+      selectors:
+      - $.global_rules
+      - $.requirement_classes
+      - $.requirement_entry_contract
+      - $.closure_rules
+    resolution_model:
+      selectors:
+      - $.global_rules
+      - $.result_domain
+      - $.resolution_record
+      - $.selection_rules
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-AUTH-002")]
+      - $.invariants[?(@.id=="L9-OWNER-001")]
+      - $.invariants[?(@.id=="L9-SEM-001")]
+      - $.invariants[?(@.id=="L9-SCOPE-001")]
+      - $.invariants[?(@.id=="L9-MONOTONIC-001")]
+      - $.invariants[?(@.id=="L9-PROMOTION-001")]
+      - $.invariants[?(@.id=="L9-DERIVED-001")]
+      - $.invariants[?(@.id=="L9-EVIDENCE-001")]
+      - $.invariants[?(@.id=="L9-ASSURANCE-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-HARD-001")]
+      - $.invariants[?(@.id=="L9-DEGRADE-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-COORD-001")]
+      - $.invariants[?(@.id=="L9-IDENTITY-001")]
+      - $.invariants[?(@.id=="L9-COMPAT-001")]
+      - $.invariants[?(@.id=="L9-REVISION-001")]
+      - $.invariants[?(@.id=="L9-ADMISSION-001")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+      - $.invariants[?(@.id=="L9-VALIDATION-001")]
+      - $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+      - $.invariants[?(@.id=="L9-CAPABILITY-001")]
+      - $.invariants[?(@.id=="L9-GLOBALIZATION-001")]
+      - $.invariants[?(@.id=="L9-IDENTITY-002")]
+      - $.invariants[?(@.id=="L9-IDENTITY-003")]
+      - $.invariants[?(@.id=="L9-IDENTITY-004")]
+      - $.invariants[?(@.id=="L9-IDENTITY-005")]
+      - $.invariants[?(@.id=="L9-IDENTITY-006")]
+      - $.invariants[?(@.id=="L9-STRATEGY-001")]
+      - $.invariants[?(@.id=="L9-SV-001")]
+      - $.invariants[?(@.id=="L9-SV-002")]
+      - $.invariants[?(@.id=="L9-GT-001")]
+      - $.invariants[?(@.id=="L9-AUDIT-001")]
+    contracts:
+      selectors:
+      - $.contracts
+  output:
+    schema: l9.projection.domain.contracts-conformance/v2
+  forbidden:
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - obligation_not_admitted_in_a_selected_source
+  successor_of: l9.projection/contracts-conformance@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
 - id: l9.projection/capabilities-dependencies@1
   class: domain
   consumer: semantic_domain.capabilities_dependencies

@@ -14948,6 +14948,52 @@ DOMAIN_NAMES = (
     "capabilities-dependencies",
     "identity-attribution",
 )
+# Domain profile successors (ADR-043, decision D6). A successor version keeps its
+# domain record, consumer, sources and forbidden set, names its predecessor in
+# successor_of, emits a /v<N> output, and is checked against the live contract
+# catalog. Its admitted predecessor stays immutable and is checked against the
+# contract catalog it was admitted with (DOMAIN_V1_CONTRACT_CATALOG), so a later
+# contract cannot break an admitted closure and an enumerated list is never
+# edited in place.
+DOMAIN_SUCCESSORS: dict[str, tuple[int, ...]] = {"contracts-conformance": (2,)}
+DOMAIN_PROFILE_ID = re.compile(
+    r"^l9\.projection/(?P<name>[a-z-]+)@(?P<version>[1-9]\d*)$"
+)
+DOMAIN_V1_CONTRACT_CATALOG = frozenset(
+    {
+        "l9.contract/authority-boundary@1",
+        "l9.contract/semantic-ownership@1",
+        "l9.contract/monotonic-subordination@1",
+        "l9.contract/admission-and-promotion@1",
+        "l9.contract/derived-artifact@1",
+        "l9.contract/evidence-and-receipt@1",
+        "l9.contract/assurance-and-verification@1",
+        "l9.contract/unknown-and-degradation@1",
+        "l9.contract/hard-constraint@1",
+        "l9.contract/provenance-and-coordinate@1",
+        "l9.contract/semantic-identity-and-compatibility@1",
+        "l9.contract/revision-and-supersession@1",
+        "l9.contract/projection@1",
+        "l9.contract/validation-and-correctness@1",
+        "l9.contract/capability-state@1",
+        "l9.contract/product-kind@1",
+        "l9.contract/product-topology@1",
+        "l9.contract/requirement-resolution@1",
+        "l9.contract/semantic-resolution@1",
+        "l9.contract/technology-binding@1",
+        "l9.contract/conformance-resolution@1",
+        "l9.contract/product-manifest@1",
+        "l9.contract/identity-topology@1",
+        "l9.contract/identity-resolution@1",
+        "l9.contract/identity-assertion@1",
+        "l9.contract/product-release@1",
+        "l9.contract/strategic-value-assessment@1",
+        "l9.contract/strategic-interaction-assessment@1",
+        "l9.contract/strategic-value-interaction-composition@1",
+        "l9.contract/domain-composition-compatibility@1",
+        "l9.contract/domain-composition-provenance@1",
+    }
+)
 DOMAIN_PROFILE_FIELDS = frozenset(
     {
         "id",
@@ -15449,13 +15495,17 @@ def _rc034_profiles(
         )
     domain_profiles = [p for p in profiles if p.get("class") == "domain"]
     ids = [str(p.get("id")) for p in domain_profiles]
-    expected = [f"l9.projection/{n}@1" for n in DOMAIN_NAMES]
+    expected = [f"l9.projection/{n}@1" for n in DOMAIN_NAMES] + [
+        f"l9.projection/{n}@{v}"
+        for n, versions in DOMAIN_SUCCESSORS.items()
+        for v in versions
+    ]
     if sorted(ids) != sorted(expected):
         _rc034_fail(
             path,
             "projection_profiles[class=domain]",
             ids,
-            "DOMAIN-001 exactly the eight v1 domain profiles, once each",
+            "DOMAIN-001 exactly the eight v1 domain profiles and their declared successors, once each",
             report,
         )
     consumers = [p.get("consumer") for p in profiles]
@@ -15489,19 +15539,38 @@ def _rc034_profiles(
     out: dict[str, dict] = {}
     for profile in domain_profiles:
         pid = str(profile.get("id"))
-        name = pid.removeprefix("l9.projection/").removesuffix("@1")
+        parsed = DOMAIN_PROFILE_ID.fullmatch(pid)
+        name = parsed["name"] if parsed else pid
+        version = int(parsed["version"]) if parsed else 0
         field = f"projection_profiles[{pid}]"
-        if name not in DOMAIN_NAMES:
+        if name not in DOMAIN_NAMES or (
+            version != 1 and version not in DOMAIN_SUCCESSORS.get(name, ())
+        ):
             _rc034_fail(
-                path, field, pid, "DOMAIN-001 is not a v1 domain profile", report
+                path,
+                field,
+                pid,
+                "DOMAIN-001 is not a v1 domain profile or a declared successor",
+                report,
             )
             continue
-        out[name] = profile
+        out[name if version == 1 else f"{name}@{version}"] = profile
         record = records.get(name, {})
+        expected_fields = DOMAIN_PROFILE_FIELDS
+        if version != 1:
+            expected_fields = DOMAIN_PROFILE_FIELDS | {"successor_of"}
+            if profile.get("successor_of") != f"l9.projection/{name}@{version - 1}":
+                _rc034_fail(
+                    path,
+                    f"{field}.successor_of",
+                    profile.get("successor_of"),
+                    "a domain successor names its exact predecessor version",
+                    report,
+                )
         # DOMAIN-001 / DOMAIN-002
-        if consumers.count(profile.get("consumer")) != 1 or profile.get(
-            "consumer"
-        ) != record.get("consumer"):
+        if consumers.count(profile.get("consumer")) != 1 + len(
+            DOMAIN_SUCCESSORS.get(name, ())
+        ) or profile.get("consumer") != record.get("consumer"):
             _rc034_fail(
                 path,
                 f"{field}.consumer",
@@ -15509,12 +15578,12 @@ def _rc034_profiles(
                 "DOMAIN-001 must be the domain's unique semantic_domain consumer",
                 report,
             )
-        if set(profile) != DOMAIN_PROFILE_FIELDS:
+        if set(profile) != expected_fields:
             _rc034_fail(
                 path,
                 f"{field}.fields",
                 sorted(profile),
-                "DOMAIN-002 a domain profile carries exactly the v1 fields",
+                "DOMAIN-002 a domain profile carries exactly the v1 fields (and successor_of for a successor)",
                 report,
             )
         purpose = str(profile.get("purpose") or "").lower()
@@ -15588,7 +15657,13 @@ def _rc034_profiles(
                     if idf:
                         selected_contracts.append(idf["value"])
                     elif selector == "$.contracts":
-                        selected_contracts.extend(contracts)
+                        # An admitted v1 profile is checked against the catalog
+                        # it was admitted with; a successor against the live one.
+                        selected_contracts.extend(
+                            c
+                            for c in contracts
+                            if version != 1 or c in DOMAIN_V1_CONTRACT_CATALOG
+                        )
         # DOMAIN-006: exact computed invariant closure in ledger order
         wanted = (
             set(record.get("primary_anchors") or ())
@@ -15644,12 +15719,14 @@ def _rc034_profiles(
                         continue
                     break
         # DOMAIN-008
-        if profile.get("output") != {"schema": f"l9.projection.domain.{name}/v1"}:
+        if profile.get("output") != {
+            "schema": f"l9.projection.domain.{name}/v{version}"
+        }:
             _rc034_fail(
                 path,
                 f"{field}.output",
                 profile.get("output"),
-                "DOMAIN-008 output schema must be l9.projection.domain.<name>/v1",
+                "DOMAIN-008 output schema must be l9.projection.domain.<name>/v<version>",
                 report,
             )
     return out
@@ -15662,8 +15739,12 @@ def _rc034_compositions(
     catalog = _mapping(docs.get(path))
     entries = [c for c in catalog.get("profiles") or [] if isinstance(c, dict)]
     schemas = _rc034_schemas(docs)
-    for name in DOMAIN_NAMES:
-        cid = f"l9.compose/{name}@1"
+    members = [(name, 1) for name in DOMAIN_NAMES] + [
+        (name, v) for name, versions in DOMAIN_SUCCESSORS.items() for v in versions
+    ]
+    for name, version in members:
+        cid = f"l9.compose/{name}@{version}"
+        key = name if version == 1 else f"{name}@{version}"
         matches = [c for c in entries if c.get("id") == cid]
         field = f"profiles[{cid}]"
         if len(matches) != 1:
@@ -15685,7 +15766,8 @@ def _rc034_compositions(
                 report,
             )
         if (
-            entry.get("composes") != {"projection_profile": f"l9.projection/{name}@1"}
+            entry.get("composes")
+            != {"projection_profile": f"l9.projection/{name}@{version}"}
             or entry.get("merge_strategy") != NAMESPACE_STRATEGY
         ):
             _rc034_fail(
@@ -15715,7 +15797,7 @@ def _rc034_compositions(
                 report,
             )
         if entry.get("output") != {
-            "schema": f"l9.composed-projection.domain.{name}/v1"
+            "schema": f"l9.composed-projection.domain.{name}/v{version}"
         }:
             _rc034_fail(
                 path,
@@ -15724,18 +15806,18 @@ def _rc034_compositions(
                 "DOMAIN-008 composition output schema must be l9.composed-projection.domain.<name>/v1",
                 report,
             )
-        profile = profiles.get(name)
+        profile = profiles.get(key)
         order = list(_mapping(profile.get("sources")).keys()) if profile else []
         for kind, schema_id, ref_key, ref in (
             (
                 "projection_payload_schema",
-                f"l9.projection.domain.{name}/v1",
+                f"l9.projection.domain.{name}/v{version}",
                 "projection_profile_ref",
-                f"l9.projection/{name}@1",
+                f"l9.projection/{name}@{version}",
             ),
             (
                 "composition_payload_schema",
-                f"l9.composed-projection.domain.{name}/v1",
+                f"l9.composed-projection.domain.{name}/v{version}",
                 "composition_profile_ref",
                 cid,
             ),
@@ -15797,7 +15879,11 @@ def _rc034_predecessors(docs: dict[str, dict], report: Report) -> None:
             "DOMAIN-010 an existing profile version was modified, removed or reordered",
             report,
         )
-    domain_compositions = {f"l9.compose/{n}@1" for n in DOMAIN_NAMES}
+    domain_compositions = {f"l9.compose/{n}@1" for n in DOMAIN_NAMES} | {
+        f"l9.compose/{n}@{v}"
+        for n, versions in DOMAIN_SUCCESSORS.items()
+        for v in versions
+    }
     compositions = [
         c
         for c in _mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles") or []
@@ -16287,8 +16373,16 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
     def selectors(d: dict, name: str, source: str) -> list:
         return profile(d, name)["sources"][source]["selectors"]
 
+    def successor(d: dict) -> dict:
+        return next(
+            p
+            for p in d[PROFILES_PATH]["projection_profiles"]
+            if p.get("id") == "l9.projection/contracts-conformance@2"
+        )
+
     P, B, M, C = PROFILES_PATH, DOMAIN_BINDINGS_PATH, DOMAIN_MODEL_PATH, CONTRACTS_PATH
     arch = "projection_profiles[l9.projection/architecture@1]"
+    cc2 = "projection_profiles[l9.projection/contracts-conformance@2]"
     return [
         (
             "D01 duplicate domain profile id",
@@ -16561,6 +16655,67 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
                 successor_of="l9.domain-consumer-binding/cursor@0"
             ),
         ),
+        # Domain successors (ADR-043, D6).
+        (
+            "D33 domain successor drops successor_of",
+            P,
+            f"{cc2}.fields",
+            lambda d: successor(d).pop("successor_of"),
+        ),
+        (
+            "D34 domain successor names the wrong predecessor",
+            P,
+            f"{cc2}.successor_of",
+            lambda d: successor(d).update(successor_of="l9.projection/governance@1"),
+        ),
+        (
+            "D35 domain successor drops an invariant its live catalog requires",
+            P,
+            f"{cc2}.sources.invariants",
+            lambda d: successor(d)["sources"]["invariants"]["selectors"].remove(
+                '$.invariants[?(@.id=="L9-AUDIT-001")]'
+            ),
+        ),
+        (
+            "D36 admitted predecessor amended in place with a later invariant",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@1].sources.invariants",
+            lambda d: selectors(d, "contracts-conformance", "invariants").append(
+                '$.invariants[?(@.id=="L9-AUDIT-001")]'
+            ),
+        ),
+        (
+            "D37 domain successor reuses the predecessor output schema",
+            P,
+            f"{cc2}.output",
+            lambda d: successor(d).update(
+                output={"schema": "l9.projection.domain.contracts-conformance/v1"}
+            ),
+        ),
+        (
+            "D38 undeclared domain successor version",
+            P,
+            "projection_profiles[class=domain]",
+            lambda d: d[P]["projection_profiles"].append(
+                dict(
+                    copy.deepcopy(successor(d)),
+                    id="l9.projection/contracts-conformance@3",
+                    successor_of="l9.projection/contracts-conformance@2",
+                )
+            ),
+        ),
+        (
+            "D39 successor composition composes the predecessor",
+            COMPOSITION_PROFILES_PATH,
+            "profiles[l9.compose/contracts-conformance@2].merge_strategy",
+            lambda d: next(
+                c
+                for c in d[COMPOSITION_PROFILES_PATH]["profiles"]
+                if c.get("id") == "l9.compose/contracts-conformance@2"
+            ).update(
+                composes={"projection_profile": "l9.projection/contracts-conformance@1"}
+            ),
+        ),
     ]
 
 
@@ -16601,7 +16756,8 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
 
     baseline = _evaluate_rc034(copy.deepcopy(docs), Report())["digests"]
     permuted = _evaluate_rc034(rekey(copy.deepcopy(docs)), Report())["digests"]
-    if baseline != permuted or len(baseline) != len(DOMAIN_NAMES):
+    expected_digests = len(DOMAIN_NAMES) + sum(map(len, DOMAIN_SUCCESSORS.values()))
+    if baseline != permuted or len(baseline) != expected_digests:
         report.fail(
             "RC-034",
             VALIDATOR_PATH,
@@ -16613,7 +16769,7 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
         report.ok(
             "RC-034-NEG",
             f"{len(cases)} domain projection negative cases fail closed at their intended field, and mapping order "
-            "leaves all eight domain profile digests unchanged",
+            f"leaves all {expected_digests} domain profile digests unchanged",
         )
 
 
@@ -16623,7 +16779,8 @@ def check_rc034(docs: dict[str, dict], report: Report) -> None:
     if len(report.failures) == before:
         report.ok(
             "RC-034",
-            f"8 domain projection profiles (class domain) and their 8 source-namespaced compositions exist once, each "
+            f"8 domain projection profiles (class domain), {sum(map(len, DOMAIN_SUCCESSORS.values()))} declared domain "
+            "successor(s), and their source-namespaced compositions exist once, each "
             "selecting whole records and sections from registered projectable ledgers with its exact computed invariant "
             "closure, criterion-backed forbidden categories that exclude nothing it selects, and one registered "
             f"source-class payload schema per output; {summary['bindings']} domain consumer bindings resolve to those "

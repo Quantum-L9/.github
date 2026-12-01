@@ -425,6 +425,23 @@ profiles:
       schema: l9.composed-projection.domain.contracts-conformance/v1
     payload_validation:
       protocol: l9.payload-validation/source-class-dispatch@1
+  - id: l9.compose/contracts-conformance@2
+    purpose: Compose the per-source projections of l9.projection/contracts-conformance@2 into one bounded, derived,
+      non-canonical domain view, preserving each projected source whole under its canonical source-class identity.
+    accepts:
+    - projection_artifact
+    composes:
+      projection_profile: l9.projection/contracts-conformance@2
+    merge_strategy:
+      placement: source_class_namespace
+      source_coverage: exact
+      duplicate_source: conflict
+      semantic_identity_collision: require_equivalence
+    conflict_result: invalid
+    output:
+      schema: l9.composed-projection.domain.contracts-conformance/v2
+    payload_validation:
+      protocol: l9.payload-validation/source-class-dispatch@1
   - id: l9.compose/capabilities-dependencies@1
     purpose: Compose the per-source projections of l9.projection/capabilities-dependencies@1 into one bounded, derived,
       non-canonical domain view, preserving each projected source whole under its canonical source-class identity.
