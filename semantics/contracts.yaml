@@ -1490,6 +1490,8 @@ contracts:
   - audit_contributed_criteria_reside_in_the_subjects_verification_criteria_not_in_product_implementation
   - consumer_declares_exactly_one_integration_path_for_audited_changes
   - that_integration_path_checks_a_current_verdict_for_the_exact_head_before_integration
+  - integration_proceeds_only_on_an_accepted_current_verdict_for_the_exact_revision_being_integrated
+  - a_head_change_between_the_verdict_check_and_integration_invalidates_the_check
   guarantees:
   - audit_contributed_criteria_are_governing_criteria_contributed_by_the_auditor_never_product_implementation
   - audit_does_not_mutate_or_repair_the_candidate
@@ -1497,6 +1499,7 @@ contracts:
   - a_verdict_is_evidence_bound_to_its_exact_subject
   - a_verdict_becomes_stale_when_its_subject_changes
   - a_missing_stale_or_unresolved_verdict_precludes_integration
+  - a_rejected_verdict_precludes_integration
   - a_verdict_confers_no_merge_publication_admission_or_execution_authority
   forbidden:
   - self_audit_by_the_producer
@@ -1508,6 +1511,8 @@ contracts:
   - producer_weakening_skipping_or_deleting_an_audit_contributed_criterion
   - verdict_reused_for_a_different_or_changed_subject
   - integration_with_a_missing_stale_or_unresolved_verdict
+  - integration_with_a_rejected_verdict
+  - integration_of_a_revision_other_than_the_one_the_verdict_covers
   - integration_through_an_undeclared_or_second_integration_path
   - authority_inference_from_an_audit_verdict
   outcomes:
