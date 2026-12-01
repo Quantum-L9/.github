@@ -15,7 +15,7 @@ All Core references are at `20261b6` (`feat(service-tier): dormant resolver ...
 | B | `script escapes the revision /tmp/download-actionlint.bash` | `.github` (`.github/workflows/actionlint.yml:23-26`), with a Core inconsistency (B-core) | fixed here; B-core reported below |
 | A1 | followed scripts lose `test_recipe` | Core | reported |
 | A2 | `if` / `elif` taken as a command word | Core | reported |
-| A3 | a make-v1 whole-tree `make test` can never pass the judge | Core policy / facade (operator decision 2026-11-22) | blocked-by-Core; CTO-QUESTION on make-v2 adoption |
+| A3 | a make-v1 whole-tree `make test` can never pass the judge | Core policy | blocked-by-Core; D10: fix by a Core policy change (budgeted full suite), make-v2 rejected |
 
 ## What #280 changed, and what it did not
 
@@ -135,13 +135,86 @@ This repository's suite is 26 suites in about 7 s locally (`make test`,
 "26 passed"). The judge has no budget notion, so a cheap whole suite is
 treated like an expensive one.
 
-- Expected (for the master to decide): either Core admits a cheap whole-tree
-  make-v1 suite, or this repository adopts make-v2.
-- Proposed Core options: (a) a declared, measured budget under which
-  `REPO_TEST_FULL` passes on judged events; (b) keep the policy and have the
-  `.github` lane adopt make-v2 under an explicit scope decision, since that
-  rewrites the Core-owned root `Makefile` and `.l9/repo-workflow.json` and
-  moves the whole suite off the required check on pull requests.
+### A3 reproduction
 
-Until one of these lands, `Analyze (central Core)` stays red on every
-`Quantum-L9/.github` pull request: blocked-by-Core.
+Two scratch copies of this PR's tree, each with a one-line change to the
+`repo-test` recipe in `Repo.mk`, judged exactly as in the Reproduction
+section (each copy is its own git repository with one commit, and that commit
+is `GUARD_BEFORE`, so the scope resolves to an empty diff):
+
+```bash
+judge() {  # $1: a scratch tree; $2: the judge at 20261b6
+  (cd "$1" && git init -q && git add -A && git -c user.name=r -c user.email=r@r commit -qm r \
+     && GH_EVENT=push GUARD_WORKSPACE="$PWD" GUARD_BEFORE="$(git rev-parse HEAD)" \
+        python3 -I "$2")
+}
+git -C dotgithub fetch -q origin pull/285/head   # this PR's tree (actionlint fixed)
+for v in full one; do mkdir "$v" && git -C dotgithub archive FETCH_HEAD | tar -x -C "$v"; done
+sed -i 's#@$(USE_VENV) bash ops/validate-starters.sh#@node --test#' full/Repo.mk
+sed -i 's#@$(USE_VENV) bash ops/validate-starters.sh#@node --test ops/test-phase-partition.js#' one/Repo.mk
+judge full "$PWD/core/tools/pr_expense_guard.py"
+judge one  "$PWD/core/tools/pr_expense_guard.py"
+```
+
+Observed:
+
+| Tree | `make test` runs | Judge verdict | Exit |
+|---|---|---|---|
+| this PR, unchanged | `bash ops/validate-starters.sh` (the whole suite) | `UNKNOWN_SCRIPT make test runs no command the judge can classify` | 1 |
+| `full` | `node --test` (every discovered test file) | `REPO_TEST_FULL node --test runs every discovered test file` | 1 |
+| `one` | `node --test ops/test-phase-partition.js` | `BOUNDED node --test ops/test-phase-partition.js (1 of 21 test files)` → `BOUNDED_FAST` | 0 |
+
+Expected: a make-v1 repository whose required `make test` is its whole suite,
+and whose whole suite is cheap, passes the judge on a judged event. The only
+passing shape today is `one`, which drops 25 of the 26 suites from the
+required phase. That is the opposite of what the judge exists to protect.
+
+### Proposed Core policy change (decision D10)
+
+The judge exists to keep the required check cheap on pull requests. It
+measures cost indirectly, by the shape of the selection. A declared budget
+measures it directly:
+
+1. **Declaration.** The repository contract (`.l9/repo-workflow.json`, which
+   Core reads at `required_test_phase`, `:2178-2195`) gains an optional field,
+   for example `"pr_test_budget_seconds": 60`. Core sets the ceiling the
+   field may declare.
+2. **Judge.** When the field is present and within the ceiling, the judge
+   accepts the required `test` phase as a budgeted full suite. It records a
+   new passing status, for example `BUDGETED_FULL`, in place of
+   `REPO_TEST_FULL` or `UNKNOWN_SCRIPT`: `_decide` (`:156`) adds it to the
+   passing set. With no field, behavior is unchanged.
+3. **Enforcement.** The required workflow runs that phase under the declared
+   budget (`timeout <budget>s make test` in `run-repository-verification`)
+   and fails the check when the phase exceeds it, naming the measured
+   duration (L9-SIGNAL-001). The budget is then a measured fact on every run,
+   not a static guess, so the judge does not need to classify the recipe.
+4. **Independent of A1 and A2.** Those parser defects still deserve fixing, so
+   that an unbudgeted repository gets a truthful verdict, but a budgeted
+   repository does not depend on them.
+
+For this repository the declaration would be one field in
+`.l9/repo-workflow.json`. That file is outside this lane's paths, so it
+follows the Core change in a separately scoped step. The suite stays whole
+and stays in the required check.
+
+### Rejected alternative: make-v2
+
+`docs/repository-execution-runtime.md:360-395` (operator decision
+2026-11-22) documents migration to the make-v2 facade:
+`repo-test-fast` runs on judged events, and the full `test` runs on other
+events. D10 rejects it for this repository because:
+
+- it rewrites Core-owned files: the root `Makefile` (the byte-for-byte make-v1
+  facade) and `.l9/repo-workflow.json`, through
+  `python3 -m tools.l9_repo ... reconcile --facade make-v2`;
+- it takes the full suite off the required check on every pull request and
+  push, since the required check runs only `test-fast` on judged events. No
+  required test may leave the required phase to get green (rule 95, this
+  lane's non-goals).
+
+### Status
+
+Until the Core policy change lands, or the operator explicitly accepts the
+red check, `Analyze (central Core)` stays red on every `Quantum-L9/.github`
+pull request: blocked-by-Core.

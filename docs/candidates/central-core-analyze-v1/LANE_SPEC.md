@@ -77,3 +77,12 @@ Ordering: this PR merges before L2 (#284) and L1 (auditor semantics).
   campaign: diagnose `Repo.mk` versus the Core classifier, fix only what this
   repository owns (the root `Makefile` is Core's), otherwise an exact upstream
   report for `l9-ci-core`; spec first; L3 merges before L2 and L1.
+- **D10 (A), CTO ANSWER 2026-12-01:** Defect A (`make test` unclassifiable)
+  is fixed in Core by a policy change, not by adopting make-v2, and nothing
+  takes the full suite off the required check. This lane makes
+  `UPSTREAM_REPORT.md` exact and complete: Core file:line, repro, observed
+  versus expected, the proposed policy change (a budgeted full suite), and
+  the rejected make-v2 alternative with its reasons. The master routes the
+  report to the operator for `l9-ci-core`. This PR is not merged while a
+  required check is red. It waits on the operator's composer-cache dispatch,
+  and on the Core fix or the operator's explicit acceptance of the red check.
