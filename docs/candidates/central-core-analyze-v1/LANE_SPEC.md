@@ -254,6 +254,36 @@ change as follows:
 | before: step 4 calls `fetch-composer.sh --check` | `UNKNOWN_SCRIPT git fetch escapes the revision` (fails) |
 | after: step 4 calls `composer-pin.sh check` | `BUDGETED_FULL make test runs under pr_test_budget_seconds=60` (passes) |
 
+### Authoritative Core result (CTO DIRECTIVE, 2026-12-01)
+
+Run by the master through the Core CTO, with the judge
+`tools/pr_expense_guard.py` at l9-ci-core #381 head `e8252c0d`, run as org-ci
+runs it, against #285 at `5579279d520238729b160f6a163d9cb5c0692cc6`:
+
+- No budget: `UNKNOWN_SCRIPT`, exit 1. This is expected and is the same
+  class as main.
+- `pr_test_budget_seconds=60`: `BUDGETED_FULL`, exit 0,
+  `selected_suite=budgeted:test:60s`, no blocking lines.
+- Reachability confirmed: `repo-test` (`Repo.mk:62-63`) has no `repo-setup`
+  prerequisite, and no shell script reachable from the test phase runs a git
+  network subcommand or curl/wget.
+- Core's recorded caveat: the judge does not read JavaScript, so network I/O
+  inside a JS test is not statically excluded. #287 removes the one known
+  case.
+
+This supersedes the scratch verdicts above as the proof of X0.
+
+### Audit (L5, `l9-pr-audit` at `5579279`)
+
+Verdict: PASS, with one coverage finding. No regression test protected
+"`repo-test` has no `repo-setup` prerequisite": re-adding it passed every
+test. L5's guard (`61061065`, branch `audit/pr285-5579279`, merged here
+without edits) adds `assertTestPhaseHasNoPrerequisite` to
+`ops/test-phase-partition.js`. It asserts that `repo-test` has no
+prerequisite, normal or order-only, with `repo-test: repo-setup` (shape V1)
+and `repo-test: | repo-setup` as negative controls. It passes on this tree,
+so no product code changed.
+
 ### Open
 
 **The CodeRabbit schema download in the test phase** (outside X0; routed by
