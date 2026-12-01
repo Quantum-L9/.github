@@ -9,8 +9,8 @@
  * downloads or installs.
  *
  * Each case runs the real script in a scratch tree that holds only what it
- * reads before the suites, with git, curl, wget and pip stubbed to record any
- * call.
+ * reads before the suites, with git, curl, wget, pip and python3 stubbed as shell
+ * functions (BASH_ENV) that record any call.
  *
  * Run from the Quantum-L9/.github repo root:
  *   node ops/test-validate-starters-setup.js
@@ -31,8 +31,8 @@ const pin = /^ *COMPOSER: Quantum-L9\/Cursor-Governance@([0-9a-f]{40}) *$/m.exec
 	fs.readFileSync(path.join(root, ".github/workflows/governance-pr.yml"), "utf8"),
 )[1];
 
-// The stubs first, then fixed system directories only: nothing writable
-// from the caller's PATH can shadow bash or sed. The preflight needs no node;
+// PATH is fixed system directories only; the stubs are shell functions loaded
+// through BASH_ENV, so no writable directory is ever on PATH. The preflight needs no node;
 // the "ready" case asserts only that no setup message is printed and nothing
 // is fetched, whatever the suites after it find.
 const SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin";
@@ -44,33 +44,28 @@ const SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin";
 function run({ composer, python }) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "validate-starters-setup-"));
 	const tree = path.join(dir, "tree");
-	const bin = path.join(dir, "bin");
+	const stubs = path.join(dir, "stubs.sh");
 	const log = path.join(dir, "calls.log");
 	for (const rel of copied) {
 		fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true });
 		fs.copyFileSync(path.join(root, rel), path.join(tree, rel));
 	}
-	fs.mkdirSync(bin);
-	for (const tool of ["git", "curl", "wget", "pip", "pip3"]) {
-		fs.writeFileSync(
-			path.join(bin, tool),
-			`#!/bin/sh\nprintf '${tool} %s\\n' "$*" >> "$CALL_LOG"\nexit 1\n`,
-		);
-		fs.chmodSync(path.join(bin, tool), 0o700);
-	}
-	// python3 answers only the import probes; anything else is recorded.
-	const imports = python === "ok" ? "exit 0" : "exit 1";
-	fs.writeFileSync(
-		path.join(bin, "python3"),
-		String.raw`#!/bin/sh
-case "$*" in
-  "-c import yaml"|"-c import jsonschema") ${imports} ;;
-esac
-printf 'python3 %s\n' "$*" >> "$CALL_LOG"
-exit 1
-`,
+	// Shell functions every non-interactive bash loads through BASH_ENV: the
+	// network and install tools record any call and fail; python3 answers only
+	// the import probes and records anything else.
+	const recorders = ["git", "curl", "wget", "pip", "pip3"].map(
+		(tool) =>
+			String.raw`${tool}() { printf '${tool} %s\n' "$*" >> "$CALL_LOG"; return 1; }`,
 	);
-	fs.chmodSync(path.join(bin, "python3"), 0o700);
+	const imports = python === "ok" ? "return 0" : "return 1";
+	const python3 = String.raw`python3() {
+  case "$*" in
+    "-c import yaml"|"-c import jsonschema") ${imports} ;;
+  esac
+  printf 'python3 %s\n' "$*" >> "$CALL_LOG"
+  return 1
+}`;
+	fs.writeFileSync(stubs, `${[...recorders, python3].join("\n")}\n`, { mode: 0o600 });
 	if (composer !== "none") {
 		const dest = path.join(tree, ".cache/composer");
 		for (const file of ["ops/scripts/compose_pr_body.py", "ops/scripts/org_dotgithub.py"]) {
@@ -83,7 +78,8 @@ exit 1
 		);
 	}
 	const env = {
-		PATH: `${bin}:${SYSTEM_PATH}`,
+		PATH: SYSTEM_PATH,
+		BASH_ENV: stubs,
 		HOME: process.env.HOME,
 		CALL_LOG: log,
 	};

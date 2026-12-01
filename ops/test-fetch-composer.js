@@ -96,7 +96,7 @@ console.log(
 );
 
 // --check <dest> is network-free: it runs no git and no downloader, and it
-// names what is missing or stale. git and curl are stubs that record any call.
+// names what is missing or stale. git, curl and wget are stubs that record any call.
 const workflow = fs.readFileSync(
 	path.join(root, ".github/workflows/governance-pr.yml"),
 	"utf8",
@@ -110,29 +110,35 @@ assert.strictEqual(pins.length, 1, "governance-pr.yml names exactly one composer
 const [pin] = pins;
 const composerFiles = ["ops/scripts/compose_pr_body.py", "ops/scripts/org_dotgithub.py"];
 
-// The stubs first, then fixed system directories only: nothing writable
-// from the caller's PATH can shadow bash, sed or cat.
+// PATH is fixed system directories only. The stubs are shell functions that
+// every non-interactive bash loads through BASH_ENV, so no writable directory
+// is ever on PATH.
 const SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin";
+
+/** A BASH_ENV file whose functions record any call to `tools` and fail. */
+function stubFunctions(tools) {
+	return tools
+		.map(
+			(tool) =>
+				String.raw`${tool}() { printf '${tool} %s\n' "$*" >> "$CALL_LOG"; return 1; }`,
+		)
+		.join("\n")
+		.concat("\n");
+}
 
 function check(prepare) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fetch-composer-check-"));
-	const bin = path.join(dir, "bin");
+	const stubs = path.join(dir, "stubs.sh");
 	const dest = path.join(dir, "dest");
 	const log = path.join(dir, "calls.log");
-	fs.mkdirSync(bin);
-	for (const tool of ["git", "curl", "wget"]) {
-		fs.writeFileSync(
-			path.join(bin, tool),
-			`#!/bin/sh\nprintf '${tool} %s\\n' "$*" >> "$CALL_LOG"\nexit 1\n`,
-		);
-		fs.chmodSync(path.join(bin, tool), 0o700);
-	}
+	fs.writeFileSync(stubs, stubFunctions(["git", "curl", "wget"]), { mode: 0o600 });
 	fs.mkdirSync(dest);
 	prepare(dest);
 	const result = spawnSync("bash", ["ops/fetch-composer.sh", "--check", dest], {
 		cwd: root,
 		env: {
-			PATH: `${bin}:${SYSTEM_PATH}`,
+			PATH: SYSTEM_PATH,
+			BASH_ENV: stubs,
 			HOME: process.env.HOME,
 			CALL_LOG: log,
 		},
