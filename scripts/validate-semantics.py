@@ -10192,6 +10192,600 @@ def check_rc028(docs: dict[str, dict], report: Report) -> None:
         _check_rc028_negative_cases(docs, report)
 
 
+# RC-037 Auditor execution projection closure. One runtime profile,
+# l9.projection/auditor-execution@1 (ADR-043, candidate v3.46.0), selects the
+# admitted global records that govern the independent audit of a candidate
+# change for any auditor the Cursor-Governance operating plane binds. It is
+# modelled on RC-028: exact-id selection only, a pinned selection that is the
+# coding-agent set plus the audit, integration, hard-constraint and scope law,
+# contracts closed over their source_invariants, registered projectable
+# ledgers, no skill reference, and the profile entry pinned by canonical-JSON
+# digest so a changed meaning is a new version (L9-REVISION-001). Beyond
+# RC-028 it proves that every forbidden category resolves to a declared
+# criterion (so none stays unresolved, PROJECTION-016), that exactly one
+# registered payload schema governs the output, and that the selected
+# contracts include l9.contract/independent-audit@1 citing L9-AUDIT-001. No
+# composition profile composes it (ADR-043 decision D2). The check adds no
+# invariant or contract.
+AUDITOR_PROFILE_ID = "l9.projection/auditor-execution@1"
+AUDITOR_OUTPUT_SCHEMA = "l9.projection.auditor-execution/v1"
+AUDITOR_PROFILE_LABEL = f"projection_profiles[{AUDITOR_PROFILE_ID}]"
+AUDITOR_SCHEMA_PATH = "semantics/auditor_execution_projection.schema.yaml"
+AUDITOR_SCHEMA_ARTIFACT_ID = "l9.schema/auditor-execution-projection@1"
+AUDIT_INVARIANT_ID = "L9-AUDIT-001"
+AUDIT_CONTRACT_ID = "l9.contract/independent-audit@1"
+AUDITOR_INVARIANT_IDS = CODING_INVARIANT_IDS + (
+    AUDIT_INVARIANT_ID,
+    "L9-INTEGRATION-001",
+    "L9-HARD-001",
+    "L9-SCOPE-001",
+)
+AUDITOR_CONTRACT_IDS = CODING_CONTRACT_IDS + (
+    AUDIT_CONTRACT_ID,
+    "l9.contract/revision-and-supersession@1",
+    "l9.contract/hard-constraint@1",
+    "l9.contract/conformance-resolution@1",
+)
+AUDITOR_PINNED = {
+    "invariants": AUDITOR_INVARIANT_IDS,
+    "contracts": AUDITOR_CONTRACT_IDS,
+    "authority_model": CODING_AUTHORITY_SECTIONS,
+}
+# Canonical-JSON sha256 of the candidate @1 entry (see _rc028_profile_digest).
+AUDITOR_PROFILE_DIGEST = (
+    "67dc9b094ae69554c40349213122739777dc9b78391a2b4708d880e52b854937"
+)
+COMPOSITION_PROFILES_PATH = "semantics/composition_profiles.yaml"
+
+
+def _rc037_fail(
+    path: str, field: str, value: object, message: str, report: Report
+) -> None:
+    report.fail("RC-037", path, field, value, message)
+
+
+def _rc037_shape(profile: dict, report: Report) -> None:
+    label = AUDITOR_PROFILE_LABEL
+    if set(profile) != CODING_PROFILE_KEYS:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.keys",
+            sorted(map(str, profile)),
+            f"profile must carry exactly {sorted(CODING_PROFILE_KEYS)}; an undeclared field "
+            "would add meaning the release record does not admit",
+            report,
+        )
+    if profile.get("class") != "runtime":
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.class",
+            profile.get("class"),
+            "auditor execution projection must be a runtime profile",
+            report,
+        )
+    if profile.get("consumer") != CG_CONSUMER:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.consumer",
+            profile.get("consumer"),
+            f"auditor execution projection consumer must be exactly {CG_CONSUMER!r}",
+            report,
+        )
+    if _mapping(profile.get("output")) != {"schema": AUDITOR_OUTPUT_SCHEMA}:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.output",
+            profile.get("output"),
+            f"output must be exactly {{schema: {AUDITOR_OUTPUT_SCHEMA}}}",
+            report,
+        )
+    forbidden = _list(profile.get("forbidden"))
+    if (
+        not all(isinstance(item, str) for item in forbidden)
+        or len(forbidden) != len(set(forbidden))
+        or set(forbidden) != CODING_FORBIDDEN
+    ):
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.forbidden",
+            profile.get("forbidden"),
+            f"forbidden must be exactly {sorted(CODING_FORBIDDEN)}, the coding-agent boundaries",
+            report,
+        )
+    skill_refs = sorted(
+        {s for s in _rc028_strings(profile) if SKILL_REFERENCE.search(s)}
+    )
+    if skill_refs:
+        _rc037_fail(
+            PROFILES_PATH,
+            label,
+            skill_refs,
+            "auditor execution projection must not reference or depend on a skill",
+            report,
+        )
+    digest = _rc028_profile_digest(profile)
+    if digest != AUDITOR_PROFILE_DIGEST:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.digest",
+            digest,
+            f"{AUDITOR_PROFILE_ID} must hash to {AUDITOR_PROFILE_DIGEST}; a changed entry, "
+            "including purpose text, is a new profile version",
+            report,
+        )
+
+
+def _rc037_selection(
+    name: str, profile: dict, docs: dict[str, dict], report: Report
+) -> set[str] | None:
+    ledger_path, artifact_id, collection, _ = CODING_SOURCES[name]
+    field = f"{AUDITOR_PROFILE_LABEL}.sources.{name}.selectors"
+    catalog = docs.get(PROFILES_PATH) or {}
+    declared = _mapping(_mapping(catalog.get("source_classes")).get(name)).get(
+        "canonical_artifact"
+    )
+    ledger = docs.get(ledger_path) or {}
+    registration, count = _unique_entry(
+        (docs.get(CANONICAL_SOURCES_PATH) or {}).get("sources"), "path", ledger_path
+    )
+    if (
+        declared != ledger_path.removeprefix("semantics/")
+        or ledger.get("artifact_id") != artifact_id
+        or ledger.get("canonical") is not True
+        or count != 1
+        or registration is None
+        or registration.get("canonical") is not True
+        or registration.get("projection_allowed") is not True
+    ):
+        _rc037_fail(
+            PROFILES_PATH,
+            f"source_classes.{name}",
+            declared,
+            f"source {name} must resolve to the registered, canonical, projectable ledger "
+            f"{ledger_path} ({artifact_id})",
+            report,
+        )
+        return None
+    block = _mapping(profile.get("sources")).get(name)
+    selectors = block.get("selectors") if isinstance(block, dict) else None
+    if not isinstance(selectors, list) or not selectors:
+        _rc037_fail(
+            PROFILES_PATH,
+            field,
+            selectors,
+            "source must own a non-empty selectors list",
+            report,
+        )
+        return None
+    chosen: set[str] = set()
+    records = ledger.get(collection) if collection else None
+    scopes: dict[str, list] = {}
+    for record in records if isinstance(records, list) else []:
+        if isinstance(record, dict) and isinstance(record.get("id"), str):
+            scopes.setdefault(record["id"], []).append(record.get("scope"))
+    for selector in selectors:
+        if collection is None:
+            match = TOP_LEVEL_SELECTOR.fullmatch(str(selector))
+            key = match.group("section") if match else None
+            if key is None or key not in ledger:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f"selector must name one top-level section of {ledger_path}",
+                    report,
+                )
+                continue
+        else:
+            match = ID_EQUALITY_SELECTOR.fullmatch(str(selector))
+            if match is None or match.group("collection") != collection:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f'selector must be an exact-id filter $.{collection}[?(@.id=="<id>")]',
+                    report,
+                )
+                continue
+            key = match.group("id")
+            found = scopes.get(key, [])
+            if len(found) != 1:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f"selector must resolve to exactly one record in {ledger_path} (found {len(found)})",
+                    report,
+                )
+            elif found[0] != "global":
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f"selected record must have scope global (found {found[0]!r})",
+                    report,
+                )
+        if key in chosen:
+            _rc037_fail(
+                PROFILES_PATH,
+                field,
+                selector,
+                "selector is declared more than once",
+                report,
+            )
+        chosen.add(key)
+    pinned = set(AUDITOR_PINNED[name])
+    if chosen != pinned:
+        _rc037_fail(
+            PROFILES_PATH,
+            field,
+            {"missing": sorted(pinned - chosen), "unexpected": sorted(chosen - pinned)},
+            f"{AUDITOR_PROFILE_ID} {name} selection must be exactly the pinned set; a different "
+            "selection is a new profile version",
+            report,
+        )
+    return chosen
+
+
+def _rc037_sources(profile: dict, docs: dict[str, dict], report: Report) -> None:
+    sources = profile.get("sources")
+    if not isinstance(sources, dict) or set(sources) != set(CODING_SOURCES):
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{AUDITOR_PROFILE_LABEL}.sources",
+            sorted(map(str, sources)) if isinstance(sources, dict) else sources,
+            f"auditor execution projection sources must be exactly {sorted(CODING_SOURCES)}",
+            report,
+        )
+        if not isinstance(sources, dict):
+            return
+    selected = {
+        name: chosen
+        for name in CODING_SOURCES
+        if name in sources
+        and (chosen := _rc037_selection(name, profile, docs, report)) is not None
+    }
+    if "contracts" not in selected or "invariants" not in selected:
+        return
+    contracts = _list((docs.get(CONTRACTS_PATH) or {}).get("contracts"))
+    field = f"{AUDITOR_PROFILE_LABEL}.sources.invariants.selectors"
+    for contract in contracts:
+        cid = contract.get("id") if isinstance(contract, dict) else None
+        if not isinstance(cid, str) or cid not in selected["contracts"]:
+            continue
+        cited = contract.get("source_invariants")
+        for invariant in cited if isinstance(cited, list) else [cited]:
+            if not isinstance(invariant, str):
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    invariant,
+                    f"selected contract {cid} cites a non-string source_invariants entry; closure fails closed",
+                    report,
+                )
+            elif invariant not in selected["invariants"]:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    invariant,
+                    f"selected contract {cid} cites an invariant the profile does not select",
+                    report,
+                )
+    audit, count = _unique_entry(contracts, "id", AUDIT_CONTRACT_ID)
+    if (
+        count != 1
+        or audit is None
+        or AUDIT_INVARIANT_ID not in _list(audit.get("source_invariants"))
+    ):
+        _rc037_fail(
+            CONTRACTS_PATH,
+            f"contracts[{AUDIT_CONTRACT_ID}].source_invariants",
+            None if audit is None else audit.get("source_invariants"),
+            f"{AUDIT_CONTRACT_ID} must exist once and cite {AUDIT_INVARIANT_ID}",
+            report,
+        )
+
+
+def _rc037_bindings(docs: dict[str, dict], report: Report) -> None:
+    definitions = _mapping(
+        _mapping((docs.get(PROFILES_PATH) or {}).get("forbidden_constraints")).get(
+            "definitions"
+        )
+    )
+    for category in sorted(CODING_FORBIDDEN):
+        if not _mapping(definitions.get(category)).get("criterion"):
+            _rc037_fail(
+                PROFILES_PATH,
+                f"forbidden_constraints.definitions.{category}",
+                None,
+                f"{AUDITOR_PROFILE_ID} declares {category}; it must resolve to a declared criterion "
+                "or it stays unresolved",
+                report,
+            )
+    manifest = _mapping(docs.get(COMPILER_MANIFEST_PATH))
+    listed = _list(_mapping(manifest.get("requires")).get("artifact_schemas"))
+    schema_file = AUDITOR_SCHEMA_PATH.removeprefix("semantics/")
+    declaring = [
+        path
+        for path, doc in docs.items()
+        if path.startswith("semantics/")
+        and isinstance(doc, dict)
+        and _mapping(_mapping(doc.get("properties")).get("schema")).get("const")
+        == AUDITOR_OUTPUT_SCHEMA
+    ]
+    schema = _mapping(docs.get(AUDITOR_SCHEMA_PATH))
+    if (
+        listed.count(schema_file) != 1
+        or declaring != [AUDITOR_SCHEMA_PATH]
+        or schema.get("schema") != "l9.schema-definition/v1"
+        or schema.get("artifact_id") != AUDITOR_SCHEMA_ARTIFACT_ID
+        or _mapping(schema.get("governed_by"))
+        != {"projection_profile_ref": AUDITOR_PROFILE_ID}
+    ):
+        _rc037_fail(
+            AUDITOR_SCHEMA_PATH,
+            "schema",
+            {"listed": listed.count(schema_file), "declaring": declaring},
+            f"exactly one payload schema, {AUDITOR_SCHEMA_PATH} ({AUDITOR_SCHEMA_ARTIFACT_ID}), "
+            f"listed once in artifact_schemas and governed by {AUDITOR_PROFILE_ID}, must declare "
+            f"{AUDITOR_OUTPUT_SCHEMA}",
+            report,
+        )
+    composers = sorted(
+        str(entry.get("id"))
+        for entry in _list(
+            _mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles")
+        )
+        if isinstance(entry, dict)
+        and _mapping(entry.get("composes")).get("projection_profile")
+        == AUDITOR_PROFILE_ID
+    )
+    if composers:
+        _rc037_fail(
+            COMPOSITION_PROFILES_PATH,
+            "profiles",
+            composers,
+            f"{AUDITOR_PROFILE_ID} has no composition profile at @1 (ADR-043 D2)",
+            report,
+        )
+
+
+def _evaluate_rc037(docs: dict[str, dict], report: Report) -> None:
+    profile, count = _unique_entry(
+        (docs.get(PROFILES_PATH) or {}).get("projection_profiles"),
+        "id",
+        AUDITOR_PROFILE_ID,
+    )
+    if count != 1 or profile is None:
+        _rc037_fail(
+            PROFILES_PATH,
+            "projection_profiles",
+            AUDITOR_PROFILE_ID,
+            f"auditor execution projection profile must exist exactly once (found {count})",
+            report,
+        )
+        return
+    _rc037_shape(profile, report)
+    _rc037_sources(profile, docs, report)
+    _rc037_bindings(docs, report)
+
+
+def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> None:
+    field = AUDITOR_PROFILE_LABEL
+    selectors = f"{field}.sources.{{}}.selectors"
+    cases: list[tuple[str, dict, str, str]] = []
+
+    def mutated() -> tuple[dict, list, dict]:
+        case = copy.deepcopy(docs)
+        profiles = case[PROFILES_PATH]["projection_profiles"]
+        profile, _ = _unique_entry(profiles, "id", AUDITOR_PROFILE_ID)
+        return case, profiles, profile
+
+    def add(
+        label: str, case: dict, path: str, field_name: str, reason: str = ""
+    ) -> None:
+        cases.append((label, case, f"{path} {field_name}", reason))
+
+    def contract(case: dict, cid: str) -> dict:
+        return _unique_entry(case[CONTRACTS_PATH]["contracts"], "id", cid)[0]
+
+    case, profiles, profile = mutated()
+    profiles.remove(profile)
+    add("profile deleted", case, PROFILES_PATH, "projection_profiles")
+    case, profiles, profile = mutated()
+    profiles.append(copy.deepcopy(profile))
+    add("profile duplicated", case, PROFILES_PATH, "projection_profiles")
+    case, _, profile = mutated()
+    profile["consumer"] = "claude-code"
+    add("consumer not authorized", case, PROFILES_PATH, f"{field}.consumer")
+    case, _, profile = mutated()
+    profile["class"] = "consumer"
+    add("wrong profile class", case, PROFILES_PATH, f"{field}.class")
+    case, _, profile = mutated()
+    profile["sources"]["invariants"]["selectors"].remove(
+        f'$.invariants[?(@.id=="{AUDIT_INVARIANT_ID}")]'
+    )
+    add("audit invariant stripped", case, PROFILES_PATH, selectors.format("invariants"))
+    case, _, profile = mutated()
+    profile["sources"]["contracts"]["selectors"].remove(
+        f'$.contracts[?(@.id=="{AUDIT_CONTRACT_ID}")]'
+    )
+    add("audit contract stripped", case, PROFILES_PATH, selectors.format("contracts"))
+    case, _, profile = mutated()
+    profile["sources"]["invariants"]["selectors"].remove(
+        '$.invariants[?(@.id=="L9-HARD-001")]'
+    )
+    add(
+        "contract closure broken",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "does not select",
+    )
+    case, _, profile = mutated()
+    profile["sources"]["invariants"]["selectors"].append("$.invariants[*]")
+    add(
+        "arbitrary wildcard selector",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+    )
+    case, _, profile = mutated()
+    profile["sources"]["authority_model"]["selectors"].append("$.profile_publication")
+    add(
+        "publication authority selected",
+        case,
+        PROFILES_PATH,
+        selectors.format("authority_model"),
+    )
+    case, _, profile = mutated()
+    profile["sources"]["capabilities"] = {"selectors": ["$.global_rules"]}
+    add("unpinned source added", case, PROFILES_PATH, f"{field}.sources")
+    case, _, profile = mutated()
+    profile["purpose"] += " Bound through skills/l9-auditor."
+    add(
+        "skill dependency",
+        case,
+        PROFILES_PATH,
+        field,
+        "must not reference or depend on a skill",
+    )
+    case, _, profile = mutated()
+    profile["purpose"] = "Rebound to a different meaning."
+    add("@1 purpose changed in place", case, PROFILES_PATH, f"{field}.digest")
+    case, _, profile = mutated()
+    profile["output"]["schema"] = "l9.projection.coding-agent-execution/v1"
+    add("output schema borrowed", case, PROFILES_PATH, f"{field}.output")
+    case, _, profile = mutated()
+    profile["forbidden"].remove("execution_publication_or_merge_authority_grant")
+    add("merge boundary dropped", case, PROFILES_PATH, f"{field}.forbidden")
+    case, _, profile = mutated()
+    profile["grants"] = ["merge"]
+    add("undeclared field added", case, PROFILES_PATH, f"{field}.keys")
+    # Ledger-side and binding cases leave the profile untouched.
+    case, _, _ = mutated()
+    contract(case, AUDIT_CONTRACT_ID)["source_invariants"].remove(AUDIT_INVARIANT_ID)
+    add(
+        "audit contract no longer cites its law",
+        case,
+        CONTRACTS_PATH,
+        f"contracts[{AUDIT_CONTRACT_ID}].source_invariants",
+    )
+    case, _, _ = mutated()
+    contract(case, AUDIT_CONTRACT_ID)["source_invariants"].append("L9-GT-001")
+    add(
+        "audit contract cites an unselected invariant",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "does not select",
+    )
+    case, _, _ = mutated()
+    case[INVARIANTS_PATH]["invariants"].remove(
+        _unique_entry(case[INVARIANTS_PATH]["invariants"], "id", AUDIT_INVARIANT_ID)[0]
+    )
+    add(
+        "audit invariant deleted",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "must resolve to exactly one record",
+    )
+    case, _, _ = mutated()
+    _unique_entry(case[INVARIANTS_PATH]["invariants"], "id", AUDIT_INVARIANT_ID)[0][
+        "scope"
+    ] = "domain"
+    add(
+        "audit invariant demoted from global",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "must have scope global",
+    )
+    case, _, _ = mutated()
+    del case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "skill_command_or_routing_semantics"
+    ]
+    add(
+        "forbidden category unresolved",
+        case,
+        PROFILES_PATH,
+        "forbidden_constraints.definitions.skill_command_or_routing_semantics",
+    )
+    case, _, _ = mutated()
+    case[COMPILER_MANIFEST_PATH]["requires"]["artifact_schemas"].remove(
+        "auditor_execution_projection.schema.yaml"
+    )
+    add("payload schema unregistered", case, AUDITOR_SCHEMA_PATH, "schema")
+    case, _, _ = mutated()
+    case[AUDITOR_SCHEMA_PATH]["governed_by"]["projection_profile_ref"] = (
+        CODING_PROFILE_ID
+    )
+    add(
+        "payload schema governed by another profile",
+        case,
+        AUDITOR_SCHEMA_PATH,
+        "schema",
+    )
+    case, _, _ = mutated()
+    case["semantics/coding_agent_execution_projection.schema.yaml"]["properties"][
+        "schema"
+    ]["const"] = AUDITOR_OUTPUT_SCHEMA
+    add("output schema declared twice", case, AUDITOR_SCHEMA_PATH, "schema")
+    case, _, _ = mutated()
+    case[COMPOSITION_PROFILES_PATH]["profiles"].append(
+        {
+            "id": "l9.compose/auditor-execution@1",
+            "composes": {"projection_profile": AUDITOR_PROFILE_ID},
+        }
+    )
+    add("composition registered at @1", case, COMPOSITION_PROFILES_PATH, "profiles")
+    case, _, _ = mutated()
+    registration, _ = _unique_entry(
+        case[CANONICAL_SOURCES_PATH]["sources"], "path", CONTRACTS_PATH
+    )
+    registration["projection_allowed"] = False
+    add("source not projectable", case, PROFILES_PATH, "source_classes.contracts")
+    for label, candidate, target, reason in cases:
+        candidate_report = Report()
+        _evaluate_rc037(candidate, candidate_report)
+        prefix = f"FAIL RC-037 {target}="
+        if not any(
+            f.startswith(prefix) and reason in f for f in candidate_report.failures
+        ):
+            report.fail(
+                "RC-037",
+                VALIDATOR_PATH,
+                "negative_case",
+                label,
+                f"negative case did not fail closed at {target}",
+            )
+    if not any(
+        f.startswith(f"FAIL RC-037 {VALIDATOR_PATH} negative_case")
+        for f in report.failures
+    ):
+        report.ok(
+            "RC-037-NEG",
+            f"{len(cases)} auditor execution projection negative cases fail closed at their intended field",
+        )
+
+
+def check_rc037(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc037(docs, report)
+    if len(report.failures) == before:
+        report.ok(
+            "RC-037",
+            f"{AUDITOR_PROFILE_ID} exists once as a Cursor-Governance runtime profile, selects exactly "
+            f"{len(AUDITOR_INVARIANT_IDS)} global invariants, {len(AUDITOR_CONTRACT_IDS)} global contracts "
+            f"closed over their source_invariants (including {AUDIT_CONTRACT_ID} citing {AUDIT_INVARIANT_ID}), "
+            f"and {len(CODING_AUTHORITY_SECTIONS)} authority_model sections by exact id from registered "
+            f"projectable ledgers, emits {AUDITOR_OUTPUT_SCHEMA} governed by one registered payload schema, "
+            "resolves every forbidden category to a declared criterion, has no composition, and names no skill",
+        )
+        _check_rc037_negative_cases(docs, report)
+
+
 # RC-029 ProductKind exception closure. A product-kind exception is canonical
 # law admitted by the ProductKind owner (product_kinds.yaml#kind_exceptions)
 # that lets one exactly identified product keep its kind while an enumerated
@@ -17202,6 +17796,7 @@ def main(argv: list[str]) -> int:
     check_rc034(docs, report)
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
+    check_rc037(docs, report)
     check_sc009(observed, root, report)
     for line in report.passes:
         print(line)
