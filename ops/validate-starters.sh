@@ -82,6 +82,7 @@ else
     ops/test-secret-drift-workflow.js \
     ops/test-fetch-composer.js \
     ops/test-validate-starters-setup.js \
+    ops/test-pr-test-budget.js \
     ops/test-read-token-boundary.js \
     ops/test-governance-report.js; do
     if node "$t"; then
