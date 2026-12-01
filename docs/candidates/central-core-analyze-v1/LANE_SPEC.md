@@ -364,7 +364,8 @@ its commits are preserved. X1 adds on top:
 |---|---|
 | `7ad74e4` | `ops/test-pr-test-budget.js` (red first), registered in `ops/validate-starters.sh` |
 | `b153c9c` | `"pr_test_budget_seconds": 120`, the measuring declaration |
-| `8991884` | `"pr_test_budget_seconds": 30`, the final value |
+| `8991884` | `"pr_test_budget_seconds": 30`, from the first runner sample |
+| `6eb4385` | `"pr_test_budget_seconds": 37`, the final value, from the slowest runner sample |
 
 `ops/test-pr-test-budget.js` pins three things, each with negative controls:
 
@@ -385,15 +386,21 @@ its commits are preserved. X1 adds on top:
 |---|---|---|
 | local, nproc 4, node v22.23.5 | 6.67 s, 5.97 s, 6.19 s; exit 0; 28 passed, 0 failed | `make test` is refused in-session by the governance gate, so its exact recipe was timed: `bash ops/validate-starters.sh` with `.venv/bin` on `PATH`, after `make setup` |
 | CI, `ubuntu-24.04`, Analyze (central Core) run `46711328603`, job `142871307730`, head `b153c9c` | `phase test took 5.4 s of pr_test_budget_seconds=120` | Core's enforcement line, measured on the runner |
+| CI, `ubuntu-24.04`, Analyze (central Core) run `46712359790`, job `142875004355`, head `faddeca` | `phase test took 9.1 s of pr_test_budget_seconds=30` | second runner sample, same suite (28 passed) |
 
-Headroom rule (CTO): final budget = max(30, ceil(4 x CI seconds)) =
-max(30, ceil(21.6)) = **30 s**. That is about 5.6x the measured phase and a
-quarter of the 120 s ceiling, so it is not within 2x of the ceiling. The
+Headroom rule (CTO): final budget = max(30, ceil(4 x CI seconds)), applied to
+the slowest runner sample observed: max(30, ceil(4 x 9.1)) = max(30, 37) =
+**37 s**. The first sample alone gave 30 (`8991884`); the second showed the
+runner varies by about 1.7x between runs, so 30 would have left only 3.3x
+headroom. 37 is about 4x the slowest and 6.9x the fastest sample, and under a
+third of the 120 s ceiling, so it is not within 2x of the ceiling. The
 setup, validate and check phases are separate invocations and are never on
 the budget (Core D2b).
 
 ### Required check
 
+- Head `faddeca` (budget 30): Analyze (central Core) **success**, run
+  `46712359790` (`phase test took 9.1 s of pr_test_budget_seconds=30`).
 - Measuring head `b153c9c`: Analyze (central Core) **success**, run
   `46711328603` (judge `BUDGETED_FULL make test runs under
   pr_test_budget_seconds=120`; `make setup`, `make validate`, `make check`,
@@ -408,20 +415,20 @@ The judge (`tools/pr_expense_guard.py` at l9-ci-core `f1962f4`, byte-compared)
 run as the required check runs it on a pull request: a clone whose `HEAD` is
 a merge with `^1` = `main` and `^2` = the lane head, then
 `GH_EVENT=pull_request GUARD_WORKSPACE="$PWD" python3 -I tools/pr_expense_guard.py`.
-With the field, `^2` = `8991884`:
+With the field, `^2` = `6eb4385` (budget 37):
 
 ```
 static judge is not a hosted test receipt
-BUDGETED_FULL make test runs under pr_test_budget_seconds=30
+BUDGETED_FULL make test runs under pr_test_budget_seconds=37
 BUDGETED_FULL
 heavy=false
 suite_pass=false
-selected_suite=budgeted:test:30s
+selected_suite=budgeted:test:37s
 receipt=static
 exit=0
 ```
 
-With the field removed on the head side (`^2` = `8991884` minus
+With the field removed on the head side (`^2` = `6eb4385` minus
 `pr_test_budget_seconds`), so the field, not an accident, makes it pass:
 
 ```
@@ -466,7 +473,7 @@ before the lane reports ready.
 `make setup`, `make validate`, `make check`: exit 0 each. `make test`:
 refused in-session by the governance gate (whole catalog belongs to CI);
 its recipe timed three times above, exit 0, 28 passed, 0 failed. Targeted:
-`node ops/test-pr-test-budget.js` passes at 30 and failed before the field
+`node ops/test-pr-test-budget.js` passes at 37 and failed before the field
 existed (`7ad74e4`).
 
 ### Rollback
