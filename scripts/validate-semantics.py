@@ -10938,8 +10938,20 @@ def _rc037_negative_cases(
     return cases
 
 
-def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> int:
-    cases = _rc037_negative_cases(docs)
+def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> int | None:
+    try:
+        cases = _rc037_negative_cases(docs)
+    except (KeyError, StopIteration, ValueError, IndexError, TypeError) as exc:
+        # A prerequisite of the fixtures (composition profiles, the coding-agent
+        # payload schema, ...) is missing or unreadable: report it, run nothing.
+        report.fail(
+            "RC-037",
+            VALIDATOR_PATH,
+            "negative_case",
+            "fixture construction",
+            f"RC-037-NEG fixtures could not be built: {exc!r}",
+        )
+        return None
     for label, candidate, target, reason in cases:
         candidate_report = Report()
         _evaluate_rc037(candidate, candidate_report)
@@ -15618,10 +15630,22 @@ def _rc034_fail(
     report.fail("RC-034", path, field, value, message)
 
 
+RC034_UNHASHABLE = "unhashable: "
+
+
 def _rc034_digest(value: object) -> str:
-    encoded = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
+    """Canonical-JSON sha256 of *value*; never raises.
+
+    A value canonical JSON cannot encode (mixed-type keys, non-JSON scalars) yields
+    an ``unhashable: <reason>`` marker. It equals no digest, so every comparison
+    fails closed, and the validator reports it instead of aborting.
+    """
+    try:
+        encoded = json.dumps(
+            value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        return f"{RC034_UNHASHABLE}{exc}"
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -16838,6 +16862,15 @@ def _evaluate_rc034(docs: dict[str, dict], report: Report) -> dict[str, object]:
     summary["digests"] = {
         name: _rc034_digest(profiles[name]) for name in sorted(profiles)
     }
+    for name, digest in summary["digests"].items():
+        if digest.startswith(RC034_UNHASHABLE):
+            _rc034_fail(
+                PROFILES_PATH,
+                f"projection_profiles[{_mapping(profiles[name]).get('id')}]",
+                digest,
+                "DOMAIN-009 a domain profile must have a canonical-JSON digest",
+                report,
+            )
     return summary
 
 
