@@ -60,6 +60,10 @@ CONTRADICTED_FORMS = (
     "Status: **ADMITTED ADDITIVE SUCCESSOR** candidate only",
     "Release status: **admitted additive successor**, pending owner review",
     "Status: **admitted** (not admitted until merge)",
+    # Contradicted inside the bold label itself, by words outside the not-admitted list.
+    "Status: **admitted but revoked**",
+    "Release status: **ADMITTED THEN RESCINDED**",
+    "Status: **admitted additive successor revoked**",
 )
 
 
