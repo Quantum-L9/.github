@@ -83,7 +83,7 @@ function run({ composer, python }) {
 		HOME: process.env.HOME,
 		CALL_LOG: log,
 	};
-	const result = spawnSync("bash", ["ops/validate-starters.sh"], {
+	const result = spawnSync("/bin/bash", ["ops/validate-starters.sh"], {
 		cwd: tree,
 		env,
 		encoding: "utf8",

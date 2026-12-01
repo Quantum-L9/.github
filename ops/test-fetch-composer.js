@@ -134,7 +134,7 @@ function check(prepare) {
 	fs.writeFileSync(stubs, stubFunctions(["git", "curl", "wget"]), { mode: 0o600 });
 	fs.mkdirSync(dest);
 	prepare(dest);
-	const result = spawnSync("bash", ["ops/fetch-composer.sh", "--check", dest], {
+	const result = spawnSync("/bin/bash", ["ops/fetch-composer.sh", "--check", dest], {
 		cwd: root,
 		env: {
 			PATH: SYSTEM_PATH,
