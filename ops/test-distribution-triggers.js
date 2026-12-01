@@ -593,22 +593,33 @@ const APP_TOKEN_ENV = "governance-distribution";
 // against the step's code only (see stripYamlComments): a name in a comment is no read.
 const APP_CREDENTIAL = /\b(?:vars|secrets)(?:\.|\[\s*["'])GOVERNANCE_APP_(?:ID|PRIVATE_KEY)\b/;
 
+// The last non-whitespace character before a scalar can start ("" is line start).
+const SCALAR_START = new Set(["", ":", "-", "[", "{", ",", "?"]);
+
 /**
  * One YAML line with its comment removed. A # starts a comment only outside
  * quotes and at line start or after whitespace; inside '...' or "..." it is content.
+ * A quote opens a quoted scalar only where a scalar starts (line start, or after
+ * one of : - [ { , ? and whitespace); elsewhere, as in Owner's, it is plain content.
  */
 function stripYamlComment(line) {
 	let quote = null;
+	let prev = ""; // last non-whitespace character outside quotes
 	for (let i = 0; i < line.length; i++) {
 		const ch = line[i];
 		if (quote === '"' && ch === "\\") {
 			i++;
 		} else if (quote) {
-			if (ch === quote) quote = null;
-		} else if (ch === '"' || ch === "'") {
+			if (ch === quote) {
+				quote = null;
+				prev = ch;
+			}
+		} else if ((ch === '"' || ch === "'") && SCALAR_START.has(prev)) {
 			quote = ch;
 		} else if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]))) {
 			return line.slice(0, i);
+		} else if (!/\s/.test(ch)) {
+			prev = ch;
 		}
 	}
 	return line;
@@ -787,6 +798,10 @@ function appTokenViolations(workflows) {
 	const quotedHash = otherCreds.replace("      - id: app-token", '      - id: app-token\n        name: "Token #1 for ${{ vars.GOVERNANCE_APP_ID }}"');
 	assert.notStrictEqual(quotedHash, otherCreds, "control did not change its fixture");
 	assert.match(appTokenViolations({ "fixture.yml": quotedHash })[0], /without environment/);
+	// An apostrophe inside a plain value opens no quote: the # after it still starts a comment.
+	const apostrophe = otherCreds.replace("      - id: app-token", "      - id: app-token\n        name: Owner's token # do not use vars.GOVERNANCE_APP_ID");
+	assert.notStrictEqual(apostrophe, otherCreds, "control did not change its fixture");
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": apostrophe }), []);
 	// A commented job header starts a new job: it cannot inherit the previous job's environment.
 	const twoJobs = [
 		"on:",
