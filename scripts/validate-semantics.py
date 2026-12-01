@@ -15632,6 +15632,7 @@ def _rc034_profiles(
             if (
                 not isinstance(mine, list)
                 or not isinstance(theirs, list)
+                or not all(isinstance(t, str) for t in mine)
                 or sorted(map(str, mine)) != sorted(map(str, theirs))
                 or len(mine) != len(set(map(str, mine)))
             ):
@@ -15757,7 +15758,19 @@ def _rc034_profiles(
                 report,
             )
         # DOMAIN-007
-        for token in profile.get("forbidden") or []:
+        forbidden = profile.get("forbidden")
+        if not isinstance(forbidden, list) or not all(
+            isinstance(t, str) for t in forbidden
+        ):
+            _rc034_fail(
+                path,
+                f"{field}.forbidden",
+                forbidden,
+                "DOMAIN-007 forbidden must be a list of category names",
+                report,
+            )
+            forbidden = []
+        for token in forbidden:
             definition = _mapping(definitions.get(token))
             if definition.get("criterion") not in DOMAIN_FORBIDDEN_CRITERIA:
                 _rc034_fail(
@@ -16792,6 +16805,18 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
             lambda d: successor(d)["forbidden"].remove(
                 "execution_publication_or_merge_authority_grant"
             ),
+        ),
+        (
+            "D42 domain successor forbidden is not a list",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d).update(forbidden=1),
+        ),
+        (
+            "D43 domain successor forbidden holds a mapping",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d)["forbidden"].append({"category": "x"}),
         ),
         (
             "D39 successor composition composes the predecessor",
