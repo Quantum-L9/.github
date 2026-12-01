@@ -67,9 +67,17 @@ predates #286, and #286's file list touches neither catalog.
 1. In `semantics/technology_capabilities.yaml`, rename `gate-sdk` to `gate-sdk-transport`
    and leave its content unchanged.
 2. Update the reference at `semantics/binding_catalog.yaml:160`.
-3. In `scripts/validate-semantics.py`, add a check that ids are unique across all sources
-   each composition profile selects, with negative cases. Today the identity-registry
-   check, ending at :1543 with `"duplicate identity id"`, only checks within one catalog.
+3. In `scripts/validate-semantics.py`, add a cross-source check for each composition
+   profile that mirrors
+   [semantics/composition_engine_contract.yaml:64-66](../../../semantics/composition_engine_contract.yaml)
+   and enforces it statically, before composition:
+   - reject a component asserted twice, even when byte-identical;
+   - allow an identity-bearing record that two sources assert with the same id only when
+     the two are canonically equivalent;
+   - reject records that share an id but are not equivalent.
+
+   Add negative cases for both rejections. Keep the existing identity-registry check, which
+   ends at :1543 with `"duplicate identity id"` and only checks within one catalog.
    RC-023 and `ops/register-org-repository.py` should also refuse a repository id that
    collides with an id in any composed catalog.
 4. Cut an additive successor release, v3.47.0, with an ADR that amends ADR-040 and
