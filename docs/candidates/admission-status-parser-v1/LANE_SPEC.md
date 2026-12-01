@@ -62,10 +62,15 @@ is immutable). No admission. No Cursor-Governance edit. Lane L1 owns `semantics/
 
 ## Acceptance criteria and required tests
 
-- On the real tree, `discover_admission_subject.py` resolves the admitted base to v3.45.0.
+- On the real tree, `discover_admission_subject.py --admitted-base v3.45.0` resolves the
+  base to v3.45.0. The default `admitted_base` now tries v3.45.0 first. It still records a
+  separate evidence gap that this lane does not own (`ADR-042: the decision record carries
+  no decision reference`, from `verify_admission_evidence.py`) and falls back with that
+  reason in `tried`. The fallback is on the record, no longer silent. Closing that gap was
+  raised to the CTO as a CTO-QUESTION.
 - Regression tests in `.claude/skills/l9-projection-admission/tests/`:
-  - the real v3.45.0 README parses as `ADMITTED`, and `admitted_base` on this checkout
-    resolves to v3.45.0;
+  - the real v3.45.0 README parses as `ADMITTED`, `named_admitted_base` on this checkout
+    resolves to v3.45.0, and `admitted_base` tries v3.45.0 before any older release;
   - synthetic: lowercase admitted label; `Release status:` label; unrecognised status
     (raises); missing status line (raises); candidate, not-admitted and pending lines
     (never admitted); admitted label contradicted by a not-admitted word (raises);
