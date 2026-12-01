@@ -589,12 +589,26 @@ const APP_TOKEN_PINS = {
 	"64ab729a6294000f5aa4a4bc0b73d1f32bc45510": { version: "v3.3.0", clientId: true },
 };
 const APP_TOKEN_ENV = "governance-distribution";
-// Either credential, in property (vars.X) or index (vars['X']) form: the name is enough.
-const APP_CREDENTIAL = /\bGOVERNANCE_APP_(?:ID|PRIVATE_KEY)\b/;
+// Either credential, read in property (vars.X) or index (vars['X']) form. Matched
+// against the step's code only (see stripYamlComments): a name in a comment is no read.
+const APP_CREDENTIAL = /\b(?:vars|secrets)(?:\.|\[\s*["'])GOVERNANCE_APP_(?:ID|PRIVATE_KEY)\b/;
+
+/** YAML lines with comments removed: a # at line start or after whitespace. */
+function stripYamlComments(text) {
+	return text
+		.split("\n")
+		.map((line) => {
+			if (line.trimStart().startsWith("#")) return "";
+			const at = line.search(/\s#/);
+			return at === -1 ? line : line.slice(0, at);
+		})
+		.join("\n");
+}
 
 /** A YAML plain or quoted scalar as written after a key, trailing comment removed. */
 function yamlScalar(raw) {
 	let value = raw.trim();
+	if (value.startsWith("#")) return "";
 	const comment = value.search(/\s#/);
 	if (comment !== -1) value = value.slice(0, comment).trim();
 	if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) {
@@ -670,7 +684,7 @@ function appTokenViolations(workflows) {
 	for (const [file, text] of Object.entries(workflows)) {
 		for (const step of appTokenSteps(text)) {
 			const where = `${file}:${step.line} (job ${step.job})`;
-			if (APP_CREDENTIAL.test(step.text) && step.environment !== APP_TOKEN_ENV) {
+			if (APP_CREDENTIAL.test(stripYamlComments(step.text)) && step.environment !== APP_TOKEN_ENV) {
 				out.push(`${where} reads the governance App credentials without environment: ${APP_TOKEN_ENV}`);
 			}
 			const pin = APP_TOKEN_PINS[step.sha];
@@ -751,6 +765,15 @@ function appTokenViolations(workflows) {
 	assert.match(appTokenViolations({ "fixture.yml": job('"governance-other"', "client-id") })[0], /without environment/);
 	const named = job(APP_TOKEN_ENV, "client-id").replace(`    environment: ${APP_TOKEN_ENV}`, `    environment:\n      name: "${APP_TOKEN_ENV}" # credentials`);
 	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": named }), []);
+	// A comment after environment: leaves the name: line as the value.
+	const commentedHeader = job(APP_TOKEN_ENV, "client-id").replace(`    environment: ${APP_TOKEN_ENV}`, `    environment: # credentials\n      name: ${APP_TOKEN_ENV}`);
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": commentedHeader }), []);
+	// A credential named only in a comment is no read; a real read still needs the environment.
+	const otherCreds = job(null, "client-id")
+		.replace("vars.GOVERNANCE_APP_ID", "vars.OTHER_APP_ID")
+		.replace("secrets.GOVERNANCE_APP_PRIVATE_KEY", "secrets.OTHER_APP_KEY")
+		.replace("        with:", "        # Do not use GOVERNANCE_APP_ID here\n        with:");
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": otherCreds }), []);
 	// A commented job header starts a new job: it cannot inherit the previous job's environment.
 	const twoJobs = [
 		"on:",
