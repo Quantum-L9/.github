@@ -218,3 +218,15 @@ events. D10 rejects it for this repository because:
 Until the Core policy change lands, or the operator explicitly accepts the
 red check, `Analyze (central Core)` stays red on every `Quantum-L9/.github`
 pull request: blocked-by-Core.
+
+### Core's chosen fix needs X0 on the repository side
+
+Core's fix (l9-ci-core #381) adds the optional `pr_test_budget_seconds` to
+`l9.repo-execution/v2`. Under a budget, the judged test phase, and every make
+prerequisite and shell script it runs, may run no git network operation
+(`tools/pr_expense_guard.py` @`4d35a36`, provenance scan, lines 2378-2410).
+This tree, as it was before X0, failed that scan: `repo-test: repo-setup`,
+and `ops/validate-starters.sh` fetched the composer when `SEED_COMPOSER_ROOT`
+was unset. X0 (`LANE_SPEC.md`, X0 section) moves the fetch into
+`make setup` and keeps the test phase network-free on this repository's
+side. Declaring the budget itself is lane X1.
