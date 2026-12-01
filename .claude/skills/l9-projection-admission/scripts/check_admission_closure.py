@@ -1274,7 +1274,11 @@ def classify_status_line(line: str, where: str = "status line") -> str:
             )
         return "ADMITTED"
     if marked:
-        return "CANDIDATE" if re.search(r"\bcandidate\b", unquoted, re.I) else "NOT_ADMITTED"
+        return (
+            "CANDIDATE"
+            if re.search(r"\bcandidate\b", unquoted, re.IGNORECASE)
+            else "NOT_ADMITTED"
+        )
     raise InputError(
         f"UNRESOLVED release status: {where} is neither a recognised admitted form nor a "
         f"recognised candidate or not-admitted form: {line.strip()!r}"
