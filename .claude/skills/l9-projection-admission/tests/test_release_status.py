@@ -64,39 +64,39 @@ CONTRADICTED_FORMS = (
 
 
 class ClassifyStatusLine(unittest.TestCase):
-    def test_admitted_forms_in_any_case_and_either_label(self):
+    def test_admitted_forms_in_any_case_and_either_label(self) -> None:
         for line in ADMITTED_FORMS:
             self.assertEqual(cac.classify_status_line(line), "ADMITTED", line)
 
-    def test_candidate_forms_are_never_admitted(self):
+    def test_candidate_forms_are_never_admitted(self) -> None:
         for line in CANDIDATE_FORMS:
             self.assertEqual(cac.classify_status_line(line), "CANDIDATE", line)
 
-    def test_not_admitted_and_pending_forms_are_never_admitted(self):
+    def test_not_admitted_and_pending_forms_are_never_admitted(self) -> None:
         for line in NOT_ADMITTED_FORMS:
             self.assertEqual(cac.classify_status_line(line), "NOT_ADMITTED", line)
 
-    def test_unrecognised_status_fails_closed(self):
+    def test_unrecognised_status_fails_closed(self) -> None:
         for line in UNRECOGNISED_FORMS:
             with self.assertRaisesRegex(cac.InputError, "UNRESOLVED", msg=line):
                 cac.classify_status_line(line)
 
-    def test_contradicted_admitted_label_fails_closed(self):
+    def test_contradicted_admitted_label_fails_closed(self) -> None:
         for line in CONTRADICTED_FORMS:
             with self.assertRaisesRegex(cac.InputError, "UNRESOLVED", msg=line):
                 cac.classify_status_line(line)
 
-    def test_quoted_words_do_not_contradict_an_admitted_label(self):
+    def test_quoted_words_do_not_contradict_an_admitted_label(self) -> None:
         line = 'Status: **ADMITTED ADDITIVE SUCCESSOR** (owner: "admit the candidate").'
         self.assertEqual(cac.classify_status_line(line), "ADMITTED")
 
 
 class ReleaseStatusInTree(_Fixture):
-    def status(self, text):
+    def status(self, text: str) -> str:
         self.repo.write(README, text)
         return cac.release_status(cac.Tree(self.repo.root), "v1.0.0")
 
-    def test_lowercase_release_status_label_is_admitted(self):
+    def test_lowercase_release_status_label_is_admitted(self) -> None:
         self.assertEqual(
             self.status(
                 "# v\nRelease status: **admitted additive successor** (ADR-001).\n"
@@ -104,7 +104,7 @@ class ReleaseStatusInTree(_Fixture):
             "ADMITTED",
         )
 
-    def test_first_status_line_decides(self):
+    def test_first_status_line_decides(self) -> None:
         self.assertEqual(
             self.status(
                 "# v\nStatus: **ADDITIVE SUCCESSOR CANDIDATE**\n\n"
@@ -113,32 +113,32 @@ class ReleaseStatusInTree(_Fixture):
             "CANDIDATE",
         )
 
-    def test_missing_status_line_fails_closed(self):
+    def test_missing_status_line_fails_closed(self) -> None:
         with self.assertRaisesRegex(cac.InputError, "no status line"):
             self.status("# v1.0.0\n\nNo status here.\n")
 
-    def test_unrecognised_status_fails_closed(self):
+    def test_unrecognised_status_fails_closed(self) -> None:
         with self.assertRaisesRegex(cac.InputError, "UNRESOLVED"):
             self.status("# v\nStatus: **RELEASED**\n")
 
-    def test_missing_readme_is_missing(self):
+    def test_missing_readme_is_missing(self) -> None:
         self.assertEqual(
             cac.release_status(cac.Tree(self.repo.root), "v9.9.9"), "MISSING"
         )
 
 
 class AdmittedBaseSelection(_Fixture):
-    def add_invariant(self, ident):
+    def add_invariant(self, ident: str) -> None:
         self.repo.write(
             "semantics/invariants.yaml",
             self.repo.read("semantics/invariants.yaml")
             + f"- id: {ident}\n  statement: {ident} holds\n  scope: global\n  owner: o\n",
         )
 
-    def main_tree(self):
+    def main_tree(self) -> cac.Tree:
         return cac.Tree(self.repo.root, "origin/main")
 
-    def test_lowercase_release_status_label_is_the_admitted_base(self):
+    def test_lowercase_release_status_label_is_the_admitted_base(self) -> None:
         # The v3.45.0 shape: an admitted successor whose README uses the other label.
         self.add_invariant("L9-Y-001")
         self.repo.adr(2, "v1.1.0", ["L9-Y-001"])
@@ -153,7 +153,7 @@ class AdmittedBaseSelection(_Fixture):
             (base["release"], base["admission_commit"]), ("v1.1.0", commit), base
         )
 
-    def test_unrecognised_status_stops_selection_instead_of_falling_back(self):
+    def test_unrecognised_status_stops_selection_instead_of_falling_back(self) -> None:
         self.add_invariant("L9-Y-001")
         self.repo.adr(2, "v1.1.0", ["L9-Y-001"])
         self.repo.release("v1.1.0", "**RELEASED** (ADR-002, 2026-11-21).")
@@ -162,14 +162,14 @@ class AdmittedBaseSelection(_Fixture):
         with self.assertRaisesRegex(cac.InputError, "UNRESOLVED.*v1.1.0"):
             das.admitted_base(self.repo.root, self.main_tree())
 
-    def test_candidate_successor_leaves_the_prior_admitted_base(self):
+    def test_candidate_successor_leaves_the_prior_admitted_base(self) -> None:
         self.add_invariant("L9-Y-001")
         self.repo.release("v1.1.0", "**ADDITIVE SUCCESSOR CANDIDATE**")
         self.repo.commit("candidate v1.1.0")
         base = das.admitted_base(self.repo.root, self.main_tree())
         self.assertEqual(base["release"], "v1.0.0")
 
-    def test_cli_reports_unresolved_status(self):
+    def test_cli_reports_unresolved_status(self) -> None:
         self.repo.release("v1.1.0", "**RELEASED**")
         self.repo.commit("v1.1.0 with an unrecognised status")
         done = subprocess.run(
@@ -212,14 +212,14 @@ def _pinned_tree() -> cac.Tree:
 class RealTree(unittest.TestCase):
     """The v3.45.0 case on this repository's own release records, at a pinned main."""
 
-    def test_v3_45_0_readme_is_admitted(self):
+    def test_v3_45_0_readme_is_admitted(self) -> None:
         tree = _pinned_tree()
         self.assertEqual(cac.release_versions(tree)[-1], "v3.45.0")
         self.assertEqual(cac.release_status(tree, "v3.45.0"), "ADMITTED")
         self.assertEqual(cac.release_status(tree, "v3.44.0"), "ADMITTED")
         self.assertEqual(cac.release_status(tree, "v3.43.0"), "CANDIDATE")
 
-    def test_every_release_record_resolves(self):
+    def test_every_release_record_resolves(self) -> None:
         # The working tree, not the pin: a release record added later must also resolve.
         tree = cac.Tree(REPO)
         for version in cac.release_versions(tree):
@@ -229,12 +229,12 @@ class RealTree(unittest.TestCase):
                 version,
             )
 
-    def test_named_admitted_base_resolves_to_v3_45_0(self):
+    def test_named_admitted_base_resolves_to_v3_45_0(self) -> None:
         base = das.named_admitted_base(REPO, _pinned_tree(), "v3.45.0")
         self.assertEqual(base["release"], "v3.45.0")
         self.assertIsNotNone(base["admission_commit"])
 
-    def test_v3_45_0_is_considered_before_any_older_base(self):
+    def test_v3_45_0_is_considered_before_any_older_base(self) -> None:
         # At the pin v3.45.0 is the newest release, so admitted_base must try it first;
         # any fallback to an older base is recorded in `tried`, never silent.
         base = das.admitted_base(REPO, _pinned_tree())
