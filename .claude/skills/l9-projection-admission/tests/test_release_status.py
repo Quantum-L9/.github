@@ -98,7 +98,9 @@ class ReleaseStatusInTree(_Fixture):
 
     def test_lowercase_release_status_label_is_admitted(self):
         self.assertEqual(
-            self.status("# v\nRelease status: **admitted additive successor** (ADR-001).\n"),
+            self.status(
+                "# v\nRelease status: **admitted additive successor** (ADR-001).\n"
+            ),
             "ADMITTED",
         )
 
@@ -221,7 +223,9 @@ class RealTree(unittest.TestCase):
 
     def test_named_admitted_base_resolves_to_v3_45_0(self):
         if not _main_has(self.V345):
-            self.fail("origin/main must be fetched and carry v3.45.0 for this regression")
+            self.fail(
+                "origin/main must be fetched and carry v3.45.0 for this regression"
+            )
         main = cac.Tree(REPO, "origin/main")
         base = das.named_admitted_base(REPO, main, "v3.45.0")
         self.assertEqual(base["release"], "v3.45.0")
