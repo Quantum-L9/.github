@@ -115,3 +115,7 @@ objective 2.
   module and need no change.
 - On the real tree, `--admitted-base v3.0.0` now exits 2 with
   `UNRESOLVED: v3.0.0 is not ADMITTED on <main>`; `--admitted-base v3.45.0` still exits 0.
+
+## Publication overlap with #284
+
+PR_OVERLAP=ignore: #298 is the declared replacement of #284 (master CTO ANSWER option (c), 2026-12-01); #284 is closed by the master under operator decision M12 when #298 merges; the overlap is by construction.
