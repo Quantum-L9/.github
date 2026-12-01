@@ -123,7 +123,8 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 		/^ {4}environment: governance-distribution\s*$/m,
 		`${label}: job must run in governance-distribution`,
 	);
-	assert.match(text, /app-id: \$\{\{ vars\.GOVERNANCE_APP_ID \}\}/);
+	// client-id, not the deprecated app-id (D19; APP_TOKEN_PINS below).
+	assert.match(text, /client-id: \$\{\{ vars\.GOVERNANCE_APP_ID \}\}/);
 	assert.match(
 		text,
 		/private-key: \$\{\{ secrets\.GOVERNANCE_APP_PRIVATE_KEY \}\}/,
@@ -570,6 +571,141 @@ function checkCallerPin(caller, recordText) {
 	console.log(
 		`ok: governance caller and pin record both pin exactly ${GOVERNANCE_CALLER_PIN.slice(0, 8)}; a mismatch or moving tag fails; permissions unchanged`,
 	);
+}
+
+// ── App token credentials live in the governance-distribution environment ──
+// GOVERNANCE_APP_ID and GOVERNANCE_APP_PRIVATE_KEY are defined on that
+// environment only (continuous-sync.yml header). A job that mints the App token
+// without declaring it gets an empty app id and fails at the token step:
+// sync-labels-all.yml and enforce-policies.yml failed every scheduled run from
+// 2026-08 to 2026-11 with "The 'client-id' (or deprecated 'app-id') input must
+// be set to a non-empty string" (D19, nightly CI report 2026-12-01).
+//
+// The pinned create-github-app-token versions, and whether each accepts
+// `client-id` (read from that commit's action.yml; `app-id` there carries
+// deprecationMessage "Use 'client-id' instead."). A pin missing from this map
+// fails closed: read its action.yml and record it before using it.
+const APP_TOKEN_PINS = {
+	"64ab729a6294000f5aa4a4bc0b73d1f32bc45510": { version: "v3.3.0", clientId: true },
+};
+const APP_TOKEN_ENV = "governance-distribution";
+const APP_CREDENTIAL = /\b(?:vars\.GOVERNANCE_APP_ID|secrets\.GOVERNANCE_APP_PRIVATE_KEY)\b/;
+
+/**
+ * Every create-github-app-token step in one workflow text: its job, the job's
+ * environment, the pinned sha and the step's own lines. Read literally.
+ */
+function appTokenSteps(text) {
+	const lines = text.split("\n");
+	const indentOf = (line) => line.length - line.trimStart().length;
+	const jobsAt = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+	const steps = [];
+	if (jobsAt === -1) return steps;
+	const jobStarts = [];
+	for (let i = jobsAt + 1; i < lines.length; i++) {
+		const m = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(lines[i]);
+		if (m) jobStarts.push({ name: m[1], at: i });
+	}
+	jobStarts.forEach((job, k) => {
+		const end = k + 1 < jobStarts.length ? jobStarts[k + 1].at : lines.length;
+		const body = lines.slice(job.at + 1, end);
+		const envLine = body.findIndex((line) => /^ {4}environment:/.test(line));
+		let environment = null;
+		if (envLine !== -1) {
+			const inline = /^ {4}environment:\s*(\S.*?)\s*$/.exec(body[envLine]);
+			const named = inline ? null : /^\s+name:\s*(\S+)\s*$/.exec(body[envLine + 1] || "");
+			environment = inline ? inline[1] : named ? named[1] : null;
+		}
+		body.forEach((line, i) => {
+			const use = /uses:\s*actions\/create-github-app-token@([0-9a-f]{40}|\S+)/.exec(line);
+			if (!use) return;
+			let start = i;
+			while (start > 0 && !/^\s*- /.test(body[start])) start--;
+			const dash = indentOf(body[start]);
+			let stop = start + 1;
+			while (stop < body.length && (body[stop].trim() === "" || indentOf(body[stop]) > dash)) stop++;
+			steps.push({
+				job: job.name,
+				environment,
+				sha: use[1],
+				line: job.at + 2 + i,
+				text: body.slice(start, stop).join("\n"),
+			});
+		});
+	});
+	return steps;
+}
+
+/** Violations of the App token contract across {file: text}. */
+function appTokenViolations(workflows) {
+	const out = [];
+	for (const [file, text] of Object.entries(workflows)) {
+		for (const step of appTokenSteps(text)) {
+			const where = `${file}:${step.line} (job ${step.job})`;
+			if (APP_CREDENTIAL.test(step.text) && step.environment !== APP_TOKEN_ENV) {
+				out.push(`${where} reads the governance App credentials without environment: ${APP_TOKEN_ENV}`);
+			}
+			const pin = APP_TOKEN_PINS[step.sha];
+			if (!pin) {
+				out.push(`${where} pins create-github-app-token@${step.sha}, which is not recorded in APP_TOKEN_PINS`);
+			} else if (pin.clientId && /^\s*app-id:/m.test(step.text)) {
+				out.push(`${where} uses the deprecated app-id input; ${pin.version} accepts client-id`);
+			}
+		}
+	}
+	return out;
+}
+
+{
+	const dir = path.join(root, ".github/workflows");
+	const workflows = Object.fromEntries(
+		fs
+			.readdirSync(dir)
+			.filter((name) => /\.ya?ml$/.test(name))
+			.map((name) => [`.github/workflows/${name}`, read(`.github/workflows/${name}`)]),
+	);
+	const found = Object.values(workflows).flatMap(appTokenSteps);
+	assert.ok(found.length > 0, "no create-github-app-token step found: the scan is broken");
+	const violations = appTokenViolations(workflows);
+	assert.deepStrictEqual(
+		violations,
+		[],
+		`App token contract violated:\n  ${violations.join("\n  ")}`,
+	);
+	console.log(
+		`ok: ${found.length} create-github-app-token steps run in ${APP_TOKEN_ENV} and use client-id`,
+	);
+}
+
+// Controls: the failing shape is caught; the fixed shape passes.
+{
+	const pin = Object.keys(APP_TOKEN_PINS)[0];
+	const job = (env, idInput) =>
+		[
+			"on:",
+			"  workflow_dispatch:",
+			"jobs:",
+			"  sync:",
+			"    runs-on: ubuntu-latest",
+			...(env ? [`    environment: ${env}`] : []),
+			"    steps:",
+			"      - id: app-token",
+			`        uses: actions/create-github-app-token@${pin}  # v3.3.0`,
+			"        with:",
+			`          ${idInput}: \${{ vars.GOVERNANCE_APP_ID }}`,
+			"          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}",
+			"      - run: echo next",
+			"",
+		].join("\n");
+	assert.strictEqual(appTokenViolations({ "fixture.yml": job(null, "app-id") }).length, 2);
+	assert.match(appTokenViolations({ "fixture.yml": job(null, "client-id") })[0], /without environment/);
+	assert.match(appTokenViolations({ "fixture.yml": job(APP_TOKEN_ENV, "app-id") })[0], /deprecated app-id/);
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": job(APP_TOKEN_ENV, "client-id") }), []);
+	assert.match(
+		appTokenViolations({ "fixture.yml": job(APP_TOKEN_ENV, "client-id").replace(pin, "f".repeat(40)) })[0],
+		/not recorded in APP_TOKEN_PINS/,
+	);
+	console.log("ok: App token controls — missing environment, app-id and an unrecorded pin are caught; the fixed shape passes");
 }
 
 console.log("\nall distribution trigger scenarios passed");
