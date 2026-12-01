@@ -94,3 +94,85 @@ assert.ok(
 console.log(
 	"ok: fetch-composer.sh keeps L9_GITHUB_READ_TOKEN out of argv and the remote URL",
 );
+
+// --check <dest> is network-free: it runs no git and no downloader, and it
+// names what is missing or stale. git and curl are stubs that record any call.
+const workflow = fs.readFileSync(
+	path.join(root, ".github/workflows/governance-pr.yml"),
+	"utf8",
+);
+const pins = [
+	...workflow.matchAll(
+		/^ *COMPOSER: Quantum-L9\/Cursor-Governance@([0-9a-f]{40}) *$/gm,
+	),
+].map((match) => match[1]);
+assert.strictEqual(pins.length, 1, "governance-pr.yml names exactly one composer pin");
+const [pin] = pins;
+const composerFiles = ["ops/scripts/compose_pr_body.py", "ops/scripts/org_dotgithub.py"];
+
+function check(prepare) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fetch-composer-check-"));
+	const bin = path.join(dir, "bin");
+	const dest = path.join(dir, "dest");
+	const log = path.join(dir, "calls.log");
+	fs.mkdirSync(bin);
+	for (const tool of ["git", "curl", "wget"]) {
+		fs.writeFileSync(
+			path.join(bin, tool),
+			`#!/bin/sh\nprintf '${tool} %s\\n' "$*" >> "$CALL_LOG"\nexit 1\n`,
+		);
+		fs.chmodSync(path.join(bin, tool), 0o755);
+	}
+	fs.mkdirSync(dest);
+	prepare(dest);
+	const result = spawnSync("bash", ["ops/fetch-composer.sh", "--check", dest], {
+		cwd: root,
+		env: {
+			PATH: `${bin}:${process.env.PATH}`,
+			HOME: process.env.HOME,
+			CALL_LOG: log,
+		},
+		encoding: "utf8",
+	});
+	const calls = fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "";
+	const entries = fs.readdirSync(dest).sort();
+	fs.rmSync(dir, { recursive: true, force: true });
+	return { result, calls, entries, dest };
+}
+
+function writeComposer(dest, pinText) {
+	for (const file of composerFiles) {
+		fs.mkdirSync(path.dirname(path.join(dest, file)), { recursive: true });
+		fs.writeFileSync(path.join(dest, file), "composer\n");
+	}
+	if (pinText !== null) fs.writeFileSync(path.join(dest, ".pin"), pinText);
+}
+
+const fresh = check((dest) => writeComposer(dest, `${pin}\n`));
+assert.strictEqual(fresh.result.status, 0, fresh.result.stderr);
+assert.strictEqual(fresh.calls, "", "--check on a fresh composer runs no git or downloader");
+
+const empty = check(() => {});
+assert.strictEqual(empty.result.status, 1, "--check on an empty destination fails");
+assert.match(empty.result.stderr, /composer missing: .*compose_pr_body\.py/);
+assert.match(empty.result.stderr, /org_dotgithub\.py/);
+assert.match(empty.result.stderr, /\.pin/);
+assert.strictEqual(empty.calls, "", "--check never fetches a missing composer");
+assert.deepStrictEqual(empty.entries, [], "--check writes nothing");
+
+const noPin = check((dest) => writeComposer(dest, null));
+assert.strictEqual(noPin.result.status, 1, "--check without .pin fails");
+assert.match(noPin.result.stderr, /composer missing: .*\/\.pin/);
+assert.doesNotMatch(noPin.result.stderr, /compose_pr_body\.py/);
+assert.strictEqual(noPin.calls, "");
+
+const other = "0".repeat(40);
+const stale = check((dest) => writeComposer(dest, `${other}\n`));
+assert.strictEqual(stale.result.status, 1, "--check on a stale pin fails");
+assert.match(stale.result.stderr, new RegExp(`composer stale: .*names ${other}, the pin is ${pin}`));
+assert.doesNotMatch(stale.result.stderr, /composer missing/);
+assert.strictEqual(stale.calls, "", "--check never refreshes a stale composer");
+
+console.log(
+	"ok: fetch-composer.sh --check is network-free and names a missing or stale composer",
+);

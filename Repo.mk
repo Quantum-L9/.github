@@ -6,14 +6,18 @@
 # repository runs lives here. Do not redefine a facade target in this file.
 #
 #   make setup     repo-setup     the toolchain the gates need (node, git, curl,
-#                                 PyYAML, jsonschema)
+#                                 PyYAML, jsonschema) and the pinned PR-body
+#                                 composer in .cache/composer (the only
+#                                 network step; skipped when Core provides
+#                                 SEED_COMPOSER_ROOT)
 #   make validate  repo-validate  SHA pins and semantic-foundation closure (no
 #                                 starter suite)
 #   make check     repo-check     static subset: none (the SHA-pin audit runs
 #                                 once, in validate; tracked bytecode is a
 #                                 Core org check)
 #   make test      repo-test      test subset: ops/validate-starters.sh suites,
-#                                 the suite's only run
+#                                 the suite's only run; no network, so it
+#                                 needs `make setup` first
 #
 # `make validate` no longer runs the starter suite; `make test` runs it once.
 # Core runs all four phases in order, so each check runs in exactly one
@@ -35,7 +39,7 @@
 # $(USE_VENV), so a runner whose python3 lacks PyYAML (Core) sees the same one.
 USE_VENV = if [ -x .venv/bin/python3 ]; then export PATH="$(CURDIR)/.venv/bin:$$PATH"; fi;
 
-repo-setup: ## Check node and git; provide a PyYAML + jsonschema interpreter (.venv if needed)
+repo-setup: ## Check node and git; provide a PyYAML + jsonschema interpreter (.venv if needed) and the pinned PR-body composer
 	@set -euo pipefail; \
 	for tool in node git python3 curl; do \
 	  command -v "$$tool" >/dev/null 2>&1 || { echo "❌ $$tool not found — make validate cannot run" >&2; exit 1; }; \
@@ -44,12 +48,18 @@ repo-setup: ## Check node and git; provide a PyYAML + jsonschema interpreter (.v
 	   && ! { [ -x .venv/bin/python3 ] && .venv/bin/python3 -c 'import yaml, jsonschema' >/dev/null 2>&1; }; then \
 	  python3 -m venv .venv; \
 	  .venv/bin/pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"; \
+	fi; \
+	if [ -z "$${SEED_COMPOSER_ROOT:-}" ]; then \
+	  bash ops/fetch-composer.sh .cache/composer; \
 	fi
 
 repo-check: ## Static check: SHA-pin audit runs once in repo-validate
 	@echo "repo-check: SHA-pin audit runs once in repo-validate; tracked bytecode is a Core org check"
 
-repo-test: repo-setup ## The starter suite (ops/validate-starters.sh), its only run
+# No prerequisite: the test phase reaches no network. `make setup` (which Core
+# runs first) provides the interpreter and the composer; without them
+# ops/validate-starters.sh names what is missing and fails closed.
+repo-test: ## The starter suite (ops/validate-starters.sh), its only run; needs `make setup` first
 	@$(USE_VENV) bash ops/validate-starters.sh
 
 # ─── One-Shot Activation ─────────────────────────────────────────────────────
