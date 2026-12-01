@@ -577,6 +577,69 @@ console.log(
 	"ok: a tampered schema or provenance fails closed; drift is reported by path, offline",
 );
 
+// ── 4c. audit guards (l9-pr-audit of #287@090a173) ─────────────────────────
+// Two contract conditions the checks above cannot see on a default Linux
+// checkout, where they pass whether or not the condition holds.
+//
+// (1) No network in the required test phase. This suite must not spawn a
+// network tool or open a network module: a reverted curl fetch still passes
+// online. The scan covers this file's code lines outside this guard block.
+// audit-guard:start
+{
+	const suiteCode = fs
+		.readFileSync(path.join(root, "ops/test-render-coderabbit.js"), "utf8")
+		.replace(/\/\/ audit-guard:start[\s\S]*?\/\/ audit-guard:end/, "")
+		.split("\n")
+		.filter((line) => !/^\s*(\/\/|\*|\/\*\*)/.test(line))
+		.join("\n");
+	for (const [label, pattern] of [
+		["a curl or wget spawn", /["'`](curl|wget)["'`]/],
+		["a node network module", /require\(\s*["'`](node:)?(https?|http2|net|tls|dgram)["'`]\s*\)/],
+		["a fetch() call", /\bfetch\s*\(/],
+	]) {
+		assert.doesNotMatch(
+			suiteCode,
+			pattern,
+			`ops/test-render-coderabbit.js holds ${label}: the required test phase must read only the vendored schema`,
+		);
+	}
+}
+// (2) .gitattributes keeps the vendored bytes exact. Without it a
+// core.autocrlf=true checkout rewrites every LF and the recorded sha256 fails
+// on unchanged content; a Linux CI checkout never notices it is gone. The
+// attribute must resolve to no end-of-line conversion for both pinned files.
+{
+	const pinned = [SCHEMA_FILE, PROVENANCE_FILE];
+	const attrs = fs.readFileSync(
+		path.join(root, "ops/fixtures/coderabbit/.gitattributes"),
+		"utf8",
+	);
+	assert.match(
+		attrs,
+		/^\*\s+(-text|binary)\s*$/m,
+		"ops/fixtures/coderabbit/.gitattributes must set `* -text` (or binary) for the vendored bytes",
+	);
+	// git is resolved from PATH on purpose, like python3 above: the runner's
+	// git reads this checkout's attributes; it is local and never fetches.
+	const git = (args) =>
+		spawnSync("git", args, { cwd: root, encoding: "utf8" }); // NOSONAR S4036: runner PATH by design (see above)
+	const inTree = git(["rev-parse", "--is-inside-work-tree"]);
+	if (inTree.status === 0 && inTree.stdout.trim() === "true") {
+		const checked = git(["check-attr", "text", "--", ...pinned]);
+		assert.strictEqual(checked.status, 0, checked.stderr);
+		for (const file of pinned) {
+			assert.ok(
+				checked.stdout.includes(`${file}: text: unset`),
+				`git resolves ${file} to no end-of-line conversion (got: ${checked.stdout.trim()})`,
+			);
+		}
+	}
+}
+// audit-guard:end
+console.log(
+	"ok: the suite opens no network path, and the vendored bytes are pinned against end-of-line conversion",
+);
+
 // ── 5. seed payload: the coderabbit category, missing-only ──────────────────
 assert.ok(DEFAULT_CATEGORIES.includes("coderabbit"));
 assert.ok(ALL_CATEGORIES.includes("coderabbit"));
