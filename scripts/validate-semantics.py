@@ -10621,14 +10621,19 @@ def _rc037_excluded_overlaps(
         elif record_filter is not None:
             by_selector = ID_EQUALITY_SELECTOR.fullmatch(selector)
             record = by_id.get(by_selector["id"]) if by_selector else None
-            if record is None or str(record.get(record_filter["field"])) == (
-                record_filter["value"]
+            if (
+                record is None
+                or str(record.get(record_filter["field"])) == (record_filter["value"])
             ):
                 overlapping.append(selector)
         elif child is not None:
             name = child["child"]
             tail = selected["rest"]
-            if tail == "" or tail == f".{name}" or tail.startswith((f".{name}.", f".{name}[")):
+            if (
+                tail == ""
+                or tail == f".{name}"
+                or tail.startswith((f".{name}.", f".{name}["))
+            ):
                 overlapping.append(selector)
     return overlapping
 
