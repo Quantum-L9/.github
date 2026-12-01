@@ -50,6 +50,7 @@ Proposed definitions:
 - D7: A — Quantum-L9/l9-semantic-compiler-engine joins the campaign repository set READ-ONLY; the two /v2 payload schemas of contracts-conformance@2 are rendered with payload_validation.registered_schema_documents() at the pinned engine commit; never hand-copy a descriptor. (Answered by the master 2026-12-01 01:03Z, relayed by the CTO.)
 - D11: B — admission of the v3.46.0 candidate runs with an explicit `--admitted-base v3.45.0`; ADR-042 is not edited and no new record is added for it. (Answered 2026-12-01, relayed by the CTO.)
 - D12: A — `contracts-conformance@1` is non-producible after v3.46.0; it stays admitted and addressable at its admitted catalog revision; new production uses @2; consumers re-bind at admission. (Answered by the master 2026-12-01, relayed by the CTO as campaign D12.)
+- D13: A — #286 does not merge until the Cursor-Governance re-bind lane (G27) is a ready PR proven against the candidate; then #286 and G27 merge back to back, operator informed first, STALE window bounded.
 
 ## Selection and closure
 
@@ -121,12 +122,41 @@ Evidence comes from the committed Cursor-Governance bundle `generated/governance
 | E4: the consumer advances its pinned revision to the merge without re-binding (candidate mode, `--expect-revision 6763d2e`) | same | `STALE`, exit 4, `AUTHORITY_REVISION_MISMATCH` (bundle `f8e44d1`, expected `6763d2e`) |
 | E5: coding-agent mode (`coding_agent_mode.py status`), same two authorities | `d0d2927` / `6763d2e` | `ACTIVE` / `BLOCKED`, with `coding-agent-execution@1` `STALE`: "changed on local origin/main @6763d2ee62a2 … since the bundle: ['invariants', 'contracts']" |
 
+Verifier commands, one per row. Paths are absolute as run; Cursor-Governance was read at `943a7e7` and never written:
+
+```bash
+CG=/root/.cursor-governance                      # Cursor-Governance checkout, read-only
+# AUTH_A: disposable clone of Quantum-L9/.github; origin URL https://github.com/Quantum-L9/.github;
+#         HEAD = refs/remotes/origin/main = d0d292721046cc5e6e5083ee798aa652728d9af1 (main before v3.46.0)
+# AUTH_B: disposable clone of Quantum-L9/.github; origin URL https://github.com/Quantum-L9/.github;
+#         HEAD = refs/remotes/origin/main = 6763d2ee62a27a512e4afc312e83fb658669cea9 (candidate, stands in for the v3.46.0 merge),
+#         set with: git -C "$AUTH_B" fetch origin "+agent/claude-code/auditor-profile-01-l1-semantics:refs/remotes/origin/main"
+AUTH_A=/tmp/claude-0/-home-user/24b0ae6a-b63c-5310-a50a-ea5bd158654e/scratchpad/authA
+AUTH_B=/tmp/claude-0/-home-user/24b0ae6a-b63c-5310-a50a-ea5bd158654e/scratchpad/authB
+VERIFY="$CG/.venv/bin/python -B $CG/skills/l9-global-architect/scripts/verify_architecture_intelligence.py \
+  --binding $CG/governance/projection-bindings/contracts-conformance.yaml \
+  --bundle $CG/generated/governance/domain_contracts_conformance"
+
+$VERIFY --mode candidate --authority-root "$AUTH_A" --expect-revision f8e44d1536cb218de41dde4685c606a4d6460915   # E1 -> BUNDLE_VERIFIED, exit 5
+$VERIFY --mode admitted  --authority-root "$AUTH_A"                                                               # E2 -> ADMITTED_AND_CURRENT, exit 0
+$VERIFY --mode admitted  --authority-root "$AUTH_B"                                                               # E3 -> STALE, exit 4
+$VERIFY --mode candidate --authority-root "$AUTH_B" --expect-revision 6763d2ee62a27a512e4afc312e83fb658669cea9   # E4 -> STALE, exit 4
+"$CG/.venv/bin/python" "$CG/ops/autonomy/coding_agent_mode.py" status --workspace /home/user/.github --authority-root "$AUTH_A"   # E5 -> ACTIVE
+"$CG/.venv/bin/python" "$CG/ops/autonomy/coding_agent_mode.py" status --workspace /home/user/.github --authority-root "$AUTH_B"   # E5 -> BLOCKED (STALE)
+```
+
 What a pinned consumer sees:
 - **Its bundle is unchanged and still verifies at its pinned revision (E1).** The admitted @1 profile digests are byte-identical at the candidate head (`b94e40e8…`, `2335519e…`), so @1 stays addressable at its admitted catalog revision.
 - **Every Cursor-Governance load gate in admitted mode fails closed at the v3.46.0 merge.** That covers CTO mode, architect mode, the Cursor host binding and coding-agent mode. Each gate resolves the authority's main independently, so it fails with or without a pin advance, by name (`STALE`), never silently (E3, E5).
 - **The cause is general, not specific to @1.** `invariants.yaml` and `contracts.yaml` change, and all 14 committed Cursor-Governance bundles project at least one of them.
 - **What restores the gates.** Re-producing the 13 other bundles at the merge revision does; their selections are unchanged. `contracts-conformance@1` cannot be re-produced at the live catalog (D12), so its consumers re-bind to @2.
 - **Admission must therefore be sequenced with the Cursor-Governance re-bind and re-production lane (G27).** If v3.46.0 merges first, CTO, architect and coding-agent sessions stop loading until G27 lands.
+
+## Standing admission-procedure finding (decision D13)
+
+Any merge that changes a projected source, `invariants.yaml` or `contracts.yaml` in particular, puts every admitted-mode consumer gate `STALE` at authority main. This happens whether or not the consumer has pinned its bundle (E3, E5): the gate resolves the authority's main independently and compares whole-source digests. The finding therefore applies to every future semantics change, not only to this release.
+
+**Proposed follow-up (proposal only; not done in this lane):** the admission checklist should require that the consumer re-production PR is ready and proven against the candidate before the semantics PR merges. The checklist is the lifecycle in the `l9-projection-admission` skill plus its registration-surfaces reference. Changing the skill or its references would widen this lane's scope, so neither is edited here.
 
 ## Consumer re-bind readiness (decision D12, condition 2)
 
