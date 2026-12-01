@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import datetime
 import hashlib
 import json
 import os
@@ -10303,7 +10304,18 @@ def _rc037_shape(profile: dict, report: Report) -> None:
             "auditor execution projection must not reference or depend on a skill",
             report,
         )
-    digest = _rc028_profile_digest(profile)
+    try:
+        digest = _rc028_profile_digest(profile)
+    except (TypeError, ValueError) as exc:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.digest",
+            type(exc).__name__,
+            f"{AUDITOR_PROFILE_ID} entry is not canonical-JSON serializable, so its digest "
+            "cannot be verified; it fails closed",
+            report,
+        )
+        return
     if digest != AUDITOR_PROFILE_DIGEST:
         _rc037_fail(
             PROFILES_PATH,
@@ -10493,13 +10505,30 @@ def _rc037_bindings(docs: dict[str, dict], report: Report) -> None:
         )
     )
     for category in sorted(CODING_FORBIDDEN):
-        if not _mapping(definitions.get(category)).get("criterion"):
+        definition = _mapping(definitions.get(category))
+        criterion = definition.get("criterion")
+        selections = definition.get("excluded_selections")
+        well_formed = (
+            criterion == "source_authority" and "excluded_selections" not in definition
+        ) or (
+            criterion == "payload_excludes"
+            and isinstance(selections, list)
+            and bool(selections)
+            and all(
+                isinstance(item, dict)
+                and isinstance(item.get("source_class"), str)
+                and isinstance(item.get("selector"), str)
+                for item in selections
+            )
+        )
+        if not well_formed:
             _rc037_fail(
                 PROFILES_PATH,
                 f"forbidden_constraints.definitions.{category}",
-                None,
-                f"{AUDITOR_PROFILE_ID} declares {category}; it must resolve to a declared criterion "
-                "or it stays unresolved",
+                criterion,
+                f"{AUDITOR_PROFILE_ID} declares {category}; it must resolve to a well-formed "
+                "criterion (source_authority, or payload_excludes with a non-empty list of "
+                "{source_class, selector} excluded_selections) or it stays unresolved",
                 report,
             )
     manifest = _mapping(docs.get(COMPILER_MANIFEST_PATH))
@@ -10711,6 +10740,35 @@ def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> None:
         case,
         PROFILES_PATH,
         "forbidden_constraints.definitions.skill_command_or_routing_semantics",
+    )
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "skill_command_or_routing_semantics"
+    ].pop("excluded_selections")
+    add(
+        "payload_excludes without excluded_selections",
+        case,
+        PROFILES_PATH,
+        "forbidden_constraints.definitions.skill_command_or_routing_semantics",
+    )
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "obligation_not_admitted_in_a_selected_source"
+    ]["criterion"] = "unknown_criterion"
+    add(
+        "undeclared criterion name",
+        case,
+        PROFILES_PATH,
+        "forbidden_constraints.definitions.obligation_not_admitted_in_a_selected_source",
+    )
+    case, _, profile = mutated()
+    profile["purpose"] = datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc)
+    add(
+        "non-serializable profile entry",
+        case,
+        PROFILES_PATH,
+        f"{field}.digest",
+        "not canonical-JSON serializable",
     )
     case, _, _ = mutated()
     case[COMPILER_MANIFEST_PATH]["requires"]["artifact_schemas"].remove(
@@ -15559,12 +15617,29 @@ def _rc034_profiles(
         expected_fields = DOMAIN_PROFILE_FIELDS
         if version != 1:
             expected_fields = DOMAIN_PROFILE_FIELDS | {"successor_of"}
-            if profile.get("successor_of") != f"l9.projection/{name}@{version - 1}":
+            predecessor_id = f"l9.projection/{name}@{version - 1}"
+            if profile.get("successor_of") != predecessor_id:
                 _rc034_fail(
                     path,
                     f"{field}.successor_of",
                     profile.get("successor_of"),
                     "a domain successor names its exact predecessor version",
+                    report,
+                )
+            predecessor, _count = _unique_entry(profiles, "id", predecessor_id)
+            mine = profile.get("forbidden")
+            theirs = (predecessor or {}).get("forbidden")
+            if (
+                not isinstance(mine, list)
+                or not isinstance(theirs, list)
+                or sorted(map(str, mine)) != sorted(map(str, theirs))
+                or len(mine) != len(set(map(str, mine)))
+            ):
+                _rc034_fail(
+                    path,
+                    f"{field}.forbidden",
+                    mine,
+                    "a domain successor keeps exactly its predecessor's forbidden list",
                     report,
                 )
         # DOMAIN-001 / DOMAIN-002
@@ -16702,6 +16777,20 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
                     id="l9.projection/contracts-conformance@3",
                     successor_of="l9.projection/contracts-conformance@2",
                 )
+            ),
+        ),
+        (
+            "D40 domain successor empties its forbidden list",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d).update(forbidden={}),
+        ),
+        (
+            "D41 domain successor drops a predecessor forbidden category",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d)["forbidden"].remove(
+                "execution_publication_or_merge_authority_grant"
             ),
         ),
         (
