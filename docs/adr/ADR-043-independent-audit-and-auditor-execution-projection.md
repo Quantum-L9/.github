@@ -4,6 +4,7 @@
 
 **Date:** 2026-12-01
 **Deciders:** Pending. The repository owner of `Quantum-L9/.github` holds `target_class_authority` for canonical global semantics and has not yet decided on this subject.
+**Lane spec:** [`docs/candidates/auditor-execution-v1/LANE_SPEC.md`](../candidates/auditor-execution-v1/LANE_SPEC.md).
 **Related:** ADR-020 (coding-agent execution projection, the model for this profile), ADR-022 (PR-audit projection, bound alongside and unchanged), ADR-034 (integration accountability, `L9-INTEGRATION-001`), ADR-029 (`l9.contract/validation-and-correctness@1` context).
 
 ## Subject
