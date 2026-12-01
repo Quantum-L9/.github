@@ -86,3 +86,105 @@ Ordering: this PR merges before L2 (#284) and L1 (auditor semantics).
   report to the operator for `l9-ci-core`. This PR is not merged while a
   required check is red. It waits on the operator's composer-cache dispatch,
   and on the Core fix or the operator's explicit acceptance of the red check.
+
+## X0: composer out of the judged test phase
+
+CTO ASSIGN `X0-composer-out-of-judged-test`, 2026-12-01. It folds into this
+PR (#285) on its existing branch: no rebase, no force-push, and main is
+merged in only on a conflict.
+
+### Context
+
+Core's fix for Defect A (l9-ci-core #381) adds an optional
+`pr_test_budget_seconds` to `l9.repo-execution/v2`. Under a budget, the
+judged test phase, and every make prerequisite it reaches, may run no git
+network operation. The Core CTO ran #285's tree with a 60 s budget. The only
+failure was `git fetch escapes the revision`:
+
+- `ops/validate-starters.sh` calls `ops/fetch-composer.sh` (a `git fetch`)
+  when `SEED_COMPOSER_ROOT` is unset;
+- `repo-test: repo-setup` (`Repo.mk:52`) pulls `repo-setup` into the judged
+  tree.
+
+Core runs `setup`, then `validate`, `check` and `test`, so whatever
+`make setup` provides is present by the test phase. In Core's own required
+run, Core prefetches the composer and exports `SEED_COMPOSER_ROOT` to every
+phase (the #280 Analyze log: `composer prefetch: 5039c37… ->
+$RUNNER_TEMP/l9-composer-…`).
+
+### Shapes Core tested
+
+| Shape | Change | Core's result |
+|---|---|---|
+| V1 | the fetch moves into `repo-setup`; `repo-test` keeps its `repo-setup` prerequisite | fails: the prerequisite pulls the fetch back into the judged tree |
+| V2 | the fetch moves into `repo-setup`, `repo-test` drops the prerequisite, and `validate-starters.sh` uses `.cache/composer` | `BUDGETED_FULL`, passes |
+| V3 | `validate-starters.sh` fails closed when `SEED_COMPOSER_ROOT` is unset | fails at runtime in Core's required run |
+
+This lane builds V2.
+
+### Design (binding; any deviation is a CTO-QUESTION)
+
+1. `Repo.mk` `repo-setup`: when `SEED_COMPOSER_ROOT` is unset, it also runs
+   `bash ops/fetch-composer.sh .cache/composer`. That script is idempotent
+   and short-circuits on a fresh `.pin`. This is the only network step.
+2. `Repo.mk` `repo-test`: drops the `repo-setup` prerequisite. The recipe
+   reaches no network.
+3. `ops/fetch-composer.sh` gains a network-free `--check <dest>` mode. It
+   exits 0 when both composer files are present and `<dest>/.pin` equals the
+   pin read from `.github/workflows/governance-pr.yml`. Otherwise it exits
+   non-zero with a named reason (missing or stale). It reuses the existing pin
+   parsing; there is no second copy.
+4. `ops/validate-starters.sh` no longer fetches. With `SEED_COMPOSER_ROOT`
+   unset, it exports `SEED_COMPOSER_ROOT=.cache/composer` when
+   `fetch-composer.sh --check .cache/composer` passes. Otherwise it fails
+   closed with:
+   `❌ pinned PR-body composer missing or stale in .cache/composer — run make setup`.
+5. A developer who has not run setup gets explicit fail-closed messages that
+   say to run `make setup`: one for the composer, and one for PyYAML or
+   jsonschema when either is absent. No silent fetch, no skip.
+6. Tests: `ops/test-fetch-composer.js` covers `--check` (fresh, missing,
+   stale pin; no network). A new test proves that `validate-starters.sh`
+   fails closed without a composer and does not fetch. All 26 existing
+   starter suites still run and pass.
+7. Every CI path that runs `ops/validate-starters.sh` or
+   `ops/fetch-composer.sh`, or uses the composer, is audited and kept passing
+   (see the audit step).
+
+Invariants: the root `Makefile` is never edited; nothing leaves the required
+phase; no test is weakened, skipped or removed; `pr_test_budget_seconds` is
+not declared here (lane X1); this lane never writes to l9-ci-core.
+
+### Exclusive write paths
+
+- `Repo.mk`
+- `ops/validate-starters.sh`
+- `ops/fetch-composer.sh`
+- `ops/test-fetch-composer.js`, and any new `ops/test-*.js` file
+- `docs/candidates/central-core-analyze-v1/LANE_SPEC.md` and
+  `docs/candidates/central-core-analyze-v1/UPSTREAM_REPORT.md`
+
+### Acceptance criteria
+
+- `make validate` and `make check` exit 0.
+- The starter suite runs 26 of 26 existing suites plus the new tests, all
+  passing, and the count is reported.
+- After `make setup`, `make test` reaches no network; the PR records how
+  that was proved.
+- Without setup, `make test` prints the composer fail-closed message and
+  exits non-zero without fetching.
+- `repo-test` has no prerequisite that fetches, and the root `Makefile` is
+  unchanged.
+- Every CI job in the audit is green or explained on the PR head.
+
+### Audit step
+
+List every workflow and job that runs `ops/validate-starters.sh` or
+`ops/fetch-composer.sh`, or reads `.cache/composer`, and record how each one
+gets the composer. Note that the CI cache restores only
+`.cache/composer/ops/scripts`, without `.pin`. Keep each job passing, and
+report the result per job in the PR.
+
+The X0 head is not declared ready-to-merge by this lane: a separate pool
+agent audits #285 at that head first (`l9-pr-audit`). A failing test from
+that audit is a finding, and the fix goes into the product code; the test is
+never weakened.
