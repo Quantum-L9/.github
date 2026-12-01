@@ -5,7 +5,7 @@
 | Lane id | `auditor-profile-01/L1-semantics` |
 | CTO session | `session_017xwbxwwt3vXzKi2TLeyo2b` |
 | Master session | `session_017xwbxvaCHZNqUUPmnzzuNf` |
-| Repository | `Quantum-L9/.github` (write, lane repository); `Quantum-L9/Cursor-Governance` (read-only) |
+| Repository | `Quantum-L9/.github` (write, lane repository); `Quantum-L9/Cursor-Governance` (read-only); `Quantum-L9/l9-semantic-compiler-engine` (read-only, D7) |
 | Branch | `agent/claude-code/auditor-profile-01-l1-semantics`, from `origin/main` `d0d292721046cc5e6e5083ee798aa652728d9af1` |
 | Decision record | [ADR-043](../../adr/ADR-043-independent-audit-and-auditor-execution-projection.md), status Candidate |
 | Status | Candidate. Not admitted. Target rung: `RELEASED_CANDIDATE`. |
@@ -38,7 +38,7 @@ Non-goals:
 - `scripts/validate-semantics.py`
 - `docs/semantic-foundation/v3.46.0/`
 - `docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md`, `docs/adr/README.md`
-- `docs/candidates/auditor-execution-v1/` (added by CTO directive)
+- `docs/candidates/auditor-execution-v1/` (added by CTO directive), including `rehearse.py`, `evidence/` and `schema-grammar-domain-contracts-conformance-v2/`
 - `semantics/composition_profiles.yaml` and the `domain_contracts_conformance` /v2 payload schemas (added by D6); `semantics/domain_consumer_bindings.yaml` only if the validator requires it (it does not)
 - Digest-cascade files touched: `semantics/capabilities.yaml` (RC-001), `semantics/lifecycle.yaml` (RC-002), `semantics/receipt_catalog.yaml` (RC-011). `semantics/contracts.yaml#derivation` (SC-004) is part of the contracts path above.
 
@@ -87,9 +87,23 @@ The master merges, through `stack_safe_merge.py`. The lane never merges.
 - D5: A — launch the lane child with source_url Quantum-L9/.github as a recorded exception to the 2026-11-20 source ruling (one-lane exception, recorded in ADR/lane notes)
 
 - D6: A — within v3.46.0, register successor l9.projection/contracts-conformance@2 whose enumerated invariant list includes L9-AUDIT-001; @1 stays immutable and pinned to its admitted catalog revision, and RC-034 validates @2 against the live catalog. No in-place edit of any admitted profile. Register l9.compose/contracts-conformance@2 as successor of the composition rather than editing it. Record option C (selecting invariants by closure instead of enumeration) as a known follow-up. (Answered by the master 2026-12-01, relayed by the CTO.)
-- D7: OPEN (raised 2026-12-01, with the master). Question: how the `contracts-conformance@2` `/v2` projection and composition payload schemas are rendered. (a) Add `Quantum-L9/l9-semantic-compiler-engine` (read) to the campaign set and render them with the rehearsal at the pinned engine commit; the lane and the CTO recommend this. (b) The master supplies the rendered files. (c) Accept a copied descriptor recorded as unrendered; the CTO has ruled out copying the @1 descriptor.
+- D7: A — Quantum-L9/l9-semantic-compiler-engine joins the campaign repository set READ-ONLY; the two /v2 payload schemas of contracts-conformance@2 are rendered with payload_validation.registered_schema_documents() at the pinned engine commit; never hand-copy a descriptor. (Answered by the master 2026-12-01 01:03Z, relayed by the CTO.)
 
 D1–D5 were answered by the master CTO on 2026-12-01; the operator approved "all A". D6 was answered by the master on 2026-12-01.
+
+## Rendered payload schemas (decision D7)
+
+| Item | Value |
+|---|---|
+| Engine | `Quantum-L9/l9-semantic-compiler-engine@eeac5d28f9f1a44e72287190b9087d06aeb4d574` (0.10.0), the revision that rendered the admitted @1 domain schemas. It was fetched read-only into a disposable checkout; nothing was written to the engine. |
+| Engine executable digest | `sha256:f8a444ddb191c254f7d90151f155e0db60599355606df19cf3d2ef4b108d3a95` (sha256 of `git archive <revision> src`) |
+| Render command | `<engine>/.venv/bin/python docs/candidates/auditor-execution-v1/rehearse.py --disposable <new dir> --compiler-root <engine> --emit`; `--check` reproduces all 15 emitted files with 0 differing |
+| Rehearsal base | Parentless commit `50c6a585422a82a18a437e7c0d1e7f75c0acd8d5`: HEAD's `semantics/` tree without the two `/v2` schemas |
+| Rehearsal commits | G1 `b74aef10e1f2130e640d37cce76274ec2fe52d42`, G2 `9c7cbd387024ca606fac995caeb8ed553a68610e`, R `096480db711151f6c918ae65301c563b2441dcd3` |
+| `semantics/domain_contracts_conformance_projection_v2.schema.yaml` | sha256 `fbebee198279a20e74afa92ae5323a3ccfe645064e8d35cba91ac395b9463405` (`l9.schema/domain-contracts-conformance-projection@2`) |
+| `semantics/domain_contracts_conformance_composition_v2.schema.yaml` | sha256 `aa2d4b6b396c96132dc503031715e290bf1afb28e74ca53743e3210ebf1cb27e` (`l9.schema/domain-contracts-conformance-composition@2`) |
+| Result | 5 grammars written, 0 inexpressible; synthesis produced the pair. Projections over 5 sources and 1 composition, each `pass`: coverage complete, `unresolved_criteria` empty, payload schema pass. Two producer runs were byte-identical (12 files). |
+| Evidence | `evidence/rehearsal.json` (sha256 `d011530d…`), `evidence/synthesis.tar.gz`, `evidence/producer.tar.gz`; grammar pack in `schema-grammar-domain-contracts-conformance-v2/` |
 
 ## Known follow-up: option C
 
@@ -142,10 +156,7 @@ Other consumers beyond these two repositories: UNKNOWN (not enumerated).
    - What the CTO ruled: no in-place amendment of `contracts-conformance@1`.
    - Who decides: the master chooses the resolution.
    - Resolution (D6): successor `@2` and `l9.compose/contracts-conformance@2`; @1 is pinned to its admitted catalog in RC-034.
-3. **`contracts-conformance@2` payload schemas.**
-   - What is missing: the two `/v2` source-class payload schemas.
-   - Why: they must be compiler-rendered, and `Quantum-L9/l9-semantic-compiler-engine` is outside the campaign repository set.
-   - State: open CTO-QUESTION. RC-034 stays red on DOMAIN-008 until they are registered.
+3. **`contracts-conformance@2` payload schemas (resolved by D7).** Rendered by the pinned compiler; see Rendered payload schemas.
 2. **v3.45.0 lowercase status line.**
    - What happens: the v3.45.0 README reads `Release status: **admitted additive successor**`, so the admission tooling does not recognise v3.45.0 as admitted. It resolves the admitted base to v3.44.0 (`08b2d07`), and discovery also lists `l9.source/domain-consumer-bindings@1`, which ADR-042 admitted.
    - Why it is not fixed here: that release directory is immutable.

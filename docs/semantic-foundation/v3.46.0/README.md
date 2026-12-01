@@ -7,7 +7,7 @@ Four new identities, plus the D6 domain successor pair. Four derived-coordinate 
 ## Evidence
 See `RELEASE_VALIDATION.md`.
 ## Outstanding unknowns
-- The `contracts-conformance@2` `/v2` payload schemas are not yet registered. They must be compiler-rendered, and the compiler engine is outside this lane's repository set (CTO-QUESTION). RC-034 DOMAIN-008 is red until they are registered.
+- The `contracts-conformance@2` `/v2` payload schemas were rendered by compiler `Quantum-L9/l9-semantic-compiler-engine@eeac5d28f9f1a44e72287190b9087d06aeb4d574` (0.10.0) through `docs/candidates/auditor-execution-v1/rehearse.py` (decision D7). They have not been confirmed downstream on `main`; that confirmation follows admission.
 - v3.45.0 carries a lowercase README status line, so the admission tooling does not recognise its admission. Discovery therefore measures from v3.44.0 and also lists `l9.source/domain-consumer-bindings@1`, which ADR-042 admitted. That historical record is immutable.
 ## Authority
 `Quantum-L9/.github` owns these ledgers. This candidate grants no mutation, publication, merge, admission, deployment or execution authority.

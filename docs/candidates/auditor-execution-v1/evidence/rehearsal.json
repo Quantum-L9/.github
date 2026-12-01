@@ -1,0 +1,101 @@
+{
+	"admission": "not_granted",
+	"base": {
+		"repository": "Quantum-L9/.github",
+		"revision": "50c6a585422a82a18a437e7c0d1e7f75c0acd8d5"
+	},
+	"commits": {
+		"G1_grammars": "b74aef10e1f2130e640d37cce76274ec2fe52d42",
+		"G2_catalog": "9c7cbd387024ca606fac995caeb8ed553a68610e",
+		"R_registrations": "096480db711151f6c918ae65301c563b2441dcd3"
+	},
+	"compiler": {
+		"executable_digest": "sha256:f8a444ddb191c254f7d90151f155e0db60599355606df19cf3d2ef4b108d3a95",
+		"executable_digest_basis": "sha256 of git archive <revision> src",
+		"executed_module": "src/l9_semantic_compiler/__init__.py",
+		"repository": "Quantum-L9/l9-semantic-compiler-engine",
+		"revision": "eeac5d28f9f1a44e72287190b9087d06aeb4d574"
+	},
+	"pairs": {
+		"contracts-conformance": {
+			"composition": "l9.compose/contracts-conformance@2",
+			"grammars_exit": 0,
+			"grammars_written": 5,
+			"inexpressible": [],
+			"producer": {
+				"all_pass": true,
+				"compose_exit": 0,
+				"compose_stderr": "",
+				"project_exit": 0,
+				"project_stderr": "",
+				"receipts": {
+					"l9.compose/contracts-conformance@2#l9.projection/contracts-conformance@2": {
+						"coverage": "complete",
+						"dispatch_basis": "verified_profile_output_schema_and_verified_source_class",
+						"operation": "composition",
+						"payload_schema": "pass",
+						"result": "pass",
+						"selection_equivalence": null,
+						"unresolved_criteria": []
+					},
+					"l9.projection/contracts-conformance@2#l9.source/conformance-model@1": {
+						"coverage": "complete",
+						"dispatch_basis": "verified_profile_output_schema_and_verified_source_class",
+						"operation": "projection",
+						"payload_schema": "pass",
+						"result": "pass",
+						"selection_equivalence": "pass",
+						"unresolved_criteria": []
+					},
+					"l9.projection/contracts-conformance@2#l9.source/contracts@1": {
+						"coverage": "complete",
+						"dispatch_basis": "verified_profile_output_schema_and_verified_source_class",
+						"operation": "projection",
+						"payload_schema": "pass",
+						"result": "pass",
+						"selection_equivalence": "pass",
+						"unresolved_criteria": []
+					},
+					"l9.projection/contracts-conformance@2#l9.source/invariants@1": {
+						"coverage": "complete",
+						"dispatch_basis": "verified_profile_output_schema_and_verified_source_class",
+						"operation": "projection",
+						"payload_schema": "pass",
+						"result": "pass",
+						"selection_equivalence": "pass",
+						"unresolved_criteria": []
+					},
+					"l9.projection/contracts-conformance@2#l9.source/requirement-model@1": {
+						"coverage": "complete",
+						"dispatch_basis": "verified_profile_output_schema_and_verified_source_class",
+						"operation": "projection",
+						"payload_schema": "pass",
+						"result": "pass",
+						"selection_equivalence": "pass",
+						"unresolved_criteria": []
+					},
+					"l9.projection/contracts-conformance@2#l9.source/resolution-model@1": {
+						"coverage": "complete",
+						"dispatch_basis": "verified_profile_output_schema_and_verified_source_class",
+						"operation": "projection",
+						"payload_schema": "pass",
+						"result": "pass",
+						"selection_equivalence": "pass",
+						"unresolved_criteria": []
+					}
+				},
+				"replay": {
+					"byte_identical": true,
+					"differing": [],
+					"files": 12
+				}
+			},
+			"projection": "l9.projection/contracts-conformance@2",
+			"synthesis": "candidate_pair_produced",
+			"synthesis_exit": 0
+		}
+	},
+	"producer_archive": "docs/candidates/auditor-execution-v1/evidence/producer.tar.gz",
+	"schema": "l9.candidate-rehearsal/auditor-execution-v1",
+	"synthesis_archive": "docs/candidates/auditor-execution-v1/evidence/synthesis.tar.gz"
+}

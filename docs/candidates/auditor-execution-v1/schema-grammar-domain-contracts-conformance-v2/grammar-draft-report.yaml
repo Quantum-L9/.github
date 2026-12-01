@@ -1,0 +1,27 @@
+authority_repository: Quantum-L9/.github
+authority_revision: 50c6a585422a82a18a437e7c0d1e7f75c0acd8d5
+projection_profile: l9.projection/contracts-conformance@2
+composition_profile: l9.compose/contracts-conformance@2
+written:
+- source_class: conformance_model
+  path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/conformance_model.yaml
+  digest: sha256:3278fa59a8e59b4634610a1b87f6d4094b0e484295f5668fb75dca339a11f8a5
+  normative_overlay: []
+- source_class: requirement_model
+  path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/requirement_model.yaml
+  digest: sha256:13ef820f5f85f3887705ef03d0fd7740c7363c6786424952e62529c06f63342f
+  normative_overlay: []
+- source_class: resolution_model
+  path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/resolution_model.yaml
+  digest: sha256:28d2fd4c2e1c7960ba79509d3be6a81a456beca9b7adcaa68e8901ec0187d3d7
+  normative_overlay: []
+- source_class: invariants
+  path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/invariants.yaml
+  digest: sha256:6fd258160ba305096cd2d95d4111d093f6fc90b74b1b9aab76b4f352b9979926
+  normative_overlay: []
+- source_class: contracts
+  path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/contracts.yaml
+  digest: sha256:a1e56598fb812cafa0b2c97ac36bfb56f80442c90cc0a6f1f6f29d1db1c4f2d8
+  normative_overlay: []
+inexpressible: []
+pack_dir: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2

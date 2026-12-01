@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (ADR-043, not admitted)
 
 ## Install surface
 
-The release contains **118** canonical semantic YAML files:
+The release contains **120** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -43,7 +43,9 @@ The release contains **118** canonical semantic YAML files:
 - `semantics/domain_capabilities_dependencies_projection.schema.yaml`
 - `semantics/domain_consumer_bindings.yaml`
 - `semantics/domain_contracts_conformance_composition.schema.yaml`
+- `semantics/domain_contracts_conformance_composition_v2.schema.yaml`
 - `semantics/domain_contracts_conformance_projection.schema.yaml`
+- `semantics/domain_contracts_conformance_projection_v2.schema.yaml`
 - `semantics/domain_evidence_provenance_composition.schema.yaml`
 - `semantics/domain_evidence_provenance_projection.schema.yaml`
 - `semantics/domain_governance_composition.schema.yaml`
@@ -138,6 +140,7 @@ Operator decisions D1–D5 (2026-12-01), recorded in ADR-043. Nothing is removed
 - `semantics/auditor_execution_projection.schema.yaml`: new payload schema `l9.schema/auditor-execution-projection@1`, listed in `semantics/generic_compiler_manifest.yaml#requires.artifact_schemas`.
 - `semantics/projection_profiles.yaml`: new domain successor `l9.projection/contracts-conformance@2` (`successor_of` @1; adds `L9-AUDIT-001`; output `l9.projection.domain.contracts-conformance/v2`) per decision D6. @1 is unchanged.
 - `semantics/composition_profiles.yaml`: new `l9.compose/contracts-conformance@2` composing @2. Compose @1 is unchanged.
+- `semantics/domain_contracts_conformance_projection_v2.schema.yaml` (`l9.schema/domain-contracts-conformance-projection@2`) and `semantics/domain_contracts_conformance_composition_v2.schema.yaml` (`l9.schema/domain-contracts-conformance-composition@2`): compiler-rendered source-class payload schemas for the @2 pair (decision D7), listed in `generic_compiler_manifest.yaml#requires.artifact_schemas`.
 - Derived coordinates only: `semantics/capabilities.yaml`, `semantics/lifecycle.yaml`, `semantics/receipt_catalog.yaml`.
 - `scripts/validate-semantics.py`: RC-037 and RC-037-NEG; `DOMAIN_010_LATER_PROFILES` names `auditor-execution@1`; RC-034 declares domain successors, pins @1 to its admitted contract catalog, and gains negative cases D33–D39. Validation tooling, not admitted meaning.
 

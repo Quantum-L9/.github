@@ -110,6 +110,8 @@ requires:
   - strategic_metacognition_projection_v2.schema.yaml
   - strategic_planning_context_composition_v2.schema.yaml
   - strategic_planning_context_projection_v2.schema.yaml
+  - domain_contracts_conformance_projection_v2.schema.yaml
+  - domain_contracts_conformance_composition_v2.schema.yaml
   - technical_coordination_projection.schema.yaml
   - technical_coordination_composition.schema.yaml
   - domain_architecture_projection.schema.yaml
