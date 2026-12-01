@@ -17,13 +17,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # The installer lands in the runner temp directory, never a literal
+      # /tmp path: Core's PR expense judge rejects a script outside the
+      # revision unless it is under RUNNER_TEMP (central-core-analyze-v1).
       - name: Download actionlint (pinned + checksum-verified)
         run: |
           set -euo pipefail
-          curl -sSf -o /tmp/download-actionlint.bash \
+          installer="${RUNNER_TEMP}/download-actionlint.bash"
+          curl -sSf -o "${installer}" \
             "https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash"
-          echo "72fa3e45ac20f3c3a512d6747b4fcf719e21f890e8c43e78d48a41fdfb900c4e  /tmp/download-actionlint.bash" | sha256sum -c -
-          bash /tmp/download-actionlint.bash 1.7.12
+          echo "72fa3e45ac20f3c3a512d6747b4fcf719e21f890e8c43e78d48a41fdfb900c4e  ${installer}" | sha256sum -c -
+          bash "${RUNNER_TEMP}/download-actionlint.bash" 1.7.12
       - name: Lint .github/workflows/
         run: |
           set -euo pipefail
