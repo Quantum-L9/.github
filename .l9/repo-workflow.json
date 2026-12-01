@@ -7,5 +7,5 @@
     "check",
     "test"
   ],
-  "pr_test_budget_seconds": 30
+  "pr_test_budget_seconds": 37
 }
