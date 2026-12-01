@@ -192,8 +192,12 @@ after open item 4, keeping one blank line before the heading:
 3. Check `semantics/` is still tree `aeb9ed2a…` and the subject digest is
    still `5a1d6909…`.
    - Immediately before the merge, also check the **merge-result**
-     `semantics/` tree: `git rev-parse "$(git merge-tree --write-tree origin/main <head>)":semantics`
-     must equal `aeb9ed2a9070e91f1fe4b1eae6546a91ca4af143`. A non-conflicting
+     `semantics/` tree. First refresh main with `git fetch origin main` and
+     record `M=$(git rev-parse origin/main)`. Then
+     `git rev-parse "$(git merge-tree --write-tree "$M" <head>)":semantics`
+     must equal `aeb9ed2a9070e91f1fe4b1eae6546a91ca4af143`. The merge must
+     land on that same `$M`: if `main` moves after the check, stop and
+     re-check. A non-conflicting
      `semantics/` change on `main` would otherwise produce a different tree,
      and ADR-043 places a different tree outside the decision.
    - If the trees differ, stop the merge and return the change to the owner
