@@ -112,6 +112,9 @@ ADMITTED_LABEL = re.compile(
     r"^admitted(?: (?:additive|corrective|registry-only|replacement) successor)?$",
     re.IGNORECASE,
 )
+# A bold label that opens with the word "admitted" claims admission; if it is not an
+# ADMITTED_LABEL form it is contradicted or unknown, and fails closed.
+ADMITTED_PREFIX = re.compile(r"^admitted\b", re.IGNORECASE)
 # Words that make a release status line a recognised not-admitted form.
 NOT_ADMITTED = re.compile(
     r"\bcandidate\b|\bnot (?:yet )?admitted\b|\bunadmitted\b|does not admit"
@@ -1278,6 +1281,14 @@ def classify_status_line(line: str, where: str = "status line") -> str:
                 f"also says {marked.group(0)!r}: {line.strip()!r}"
             )
         return "ADMITTED"
+    if label and ADMITTED_PREFIX.match(label.group("label").strip()):
+        # A label that opens "admitted" but is not a recognised admitted form
+        # ("admitted but withdrawn"): never read as NOT_ADMITTED, which would let a caller
+        # skip the release and fall back to an older admitted base.
+        raise InputError(
+            f"UNRESOLVED release status: {where} opens its label with 'admitted' but is "
+            f"not a recognised admitted form: {line.strip()!r}"
+        )
     if marked:
         return (
             "CANDIDATE"
