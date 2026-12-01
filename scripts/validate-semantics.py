@@ -10659,7 +10659,8 @@ def _rc037_exclusions(profile: dict, docs: dict[str, dict], report: Report) -> N
             if not isinstance(entry, dict):
                 continue
             source_class = entry.get("source_class")
-            if source_class not in sources:
+            # A non-string source_class is reported by _rc037_bindings; skip it here.
+            if not isinstance(source_class, str) or source_class not in sources:
                 continue
             excluded = str(entry.get("selector", ""))
             selectors = [
