@@ -292,4 +292,47 @@ for (const fixture of [
 	);
 }
 
+// The judged test phase reaches no network (central-core-analyze-v1, X0
+// design step 2): repo-test has no prerequisite, so `make test` cannot pull
+// repo-setup — and with it ops/fetch-composer.sh — back into the tree Core's
+// budgeted expense judge reads. Shape V1 (`repo-test: repo-setup`) is the one
+// Core proved fails. Prerequisites include order-only ones (after `|`); the
+// `## help` comment is not a prerequisite.
+/** The prerequisites of one target in a makefile, from its rule line. */
+function prerequisitesOf(text, target) {
+	const rules = text
+		.split("\n")
+		.filter((line) => line.startsWith(`${target}:`) && !line.startsWith(`${target}:=`));
+	assert.strictEqual(rules.length, 1, `expected exactly one ${target} rule line`);
+	return rules[0]
+		.slice(target.length + 1)
+		.replace(/#.*$/, "")
+		.split(/[\s|]+/)
+		.filter(Boolean);
+}
+
+function assertTestPhaseHasNoPrerequisite(text) {
+	assert.deepStrictEqual(
+		prerequisitesOf(text, "repo-test"),
+		[],
+		"repo-test must have no prerequisite: `make setup` provides the composer and interpreter, the test phase never fetches",
+	);
+}
+
+assertTestPhaseHasNoPrerequisite(mk);
+console.log("ok: repo-test has no prerequisite, so the judged test phase cannot reach repo-setup's fetch");
+
+// Negative controls: the V1 shape and an order-only prerequisite must fail.
+for (const [label, fixture] of [
+	["repo-test: repo-setup", mk.replace(/^repo-test: ##/m, "repo-test: repo-setup ##")],
+	["repo-test: | repo-setup", mk.replace(/^repo-test: ##/m, "repo-test: | repo-setup ##")],
+]) {
+	assert.notStrictEqual(fixture, mk, `negative control did not change its fixture: ${label}`);
+	assert.throws(
+		() => assertTestPhaseHasNoPrerequisite(fixture),
+		assert.AssertionError,
+		`${label} is not caught`,
+	);
+}
+
 console.log("\nall phase partition scenarios passed");
