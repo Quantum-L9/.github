@@ -70,7 +70,8 @@ const code = text
 		/uses: actions\/create-github-app-token@[0-9a-f]{40}/,
 		`${FILE}: App token from the pinned create-github-app-token`,
 	);
-	assert.match(code, /app-id: \$\{\{ vars\.GOVERNANCE_APP_ID \}\}/);
+	// client-id, not the deprecated app-id (D19; see ops/test-distribution-triggers.js APP_TOKEN_PINS).
+	assert.match(code, /client-id: \$\{\{ vars\.GOVERNANCE_APP_ID \}\}/);
 	assert.match(
 		code,
 		/private-key: \$\{\{ secrets\.GOVERNANCE_APP_PRIVATE_KEY \}\}/,
