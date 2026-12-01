@@ -6,11 +6,12 @@
 # .github/workflows/governance-pr.yml pins, into <dest>/ops/scripts/. The pin
 # and the freshness check come from ops/composer-pin.sh, the one copy of that
 # logic, which this script sources. `make setup` (Repo.mk repo-setup) runs this
-# fetch when SEED_COMPOSER_ROOT is unset: it is the only network step. The
-# required test phase never calls this script; it checks the composer with
-# ops/composer-pin.sh, which runs no git. A pull-request check does not run
-# this script either: .github/workflows/validate-starters-composer.yml checks
-# the same pin out from the default branch. When L9_GITHUB_READ_TOKEN is set,
+# fetch when SEED_COMPOSER_ROOT is unset; it is the composer's only git
+# network operation. The required test phase never calls this script; it
+# checks the composer with ops/composer-pin.sh, which runs no git. A
+# pull-request check does not run this script either:
+# .github/workflows/validate-starters-composer.yml checks the same pin out from
+# the default branch. When L9_GITHUB_READ_TOKEN is set,
 # git receives it as an Authorization header through GIT_CONFIG_*, never in
 # argv or the remote URL. Unset, the fetch stays anonymous and a private
 # repository fails closed.

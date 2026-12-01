@@ -2,11 +2,11 @@
 
 /**
  * ops/validate-starters.sh is the required test phase's only run, and that
- * phase reaches no network: `make setup` (Repo.mk repo-setup) fetches the
+ * phase runs no setup step: `make setup` (Repo.mk repo-setup) fetches the
  * pinned PR-body composer and provides PyYAML and jsonschema. Without them
- * the suite names each missing piece, tells the developer to run
- * `make setup`, and fails closed before any suite runs. It never fetches,
- * downloads or installs.
+ * the script names each missing piece, tells the developer to run
+ * `make setup`, and fails closed before any suite runs. Its preflight never
+ * fetches the composer, downloads or installs.
  *
  * Each case runs the real script in a scratch tree that holds only what it
  * reads before the suites, with git, curl, wget, pip and python3 stubbed as shell
@@ -149,5 +149,5 @@ assert.ok(!ready.calls.includes("git "), `the test phase ran git: ${ready.calls}
 assert.ok(!/^(curl|wget|pip)/m.test(ready.calls), `the test phase downloaded: ${ready.calls}`);
 
 console.log(
-	"ok: validate-starters.sh fails closed without `make setup` (composer, PyYAML, jsonschema) and never fetches or installs",
+	"ok: validate-starters.sh fails closed without `make setup` (composer, PyYAML, jsonschema) and its preflight never fetches the composer or installs",
 );

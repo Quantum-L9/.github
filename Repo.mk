@@ -7,17 +7,18 @@
 #
 #   make setup     repo-setup     the toolchain the gates need (node, git, curl,
 #                                 PyYAML, jsonschema) and the pinned PR-body
-#                                 composer in .cache/composer (the only
-#                                 network step; skipped when Core provides
-#                                 SEED_COMPOSER_ROOT)
+#                                 composer in .cache/composer (fetched with
+#                                 git here, never in the test phase; skipped
+#                                 when Core provides SEED_COMPOSER_ROOT)
 #   make validate  repo-validate  SHA pins and semantic-foundation closure (no
 #                                 starter suite)
 #   make check     repo-check     static subset: none (the SHA-pin audit runs
 #                                 once, in validate; tracked bytecode is a
 #                                 Core org check)
 #   make test      repo-test      test subset: ops/validate-starters.sh suites,
-#                                 the suite's only run; no network, so it
-#                                 needs `make setup` first
+#                                 the suite's only run; no composer fetch, no
+#                                 git network operation and no setup step, so
+#                                 it needs `make setup` first
 #
 # `make validate` no longer runs the starter suite; `make test` runs it once.
 # Core runs all four phases in order, so each check runs in exactly one
@@ -56,9 +57,11 @@ repo-setup: ## Check node and git; provide a PyYAML + jsonschema interpreter (.v
 repo-check: ## Static check: SHA-pin audit runs once in repo-validate
 	@echo "repo-check: SHA-pin audit runs once in repo-validate; tracked bytecode is a Core org check"
 
-# No prerequisite: the test phase reaches no network. `make setup` (which Core
-# runs first) provides the interpreter and the composer; without them
-# ops/validate-starters.sh names what is missing and fails closed.
+# No prerequisite: the test phase runs no setup step, no composer fetch and no
+# git network operation. `make setup` (which Core runs first) provides the
+# interpreter and the composer; without them ops/validate-starters.sh names
+# what is missing and fails closed. (One suite still downloads a schema with
+# curl: ops/test-render-coderabbit.js, owned by #287.)
 repo-test: ## The starter suite (ops/validate-starters.sh), its only run; needs `make setup` first
 	@$(USE_VENV) bash ops/validate-starters.sh
 

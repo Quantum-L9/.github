@@ -170,8 +170,9 @@ not declared here (lane X1); this lane never writes to l9-ci-core.
 - `make validate` and `make check` exit 0.
 - The starter suite runs 26 of 26 existing suites plus the new tests, all
   passing, and the count is reported.
-- After `make setup`, `make test` reaches no network; the PR records how
-  that was proved.
+- After `make setup`, `make test` runs no composer fetch, no git network
+  operation and no setup step (narrowed by F-285-2: one suite still downloads
+  a schema with curl); the PR records how that was proved.
 - Without setup, `make test` prints the composer fail-closed message and
   exits non-zero without fetching.
 - `repo-test` has no prerequisite that fetches, and the root `Makefile` is
@@ -233,8 +234,8 @@ change as follows:
   gives the verdict: fresh (exit 0), or missing or stale (named, exit 1). It
   invokes no git and no downloader.
 - `ops/fetch-composer.sh` sources `composer-pin.sh` for the pin and the
-  freshness check. It keeps the only network step and no second copy of the
-  parsing. Its `--check` mode is removed.
+  freshness check. It keeps the composer's only git network operation and no
+  second copy of the parsing. Its `--check` mode is removed.
 - `ops/validate-starters.sh` calls `bash ops/composer-pin.sh check
   .cache/composer` and never calls `fetch-composer.sh`.
 - `ops/test-fetch-composer.js` runs the check cases (fresh, missing, no
@@ -283,6 +284,32 @@ without edits) adds `assertTestPhaseHasNoPrerequisite` to
 prerequisite, normal or order-only, with `repo-test: repo-setup` (shape V1)
 and `repo-test: | repo-setup` as negative controls. It passes on this tree,
 so no product code changed.
+
+### Audit finding F-285-2 (L5, `l9-pr-audit` at `89cd2e5`): FAIL, Low
+
+`Repo.mk:19`, `Repo.mk:59` and `ops/validate-starters.sh:25` said the
+required test phase reaches "no network". That phase runs
+`ops/test-render-coderabbit.js`, which still downloads the CodeRabbit schema
+with curl (see Open). The claim was false. Removing the download is #287's
+lane, and this lane does not touch that file.
+
+The failing test is L5's audit PR #292 (`dd451307`, +66 lines in
+`ops/test-phase-partition.js`), merged here without edits.
+`assertNoNetworkClaimHolds` fails when `Repo.mk` or `validate-starters.sh`
+says "no network" while a suite the phase runs spawns curl or wget, requires
+a node network module, or calls `fetch()`.
+
+The fix narrows the claim to what X0 guarantees: no composer fetch, no git
+network operation, and no setup step in the judged phase. The narrowing is in
+`Repo.mk` (the `make setup` and `make test` header lines and the comment above
+`repo-test`), `ops/validate-starters.sh` (the preflight comment and its
+fail-closed message), `ops/fetch-composer.sh` (header), and
+`ops/test-validate-starters-setup.js` (header and ok line). Each comment that
+mentions the remaining download names `ops/test-render-coderabbit.js` and
+#287. It supersedes "the only network step" and "reaches no network" in
+design steps 1 and 2 above; the mechanics are unchanged. No product behavior
+changed. The guard passes, and so do `ops/test-validate-starters-setup.js` and
+`ops/test-fetch-composer.js`.
 
 ### Open
 

@@ -21,8 +21,10 @@ FAIL=0
 
 echo "=== Quantum-L9 Workflow Starter Validation ==="
 
-# What `make setup` provides, this phase never fetches or installs: it reaches
-# no network. ops/test-seed-pr-body.js composes seed PR bodies with the real
+# What `make setup` provides, this phase never fetches or installs: no composer
+# fetch, no git network operation, no interpreter install. (One suite still
+# downloads a schema with curl: ops/test-render-coderabbit.js, owned by #287.)
+# ops/test-seed-pr-body.js composes seed PR bodies with the real
 # PR-body renderer at the governance-pr.yml pin. Core's required run
 # prefetches that pin and sets SEED_COMPOSER_ROOT; otherwise `make setup`
 # (Repo.mk repo-setup) fetched it into .cache/composer, and this only checks
@@ -45,7 +47,7 @@ if command -v python3 &>/dev/null; then
   done
 fi
 if [[ "$setup_missing" -ne 0 ]]; then
-  echo "❌ Validation FAILED — run \`make setup\` before \`make test\`; the test phase never fetches or installs"
+  echo "❌ Validation FAILED — run \`make setup\` before \`make test\`; the test phase never fetches the composer or installs the interpreter"
   exit 1
 fi
 
