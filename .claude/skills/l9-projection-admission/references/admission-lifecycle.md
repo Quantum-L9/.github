@@ -46,7 +46,7 @@ ADR-026 shows the opposite case: a candidate release whose ADR says it "does not
 
 | Form | Example on `main` | Result |
 | --- | --- | --- |
-| Bold label that is `admitted` alone or followed by plain words, any case | `Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, 2026-11-08).`, `Release status: **admitted additive successor** (ADR-042, 2026-11-21).` | `ADMITTED` |
+| Bold label that is `admitted` alone or `admitted <kind> successor` (kind `additive`, `corrective`, `registry-only` or `replacement`), any case; any other suffix fails closed | `Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, 2026-11-08).`, `Release status: **admitted additive successor** (ADR-042, 2026-11-21).` | `ADMITTED` |
 | Line naming `candidate` | `Status: **ADDITIVE SUCCESSOR CANDIDATE**`, `**REPLACEMENT CANDIDATE / RELEASE-READY**` | `CANDIDATE` |
 | Line naming `not admitted`, `unadmitted`, `pending`, `awaiting`, `withdrawn`, `superseded`, `draft` or `not accepted` | `Status: **NOT ADMITTED**` | `NOT_ADMITTED` |
 

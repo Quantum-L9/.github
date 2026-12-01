@@ -119,3 +119,13 @@ objective 2.
 ## Publication overlap with #284
 
 PR_OVERLAP=ignore: #298 is the declared replacement of #284 (master CTO ANSWER option (c), 2026-12-01); #284 is closed by the master under operator decision M12 when #298 merges; the overlap is by construction.
+
+## Review finding: contradicted admitted label (CodeRabbit on #298)
+
+`Status: **admitted but revoked**` classified as `ADMITTED`: the admitted label accepted any
+plain-word suffix, and `revoked` is not a not-admitted word. Lane-local decision: the
+admitted label is now an allow-list, `admitted` alone or `admitted <kind> successor` with a
+kind a candidate label names (`additive`, `corrective`, `registry-only`, `replacement`), in
+any case. Any other suffix fails closed as `UNRESOLVED`. Every admitted release on `main`
+uses `admitted additive successor`. Tests first: three label-internal contradictions added
+to `CONTRADICTED_FORMS` in `tests/test_release_status.py` failed, then passed.
