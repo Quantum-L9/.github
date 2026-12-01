@@ -24,6 +24,17 @@ section 2), so the script has **not run against a real commit**.
   - It writes to no repository. Its only local side effect is the scratch
     branch `reaudit-simmain` that C8b creates.
   - A full run takes about 9 minutes.
+- **Amended after review on #300** (CodeRabbit, 2026-12-01). These are CTO
+  edits to the auditor's script. Only a syntax check was run on them, not the
+  script:
+  - C6a compares whole paths. Previously `grep -w` accepted a root
+    `README.md` as a match for `docs/adr/README.md`.
+  - C8 now fails on an unexpected exit code or verdict; it used to only print
+    them.
+  - C8b stops if the simulated merge cannot be built, instead of reusing a
+    stale scratch branch.
+  - New check C8c: the merge-result `semantics/` tree must equal the approved
+    tree.
 
 ```bash
 #!/usr/bin/env bash
@@ -107,7 +118,7 @@ t=c.Tree(pathlib.Path('$ROOT'),'HEAD');s=c.load_subject(pathlib.Path('$ROOT/$SUB
 
 # C6 fence: only the record files (+ LANE_SPEC open findings); no tag, no release
 ALLOWED="$ADR docs/adr/README.md $REL/HASHES.sha256 $REL/MANIFEST.md $REL/README.md $REL/RELEASE_VALIDATION.md docs/candidates/auditor-execution-v1/LANE_SPEC.md"
-extra=$(git diff --name-only "$BASE" "$NEW" | while read -r f; do grep -qw -- "$f" <<<"$ALLOWED" || echo "$f"; done)
+extra=$(git diff --name-only "$BASE" "$NEW" | while read -r f; do tr ' ' '\n' <<<"$ALLOWED" | grep -qxF -- "$f" || echo "$f"; done)
 [ -z "$extra" ] && ok "C6a changed files within record set: $(git diff --name-only "$BASE" "$NEW" | tr '\n' ' ')" || bad "C6a out-of-fence files: $extra"
 ls_del=$(git diff "$BASE" "$NEW" -- docs/candidates/auditor-execution-v1/LANE_SPEC.md | grep -cE '^-[^-]')
 ls_of=$(git diff "$BASE" "$NEW" -- docs/candidates/auditor-execution-v1/LANE_SPEC.md | grep -E '^\+.*OPEN FINDING' | grep -ci 'operator')
@@ -132,16 +143,26 @@ VS=$(mktemp); python3 scripts/validate-semantics.py > "$VS" 2>&1 && ok "C7 valid
 #   --admitted-base v3.45.0                    -> exit 2 UNRESOLVED "v3.45.0 is older than the
 #        verified admitted base v3.46.0; name a newer one" (drop the D11 flag after merge)
 cmp -s "$CHK" <(git show origin/main:"$CHK") && ok "C8a in-tree checker == main's" || bad "C8a in-tree checker differs from main"
-for args in "--admitted-base v3.45.0 --require released" "--admitted-base v3.45.0 --require admitted" "--require released"; do
+for spec in "0|RELEASED_CANDIDATE|--admitted-base v3.45.0 --require released" "1|RELEASED_CANDIDATE|--admitted-base v3.45.0 --require admitted" "1|REGISTERED|--require released"; do
+  IFS='|' read -r want_rc want_v args <<<"$spec"
   out=$(python3 "$CHK" --checkout . --subject "$SUB" --main-ref origin/main $args 2>/dev/null); rc=$?
-  echo "C8 [$args] exit=$rc $(python3 -c 'import json,sys;d=json.loads(sys.stdin.read());print("verdict="+d["verdict"],"| admission:",(d.get("admission") or {}).get("reason"),"| scope:",(d.get("scope") or {}).get("gaps"))' <<<"$out")"
+  got_v=$(python3 -c 'import json,sys;print(json.loads(sys.stdin.read())["verdict"])' <<<"$out" 2>/dev/null)
+  echo "C8 [$args] exit=$rc $(python3 -c 'import json,sys;d=json.loads(sys.stdin.read());print("verdict="+d["verdict"],"| admission:",(d.get("admission") or {}).get("reason"),"| scope:",(d.get("scope") or {}).get("gaps"))' <<<"$out" 2>/dev/null)"
+  [ "$rc" = "$want_rc" ] && [ "$got_v" = "$want_v" ] && ok "C8 [$args] exit $rc verdict $got_v as expected" \
+    || bad "C8 [$args] expected exit $want_rc verdict $want_v, got exit $rc verdict ${got_v:-none}"
 done
 # C8b post-merge simulation (scratch only): merge-tree of origin/main + NEW as a local branch,
 # then --require admitted with that as --main-ref. Expected exit 0, ADMITTED.
 export GIT_AUTHOR_NAME=sim GIT_AUTHOR_EMAIL=sim@local GIT_COMMITTER_NAME=sim GIT_COMMITTER_EMAIL=sim@local
-SM=$(git commit-tree "$(git merge-tree --write-tree origin/main HEAD)" -p origin/main -p HEAD -m "SIM merge (scratch)")
-git branch -f reaudit-simmain "$SM" >/dev/null
-out=$(python3 "$CHK" --checkout . --subject "$SUB" --main-ref reaudit-simmain --require admitted 2>/dev/null); rc=$?
+git branch -D reaudit-simmain >/dev/null 2>&1
+if MT=$(git merge-tree --write-tree origin/main HEAD) && SM=$(git commit-tree "$MT" -p origin/main -p HEAD -m "SIM merge (scratch)") \
+   && git branch reaudit-simmain "$SM" >/dev/null; then
+  [ "$(git rev-parse "reaudit-simmain:semantics")" = "$TREE" ] && ok "C8c merge-result semantics tree $TREE" \
+    || bad "C8c merge-result semantics tree $(git rev-parse reaudit-simmain:semantics) is not the approved tree; stop and return to the owner"
+  out=$(python3 "$CHK" --checkout . --subject "$SUB" --main-ref reaudit-simmain --require admitted 2>/dev/null); rc=$?
+else
+  out='{}'; rc=99; bad "C8b simulated merge with origin/main could not be created (conflict?); C8b not evaluated"
+fi
 echo "C8b [post-merge sim, default base, --require admitted] exit=$rc $(python3 -c 'import json,sys;d=json.loads(sys.stdin.read());a=d.get("admission") or {};t=(a.get("tried") or [{}])[0];print("verdict="+d["verdict"],"| base:",(d.get("admitted_base") or {}).get("release"),"| first-tried:",t.get("release"),t.get("reason"),t.get("subject_digest"))' <<<"$out")"
 [ "$rc" = 0 ] && ok "C8b post-merge simulation reaches ADMITTED" || bad "C8b post-merge simulation exit $rc"
 echo "RESULT failures=$FAILS"

@@ -39,9 +39,14 @@ NEW, as two paragraphs. The status paragraph must stay on one line:
 
 This record was drafted on 2026-12-01 under operator decisions D1–D5 (answered by the master CTO; the operator approved "all A"), relayed to the lane by CTO session `session_017xwbxwwt3vXzKi2TLeyo2b`.
 ```
-If the operator gives a new direct decision, replace the M15 sentences with
-his exact words and where he gave them, and name that session or PR as the
-decision reference.
+If the operator gives a new direct decision, replace the M15 wording, the
+quotation, the session and the PR reference with his exact words, where he
+gave them and that decision reference. Do this in all four places together,
+so the record never cites two decisions:
+- this status paragraph;
+- the Deciders row (1b);
+- the target class and authority row (1f);
+- RELEASE_VALIDATION's "Admission state" (section 4).
 
 **1b.** OLD:
 ```
@@ -186,6 +191,13 @@ after open item 4, keeping one blank line before the heading:
 2. Check HASHES with `cmp`.
 3. Check `semantics/` is still tree `aeb9ed2a…` and the subject digest is
    still `5a1d6909…`.
+   - Immediately before the merge, also check the **merge-result**
+     `semantics/` tree: `git rev-parse "$(git merge-tree --write-tree origin/main <head>)":semantics`
+     must equal `aeb9ed2a9070e91f1fe4b1eae6546a91ca4af143`. A non-conflicting
+     `semantics/` change on `main` would otherwise produce a different tree,
+     and ADR-043 places a different tree outside the decision.
+   - If the trees differ, stop the merge and return the change to the owner
+     for a new decision. Then repeat the re-audit on the new merge result.
 4. Run the re-audit script. On the branch, main's checker is expected to stay
    at RELEASED_CANDIDATE. ADMITTED is reachable only after the merge.
 5. Publish: `l4_local.py authorize-release`, then `PR_REMEDIATE=0 make pr`, as
