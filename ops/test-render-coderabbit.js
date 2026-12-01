@@ -347,7 +347,11 @@ assert.strictEqual(
 	"provenance names the upstream schema URL",
 );
 assert.strictEqual(provenance.file, SCHEMA_FILE, "provenance names the file");
-assert.match(provenance.sha256, /^[0-9a-f]{64}$/, "provenance records a sha256");
+assert.match(
+	provenance.sha256,
+	/^[0-9a-f]{64}$/,
+	"provenance records a sha256",
+);
 assert.match(
 	provenance.retrieved_at,
 	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
@@ -361,7 +365,12 @@ assert.strictEqual(
 	`${SCHEMA_FILE} sha256 ${schemaSha} does not match ${PROVENANCE_FILE} (${provenance.sha256}) — the vendored schema was altered; refresh schema and provenance together (see ops/coderabbit-schema-drift.js)`,
 );
 assert.strictEqual(schemaBytes.length, provenance.bytes, "recorded size");
-{
+// Validate exactly the bytes that were hashed: write them to a private
+// temporary file, so the repository path is never reopened after the digest.
+const schemaTmp = fs.mkdtempSync(path.join(os.tmpdir(), "coderabbit-schema-"));
+try {
+	const hashedSchema = path.join(schemaTmp, "schema.v2.json");
+	fs.writeFileSync(hashedSchema, schemaBytes);
 	const check = python(
 		[
 			"-c",
@@ -374,7 +383,7 @@ assert.strictEqual(schemaBytes.length, provenance.bytes, "recorded size");
 				"[print(e.json_path, e.message) for e in errors]",
 				"sys.exit(1 if errors else 0)",
 			].join("\n"),
-			SCHEMA_FILE,
+			hashedSchema,
 		],
 		{ input: out },
 	);
@@ -388,7 +397,7 @@ assert.strictEqual(schemaBytes.length, provenance.bytes, "recorded size");
 		[
 			"-c",
 			"import json, sys\nfrom jsonschema import Draft202012Validator\nschema = json.load(open(sys.argv[1]))\nsys.exit(0 if list(Draft202012Validator(schema).iter_errors({'inheritance': 'yes', 'reviews': {'path_filters': [1]}})) else 1)",
-			SCHEMA_FILE,
+			hashedSchema,
 		],
 		{ encoding: "utf8" },
 	);
@@ -397,6 +406,8 @@ assert.strictEqual(schemaBytes.length, provenance.bytes, "recorded size");
 		0,
 		`schema validator accepted an invalid document: ${negative.stderr}`,
 	);
+} finally {
+	fs.rmSync(schemaTmp, { recursive: true, force: true });
 }
 console.log(
 	`ok: render validates against the vendored ${SCHEMA_URL} (sha256 ${schemaSha})`,
@@ -405,7 +416,11 @@ console.log(
 // ── 4b. the pin fails closed; drift detection stays offline-testable ────────
 assert.strictEqual(drift.SCHEMA_FILE, SCHEMA_FILE);
 assert.strictEqual(drift.PROVENANCE_FILE, PROVENANCE_FILE);
-assert.strictEqual(drift.SOURCE_URL, SCHEMA_URL, "drift fetches only SCHEMA_URL");
+assert.strictEqual(
+	drift.SOURCE_URL,
+	SCHEMA_URL,
+	"drift fetches only SCHEMA_URL",
+);
 assert.strictEqual(drift.loadVendored({ fs, root }).sha256, schemaSha);
 const vendoredFs = (schema, prov = provenance) =>
 	fsWith({
@@ -494,6 +509,22 @@ assert.deepStrictEqual(
 	],
 	"semantic drift names each changed path",
 );
+// A literal dotted key stays distinct from nesting; indices stay numeric.
+assert.deepStrictEqual(
+	drift.diffPaths(
+		{ language: { default: "en" }, "language.default": 1, list: [1, 2] },
+		{ language: { default: "de" }, "language.default": 2, list: [1, 3] },
+	),
+	["$.language.default", '$["language.default"]', "$.list[1]"],
+	"non-identifier keys are quoted; array indices are numeric",
+);
+// Equal but malformed bytes are an error, never "no drift".
+assert.throws(
+	() =>
+		drift.compareSchemas(Buffer.from("{not json"), Buffer.from("{not json")),
+	SyntaxError,
+	"equal malformed input throws",
+);
 // The drift CLI against a local stand-in for upstream: 0, 1 and 2, offline.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "coderabbit-drift-test-"));
 try {
@@ -519,6 +550,26 @@ try {
 		2,
 		"CLI: unreadable live copy exits 2",
 	);
+	// Any invocation other than none or `--live-file <path>` is refused with
+	// usage and exit 2: a typo never falls through to the network fetch.
+	for (const args of [
+		["--live-fiel", sameFile],
+		["--live-file"],
+		["--live-file", sameFile, "extra"],
+		[sameFile],
+	]) {
+		const r = spawnSync(
+			process.execPath,
+			["ops/coderabbit-schema-drift.js", ...args],
+			{ encoding: "utf8" },
+		);
+		assert.strictEqual(r.status, 2, `CLI: ${JSON.stringify(args)} exits 2`);
+		assert.match(
+			r.stderr,
+			/^usage: /,
+			`CLI: ${JSON.stringify(args)} prints usage`,
+		);
+	}
 } finally {
 	fs.rmSync(tmp, { recursive: true, force: true });
 }
