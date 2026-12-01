@@ -37,8 +37,11 @@ it (`org-ci.yml:1946-1980`). A `push` event with a local `before` gives the
 judge a resolved scope without a merge commit:
 
 ```bash
-git clone https://github.com/Quantum-L9/l9-ci-core core && git -C core checkout 20261b6
-cd <Quantum-L9/.github checkout at d0d2927>
+git clone https://github.com/Quantum-L9/l9-ci-core core
+git -C core checkout 20261b6
+git clone https://github.com/Quantum-L9/.github dotgithub
+git -C dotgithub checkout d0d2927
+cd dotgithub
 GH_EVENT=push GUARD_WORKSPACE="$PWD" GUARD_BEFORE="$(git rev-parse HEAD)" \
   python3 -I ../core/tools/pr_expense_guard.py
 ```
