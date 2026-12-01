@@ -341,3 +341,139 @@ the CTO to the master as its own lane; this lane does not touch the file).
   alternative is to vendor the schema under `ops/fixtures/` with the same
   hash check and a scheduled refresh. Either way the assertion that the
   rendered `.coderabbit.yaml` validates against the schema is kept.
+
+## X1 (2026-12-01)
+
+Lane X1 of campaign `ci-core-analyze-01` (CTO
+`session_013kCcgL6oYXWxm6KFJcEUBU`, CTO ASSIGN X1). The repository declares
+the budgeted full suite Core's expense judge accepts. Core side: l9-ci-core
+`main` `f1962f4bc55bf1f3c4d8a14f03f04e7ef4a9ea8e`; actions pinned at
+`626a7440d465ef5b04667b366049f5d437ca05fa`, which carry the contract
+validator and the enforcement (`docs/repository-execution-runtime.md`,
+"Budgeted full suite (2026-12-01)"). Ceiling 120 s; D2c, a budget bounds time,
+never provenance; D3 STRICT, no `git clone/fetch/pull/submodule` in the judged
+test phase.
+
+### Base
+
+#285 (`56d9edb82bf9d642709de4ce915a3af175e46dcb`, shape V2) is merged
+`--no-ff` onto `claude/central-core-analyze-budget-5pey7p` (`b8f934f`), so
+its commits are preserved. X1 adds on top:
+
+| Commit | Change |
+|---|---|
+| `7ad74e4` | `ops/test-pr-test-budget.js` (red first), registered in `ops/validate-starters.sh` |
+| `b153c9c` | `"pr_test_budget_seconds": 120`, the measuring declaration |
+| `8991884` | `"pr_test_budget_seconds": 30`, the final value |
+
+`ops/test-pr-test-budget.js` pins three things, each with negative controls:
+
+- the contract declares the budget as a plain integer literal from 1 to 120,
+  last, in the 2-space form, with `schema`, `facade` and `required_phases`
+  unchanged (rejects missing, `0`, `-1`, `121`, `"60"`, `true`, `60.5`,
+  `60.0`, not-last, a changed facade, compact form);
+- `repo-test` has no prerequisite (rejects `repo-test: repo-setup`);
+- no recipe of `repo-test`, and no shell script it follows transitively
+  (`ops/validate-starters.sh`, `ops/composer-pin.sh`, the `ops/test-*.sh`
+  suites and the scripts they name), runs `git clone`, `fetch`, `pull` or
+  `submodule`; the walk reaches 10 sources and never
+  `ops/fetch-composer.sh`.
+
+### Timing and the budget
+
+| Where | Test phase | Note |
+|---|---|---|
+| local, nproc 4, node v22.23.5 | 6.67 s, 5.97 s, 6.19 s; exit 0; 28 passed, 0 failed | `make test` is refused in-session by the governance gate, so its exact recipe was timed: `bash ops/validate-starters.sh` with `.venv/bin` on `PATH`, after `make setup` |
+| CI, `ubuntu-24.04`, Analyze (central Core) run `46711328603`, job `142871307730`, head `b153c9c` | `phase test took 5.4 s of pr_test_budget_seconds=120` | Core's enforcement line, measured on the runner |
+
+Headroom rule (CTO): final budget = max(30, ceil(4 x CI seconds)) =
+max(30, ceil(21.6)) = **30 s**. That is about 5.6x the measured phase and a
+quarter of the 120 s ceiling, so it is not within 2x of the ceiling. The
+setup, validate and check phases are separate invocations and are never on
+the budget (Core D2b).
+
+### Required check
+
+- Measuring head `b153c9c`: Analyze (central Core) **success**, run
+  `46711328603` (judge `BUDGETED_FULL make test runs under
+  pr_test_budget_seconds=120`; `make setup`, `make validate`, `make check`,
+  `make test` all exit 0; 28 passed, 0 failed).
+- Final head: a commit cannot name its own CI run, so the run id of the green
+  Analyze (central Core) on the final head is recorded in the PR body and the
+  lane's `CTO-STATUS: ready-to-merge` line.
+
+### Judge at f1962f4 on the final budget
+
+The judge (`tools/pr_expense_guard.py` at l9-ci-core `f1962f4`, byte-compared)
+run as the required check runs it on a pull request: a clone whose `HEAD` is
+a merge with `^1` = `main` and `^2` = the lane head, then
+`GH_EVENT=pull_request GUARD_WORKSPACE="$PWD" python3 -I tools/pr_expense_guard.py`.
+With the field, `^2` = `8991884`:
+
+```
+static judge is not a hosted test receipt
+BUDGETED_FULL make test runs under pr_test_budget_seconds=30
+BUDGETED_FULL
+heavy=false
+suite_pass=false
+selected_suite=budgeted:test:30s
+receipt=static
+exit=0
+```
+
+With the field removed on the head side (`^2` = `8991884` minus
+`pr_test_budget_seconds`), so the field, not an accident, makes it pass:
+
+```
+static judge is not a hosted test receipt
+UNKNOWN_SCRIPT make test runs no command the judge can classify: if [ -x .venv/bin/python3 ]; then export PATH="./.venv/bin:$$PATH"; fi; bash ops/validate-starters.sh
+UNKNOWN_SCRIPT
+heavy=false
+suite_pass=false
+selected_suite=none
+receipt=static
+exit=1
+```
+
+This section's commit changes only this file, which the judge does not read
+as phase content. The same two verdicts are re-checked at the final head
+before the lane reports ready.
+
+### No git network operation, nothing from outside the revision
+
+- `repo-test` has no prerequisite, so `make test` never re-runs `repo-setup`
+  or its `ops/fetch-composer.sh` (`Repo.mk`, `ops/test-phase-partition.js`,
+  `ops/test-pr-test-budget.js`).
+- The judged phase checks the composer with the network-free
+  `ops/composer-pin.sh check` and fails closed with `run make setup` when it
+  is missing or stale (`ops/validate-starters.sh`,
+  `ops/test-validate-starters-setup.js`).
+- On the runner, Core prefetches the composer and sets `SEED_COMPOSER_ROOT`
+  before any phase (`run.py --prefetch-composer`, run `46711328603`:
+  `composer prefetch: 5039c379… -> …/l9-composer-46711328603-1-analyze`), so
+  `make setup` skips the fetch too.
+- The judge at `f1962f4` walks the phase and its followed scripts and finds
+  no provenance escape and no git network operation (`BUDGETED_FULL`, not
+  `UNKNOWN_SCRIPT … escapes the revision`).
+- Known remaining network use, as data, not code: `ops/test-render-coderabbit.js`
+  downloads the CodeRabbit JSON schema with `curl` to validate the rendered
+  `.coderabbit.yaml`. It runs no downloaded code. Owned by #287 (see "Open"
+  above). The static judge does not read JavaScript (Core finding F3), so this
+  rests on the suite's own text.
+
+### Local result
+
+`make setup`, `make validate`, `make check`: exit 0 each. `make test`:
+refused in-session by the governance gate (whole catalog belongs to CI);
+its recipe timed three times above, exit 0, 28 passed, 0 failed. Targeted:
+`node ops/test-pr-test-budget.js` passes at 30 and failed before the field
+existed (`7ad74e4`).
+
+### Rollback
+
+Revert the field first: removing `pr_test_budget_seconds` from
+`.l9/repo-workflow.json` returns the required check to `UNKNOWN_SCRIPT` (the
+second output above) and turns `ops/test-pr-test-budget.js` red, so a revert
+of the declaration must also revert that test. Reverting the whole PR then
+also restores #285's pre-merge state (composer fetch inside
+`ops/validate-starters.sh`, `repo-test: repo-setup`).
