@@ -197,7 +197,12 @@ after open item 4, keeping one blank line before the heading:
      `git rev-parse "$(git merge-tree --write-tree "$M" <head>)":semantics`
      must equal `aeb9ed2a9070e91f1fe4b1eae6546a91ca4af143`. The merge must
      land on that same `$M`: if `main` moves after the check, stop and
-     re-check. A non-conflicting
+     re-check.
+   - Pin the PR head the same way: record `H=<the full head SHA used above>`
+     and merge only that head. Use the organization's one merge tool,
+     `stack_safe_merge.py --repo Quantum-L9/.github --pr 299 --head-sha "$H" --run`,
+     which rechecks the live head and refuses if it moved. If the head
+     changes, stop and re-run this check and the re-audit. A non-conflicting
      `semantics/` change on `main` would otherwise produce a different tree,
      and ADR-043 places a different tree outside the decision.
    - If the trees differ, stop the merge and return the change to the owner
