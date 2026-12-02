@@ -1,9 +1,11 @@
 # ADR-043 — Independent Audit Law and the Auditor Execution Projection
 
-**Status:** Candidate for semantic-foundation v3.46.0. Drafted on 2026-12-01 under operator decisions D1–D5 (answered by the master CTO, operator approved "all A"), relayed to this lane by CTO session `session_017xwbxwwt3vXzKi2TLeyo2b`. Admission of v3.46.0 is the acceptance gate, and it needs the repository owner's explicit decision for the exact subject. This record does not admit itself.
+**Status:** Accepted for semantic-foundation v3.46.0. The repository owner admitted v3.46.0 on 2026-12-02 in the governed Claude Code session (`session_013kCcgKZEFHPYF58bB9JC5X`) that carries Quantum-L9/.github#299, writing "Approved. Admit" directly in that session for #299 at `13262400b8061a8e6ab94c1393f052d25ab6efd9`, after the independent audit passed at that head and the master CTO (`session_013kCcgLQDJ5e32dDYgTPMLB`) reviewed it and judged it safe to admit. This record is the explicit decision record that `semantics/authority_model.yaml#admission_rules` requires. It takes effect when Quantum-L9/.github#299 merges into `main`, and only while the merged `semantics/` tree is the approved tree `aeb9ed2a9070e91f1fe4b1eae6546a91ca4af143` named below. A merge that produces a different `semantics/` tree is outside this decision.
+
+This record was drafted on 2026-12-01 under operator decisions D1–D5 (answered by the master CTO; the operator approved "all A"), relayed to the lane by CTO session `session_017xwbxwwt3vXzKi2TLeyo2b`.
 
 **Date:** 2026-12-01
-**Deciders:** Pending. The repository owner of `Quantum-L9/.github` holds `target_class_authority` for canonical global semantics and has not yet decided on this subject.
+**Deciders:** The repository owner of `Quantum-L9/.github`, who holds `target_class_authority` for canonical global semantics: "Approved. Admit", 2026-12-02, in session `session_013kCcgKZEFHPYF58bB9JC5X`.
 **Lane spec:** [`docs/candidates/auditor-execution-v1/LANE_SPEC.md`](../candidates/auditor-execution-v1/LANE_SPEC.md).
 **Related:** ADR-020 (coding-agent execution projection, the model for this profile), ADR-022 (PR-audit projection, bound alongside and unchanged), ADR-034 (integration accountability, `L9-INTEGRATION-001`), ADR-029 (`l9.contract/validation-and-correctness@1` context).
 
@@ -11,12 +13,14 @@
 
 | Item | Value |
 |---|---|
-| Release | Semantic Foundation **v3.46.0**, `ADDITIVE SUCCESSOR CANDIDATE` to v3.45.0. |
-| Approved semantic tree | None yet. Admission names the exact `semantics/` tree the owner approves. |
-| Subject digest | Reported by the admission-closure tooling at the cut commit; it is recorded on the pull request, not inside the bytes it hashes. |
-| Target class and authority | NOT YET ADMITTED. The target is canonical global semantics, decided by the owner of `Quantum-L9/.github`. |
+| Release | Semantic Foundation **v3.46.0**, additive successor to v3.45.0. |
+| Pull request | Quantum-L9/.github#299, branch `claude-code-web/jolly-edison-cvj9au`, which supersedes #286. |
+| Approved semantic tree | `semantics/` tree `aeb9ed2a9070e91f1fe4b1eae6546a91ca4af143`. It is identical at the audited candidate commit `13262400b8061a8e6ab94c1393f052d25ab6efd9` (#299 head when the decision was given) and at #286's head `6c12bf73aa1b1707924aa32280e5034ce5ff25e6`. The admission commit changes no `semantics/` file: it adds this decision, the index entry and the v3.46.0 status lines. |
+| Subject digest | `sha256:5a1d69099644423ea4ed2fdc39bb57bf3ecd1ab35bad7672c5a3cc1243ee2e44`, the canonical-JSON digest of the subject records below at that tree (`check_admission_closure.py` `digest(registration(...).records)`, admitted base v3.45.0 per D11). |
+| Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. The decision was given in session `session_013kCcgKZEFHPYF58bB9JC5X` on Quantum-L9/.github#299. |
+| Effective revision | The `main` commit that merges #299. It is recorded on the merged pull request; it cannot be recorded inside the hashed bytes it admits. |
 
-Proposed definitions:
+Admitted definitions:
 
 - `L9-AUDIT-001` (`semantics/invariants.yaml`, scope `global`, owner `Quantum-L9/.github`). An audit of a candidate change is performed by a party that did not produce the change and never audits its own work. It is judged against correctness criteria independent of the candidate, and it is bound to the exact subject: repository, change, and exact revision or head. Every finding is an executable correctness criterion (a test). It is contributed to the subject's verification criteria, never to product implementation, and it fails on the audited revision. The producer resolves a finding only by changing the candidate until the criterion passes. The producer never weakens, skips or deletes the criterion. The auditor never produces product implementation and never merges. A verdict is evidence bound to its exact subject, and it is stale once the subject changes. A missing, stale or unresolved verdict precludes integration. A verdict confers no merge, publication, admission or execution authority.
 - `l9.contract/independent-audit@1` (`semantics/contracts.yaml`). `source_invariants`: `L9-AUDIT-001`, `L9-CORRECTNESS-001`, `L9-VALIDATION-001`, `L9-EVIDENCE-001`, `L9-ASSURANCE-001`, `L9-UNKNOWN-001`, `L9-AUTH-001`. Outcomes are `accepted`, `rejected` and `unresolved`. It obliges a consumer to integrate an audited change through exactly one declared integration path. That path checks a current verdict for the exact head, proceeds only on an accepted current verdict for the exact revision being integrated, and treats a head change between that check and integration as invalidating the check. A rejected verdict precludes integration, as a missing, stale or unresolved one does (review finding on #286). The contract names no tool, command, skill, file path, host or adapter.
@@ -260,4 +264,4 @@ Other consumers beyond these two repositories: UNKNOWN (not enumerated).
 
 ## What this record does not establish
 
-It establishes no admission, merge, publication, deployment or execution authority. It creates no new actor or surface identity, and no consumer binding. It makes no change to any admitted profile, `pr-audit@1` included. It does not migrate Cursor-Governance.
+It admits v3.46.0 as recorded above and nothing more. It establishes no merge, publication, deployment or execution authority: the merge stays held until the Cursor-Governance re-bind lane G28 is ready (D13). It creates no new actor or surface identity, and no consumer binding. It makes no change to any admitted profile, `pr-audit@1` included. It does not migrate Cursor-Governance.

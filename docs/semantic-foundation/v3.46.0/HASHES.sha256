@@ -1,6 +1,6 @@
-5a0e535675d6d29bce20030f70d90b4f19618914438bd426e6ae1179b6a8fa7c  ./MANIFEST.md
-e693331426086b785ed73e6095c0a5a7233e75e48de7bd558394dc3fb1032597  ./README.md
-26f71c9c70836070f597f8be71638d73e9b1104218cf018eb396950084806715  ./RELEASE_VALIDATION.md
+1b0c4fe646861064aac08948f215a64d00fb37ae2df1884d39e4a022f372fbdd  ./MANIFEST.md
+b8fe25f723672460873799af1fe9178c27f27d3b7a245a9dfd622e705cf9ec8f  ./README.md
+b719b3d9d914f3ace9b1bef1eefbe379a14f8df4a4a57c2a999f8b26ed465a4e  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -43,8 +43,8 @@ ee9d53fb3e8c331b4fa77a7507e4d1f5b38d94676b791924a1815b40617fcd5a  ./docs/adr/ADR
 a8f0fafb0a8000d9e4922ddfb6c8b3ce971b8df84d342bfead3671d9f9d5b289  ./docs/adr/ADR-040-organization-complete-repository-registry.md
 e5ea987b0ae10484fda609b6d08d5d9e4a98c9528011a13d14d09e00b91bf6f4  ./docs/adr/ADR-041-claude-code-surface-correction-and-admission-of-v3.44.0.md
 ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR-042-manus-host-admission.md
-3da0e7007ae4ca063183b77fd54103a7b6fc3f48cda515e0218b0703c8790960  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
-e4cac4ecc57240727aecaa1e967633fb50adc866454aff2a0e96d19b9084de4a  ./docs/adr/README.md
+42feb4067f8a1dc326b2cd7c2e19f568a21326078a9c1b0ffc40ce0bc6327f3f  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
+aebbb0c205da5416fc39c9cfdc2de3b6584e92987f41ed0267881ea7d1e985d1  ./docs/adr/README.md
 942f9274770c44a28083645782715b5dd5b81cd2b4dfd0c4abc8cf0421ec5ddf  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml

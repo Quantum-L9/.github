@@ -292,6 +292,14 @@ Other consumers beyond these two repositories: UNKNOWN (not enumerated).
    - What happens: ADR-042, which admits v3.45.0, carries no decision reference. Every discovery and closure run with `--admitted-base v3.45.0` reports it in `admitted_base.verification_gaps` as "ADR-042-manus-host-admission.md: the decision record carries no decision reference".
    - Why it is not fixed here: ADR-042 is an admitted, immutable record, and editing it is a hard stop for this lane (decision D11).
    - Who decides: the operator. The gap stays reported until the operator decides how the v3.45.0 decision reference is recorded.
+5. **OPEN FINDING: audit findings that are not executable criteria (owner: operator).**
+   - What happens: `L9-AUDIT-001` requires every audit finding to be an executable correctness criterion (a test). Today's audits also produced findings that are not tests, such as PR-body evidence gaps (F-298-1) and Cursor-Governance U1.
+   - What it needs: after the auditor binding (G26), each such finding needs a testable form or a named exception.
+   - Who decides: the operator.
+6. **OPEN FINDING: verdict currency for docs-only changes and pure merges (owner: operator).**
+   - What happens: under `L9-AUDIT-001`, a missing or stale verdict precludes integration. The law does not say what a docs-only change or a pure merge of `main` requires. MODE v6 carries the verdict to the new head when the trees are equal.
+   - What it needs: the consumer binding must define both cases. This is design input for G26.
+   - Who decides: the operator.
 
 ## Deferred: consumer-binding rows (CTO decision, acceptance check 18, option A)
 
