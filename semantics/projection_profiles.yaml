@@ -1030,6 +1030,47 @@ projection_profiles:
       - $.irs[?(@.id=="l9.provider-binding-ir/v1")]
   output:
     schema: l9.projection.stage.provider-bindings/v1
+- id: l9.projection/stage-provider-bindings@2
+  successor_of: l9.projection/stage-provider-bindings@1
+  class: stage
+  consumer: semantic_build_stage.provider_bindings
+  purpose: Supply Bag 8 with everything @1 supplies plus the admitted provider-neutral capability token definitions
+    and aliases, the global technology capability rules, and the provider compatibility rules and tiers, so a
+    compiler can evaluate RequiredCapabilities against vendor-cited provider facts from this projection alone.
+  sources:
+    vocabulary:
+      selectors:
+      - $.terms.provider
+      - $.terms.provider_binding
+      - $.terms.binding
+      - $.terms.provider_substitution
+      - $.terms.semantic_owner
+    technology_capabilities:
+      selectors:
+      - $.global_rules
+      - $.technologies
+      - $.binding_rules.provider_compatibility
+      - $.binding_rules.unknown_capability
+      - $.binding_rules.missing_technology
+      - $.binding_rules.unregistered_technology
+      - $.binding_rules.provider_compatibility_tiers
+      - $.capability_definitions
+    binding_catalog:
+      selectors:
+      - $.bindings[?(@.class=="provider")]
+    solver_catalog:
+      selectors:
+      - $.solvers[?(@.handles contains "provider_binding_ir")]
+    architecture_patterns:
+      selectors:
+      - $.patterns[*].id
+      - $.patterns[*].architecture_obligations
+      - $.patterns[*].forbidden
+    ir_catalog:
+      selectors:
+      - $.irs[?(@.id=="l9.provider-binding-ir/v1")]
+  output:
+    schema: l9.projection.stage.provider-bindings/v2
 - id: l9.projection/stage-implementation@1
   class: stage
   consumer: semantic_build_stage.implementation

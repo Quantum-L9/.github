@@ -15597,6 +15597,7 @@ DOMAIN_010_LATER_PROFILES = frozenset(
     {
         "l9.projection/technical-coordination@1",  # v3.39.0
         "l9.projection/auditor-execution@1",  # v3.46.0 (ADR-043)
+        "l9.projection/stage-provider-bindings@2",  # v3.47.0 candidate (successor of @1)
     }
 )
 DOMAIN_010_LATER_COMPOSITIONS = frozenset(

@@ -130,6 +130,7 @@ requires:
   - domain_capabilities_dependencies_composition.schema.yaml
   - domain_identity_attribution_projection.schema.yaml
   - domain_identity_attribution_composition.schema.yaml
+  - stage_provider_bindings_projection_v2.schema.yaml
 capabilities:
 - canonical_source_resolution
 - profile_resolution
