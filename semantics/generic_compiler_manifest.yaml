@@ -72,6 +72,7 @@ requires:
   - architecture_intelligence_projection.schema.yaml
   - architecture_intelligence_composition.schema.yaml
   - coding_agent_execution_projection.schema.yaml
+  - auditor_execution_projection.schema.yaml
   - cursor_governance_operating_plane_v2_projection.schema.yaml
   - pr_audit_projection.schema.yaml
   - pr_audit_composition.schema.yaml
@@ -109,6 +110,8 @@ requires:
   - strategic_metacognition_projection_v2.schema.yaml
   - strategic_planning_context_composition_v2.schema.yaml
   - strategic_planning_context_projection_v2.schema.yaml
+  - domain_contracts_conformance_projection_v2.schema.yaml
+  - domain_contracts_conformance_composition_v2.schema.yaml
   - technical_coordination_projection.schema.yaml
   - technical_coordination_composition.schema.yaml
   - domain_architecture_projection.schema.yaml
