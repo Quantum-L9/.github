@@ -1,6 +1,6 @@
 # Semantic Foundation Manifest v3.47.0
 
-Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
+Release status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-044, 2026-12-03)
 
 ## Install surface
 
@@ -129,9 +129,9 @@ The release contains **121** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **43** accepted ADRs plus the ADR index under `docs/adr/`.
+The release contains **44** accepted ADRs plus the ADR index under `docs/adr/`.
 
-v3.47.0 adds no ADR. The admission ADR is written only after the repository owner's explicit decision for the exact subject.
+v3.47.0 adds ADR-044, which admits it.
 
 ## Semantic changes
 Required follow-up named by ADR-038. Nothing is removed, renamed or redefined, and no admitted profile is edited (PROJECTION-013).
