@@ -1,6 +1,6 @@
-77d302c7b00810b6aeca4c4774ed921f8ca26c0719adbc4ac4a847b752861b56  ./MANIFEST.md
-d03ed64fc9c63ed777a3d0db40c45255f52a45a35fb092b1f658b4aba0583eda  ./README.md
-580fdfb9d087a76275d9c6f24c0651f974295ae1e9b16f9eb7b416ef05cd23b4  ./RELEASE_VALIDATION.md
+01203c0830c305ed971e418ada9920948e0782745b7127a3634ec133333b195c  ./MANIFEST.md
+95117f8b2274fde72801d6ee84ffe8c0e2bfa7e9c6c788d5551b3f8a357eec61  ./README.md
+925bb4e7894fc00aee6894943ad87e60d19a47f06790260eb957537a40085a55  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -44,7 +44,8 @@ a8f0fafb0a8000d9e4922ddfb6c8b3ce971b8df84d342bfead3671d9f9d5b289  ./docs/adr/ADR
 e5ea987b0ae10484fda609b6d08d5d9e4a98c9528011a13d14d09e00b91bf6f4  ./docs/adr/ADR-041-claude-code-surface-correction-and-admission-of-v3.44.0.md
 ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR-042-manus-host-admission.md
 42feb4067f8a1dc326b2cd7c2e19f568a21326078a9c1b0ffc40ce0bc6327f3f  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
-aebbb0c205da5416fc39c9cfdc2de3b6584e92987f41ed0267881ea7d1e985d1  ./docs/adr/README.md
+7468ededd0269e314158b1e4d62c1615c62917eac502c3f6c88eb2b5dc7fe637  ./docs/adr/ADR-044-admission-of-v3.47.0-stage-provider-bindings-v2.md
+cf632caef1fe4ef71a7f31b46f9cda5de49edd73ce89ba8e0095be72fd15a46b  ./docs/adr/README.md
 942f9274770c44a28083645782715b5dd5b81cd2b4dfd0c4abc8cf0421ec5ddf  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml
