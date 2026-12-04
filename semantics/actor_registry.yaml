@@ -73,6 +73,10 @@ actors:
   kind: agent
   status: current
   description: The Manus agent actor.
+- id: chatgpt
+  kind: agent
+  status: current
+  description: The ChatGPT agent actor. Distinct from Codex. Its hosted surface is recorded in surface_registry.yaml.
 - id: human
   kind: human
   status: current
