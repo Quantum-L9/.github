@@ -84,10 +84,9 @@ surfaces:
 - id: manus-cloud
   status: current
   description: The Manus hosted cloud surface.
-- id: chatgpt-connector
+- id: chatgpt-web
   status: current
-  description: The ChatGPT hosted connector surface, the account or workspace MCP connector through which ChatGPT
-    reaches L9 services.
+  description: The ChatGPT hosted web surface.
 - id: operator-shell
   status: current
   description: A human operator's direct shell surface.

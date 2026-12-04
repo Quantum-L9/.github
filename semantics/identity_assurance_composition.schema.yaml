@@ -860,7 +860,7 @@ properties:
               - codex-cli
               - gemini-cli
               - manus-cloud
-              - chatgpt-connector
+              - chatgpt-web
               - operator-shell
             status:
               type: string

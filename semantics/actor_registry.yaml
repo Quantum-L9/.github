@@ -76,7 +76,7 @@ actors:
 - id: chatgpt
   kind: agent
   status: current
-  description: The ChatGPT agent actor (OpenAI ChatGPT, reached through its MCP connector).
+  description: The ChatGPT agent actor. Distinct from Codex. Its hosted surface is recorded in surface_registry.yaml.
 - id: human
   kind: human
   status: current

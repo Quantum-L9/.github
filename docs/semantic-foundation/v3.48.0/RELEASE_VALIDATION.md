@@ -10,4 +10,4 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
 ## Admission state
-Not admitted. No owner decision has been given for this subject. Subject digest `sha256:ac3dfd81011409e845fd5f7355438e8eb23c4e16c1c15ce367b98c9182d20229`, computed with `check_admission_closure.digest` over the subject's registered records at the cut commit. Candidate `semantics/` tree at the cut: `82c2d68ad38c7b527fba3842753202ae6b1054b2`.
+Not admitted. No owner decision has been given for this subject. The surface coordinate in this commit is `chatgpt-web`. The subject digest and `semantics/` tree named at `fd8c16d` described `chatgpt-connector` and do not describe this tree; recompute both with `check_admission_closure` before any admission.

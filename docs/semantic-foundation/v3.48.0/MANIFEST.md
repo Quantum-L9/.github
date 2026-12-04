@@ -135,9 +135,9 @@ v3.48.0 adds no ADR. The admission record is written only after the repository o
 
 ## Semantic changes
 Additive identity registration for the ChatGPT agent. Nothing is removed or renamed, every existing actor, surface and alias is byte-for-byte unchanged, and no profile is edited (PROJECTION-013).
-- `semantics/actor_registry.yaml`: new actor `chatgpt` (`kind: agent`, `status: current`), "The ChatGPT agent actor (OpenAI ChatGPT, reached through its MCP connector)." Coordinate `l9.actor-registry/global@1#chatgpt`. No alias.
-- `semantics/surface_registry.yaml`: new surface `chatgpt-connector` (`status: current`), the ChatGPT hosted connector surface. Coordinate `l9.surface-registry/global@1#chatgpt-connector`. No alias.
-- `semantics/identity_assurance_projection.schema.yaml` and `semantics/identity_assurance_composition.schema.yaml` (declared revisions): the actor `id` enum gains `chatgpt`, the surface `id` enum gains `chatgpt-connector`, and the census minimums move from 6 to 7 actors and 11 to 12 surfaces, so the identity-assurance payload admits the registered coordinates. No other property changes.
+- `semantics/actor_registry.yaml`: new actor `chatgpt` (`kind: agent`, `status: current`), "The ChatGPT agent actor. Distinct from Codex. Its hosted surface is recorded in surface_registry.yaml." Coordinate `l9.actor-registry/global@1#chatgpt`. No alias.
+- `semantics/surface_registry.yaml`: new surface `chatgpt-web` (`status: current`), the ChatGPT hosted web surface. Coordinate `l9.surface-registry/global@1#chatgpt-web`. No alias.
+- `semantics/identity_assurance_projection.schema.yaml` and `semantics/identity_assurance_composition.schema.yaml` (declared revisions): the actor `id` enum gains `chatgpt`, the surface `id` enum gains `chatgpt-web`, and the census minimums move from 6 to 7 actors and 11 to 12 surfaces, so the identity-assurance payload admits the registered coordinates. No other property changes.
 - No domain consumer binding is added: no `chatgpt` host binding exists, and selecting domain projections for ChatGPT is a separate decision. Registration grants no credential, role, permission, memory grant or execution authority (`registry_grants_no_credential_role_or_execution_authority`).
 
 ## Replacement basis
