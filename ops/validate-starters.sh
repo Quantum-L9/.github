@@ -69,6 +69,7 @@ else
     ops/test-render-dependabot.js \
     ops/test-render-coderabbit.js \
     ops/test-repo-class-profile.js \
+    ops/test-vulnerability-alerts-enforcement.js \
     ops/test-label-taxonomy.js \
     ops/test-seed-branch-safety.js \
     ops/test-seed-pr-body.js \
