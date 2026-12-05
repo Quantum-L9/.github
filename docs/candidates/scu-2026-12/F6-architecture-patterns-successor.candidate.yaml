@@ -3,7 +3,7 @@
 # semantics/architecture_patterns.yaml:844-849. The rules are not narrowed: validation_rules (:837-861) are
 # unchanged, and no @1 record is edited (L9-REVISION-001; ADR-028 :45 makes a material pattern change a @2).
 # Each l9.pattern/<name>@2 is its @1 record copied field for field in the same order, plus `preconditions`
-# (placed before `guarantees`, as in the 9 complete records) and/or `forbidden` (after `guarantees`), plus
+# (placed before `guarantees`, as in the 8 complete records) and/or `forbidden` (after `guarantees`), plus
 # `successor_of`. Only the field the @1 record lacks is added; a field it already has is kept verbatim.
 # The ledger field is `forbidden` (all 11 records that declare it), not the rule's word `forbidden_uses`.
 # Every added entry is derived from text the @1 record already states; `derivations` names the source.

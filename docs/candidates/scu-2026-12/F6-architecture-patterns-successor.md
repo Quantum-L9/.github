@@ -19,7 +19,7 @@ Campaign `scu-2026-12`, lane F6. Candidate only: `canonical: false`, admission n
 | `ARCH-PATTERN-006` | :848-849 | `every_pattern_declares_forbidden_uses` |
 
 Of the 24 records (`patterns:` :56-702), 15 have no `preconditions` and 13 have no `forbidden`, 16 records in all.
-Only 9 records are complete. This matches compiler PR Quantum-L9/l9-semantic-compiler-engine#112 finding X5
+Only 8 records are complete (9 declare `preconditions`, 11 declare `forbidden`). This matches compiler PR Quantum-L9/l9-semantic-compiler-engine#112 finding X5
 (NORMATIVE):
 
 - Without preconditions, `ARCH-PATTERN-008` (`selected_pattern_preconditions_must_be_satisfied`) has nothing to
@@ -43,7 +43,7 @@ Each `@2`:
 
 - is its `@1` record copied field for field, in the same order;
 - adds only the field the `@1` lacks:
-  - `preconditions` goes before `guarantees`, as in the 9 complete records;
+  - `preconditions` goes before `guarantees`, as in the 8 complete records;
   - `forbidden` goes after `guarantees`;
 - ends with `successor_of: l9.pattern/<name>@1`.
 
