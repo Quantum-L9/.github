@@ -30,7 +30,7 @@ def census_text():
 
 
 def authority_sha(text):
-    m = re.search(r"\*\*Authority revision:\*\*.*?`([0-9a-f]{40})`", text, re.S)
+    m = re.search(r"\*\*Authority revision:\*\*.*?`([0-9a-f]{40})`", text, re.DOTALL)
     if not m:
         raise AssertionError("census declares no 40-hex authority revision")
     return m.group(1)
@@ -62,12 +62,18 @@ def ls_at_rev(sha, pattern):
 class Ledgers:
     def __init__(self, sha):
         self.sha = sha
-        self.profiles = yaml.safe_load(at_rev(sha, "semantics/projection_profiles.yaml"))[
-            "projection_profiles"
+        self.profiles = yaml.safe_load(
+            at_rev(sha, "semantics/projection_profiles.yaml")
+        )["projection_profiles"]
+        self.contracts = yaml.safe_load(at_rev(sha, "semantics/contracts.yaml"))[
+            "contracts"
         ]
-        self.contracts = yaml.safe_load(at_rev(sha, "semantics/contracts.yaml"))["contracts"]
-        self.invariants = yaml.safe_load(at_rev(sha, "semantics/invariants.yaml"))["invariants"]
-        self.ids = {r["id"] for r in self.contracts} | {r["id"] for r in self.invariants}
+        self.invariants = yaml.safe_load(at_rev(sha, "semantics/invariants.yaml"))[
+            "invariants"
+        ]
+        self.ids = {r["id"] for r in self.contracts} | {
+            r["id"] for r in self.invariants
+        }
 
     def _records(self, coll):
         return self.contracts if coll == "contracts" else self.invariants
@@ -165,7 +171,7 @@ def table_row(text, label_regex):
 
 
 def section(text, start_regex, end_regex):
-    m = re.search(start_regex + r"(.*?)(?=" + end_regex + ")", text, re.S)
+    m = re.search(start_regex + r"(.*?)(?=" + end_regex + ")", text, re.DOTALL)
     if not m:
         raise AssertionError(f"census section {start_regex!r} not found")
     return m.group(1)
@@ -185,7 +191,9 @@ class F0AuditCensus(unittest.TestCase):
         membership = record = 0
         for f in ls_at_rev(self.sha, r"semantics/.*\.schema\.yaml"):
             for _line, vals, path in id_pins(at_rev(self.sha, f)):
-                if not vals or not all(isinstance(v, str) and v in self.led.ids for v in vals):
+                if not vals or not all(
+                    isinstance(v, str) and v in self.led.ids for v in vals
+                ):
                     continue
                 if (
                     len(path) >= 4
@@ -203,26 +211,41 @@ class F0AuditCensus(unittest.TestCase):
         pins at the authority revision."""
         membership, record = self._pin_counts()
         self.assertEqual(membership, 48, "precondition: 48 membership pins")
-        stated = [int(n) for n in re.findall(r"Record-content id pins \((\d+)\)", self.text)]
-        stated += [int(n) for n in re.findall(r"A further (\d+) `enum`/`const`", self.text)]
-        stated += [int(n) for n in re.findall(r"The (\d+) UNKNOWN record-content pins", self.text)]
+        stated = [
+            int(n) for n in re.findall(r"Record-content id pins \((\d+)\)", self.text)
+        ]
+        stated += [
+            int(n) for n in re.findall(r"A further (\d+) `enum`/`const`", self.text)
+        ]
+        stated += [
+            int(n)
+            for n in re.findall(r"The (\d+) UNKNOWN record-content pins", self.text)
+        ]
         self.assertTrue(stated, "census states no record-content pin count")
         for n in stated:
             self.assertEqual(
-                n, record, f"census states {n} record-content pins; {self.sha[:7]} has {record}"
+                n,
+                record,
+                f"census states {n} record-content pins; {self.sha[:7]} has {record}",
             )
 
     def test_f0_1_identity_assurance_v2_occurrence_claim(self):
         """The census's count of enum/const/min_items keys in the
         identity-assurance _v2 schema equals the real key count."""
         words = {"no": 0, "zero": 0, "one": 1, "two": 2, "three": 3}
-        body = at_rev(self.sha, "semantics/identity_assurance_projection_v2.schema.yaml")
-        real = len(re.findall(r"^\s*(?:-\s*)?(?:enum|const|min_items)\s*:", body, re.M))
+        body = at_rev(
+            self.sha, "semantics/identity_assurance_projection_v2.schema.yaml"
+        )
+        real = len(
+            re.findall(r"^\s*(?:-\s*)?(?:enum|const|min_items)\s*:", body, re.MULTILINE)
+        )
         for m in re.finditer(
             r"The whole file has (\w+) `enum`/`const`/`min_items` occurrence", self.text
         ):
             claimed = words.get(m.group(1).lower(), m.group(1))
-            self.assertEqual(claimed, real, f"census claims {m.group(1)!r}; the file has {real}")
+            self.assertEqual(
+                claimed, real, f"census claims {m.group(1)!r}; the file has {real}"
+            )
 
     # ---- F0-3 ---------------------------------------------------------------
 
@@ -235,12 +258,22 @@ class F0AuditCensus(unittest.TestCase):
         self.assertIn("l9.projection/contracts-conformance@1", not_closed)  # F114-1
         row = table_row(self.text, r"not closed")
         summary = table_row(self.text, r"^\s*F0-3\s*$")
-        item1 = section(self.text, r"1\. \*\*Bounded reference-closure operation\*\*", r"\n2\. ")
+        item1 = section(
+            self.text, r"1\. \*\*Bounded reference-closure operation\*\*", r"\n2\. "
+        )
         for pid, missing in sorted(not_closed.items()):
-            for where, frag in (("not-closed row", row), ("Summary F0-3", summary), ("F0-6 item 1", item1)):
-                self.assertIn(f"`{short(pid)}`", frag, f"{short(pid)} missing from {where}")
+            for where, frag in (
+                ("not-closed row", row),
+                ("Summary F0-3", summary),
+                ("F0-6 item 1", item1),
+            ):
+                self.assertIn(
+                    f"`{short(pid)}`", frag, f"{short(pid)} missing from {where}"
+                )
             for inv in sorted(missing):
-                self.assertIn(inv, row, f"{short(pid)} missing invariant {inv} not named")
+                self.assertIn(
+                    inv, row, f"{short(pid)} missing invariant {inv} not named"
+                )
 
     def test_f0_3_closure_table_rows_classify_correctly(self):
         """No profile is listed in a closure-table row whose relation it does
@@ -249,14 +282,18 @@ class F0AuditCensus(unittest.TestCase):
             "equal": table_row(self.text, r"selection \*\*=\*\* closure"),
             "superset": table_row(self.text, r"selection \*\*⊋\*\* closure"),
             "not_closed": table_row(self.text, r"not closed"),
-            "no_invariants": table_row(self.text, r"selects contracts but no invariants"),
+            "no_invariants": table_row(
+                self.text, r"selects contracts but no invariants"
+            ),
         }
         by_short = {short(p): r for p, (r, _m) in self.rel.items()}
         for relation, row in rows.items():
             for name in expand_refs(row.split("|")[2]):
                 self.assertIn(name, by_short, f"{name} carries no contract closure")
                 self.assertEqual(
-                    by_short[name], relation, f"{name} listed as {relation}, is {by_short[name]}"
+                    by_short[name],
+                    relation,
+                    f"{name} listed as {relation}, is {by_short[name]}",
                 )
 
     def test_f0_3_explicit_root_profile_count_matches_its_row(self):
@@ -264,9 +301,14 @@ class F0AuditCensus(unittest.TestCase):
         equals the number of profiles the ⊋ row lists."""
         row = table_row(self.text, r"selection \*\*⊋\*\* closure")
         listed = expand_refs(row.split("|")[2])
-        m = re.search(r"explicit\s+invariant roots are real, since (\d+) profiles carry them", self.text)
+        m = re.search(
+            r"explicit\s+invariant roots are real, since (\d+) profiles carry them",
+            self.text,
+        )
         if m:
-            self.assertEqual(int(m.group(1)), len(listed), f"row lists {sorted(listed)}")
+            self.assertEqual(
+                int(m.group(1)), len(listed), f"row lists {sorted(listed)}"
+            )
 
     # ---- F0-5 ---------------------------------------------------------------
 
@@ -279,9 +321,9 @@ class F0AuditCensus(unittest.TestCase):
         claim = "finds no reference outside the ledger"
         if claim not in self.text:
             return
-        views = yaml.safe_load(at_rev(self.sha, "semantics/architecture_patterns.yaml"))[
-            "projection_profiles"
-        ]
+        views = yaml.safe_load(
+            at_rev(self.sha, "semantics/architecture_patterns.yaml")
+        )["projection_profiles"]
         hits = {}
         for f in ls_at_rev(self.sha, r"semantics/.*\.ya?ml"):
             if f == "semantics/architecture_patterns.yaml":
@@ -290,7 +332,9 @@ class F0AuditCensus(unittest.TestCase):
             for v in views:
                 if "_" in v and re.search(r"\b%s\b" % re.escape(v), body):
                     hits.setdefault(v, []).append(f)
-        self.assertFalse(hits, f"census says {claim!r}, but view names occur elsewhere: {hits}")
+        self.assertFalse(
+            hits, f"census says {claim!r}, but view names occur elsewhere: {hits}"
+        )
 
 
 if __name__ == "__main__":
