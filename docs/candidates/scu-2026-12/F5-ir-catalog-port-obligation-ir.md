@@ -52,7 +52,8 @@ not used by `port-ir`, so it is not used here.
 ```
 
 `semantic_class` is the exact `produces` string at `derivation_profiles.yaml:48`. The id follows the
-`l9.<name>-ir/v1` form of every other record.
+`l9.<name>-ir/v1` form of 22 of the 23 existing records; the exception is `l9.harness-surface/v1`
+(`ir_catalog.yaml:40`).
 
 ### `allowed_transitions[]` entries (open decision F5-D2)
 
@@ -123,7 +124,7 @@ The machinery that handles it:
    v3.48.0?
    - v3.48.0 is still `ADDITIVE SUCCESSOR CANDIDATE` and not admitted (`docs/semantic-foundation/v3.48.0/README.md:2`).
    - The latest admitted release is v3.47.0 (ADR-044).
-   - Either way, this lane's F5-5 run shows the release `HASHES.sha256` and `MANIFEST.md` must change (four SC-008
+   - Either way, this lane's F5-5 run shows the release `HASHES.sha256` and `MANIFEST.md` must change (five SC-008
      lines).
 2. **Validator.** `scripts/validate-semantics.py` SC-008 (release inventory and hashes), SC-010 (closure) and RC-035
    (`:17415-17545`). RC-035 enumerates its IR schemas by name, so a successor RC-035 clause (or a new RC) must add
@@ -175,9 +176,9 @@ Every run applied the candidate to a **scratch copy**, never to `semantics/` in 
 
 Run 3 failures:
 
-- all 6 are release coupling: four SC-008 lines against `v3.48.0` (two `MANIFEST.md`, two `HASHES.sha256`
-  inventory/byte lines for `ir_catalog.yaml`, `generic_compiler_manifest.yaml` and the new schema), plus the SC-010
-  closure summary;
+- all 6 are release coupling: five SC-008 lines against `v3.48.0` (two `MANIFEST.md` lines, for the new schema's
+  listing and the install-surface count; three `HASHES.sha256` lines, the inventory line for the new schema and the
+  byte lines for `generic_compiler_manifest.yaml` and `ir_catalog.yaml`), plus the SC-010 closure summary;
 - RC-013 and RC-035 PASS.
 
 Run 5 detail:

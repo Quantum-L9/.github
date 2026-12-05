@@ -1,0 +1,5 @@
+# Auditor-contributed checks (L9-AUDIT-001) are verified by sha256 at every
+# audited head and must stay byte-for-byte as the auditor posted them, so no
+# formatter or fixer may rewrite them. Ruff prefers .ruff.toml over ruff.toml in
+# the same directory, so this file lists every auditor test in the lane.
+extend-exclude = ["test_f0_audit_census.py", "test_f5_audit_ir_catalog.py"]
