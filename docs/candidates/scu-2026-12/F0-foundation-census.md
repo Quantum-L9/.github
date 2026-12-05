@@ -15,9 +15,9 @@ done mechanically. A claim is UNKNOWN where the evidence in this repository does
 
 | Item | Finding |
 |---|---|
-| F0-1 | 24 payload schemas (12 projection/composition pairs) pin exact invariant and contract ids with `enum`/`const` plus `min_items` equal to the selection size: 48 pins. Every pin equals, as a set, the exact-id selectors of the governing projection profile. All 48 are SELECTION-MEMBERSHIP. A further 26 `enum`/`const` occurrences pin ids *inside* record content; those are UNKNOWN. No STRUCTURAL schema pins an id. Three of the 12 profiles already have `@2` successors whose schemas carry no id pin. |
+| F0-1 | 24 payload schemas (12 projection/composition pairs) pin exact invariant and contract ids with `enum`/`const` plus `min_items` equal to the selection size: 48 pins. Every pin equals, as a set, the exact-id selectors of the governing projection profile. All 48 are SELECTION-MEMBERSHIP. A further 28 `enum`/`const` occurrences pin ids *inside* record content; those are UNKNOWN. That is 76 id-valued pins in all (48 membership + 28 record-content). No STRUCTURAL schema pins an id. Three of the 12 profiles already have `@2` successors whose schemas carry no id pin. |
 | F0-2 | The auditor subject (ADR-043, v3.46.0) touched 9 semantic files plus the validator and release record. Of its 23 invariant selectors, 21 are exactly the `source_invariants` closure of its 14 selected contracts; `L9-INTEGRATION-001` and `L9-SCOPE-001` are explicit roots. The same 23-id list is repeated as a validator constant. |
-| F0-3 | Every contract (32/32) carries `source_invariants` (186 references, 34 distinct invariants, all resolve). Neither `selector_model.yaml` nor `semantic_dependency_model.yaml` expresses a bounded record-level closure. The closure is enforced today only by per-profile validator code (RC-017, RC-028, RC-037). One admitted profile, `strategic-planner-value@1`, is not closed. |
+| F0-3 | Every contract (32/32) carries `source_invariants` (186 references, 34 distinct invariants, all resolve). Neither `selector_model.yaml` nor `semantic_dependency_model.yaml` expresses a bounded record-level closure. The closure is enforced today only by per-profile validator code (RC-017, RC-028, RC-037). Two admitted profiles are not closed: `strategic-planner-value@1` (missing `L9-DERIVED-001`) and `contracts-conformance@1` (missing `L9-AUDIT-001`, through its whole `$.contracts` selection); the admitted `contracts-conformance@2` closes the second. |
 | F0-4 | The edge `to` string-versus-list case is already resolved (ADR-028, v3.31.0). Four accidental shape splits remain: `examples`/`common_examples`, `layers` placement, `required_metadata`/`required_components` (UNKNOWN), and the single-`expression` wrapper family. The candidate grammars describe every variant; they resolve none. |
 | F0-5 | None of the 7 inline `projection_profiles` views in `architecture_patterns.yaml` is named by any consumer binding in .github. Of the 5 `architecture_synthesis` outputs, 2 (`architecture_ir`, `selected_pattern_refs`) have declared stage producers and consumers; 3 have none. |
 
@@ -43,7 +43,8 @@ done mechanically. A claim is UNKNOWN where the evidence in this repository does
   same (`docs/adr/ADR-020-coding-agent-execution-projection-schema-and-forbidden-criteria.md:18`).
 - Successor precedent: `semantics/identity_assurance_projection_v2.schema.yaml:13-35` (protocol
   `l9.payload-validation/source-class-dispatch@1`) types `invariants[].id` as `type: string` with no `enum`.
-  The whole file has one `enum`/`const`/`min_items` occurrence, against 4 pins in its `@1`. The
+  The whole file has no `enum`/`const`/`min_items` occurrence, against 4 pins in its `@1`; the only text match
+  is the substring in the property name `constellation_identity` (:234), which is not a key. The
   `strategic_metacognition` and `strategic_planning_context` `_v2` schemas carry no id pin either. The selection did
   not change (`identity-assurance@2` selects the same 12 invariants and 4 contracts as `@1`).
 - The pins are not exact either: `min_items: N` plus an `enum` of N values without uniqueness admits a
@@ -91,7 +92,7 @@ The governing profiles start at: `architecture-break-test@1` `projection_profile
 Successor coverage: `identity-assurance`, `strategic-metacognition` and `strategic-planning-context` have
 `@2` profiles (`projection_profiles.yaml:2759`, :2953, :2842) with unpinned schemas. The other nine have none.
 
-### Record-content id pins (26): UNKNOWN
+### Record-content id pins (28): UNKNOWN
 
 These pin an id as the *value of a field inside a selected record*, not the membership of a collection.
 Selector equivalence proves that the payload equals the source, so each pin restates canonical content.
@@ -169,27 +170,37 @@ its 10 contracts exactly, so the auditor's predecessor needed no explicit invari
   (`scripts/validate-semantics.py:3204-3227`, operating-plane profile), RC-028 `_rc028_closure` (:9873),
   and RC-037 (:10462-10485). Each is a copy bound to one profile id.
 
-### Observed closure state of every profile that selects contracts by id
+### Observed closure state of every profile whose payload carries contract `source_invariants`
 
-The closure is the union of `source_invariants` over the profile's selected contracts.
+The closure is the union of `source_invariants` over the profile's selected contracts, whatever the
+selector form (exact id, scope filter or whole collection). The first two rows of an earlier draft
+covered exact-id contract selectors only; the not-closed and no-invariants conclusions below hold for every
+selector form.
 
 | Relation | Profiles |
 |---|---|
-| invariant selection **=** closure | `coding-agent-execution@1`, `pr-audit@1`, `authority-resolution@1`, `evidence-assessment@1`, `architecture-break-test@1`, `globalization-assessment@1`, `work-state-continuity@1`, `identity-assurance@1`, `identity-assurance@2`, `hard-constraint-context@1`, `strategic-planner-interaction@1` |
+| invariant selection **=** closure | `coding-agent-execution@1`, `pr-audit@1`, `authority-resolution@1`, `evidence-assessment@1`, `architecture-break-test@1`, `globalization-assessment@1`, `work-state-continuity@1`, `identity-assurance@1`, `identity-assurance@2`, `hard-constraint-context@1`, `strategic-planner-interaction@1`; and, through a whole `$.contracts` selection, `contracts-conformance@2` |
 | selection **⊋** closure (extra explicit roots) | `auditor-execution@1` (+2), `semantic-change-context@1` (+`L9-COMPAT-001`), `strategic-planning-context@1/@2` (+`L9-STRATEGY-001`, `L9-UNKNOWN-001`), `strategic-metacognition@1/@2` (+`L9-STRATEGY-001`), `strategic-value@1` (+3), `governance@1` (+5), `evidence-provenance@1` (+4), `capabilities-dependencies@1` (+2), `identity-attribution@1` (+5), `technical-coordination@1` (+8) |
-| closure **⊄** selection (**not closed**) | `strategic-planner-value@1` (`projection_profiles.yaml:2652`): it selects `l9.contract/projection@1`, which cites `L9-DERIVED-001`, but it does not select `L9-DERIVED-001`. Its payload carries a citation it does not resolve. This is the condition RC-017 fails for the operating plane. |
-| selects contracts but no invariants | `stage-product-topology@1/@2`, `stage-requirement-resolution@1`, `stage-semantic-resolution@1/@2`, `stage-product-manifest@1` |
+| closure **⊄** selection (**not closed**) | `strategic-planner-value@1` (`projection_profiles.yaml:2652`), missing `L9-DERIVED-001`: it selects `l9.contract/projection@1`, which cites `L9-DERIVED-001`, but it does not select `L9-DERIVED-001`. `contracts-conformance@1` (:3284), missing `L9-AUDIT-001`: it selects the whole `$.contracts` collection, which includes `l9.contract/independent-audit@1` (`source_invariants` at `contracts.yaml:1470` cites `L9-AUDIT-001`), and its 33 exact invariant selectors omit `L9-AUDIT-001`. Each payload carries a citation it does not resolve. This is the condition RC-017 fails for the operating plane. Its admitted `@2` successor (:3463) adds `L9-AUDIT-001` and is closed (ADR-043 D6; see the first row). |
+| selects contracts but no invariants | `stage-ports@1` (:960, whole `$.contracts`), `stage-product-topology@1/@2`, `stage-semantic-resolution@1/@2`, `stage-product-manifest@1` |
 
-Consequences: (a) closure is the dominant intent, since 11 profiles are exactly closed; (b) explicit
-invariant roots are real, since 11 profiles carry them; (c) the stage profiles show that "no invariants"
+Also a superset, but by whole-collection or scope selection rather than explicit roots: `stage-requirement-resolution@1`
+(:1256; one exact contract, but the whole `$.invariants` collection, :1279-1280), `stage-laws@1` (:802),
+`stage-global-baseline@1` (:718), `stage-project-contracts@1` (:761), `cursor-governance-operating-plane@1` (:443) and
+`@2` (:511), and `architecture-intelligence@1` (:1626). They select every invariant, or every global one, so
+their closure holds without naming it.
+
+Consequences: (a) closure is the dominant intent, since 11 exact-id profiles (and `contracts-conformance@2`) are
+exactly closed; (b) explicit
+invariant roots are real, since 12 profiles carry them; (c) the stage profiles show that "no invariants"
 is also a valid choice. So closure must be **opt-in per successor profile**, never retrofitted, because
-it would change the membership of `strategic-planner-value@1` and the stage profiles.
+it would change the membership of `strategic-planner-value@1`, `contracts-conformance@1` and the stage profiles.
 
 ### Smallest successor shape
 
 One bounded operation, defined once, used by successor profiles that opt in:
 
-- **Roots:** the records the profile already selects by exact id (`contracts`), plus any explicit
+- **Roots:** every contract the profile's `contracts` source selects, in any selector form, plus any explicit
   invariant selectors it keeps (for example `L9-INTEGRATION-001` for an auditor successor).
 - **One hop:** add every invariant named in `source_invariants` of a selected root contract. Nothing
   else: no transitive walk through invariants, no `governed_by` traversal, no cross-ledger recursion.
@@ -249,7 +260,10 @@ says that layer is "Scaffolded from the pinned source bytes … Carries no norma
 ### Inline views, `architecture_patterns.yaml:779-836`
 
 The views have no id, no consumer field and no version. A repository-wide search of `semantics/` for each
-view name finds no reference outside the ledger. Only `architecture-intelligence@1` selects
+view name finds a reference outside the ledger for one name only, `impact_analysis`: the vocabulary term at
+`vocabulary.yaml:775`, the selector `$.terms.impact_analysis` in `pr-audit@1` (`projection_profiles.yaml:2024`), and the
+`pr_audit_projection` and `pr_audit_composition` payload schemas. All of those are the same-named vocabulary term,
+not a consumer of the inline view, so no view has a consumer. Only `architecture-intelligence@1` selects
 `$.projection_profiles` as data (`projection_profiles.yaml:1626`), and that is a predecessor profile of
 `l9.domain-consumer-binding/gar@1` (`domain_consumer_bindings.yaml:110-112`). The domain profile that
 replaces it, `architecture@1` (`projection_profiles.yaml:3013`), does not select `$.projection_profiles`.
@@ -288,20 +302,23 @@ Only successors the evidence above makes necessary. Each is a candidate for the 
 amends an admitted artifact.
 
 1. **Bounded reference-closure operation** (feeds F1). Owner: a successor of `l9.selector-model/global@1`
-   (`semantics/selector_model.yaml`). Necessity: F0-3. Closure is the intent of 11 profiles, is
-   inexpressible in the selector language, is enforced by three profile-bound copies of one loop, and one
-   admitted profile (`strategic-planner-value@1`) violates it undetected. Reuses: the RC-017/RC-028/RC-037
+   (`semantics/selector_model.yaml`). Necessity: F0-3. Closure is the intent of 11 exact-id profiles and
+   `contracts-conformance@2`, is inexpressible in the selector language, and is enforced by three profile-bound
+   copies of one loop. Two admitted profiles violate it: `strategic-planner-value@1` {`L9-DERIVED-001`}, which no
+   check detects, and `contracts-conformance@1` {`L9-AUDIT-001`}, whose gap ADR-043 D6 resolved by the admitted
+   `contracts-conformance@2`. The operation's roots are every contract the `contracts` source selects, in any form. Reuses: the RC-017/RC-028/RC-037
    closure loop as its single check, and RC-027 reference resolution for fail-closed lookup.
 2. **Closure-using successor profiles** (feeds F1). Owner: `semantics/projection_profiles.yaml`, as new
    `@n+1` entries only. First candidates by evidence: `auditor-execution@2` (roots: 14 contracts plus
    `L9-INTEGRATION-001`, `L9-SCOPE-001`; 21 invariants derived) and `strategic-planner-value@2` (closes the
-   `L9-DERIVED-001` gap). Reuses: the successor pattern of `identity-assurance@2` (:2759) and the
+   `L9-DERIVED-001` gap). `contracts-conformance@1` needs no new successor: its admitted `@2` (:3463) is already
+   closed (selection = closure). Reuses: the successor pattern of `identity-assurance@2` (:2759) and the
    `l9-projection-admission` subject-closure tooling.
 3. **Unpinned payload schemas for the nine pinned `@1` pairs without a successor** (feeds F2). The pairs are
    architecture-break-test, authority-resolution, evidence-assessment, globalization-assessment,
    hard-constraint-context, semantic-change-context, strategic-planner-interaction, strategic-planner-value
    and work-state-continuity. Owner: new `semantics/*_v2.schema.yaml` files governed by the successor
-   profiles. Scope: SELECTION-MEMBERSHIP pins only (the 48 above). The 26 UNKNOWN record-content pins
+   profiles. Scope: SELECTION-MEMBERSHIP pins only (the 48 above). The 28 UNKNOWN record-content pins
    need an owner decision first. Reuses: `l9.payload-validation/source-class-dispatch@1` and the compiler
    rendering already used for the `_v2` schemas (ADR-043 D7).
 4. **Pattern representation normalization** (feeds F3). Owner: `semantics/architecture_patterns.yaml`, by the
