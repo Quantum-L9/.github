@@ -41,6 +41,9 @@ Semantics:
 - **Fail closed:** a non-string entry, or an entry naming no record in `invariants.yaml`, makes the selector
   unresolvable. The projection fails under L9-UNKNOWN-001; the entry is never dropped and the result is never
   partial. A profile that uses the selector but has no `contracts` source is invalid.
+- **Scope bound:** every invariant the closure admits must have scope `global` and owner `Quantum-L9/.github`.
+  A closure that would admit any other invariant fails under L9-UNKNOWN-001; it is never admitted silently and
+  never dropped (F1-8).
 - **Union and order:** the closure result unions with the profile's other `invariants` selectors as one set, and
   is emitted in `invariants.yaml` ledger order, as `equality_filter` matches are.
 - **Bounded grammar:** version 2 admits exactly one reference triple: `contracts.source_invariants` →
@@ -178,7 +181,8 @@ The same closure loop exists three times, each bound to one profile. A fourth fu
 They map onto one check for `reference_closure`. For a profile using the opt-in value:
 
 1. Compute roots with the selector evaluator.
-2. Resolve each `source_invariants` entry through the RC-027 lookup, failing under L9-UNKNOWN-001 on a miss.
+2. Resolve each `source_invariants` entry through the RC-027 lookup, failing under L9-UNKNOWN-001 on a miss,
+   and on a resolved invariant whose scope is not `global` or whose owner is not `Quantum-L9/.github` (F1-8).
 3. Assert that the profile's evaluated invariant selection equals the explicit selection ∪ the one-hop set.
 
 RC-028 and RC-037 then reduce to "the profile is closed", i.e. this check applied to their profile. RC-017 is the
@@ -277,6 +281,37 @@ F1-2 shows these F0 statements are wrong. #310 is unchanged, as instructed: it i
 
 F0-6 item 2's numbers (auditor roots 14 + 2, 21 derived) are correct. So is F0-3's claim that 11 exact-id
 profiles are exactly closed: the corrected rule changes no exact-id result.
+
+## F1-8 — Scope bound of the one hop (compiler audit F117-2)
+
+Finding: `reference_closure` follows `contracts[*].source_invariants` one hop, which could reach an invariant
+whose scope is not `global`; the compiler cites `INV-VALIDATION-MONOTONICITY`. The `@1` payload schemas refuse
+such a record, because they pin `scope: global` and `owner: Quantum-L9/.github` on every invariant record (for
+example `strategic_planner_value_projection.schema.yaml:1243-1246`, :1272-1275). The `/v2` schemas
+(`source-class-dispatch@1`) do not carry those consts.
+
+Check at `7ed3ac5` (parsed with `yaml.safe_load`):
+
+| Fact | Value |
+|---|---|
+| invariants with scope `global` and owner `Quantum-L9/.github` | 44 of 45 |
+| the other invariant | `INV-VALIDATION-MONOTONICITY` (`invariants.yaml:218-222`), scope `semantic_foundation_release`, no `owner` |
+| `source_invariants` entries naming a non-global invariant, across all 32 contracts | 0 of 186 |
+
+No contract cites a non-global invariant, so the one hop cannot reach one today. That is recorded as an F1
+invariant, with a fail-closed rule for the day it stops holding:
+
+- **Invariant.** Every invariant the closure admits has scope `global` and owner `Quantum-L9/.github`.
+- **Rule.** `reference_closure_target_outside_global_scope_or_owner_fails_closed_under_l9_unknown_001`
+  (`F1-selector-model-successor.candidate.yaml`, rules and `semantics.scope_bound`). A contract that later adds a
+  non-global invariant to `source_invariants` makes every profile whose closure reaches it unresolvable under
+  L9-UNKNOWN-001, instead of admitting it unchecked into a `/v2` payload.
+- **Check.** F1-4's single check gains one step after step 2: refuse any resolved invariant whose scope is not
+  `global` or whose owner is not `Quantum-L9/.github`.
+
+No admitted profile or derived set in F1-3 changes, because none of their closures reaches a non-global invariant.
+Widening the bound later (for example to `semantic_foundation_release`) would be a new successor, not a change
+to this one.
 
 ## Open decisions (operator)
 
