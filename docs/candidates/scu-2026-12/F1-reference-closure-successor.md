@@ -287,7 +287,8 @@ profiles are exactly closed: the corrected rule changes no exact-id result.
 Finding: `reference_closure` follows `contracts[*].source_invariants` one hop, which could reach an invariant
 whose scope is not `global`; the compiler cites `INV-VALIDATION-MONOTONICITY`. The `@1` payload schemas refuse
 such a record, because they pin `scope: global` and `owner: Quantum-L9/.github` on every invariant record (for
-example `strategic_planner_value_projection.schema.yaml:1243-1246`, :1272-1275). The `/v2` schemas
+example `strategic_planner_value_projection.schema.yaml:1243-1246`, inside its `invariants` member). The
+same pair of consts at :1272-1275 sits inside the `contracts` member and pins contract records, not invariant records. The `/v2` schemas
 (`source-class-dispatch@1`) do not carry those consts.
 
 Check at `7ed3ac5` (parsed with `yaml.safe_load`):
