@@ -61,6 +61,7 @@ requires:
   - derivation_profiles.yaml
   - composition_profiles.yaml
   - selector_model.yaml
+  - selector_model_v2.yaml
   contracts:
   - compiler_contract.yaml
   - projection_engine_contract.yaml
