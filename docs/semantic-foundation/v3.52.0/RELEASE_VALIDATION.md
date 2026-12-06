@@ -1,0 +1,15 @@
+# Release Validation v3.52.0
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
+## Closure
+- **Subject** (against the v3.51.0 candidate tree, `58a0088`; `discover_admission_subject.py` status pass, no gaps, no revisions, no unclassified changes): canonical source `l9.source/repository-spec-schema@1` (new, `semantics/repository_spec.schema.yaml`). The registry entry in `canonical_sources.yaml` and the `semantic_catalogs` listing in `generic_compiler_manifest.yaml` are its registration surfaces.
+- **Validator**: every rule passes, including RC-042 (both witnesses byte-pinned and accepted, the field rule checked over every declared field, each `validate_seed` key's absence rejected, a non-sha256 topology digest rejected, one-witness fields optional; 14 negative cases); SC-008 proves this release record: **126** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
+## Lifecycle phases
+- Phase 1: a repository authors its RepositorySpec seed. Nothing is demanded that only realization can produce.
+- Phase 2: the compiler checks the seed's structure when it consumes it. The three semantic rules have no admitted solver (UNKNOWN).
+- Phase 3: **NOT RUN** here. A structurally valid seed is never proof that its projections were realized or verified.
+- Phase 4: not claimed.
+## Release integrity
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
+## Admission state
+Not admitted. Depends on v3.51.0.
