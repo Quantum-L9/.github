@@ -1,5 +1,7 @@
 """Tests for verify_admission_evidence.py: forged or detached admission evidence is rejected."""
 
+import contextlib
+import io
 import json
 import sys
 import unittest
@@ -12,6 +14,7 @@ import check_admission_closure as cac
 import verify_admission_evidence as vae
 from test_check_admission_closure import (
     ADMITTED,
+    CANDIDATE,
     ALL_NAMES,
     LEDGERS,
     MAKEFILE,
@@ -264,6 +267,127 @@ class CommandLine(_Fixture):
     def test_subject_not_registered_at_admission_is_not_established(self):
         subject = {"schema": cac.SUBJECT_SCHEMA, "invariants": ["L9-X-404"]}
         self.assertEqual(self.run_main("--release", "v1.0.0", subject=subject), 1)
+
+
+class SuccessorLandedFirst(_Fixture):
+    """v1.1.0 is admitted after its successor candidate v1.2.0 already landed on main.
+
+    The admission commit's `semantics/` then also carries v1.2.0's unadmitted meaning. The
+    evidence binds to the subject: the newest named candidate carrying the approved tree.
+    """
+
+    SUBJECT_V11 = {
+        "schema": cac.SUBJECT_SCHEMA,
+        "canonical_sources": ["l9.source/x-model@1"],
+    }
+
+    def build(self, *, successor_edit=None, side_candidate=False, record_from="candidate",
+              account=True):
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.release("v1.1.0", CANDIDATE)
+        candidate = repo.commit("candidate v1.1.0")
+        approved = repo.git("rev-parse", "HEAD:semantics")
+        if side_candidate:
+            mainline = repo.git("symbolic-ref", "--short", "HEAD")
+            repo.git("checkout", "-q", "-b", "side")
+            repo.write("docs/side.md", "a side commit carrying the same tree\n")
+            repo.git("add", "-A")
+            repo.git("commit", "-q", "-m", "side")
+            candidate = repo.git("rev-parse", "HEAD")
+            repo.git("checkout", "-q", mainline)
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        if successor_edit:
+            path, text = successor_edit
+            repo.write(path, text)
+        if account:
+            repo.release("v1.2.0", CANDIDATE)
+        repo.commit("candidate v1.2.0 lands first")
+        name = repo.adr(
+            2,
+            "v1.1.0",
+            ["l9.source/x-model@1"],
+            tree=f"{approved}` (candidate `{candidate}`)",
+        )
+        if record_from == "candidate":
+            later = {
+                p.name: p.read_bytes() for p in (repo.root / "semantics").glob("*.yaml")
+            }
+            repo.git("checkout", "-q", candidate, "--", "semantics")
+            for extra in set(later) - {
+                p for p in repo.git("ls-tree", "--name-only", f"{candidate}:semantics").split()
+            }:
+                (repo.root / "semantics" / extra).unlink()
+            repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+            for fname, data in later.items():
+                (repo.root / "semantics" / fname).write_bytes(data)
+        else:
+            repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        repo.commit("admit v1.1.0")
+        self.assertEqual(
+            repo.git("rev-parse", "HEAD:semantics") == approved, False, "fixture"
+        )
+        return name
+
+    def run_main(self):
+        path = self.tmp / "subject-v11.json"
+        path.write_text(json.dumps(self.SUBJECT_V11), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            return vae.main(
+                ["--checkout", str(self.repo.root), "--subject", str(path),
+                 "--release", "v1.1.0"]
+            )
+
+    def proof(self):
+        return vae.release_admission(
+            self.repo.root, cac.Tree(self.repo.root, "origin/main"), "v1.1.0"
+        )
+
+    def gaps(self, proof):
+        return "\n".join(proof["gaps"])
+
+    def test_admission_after_the_successor_landed_passes(self):
+        self.build()
+        proof = self.proof()
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+        self.assertNotEqual(proof["subject_commit"], proof["admission_commit"])
+        self.assertEqual(self.run_main(), 0)
+
+    def test_subject_file_changed_after_the_candidate_fails(self):
+        self.build(
+            successor_edit=(
+                "semantics/x_model.yaml",
+                LEDGERS["x_model.yaml"] + "value2: 3\n",
+            )
+        )
+        proof = self.proof()
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn(
+            "semantics/x_model.yaml: a file the subject covers changed",
+            "\n".join(
+                vae.subject_untouched(self.repo.root, self.proof(), cac.load_subject(
+                    self._subject(self.SUBJECT_V11)))
+            ),
+        )
+
+    def test_approved_tree_on_no_ancestor_fails(self):
+        self.build(side_candidate=True)
+        proof = self.proof()
+        self.assertIn("no named candidate that is an ancestor", self.gaps(proof))
+        self.assertEqual(self.run_main(), 1)
+
+    def test_inventory_mismatch_at_the_candidate_fails(self):
+        self.build(record_from="admission")
+        proof = self.proof()
+        self.assertIn("with semantics/ of", self.gaps(proof))
+        self.assertEqual(self.run_main(), 1)
+
+    def test_change_no_unadmitted_successor_records_fails(self):
+        self.build(account=False)
+        proof = self.proof()
+        self.assertIn("no unadmitted successor release", self.gaps(proof))
+        self.assertEqual(self.run_main(), 1)
 
 
 class ProducerChecks(unittest.TestCase):

@@ -1625,6 +1625,10 @@ def admission(
             entry["registered_at_admission"] = False
             entry["reason"] = "subject not registered at the admission commit"
             continue
+        untouched = evidence.subject_untouched(repo, proof, subject)
+        if untouched:
+            entry["reason"] = "; ".join(untouched)
+            continue
         coverage = release_coverage(
             at_release, version, subject_files(at_release, subject)
         )
