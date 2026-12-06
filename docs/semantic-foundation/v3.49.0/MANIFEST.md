@@ -149,9 +149,9 @@ Additive. Nothing is removed or renamed, and no admitted profile is edited (PROJ
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045).
-- Immediate predecessor: `docs/semantic-foundation/v3.48.0/`, not folded in. Its record changes only its ADR count and hashes to include ADR-045; its status and `semantics/` subject are unchanged. v3.48.0 is admitted by ADR-045 for its exact subject (tree `13fc1cf1`, digest `sha256:5cc91e42`).
+- Immediate predecessor: `docs/semantic-foundation/v3.48.0/`, not folded in. Its record flips its status lines from candidate to ADMITTED (ADR-045) and changes its ADR count and hashes to include ADR-045; its `semantics/` subject is unchanged. v3.48.0 is admitted by ADR-045 for its exact subject (tree `13fc1cf1`, digest `sha256:5cc91e42`).
 - v3.49.0 is measured against the v3.48.0 tree (`main` at `62055483679ba84c9dc94a375a351f70e01a5939`) v3.48.0's admission (ADR-045) is recorded alongside this re-cut, so v3.49.0's own admission no longer waits on it.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.48.0/` (record changed only by ADR-045's count and hashes).
+Immediate predecessor: `docs/semantic-foundation/v3.48.0/` (record changed by ADR-045: status lines flipped to ADMITTED, ADR count and hashes).

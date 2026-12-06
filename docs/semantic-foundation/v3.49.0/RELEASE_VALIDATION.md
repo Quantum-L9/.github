@@ -10,6 +10,6 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Rehearsal
 **NOT RUN.** No producer run, independent verification, replay or negative-control result is claimed. Downstream usability is Unknown until a candidate-only compiler run at a clean revision.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical, except that v3.48.0's record changes only its ADR count and hashes to include ADR-045.
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical, except that v3.48.0's record flips its status lines to ADMITTED and changes its ADR count and hashes to include ADR-045.
 ## Admission state
 Not admitted. Its predecessor v3.48.0 is admitted (ADR-045).
