@@ -11,7 +11,7 @@ Outcome:
   [F6-architecture-patterns-successor.candidate.yaml](F6-architecture-patterns-successor.candidate.yaml).
 - **Revision selection: NOT PROVEN** for whole-ledger consumers; proven only for exact-id consumers. D1's condition
   fails with existing machinery (section 2).
-- **Whole-ledger compatibility: NOT PROVEN.** The `.github` validator passes apart from the expected hash pin. The 11
+- **Whole-ledger compatibility: NOT PROVEN.** The `.github` validator passes apart from the expected hash pin. The 10
   wildcard profiles get two revisions of 6 names with no current marker, and their compiler consumers are UNKNOWN
   (section 3).
 - **Lifecycle-boundary findings in existing checks: none** (section 4).
@@ -77,12 +77,14 @@ Each row is one draft entry. Line evidence for each kept entry is also in the ca
   selective reuse and historical retrieval of a projection under its own input digests. It is replaced by
   `stale_projection_served_as_current`, derived from `validity` :572-575 and guarantee :578.
 
-Among the dropped successors, two forbidden entries were also wrong:
+Among the dropped successors, the draft's forbidden entries held one more error:
 
 - harvest-promote-recompile: `global_artifact_compiled_before_admission` would forbid candidate compilation and
   rehearsal. The defensible form is `global_artifact_consumed_as_authoritative_before_admission`, recorded only in
   the candidate's `dropped_successors` reason because the successor is dropped.
-- proof-carrying-stage-state: `stage_emits_a_validation_receipt` was a proof gate too early.
+
+The dropped proof-carrying-stage-state draft entry `stage_emits_a_validation_receipt` was a draft precondition, not a
+forbidden entry; it is assessed as a proof gate too early in the precondition table and section 4.
 
 **Forbidden is not a port restriction.** A forbidden-use declaration is a pattern-level statement. It does not
 automatically become a port restriction. `l9.derivation/pattern-to-port-obligations@1` admits an obligation only
@@ -120,10 +122,39 @@ machinery. Three things are missing, each a reuse of existing machinery (D5):
 1. An RC that implements ARCH-PATTERN-001 over full ids.
 2. A pattern-lineage check: `successor_of` names exactly one existing `<name>@N-1` and keeps the same `class`. This
    is the domain-binding precedent at `scripts/validate-semantics.py:16578-16615`.
-3. A declared current-use rule for whole-ledger pattern consumers. This is the profile precedent at
-   `scripts/validate-semantics.py:12351-12368`, or a successor profile that selects only current records.
+3. A rule for how whole-ledger pattern consumers obtain a revision.
 
-Owner of all three: Quantum-L9/.github code owners, through a validator change outside this docs-only lane.
+Owner of all three: Quantum-L9/.github code owners. Items 1 and 2 are phase-2 checks that enforce rules already
+declared; they are implemented as RC-039 on the v3.49.0 candidate (Quantum-L9/.github#315), which admits no
+successor.
+
+### Operator decision on item 3 (F6-Q1 = (b), 2026-12-06)
+
+Relayed by the master CTO, quoted: "Resolve patterns by exact versioned semantic identity. Preserve immutable
+predecessors and append-only successors. Do not introduce a global latest-version selection mechanism or force
+migration of the 11 whole-list profiles. Catalog membership, successor lineage, semantic admission and architecture
+adoption are distinct concerns. Receiving multiple revisions must not implicitly select, adopt, combine or substitute
+them." (The whole-list profile count at the authority revision is 10, section 3; the decision's substance is
+unaffected.)
+
+Consequence: no current-marker or latest-version selector is added (the alternative (a), a declared current-use rule,
+is not taken). A consumer obtains a pattern revision only by exact id; a whole-list consumer receives catalog
+membership, not selected obligations. The six successors remain candidate; independent verification stays a
+precondition of their admission.
+
+Evidence still required, and where it comes from:
+
+| # | Evidence item | Source |
+|---|---|---|
+| E1 | Exact revision resolution by full id | `.github`: RC-039 uniqueness (#315) plus RC-029/RC-032 exact matching; **compiler candidate-only run** for the engine's resolver |
+| E2 | No first-match, last-match or highest-version substitution | `.github`: RC-039 makes duplicates impossible; **compiler candidate-only run** for engine behaviour |
+| E3 | Determinism regardless of catalog order | **Compiler candidate-only run** (permuted ledger, byte-identical outputs) |
+| E4 | Missing or ambiguous required coordinates fail closed | `.github`: RC-039 negatives; **compiler candidate-only run** for an unknown/duplicated pattern ref |
+| E5 | `@1` consumers keep their selected meaning | `.github`: composition rules and archetypes pin `@1` (section 3); **compiler candidate-only run** comparing @1 outputs with and without the `@2` records |
+| E6 | `@2` adoption only through explicit, authorized bindings | `.github`: no rule or archetype names `@2` (D3); reviewable statically |
+| E7 | Whole-list consumers distinguish catalog records from selected obligations | **Compiler candidate-only run** over the 10 wildcard profiles with the 30-record ledger |
+
+Items needing the compiler candidate-only run: E1 (engine part), E2, E3, E4 (engine part), E5, E7.
 
 ## 3. Whole-ledger compatibility
 
@@ -236,7 +267,8 @@ behaviour is unchanged.
 | Obligation | Status | Owner |
 |---|---|---|
 | Initial revision of a fresh authoritative state: what the first transition's expected revision is | UNKNOWN. The pattern (:386-404) and `l9.contract/revision-and-supersession@1` (`semantics/contracts.yaml:428-457`) say nothing about genesis | Quantum-L9/.github pattern owner (a later pattern successor or contract) |
-| Pattern id uniqueness (ARCH-PATTERN-001), `successor_of` lineage, and current-use selection for patterns | Missing; blocks D1 (section 2) | Quantum-L9/.github code owners (validator) |
+| Pattern id uniqueness (ARCH-PATTERN-001) and `successor_of` lineage | RC-039 on the v3.49.0 candidate (#315), phase 2 | Quantum-L9/.github code owners (validator) |
+| Revision selection for whole-list consumers | Decided: exact id only, no current marker (F6-Q1 = (b)); evidence E1-E7 pending | Quantum-L9/l9-semantic-compiler-engine (engine evidence) |
 | Wildcard consumers receiving two revisions | UNKNOWN | Quantum-L9/l9-semantic-compiler-engine |
 | Who enforces ARCH-PATTERN-001…012 at all | None today (first draft, F6-D5) | Quantum-L9/.github code owners |
 | Adopting `@2` in composition rules and archetypes | Not started (D3) | Quantum-L9/.github code owners |

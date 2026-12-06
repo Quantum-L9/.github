@@ -26,7 +26,7 @@ admission_blocked_by:
   owner: Quantum-L9/.github code owners (validator change, outside this docs-only lane)
 - condition: D1 whole-ledger consumer compatibility
   status: NOT_PROVEN
-  missing: 11 projection profiles select $.patterns or $.patterns[*].<field> and would receive two revisions of 6
+  missing: 10 projection profiles select $.patterns or $.patterns[*].<field> and would receive two revisions of 6
     pattern names with no current marker; the cross-repository compiler consumers of those payloads are UNKNOWN.
   owner: Quantum-L9/l9-semantic-compiler-engine (consumer behaviour); Quantum-L9/.github (profile successors)
 campaign: scu-2026-12
