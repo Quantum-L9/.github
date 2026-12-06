@@ -20438,7 +20438,9 @@ def _rc043_descriptor(node: dict) -> dict:
             out["required"] = list(node["required"])
         props = _mapping(node.get("properties"))
         if props:
-            out["fields"] = {k: _rc043_descriptor(_mapping(v)) for k, v in props.items()}
+            out["fields"] = {
+                k: _rc043_descriptor(_mapping(v)) for k, v in props.items()
+            }
     if node.get("type") == "array" and "items" in node:
         out["items"] = _rc043_descriptor(_mapping(node["items"]))
     return out
@@ -20451,7 +20453,9 @@ def _rc043_profile(docs: dict[str, dict]) -> dict:
         if isinstance(profiles, dict)
         else _list(profiles)
     )
-    found = [_mapping(p) for p in profiles if _mapping(p).get("id") == AUDITOR_V2_PROFILE_ID]
+    found = [
+        _mapping(p) for p in profiles if _mapping(p).get("id") == AUDITOR_V2_PROFILE_ID
+    ]
     return found[0] if len(found) == 1 else {}
 
 
@@ -20538,15 +20542,21 @@ def _rc043_dispatch_resolution(docs: dict[str, dict], profile: dict) -> list[str
         == _mapping(profile.get("output")).get("schema")
     ]
     if resolving != [name]:
-        gaps.append(f"output schema resolves through dispatch to {resolving}, not [{name}]")
+        gaps.append(
+            f"output schema resolves through dispatch to {resolving}, not [{name}]"
+        )
         return gaps
     doc = _mapping(docs.get(AUDITOR_V2_SCHEMA_PATH))
-    if _mapping(doc.get("governed_by")) != {"projection_profile_ref": AUDITOR_V2_PROFILE_ID}:
+    if _mapping(doc.get("governed_by")) != {
+        "projection_profile_ref": AUDITOR_V2_PROFILE_ID
+    }:
         gaps.append("the resolved schema is not governed by exactly the @2 profile")
     if doc.get("payload_validation") != profile.get("payload_validation"):
         gaps.append("the resolved schema does not declare the profile's protocol")
     shapes = [_mapping(x) for x in _list(doc.get("source_shapes"))]
-    if [x.get("source_class") for x in shapes] != list(_mapping(profile.get("sources"))):
+    if [x.get("source_class") for x in shapes] != list(
+        _mapping(profile.get("sources"))
+    ):
         gaps.append("source_shapes do not cover the profile's source classes in order")
     for x in shapes:
         if _rc043_registered_source(docs, str(x.get("source_class"))) != [
@@ -20582,7 +20592,11 @@ def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
     profile = _rc043_profile(docs)
     if not profile:
         report.fail(
-            "RC-043", PROFILES_PATH, AUDITOR_V2_PROFILE_ID, None, "not declared exactly once"
+            "RC-043",
+            PROFILES_PATH,
+            AUDITOR_V2_PROFILE_ID,
+            None,
+            "not declared exactly once",
         )
         return
     got = copy.deepcopy(v2)
