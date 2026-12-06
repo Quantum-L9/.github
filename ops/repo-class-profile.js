@@ -234,6 +234,22 @@ function markerValue(raw) {
 }
 
 /**
+ * The profile value, read exactly as `.github@aa10386` read it: optional
+ * blanks and quotes around a bare name, nothing else on the line. A trailing
+ * comment or any other text refuses (a CRLF line ending, which aa10386's
+ * multiline `$` accepted, still does) — markers fail closed,
+ * and no marker refused there may resolve here.
+ *
+ * @param {string|undefined} raw text after `profile:`
+ * @returns {string|null}
+ */
+function profileValue(raw) {
+	if (typeof raw !== "string") return null;
+	const m = raw.replace(/\r$/, "").match(/^[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/);
+	return m ? m[1] : null;
+}
+
+/**
  * Validate a repository's marker file against the policy's marker contract.
  *
  * The marker is deliberately flat: top-level `key: value` lines. Only the
@@ -258,11 +274,14 @@ function parseMarker(markerText, contract = null) {
 		if (Object.hasOwn(values, key)) {
 			return { profile: null, error: `declares ${key} more than once` };
 		}
-		values[key] = markerValue(line.slice(colon + 1));
+		values[key] = line.slice(colon + 1);
 	}
-	const profile = values.profile;
-	if (!profile || !/^[A-Za-z0-9_-]+$/.test(profile)) {
+	const profile = profileValue(values.profile);
+	if (!profile) {
 		return { profile: null, error: "declares no parseable profile" };
+	}
+	for (const k of Object.keys(values)) {
+		if (k !== "profile") values[k] = markerValue(values[k]);
 	}
 	const contractError = markerContractError(values, contract);
 	if (contractError) return { profile: null, error: contractError };

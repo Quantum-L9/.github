@@ -1120,12 +1120,40 @@ try {
 		profile: "non_constellation_python",
 		error: null,
 	});
-	assert.strictEqual(
-		parseMarker("profile: self_governed # declared by the template\n", contract)
-			.profile,
-		"self_governed",
-		"a trailing comment is not part of the value",
-	);
+	// AUDIT PIN (#319 criterion 4): no marker .github@aa10386 refused may
+	// resolve. Frozen copy of aa10386's parseClassMarker; a null there was a
+	// refusal ("declares no parseable profile").
+	const parseClassMarkerAa10386 = (t) => {
+		if (typeof t !== "string" || !t.trim()) return null;
+		const m = t.match(/^profile:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/m);
+		return m ? m[1] : null;
+	};
+	const refusedAtAa10386 = {
+		"trailing comment": "profile: self_governed # note\n",
+		"trailing comment, quoted": "profile: 'self_governed' # note\n",
+		empty: "",
+		"nested profile": "x:\n  profile: self_governed\n",
+		"no profile": "schema: l9.org-birth-profile-marker/v1\n",
+		"text after value": "profile: self_governed extra\n",
+	};
+	for (const [label, text] of Object.entries(refusedAtAa10386)) {
+		assert.strictEqual(parseClassMarkerAa10386(text), null, `${label}: aa10386 refused`);
+		const res = classForRepo(doc, "x", text);
+		assert.strictEqual(res.name, null, `${label}: still refused`);
+		assert.strictEqual(res.outcome, "refused", `${label}: outcome refused`);
+		assert.strictEqual(parseClassMarker(text), null, `${label}: parseClassMarker null`);
+	}
+	// And every marker aa10386 resolved still resolves to the same class.
+	for (const text of [
+		"profile: self_governed\n",
+		"profile:\tself_governed \t\n",
+		"profile: 'self_governed'\n",
+		'profile: "self_governed"\n',
+		"profile: self_governed\r\n",
+		"# header\nschema: l9.org-birth-profile-marker/v1\nprofile: default\n",
+	]) {
+		assert.strictEqual(classForRepo(doc, "x", text).name, parseClassMarkerAa10386(text));
+	}
 	// INTENDED FIX (finding b): Node read the FIRST `profile:` and
 	// yaml.safe_load the LAST, so one marker named two classes.
 	const dup = "profile: self_governed\nprofile: default\n";
