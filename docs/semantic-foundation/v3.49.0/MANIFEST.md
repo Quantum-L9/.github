@@ -131,9 +131,9 @@ The release contains **123** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **44** accepted ADRs plus the ADR index under `docs/adr/`.
+The release contains **45** accepted ADRs plus the ADR index under `docs/adr/`.
 
-v3.49.0 adds no ADR. The admission record is written only after the repository owner's explicit decision for the exact subject; it records the owner-declared non-kind files (`semantics/selector_model_v2.yaml`, `semantics/compiler_contract.yaml`, `semantics/generic_compiler_manifest.yaml` outside its identity collections), following the ADR-037 / v3.40.0 precedent.
+v3.49.0 adds no ADR of its own. ADR-045 is v3.48.0's proposed admission record (operator confirmation pending) and is counted and hashed here because v3.49.0 is the highest release. v3.49.0's own admission record is written only after the repository owner's explicit decision for the exact subject; it records the owner-declared non-kind files (`semantics/selector_model_v2.yaml`, `semantics/compiler_contract.yaml`, `semantics/generic_compiler_manifest.yaml` outside its identity collections), following the ADR-037 / v3.40.0 precedent.
 
 ## Semantic changes
 Additive. Nothing is removed or renamed, and no admitted profile is edited (PROJECTION-013).
@@ -149,9 +149,9 @@ Additive. Nothing is removed or renamed, and no admitted profile is edited (PROJ
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.47.0/` (ADR-044).
-- Immediate predecessor: `docs/semantic-foundation/v3.48.0/`, preserved byte-for-byte and not folded in. The operator decided on 2026-12-06 to admit v3.48.0; its admission record is bound through the existing admission mechanism for its exact subject and is not written or implied here.
+- Immediate predecessor: `docs/semantic-foundation/v3.48.0/`, not folded in. Its record changes only its ADR count and hashes to include ADR-045; its status and `semantics/` subject are unchanged. The operator decided on 2026-12-06 to admit v3.48.0; its admission record is bound through the existing admission mechanism for its exact subject and is not written or implied here.
 - v3.49.0 is measured against the v3.48.0 tree (`main` at `62055483679ba84c9dc94a375a351f70e01a5939`) and cannot be admitted before v3.48.0's admission is recorded. If v3.48.0 is not admitted, only this release record is re-cut against the then-current tree.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.48.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.48.0/` (record changed only by ADR-045's count and hashes).

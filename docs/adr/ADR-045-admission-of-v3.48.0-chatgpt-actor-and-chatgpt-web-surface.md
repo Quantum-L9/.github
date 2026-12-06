@@ -41,5 +41,5 @@ Discovery reported no gaps, no changed derived coordinates and no unclassified c
 
 ## Consequences
 
-- While pending: nothing changes semantically. The v3.48.0 record counts and hashes this ADR, as SC-008 requires of the highest release, and keeps its candidate status.
+- While pending: nothing changes semantically. The v3.48.0 record and the v3.49.0 record (the highest release since Quantum-L9/.github#315 merged, which SC-008 judges) count and hash this ADR; both keep their candidate status.
 - On confirmation: one commit flips this record to Accepted and the v3.48.0 status lines to ADMITTED, following ADR-044 (`222d158`); the v3.49.0 candidate record (Quantum-L9/.github#315) is then re-cut once to name v3.48.0 as admitted.
