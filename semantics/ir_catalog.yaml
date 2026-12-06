@@ -61,6 +61,11 @@ irs:
   semantic_class: implementation_ir
   purpose: Implementation representation synthesized/lowered from ports, provider bindings, conformance obligations,
     and implementation constraints.
+- id: l9.implementation-ir/v2
+  semantic_class: implementation_ir
+  purpose: Implementation representation l9.implementation-ir/v1 plus the public programmatic surfaces of a dependency
+    product, preserved exactly from the resolved manifest (schema l9.schema/implementation-ir@2). It adds no product
+    meaning.
 - id: l9.target-ir/v1
   semantic_class: target_ir
   purpose: Concrete target representation immediately preceding deterministic rendering into final artifacts.
@@ -239,6 +244,25 @@ allowed_transitions:
   - synthesis
   requires_additional_inputs:
   - l9.architecture-ir/v1
+- from: l9.provider-binding-ir/v1
+  to: l9.implementation-ir/v2
+  operations:
+  - projection
+  - synthesis
+  - lowering
+  requires_additional_inputs:
+  - l9.port-ir/v1
+- from: l9.product-manifest-ir/v1
+  to: l9.implementation-ir/v2
+  operations:
+  - projection
+  - synthesis
+  - lowering
+- from: l9.implementation-ir/v2
+  to: l9.target-ir/v1
+  operations:
+  - binding_selection
+  - lowering
 
 abstraction_rules:
 - ir_must_have_defined_semantics

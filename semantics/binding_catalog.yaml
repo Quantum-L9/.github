@@ -185,6 +185,38 @@ bindings:
   - final_conformance_is_required_before_generated_artifacts_count_as_realized
   - existing_target_bytes_have_no_authority_or_preservation_privilege
   - rendering_is_deterministic_and_semantically_noncreative
+- id: l9.binding/python-dependency-package@1
+  class: target
+  source_ir: implementation_ir
+  target_ir: target_ir
+  target:
+    technology: python
+    semantic_profile: dependency_package
+  applies_to:
+    product_kind: dependency
+  maps:
+    public_programmatic_surface: package_public_api_surface
+    inbound_port_implementation: bound_implementation_reference
+    outbound_port: bound_port_interface_reference
+    adapter_requirement: bound_adapter_implementation_reference
+    installable_artifact: l9.binding/repository-operations-pyproject@1
+  rules:
+  - consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate
+  - applies_only_to_a_resolved_manifest_of_product_kind_dependency_and_every_other_kind_is_refused
+  - the_package_public_api_surface_is_exactly_the_implementation_ir_interfaces_public_programmatic_surfaces
+  - installable_package_metadata_is_rendered_only_through_l9_binding_repository_operations_pyproject_at_1
+  - emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle
+  - emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity
+  - a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered
+  - port_and_adapter_implementations_are_bound_by_manifest_implementation_ref_and_verified_not_regenerated
+  - behavior_code_is_emitted_only_where_an_admitted_behavior_contract_determines_it
+  - unresolved_contract_port_adapter_or_implementation_ref_fails_closed
+  - optional_port_without_a_declared_adapter_is_not_given_an_invented_adapter
+  - binding_emits_no_http_route_authentication_peer_url_or_routing_logic
+  - generated_artifacts_are_derived_and_never_semantic_authority
+  - final_conformance_is_required_before_generated_artifacts_count_as_realized
+  - existing_target_bytes_have_no_authority_or_preservation_privilege
+  - rendering_is_deterministic_and_semantically_noncreative
 - id: l9.binding/provider/mongodb@1
   class: provider
   provider:
