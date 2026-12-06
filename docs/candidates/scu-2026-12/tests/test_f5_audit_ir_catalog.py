@@ -14,11 +14,9 @@ repository validator on a scratch tree, never from the candidate's own claims.
     python3 -m unittest discover -s docs/candidates/scu-2026-12/tests -v
 """
 
-import io
 import re
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -107,11 +105,18 @@ class F5AuditIrCatalog(unittest.TestCase):
         ]
         stated = [int(n) for n in stated if str(n).isdigit()]
         self.assertTrue(stated, "evidence states no SC-008 line count")
-        archive = git("archive", self.sha, binary=True)
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp)
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                tar.extractall(tree)  # noqa: S202 - archive of this repository's own commit
+            tarball = tree.parent / (tree.name + ".tar")
+            try:
+                # git writes the archive of this repository's own commit; the
+                # system tar extracts it. No in-process archive extraction.
+                git("archive", "--format=tar", f"--output={tarball}", self.sha)
+                subprocess.run(["tar", "-xf", str(tarball), "-C", str(tree)], check=True)
+            except (OSError, subprocess.CalledProcessError) as exc:  # fail closed
+                raise AssertionError(f"scratch tree from {self.sha} failed: {exc}") from exc
+            finally:
+                tarball.unlink(missing_ok=True)
             apply_candidate(tree)
             run = subprocess.run(
                 [sys.executable, "scripts/validate-semantics.py"],
