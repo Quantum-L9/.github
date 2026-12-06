@@ -19064,6 +19064,109 @@ def check_rc038(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-039 Architecture-pattern identity and revision lineage (scu-2026-12 lane
+# F6, decisions F6-D1/D2/D4/D5). Enforces two rules the admitted ledger
+# already declares and no check implemented: ARCH-PATTERN-001
+# every_pattern_has_unique_id (architecture_patterns.yaml validation_rules),
+# over full revisioned ids, and the lifecycle meaning of successor_of
+# (lifecycle.yaml) for patterns: a successor names exactly one existing
+# pattern of the same name at the previous revision and keeps its class, an @1
+# has no predecessor, and a revision has at most one successor. It is a phase-2
+# structural check over admitted meaning: it needs no realization evidence and
+# says nothing about which revision a whole-ledger consumer treats as current.
+PATTERNS_PATH = "semantics/architecture_patterns.yaml"
+PATTERN_ID = re.compile(r"^l9\.pattern/(?P<name>[a-z0-9][a-z0-9-]*)@(?P<rev>[1-9][0-9]*)$")
+
+
+def _evaluate_rc039(docs: dict[str, dict], report: Report) -> int:
+    def fail(field: str, value: object, message: str) -> None:
+        report.fail("RC-039", PATTERNS_PATH, field, value, message)
+
+    ledger = _mapping(docs.get(PATTERNS_PATH))
+    rules = {
+        _mapping(r).get("id"): _mapping(r).get("rule")
+        for r in _list(ledger.get("validation_rules"))
+    }
+    if rules.get("ARCH-PATTERN-001") != "every_pattern_has_unique_id":
+        fail("validation_rules[ARCH-PATTERN-001]", rules.get("ARCH-PATTERN-001"),
+             "the declared uniqueness rule this check implements is missing or renamed")
+    patterns = _list(ledger.get("patterns"))
+    by_id: dict[str, dict] = {}
+    for index, pattern in enumerate(patterns):
+        pid = _mapping(pattern).get("id")
+        if not isinstance(pid, str) or not PATTERN_ID.match(pid):
+            fail(f"patterns[{index}].id", pid, "ARCH-PATTERN-001 id must be l9.pattern/<name>@<N>")
+            continue
+        if pid in by_id:
+            fail(f"patterns[{index}].id", pid, "ARCH-PATTERN-001 duplicate pattern id; resolution would be by position")
+            continue
+        by_id[pid] = _mapping(pattern)
+    successors: dict[str, list[str]] = {}
+    for pid, pattern in by_id.items():
+        m = PATTERN_ID.match(pid)
+        prior = pattern.get("successor_of")
+        rev = int(m["rev"])
+        if prior is None:
+            if rev != 1:
+                fail(f"patterns[{pid}].successor_of", None, "a revision above @1 must name its predecessor")
+            continue
+        expected = f"l9.pattern/{m['name']}@{rev - 1}"
+        if prior != expected:
+            fail(f"patterns[{pid}].successor_of", prior, f"must name {expected}")
+            continue
+        if prior not in by_id:
+            fail(f"patterns[{pid}].successor_of", prior, "predecessor is not a pattern in the ledger")
+            continue
+        if by_id[prior].get("class") != pattern.get("class"):
+            fail(f"patterns[{pid}].class", pattern.get("class"), f"must keep the class of {prior}")
+        successors.setdefault(prior, []).append(pid)
+    for prior, nexts in successors.items():
+        if len(nexts) > 1:
+            fail(f"patterns[{prior}]", sorted(nexts), "a pattern revision has at most one successor")
+    return len(by_id)
+
+
+def check_rc039(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    count = _evaluate_rc039(docs, report)
+    if len(report.failures) != before:
+        return
+    base = _list(_mapping(docs.get(PATTERNS_PATH)).get("patterns"))
+    first = copy.deepcopy(_mapping(base[0])) if base else {}
+    name = PATTERN_ID.match(str(first.get("id", ""))) if first else None
+    cases = []
+    if name:
+        succ = dict(first, id=f"l9.pattern/{name['name']}@2", successor_of=first["id"])
+        cases = [
+            ("duplicate id", [first, first]),
+            ("malformed id", [dict(first, id="pattern-x")]),
+            ("@2 without predecessor", [first, dict(succ, successor_of=None)]),
+            ("dangling successor_of", [dict(succ)]),
+            ("skipped revision", [first, dict(succ, id=f"l9.pattern/{name['name']}@3")]),
+            ("cross-name successor", [first, dict(succ, successor_of="l9.pattern/other@1")]),
+            ("class changed", [first, dict(succ, **{"class": "changed_class"})]),
+            ("forked lineage", [first, succ, dict(succ)]),
+        ]
+        cases[2][1][1].pop("successor_of")
+    rejected = 0
+    for label, patterns in cases:
+        mutated = copy.deepcopy(docs)
+        mutated[PATTERNS_PATH]["patterns"] = copy.deepcopy(patterns)
+        probe = Report()
+        _evaluate_rc039(mutated, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail("RC-039", VALIDATOR_PATH, "negative case", label, "mutation was accepted")
+    if len(report.failures) == before and cases:
+        report.ok(
+            "RC-039",
+            f"{count} architecture patterns carry unique l9.pattern/<name>@<N> ids (ARCH-PATTERN-001); every "
+            "successor_of names the same pattern at the previous revision, keeps its class and is the only "
+            f"successor of it; {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -19133,6 +19236,7 @@ def main(argv: list[str]) -> int:
     check_rc036(root, docs, report)
     rc037_cases = check_rc037(docs, report)
     check_rc038(docs, report)
+    check_rc039(docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
