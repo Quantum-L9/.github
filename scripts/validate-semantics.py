@@ -20400,6 +20400,106 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-043 (scu-2026-12, F1-closure-1; lifecycle phase 2 input contract).
+# l9.projection/auditor-execution@2 declares output l9.projection.auditor-execution/v2,
+# and auditor-execution has no composition, so no pair render can declare that
+# schema (candidate-only compiler run CAND-A: UNRESOLVED_REFERENCE). Following the
+# @1 precedent, l9.schema/auditor-execution-projection@2 is @1 with only its
+# identity changed: artifact_id, canonical_source.artifact, successor_of, the
+# governing profile ref, the payload const and the purpose text. Its shape is
+# @1's because @2's evaluated selection equals @1's (RC-038). @1 stays pinned.
+AUDITOR_V2_SCHEMA_PATH = "semantics/auditor_execution_projection_v2.schema.yaml"
+# Canonical-JSON digest of auditor_execution_projection.schema.yaml as admitted (v3.47.0).
+AUDITOR_V1_SCHEMA_DIGEST = "6cdefc71e5df66437f76585ec9d0ea4bee1a72f443c1796e7651a6cd9752010e"
+
+
+def _rc043_expected(v1: dict) -> dict:
+    exp = copy.deepcopy(v1)
+    exp["artifact_id"] = "l9.schema/auditor-execution-projection@2"
+    exp["successor_of"] = AUDITOR_SCHEMA_ARTIFACT_ID
+    _mapping(exp.get("canonical_source"))["artifact"] = "auditor_execution_projection_v2.schema.yaml"
+    _mapping(exp.get("governed_by"))["projection_profile_ref"] = "l9.projection/auditor-execution@2"
+    _mapping(_mapping(exp.get("properties")).get("schema"))["const"] = "l9.projection.auditor-execution/v2"
+    exp.pop("purpose", None)
+    return exp
+
+
+def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(AUDITOR_SCHEMA_PATH))
+    v2 = _mapping(docs.get(AUDITOR_V2_SCHEMA_PATH))
+    if _rc034_digest(v1) != AUDITOR_V1_SCHEMA_DIGEST:
+        report.fail("RC-043", AUDITOR_SCHEMA_PATH, "digest", _rc034_digest(v1)[:16],
+                    "auditor-execution-projection@1 changed in place")
+    if not v2:
+        report.fail("RC-043", AUDITOR_V2_SCHEMA_PATH, "file", None,
+                    "auditor-execution-projection@2 missing or unparsable")
+        return
+    got = copy.deepcopy(v2)
+    purpose = str(got.pop("purpose", "") or "")
+    if "l9.projection/auditor-execution@2" not in purpose:
+        report.fail("RC-043", AUDITOR_V2_SCHEMA_PATH, "purpose", None,
+                    "purpose must name the governing profile @2")
+    exp = _rc043_expected(v1)
+    if _rc034_digest(got) != _rc034_digest(exp):
+        diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+        report.fail("RC-043", AUDITOR_V2_SCHEMA_PATH, "contract", diff,
+                    "@2 must be @1 with only its identity fields changed")
+    listed = _list(_mapping(_mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get("requires")).get(
+        "artifact_schemas"))
+    name = AUDITOR_V2_SCHEMA_PATH.removeprefix("semantics/")
+    if listed.count(name) != 1:
+        report.fail("RC-043", "semantics/generic_compiler_manifest.yaml", "requires.artifact_schemas", name,
+                    "not listed exactly once")
+    profiles = _mapping(docs.get(PROFILES_PATH)).get("projection_profiles")
+    profiles = _list(_mapping(profiles).get("items")) if isinstance(profiles, dict) else _list(profiles)
+    prof = [_mapping(p) for p in profiles if _mapping(p).get("id") == "l9.projection/auditor-execution@2"]
+    if len(prof) != 1 or _mapping(prof[0].get("output")).get("schema") != "l9.projection.auditor-execution/v2":
+        report.fail("RC-043", PROFILES_PATH, "output.schema", None,
+                    "auditor-execution@2 must declare l9.projection.auditor-execution/v2")
+
+
+def check_rc043(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc043(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+
+    v2 = lambda d: d[AUDITOR_V2_SCHEMA_PATH]  # noqa: E731
+    cases = [
+        ("@1 edited in place", lambda d: d[AUDITOR_SCHEMA_PATH].update(purpose="x")),
+        ("shape changed", lambda d: v2(d)["properties"].__setitem__("extra", {"type": "string"})),
+        ("wrong const", lambda d: v2(d)["properties"]["schema"].update(const="l9.projection.auditor-execution/v1")),
+        ("governed by @1", lambda d: v2(d)["governed_by"].update(projection_profile_ref="l9.projection/auditor-execution@1")),
+        ("successor_of dropped", lambda d: v2(d).pop("successor_of")),
+        ("wrong artifact_id", lambda d: v2(d).update(artifact_id="l9.schema/auditor-execution-projection@1")),
+        ("purpose names @1 only", lambda d: v2(d).update(purpose="payload under l9.projection/auditor-execution@1")),
+        ("not in the manifest",
+         lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"]["artifact_schemas"].remove(
+             "auditor_execution_projection_v2.schema.yaml")),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc043(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail("RC-043", VALIDATOR_PATH, "negative case", label, "mutation was accepted")
+    if len(report.failures) == before:
+        report.ok(
+            "RC-043",
+            "auditor-execution-projection@2 is @1 (pinned at its admitted digest) with only its identity changed: "
+            "artifact_id, successor_of, canonical_source.artifact, governed_by @2, const "
+            f"l9.projection.auditor-execution/v2 and purpose; shape equal because @2's selection equals @1's (RC-038); "
+            f"{rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -20473,6 +20573,7 @@ def main(argv: list[str]) -> int:
     check_rc040(docs, report)
     check_rc041(docs, report)
     check_rc042(root, docs, report)
+    check_rc043(docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:

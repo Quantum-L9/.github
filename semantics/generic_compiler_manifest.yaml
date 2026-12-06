@@ -75,6 +75,7 @@ requires:
   - architecture_intelligence_composition.schema.yaml
   - coding_agent_execution_projection.schema.yaml
   - auditor_execution_projection.schema.yaml
+  - auditor_execution_projection_v2.schema.yaml
   - cursor_governance_operating_plane_v2_projection.schema.yaml
   - pr_audit_projection.schema.yaml
   - pr_audit_composition.schema.yaml
