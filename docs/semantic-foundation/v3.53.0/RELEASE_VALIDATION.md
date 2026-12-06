@@ -1,0 +1,13 @@
+# Release Validation v3.53.0
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
+## Closure
+- **Subject** (against the v3.52.0 candidate tree, `a45724b`): schema `auditor_execution_projection_v2.schema.yaml` (new), the output schema of `l9.projection/auditor-execution@2`.
+- **Validator**: every rule passes, including RC-038 and RC-043 (8 negative cases); SC-008 proves this release record: **127** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
+## Lifecycle phases
+- Phase 2: the schema lets the compiler resolve the output schema of auditor-execution@2. The candidate-only rerun is **NOT RUN** here.
+- Phases 3 and 4: not claimed.
+## Release integrity
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
+## Admission state
+Not admitted. Depends on v3.52.0.
