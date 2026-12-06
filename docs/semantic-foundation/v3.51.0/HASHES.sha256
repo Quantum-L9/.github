@@ -1,6 +1,6 @@
-bfc9c9b196fea4cdceab2feff780ab206201b2f4be70ff9bd3e2cbe2884d9441  ./MANIFEST.md
-dfc65c799289beb97291174d9dd14bf53a9944a1faf390df0754d153311a2dea  ./README.md
-40e91e0f6e01b911f1bd661b89b6f970cb9ff941b2c1f8dba4507e75cd01c5fc  ./RELEASE_VALIDATION.md
+b94ac31398a63f7c511048216448a3bd253c696a5f37508d4aac5413a7284bdf  ./MANIFEST.md
+7d99c72b6c1d5920b2a579d7724d23379e3024c9800241f52fac08d31e215d87  ./README.md
+2f92c3c7e54063e3509e37d454a73b8536e654aeb0a7356a5b0ed6fca2c3eda8  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md

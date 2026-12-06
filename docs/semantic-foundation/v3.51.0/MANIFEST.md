@@ -143,7 +143,7 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 - `semantics/ir_catalog.yaml`: new `l9.harness-surface/v2` (`semantic_class: harness_surface`).
 - `semantics/generic_compiler_manifest.yaml`: lists `harness_surface_v2.schema.yaml` in `artifact_schemas`.
 - `scripts/validate-semantics.py`: RC-035 registers harness-surface@2; RC-041.
-- `scripts/fixture_conformance_ir.py` and `ops/fixtures/fixture-conformance-ir/`: the v2 positive witness and six falsifying fixtures for the path rule.
+- `scripts/fixture_conformance_ir.py` and `ops/fixtures/fixture-conformance-ir/`: the v2 positive witness and nine falsifying fixtures for the path rule (h14 and h15: a second spelling of a declared path; h16: a trailing slash naming a directory).
 
 ## Lineage
 
