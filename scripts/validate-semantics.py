@@ -17574,6 +17574,176 @@ def _rc035_registration(docs: dict[str, dict], report: Report) -> None:
             )
 
 
+# RC-035 successor clause (scu-2026-12 lane F5, decisions F5-D1..D4, release
+# v3.49.0 candidate). l9.port-obligation-ir/v1 is its own IR (D1), produced by
+# l9.derivation/pattern-to-port-obligations@1 and registered with its two
+# transitions (D2). Its schema joins the IR-schema route, but no compilation
+# stage produces or consumes it yet, so its semantic-rule solver is an explicit
+# UNKNOWN (D4). This clause proves registration and the phase-2 structural
+# contract only. It never claims a stage consumes the IR: if a stage profile,
+# vocabulary term or solver ever names it while enforcement is still UNKNOWN,
+# the clause fails, because consumption must arrive with a qualified solver.
+RC035_UNSOLVED_SCHEMAS = {
+    "semantics/port_obligation_ir.schema.yaml": (
+        "l9.schema/port-obligation-ir@1",
+        "l9.port-obligation-ir/v1",
+        "port_obligation_ir",
+        "l9.derivation/pattern-to-port-obligations@1",
+    ),
+}
+RC035_PORT_OBLIGATION_TRANSITIONS = (
+    {
+        "from": "l9.architecture-ir/v1",
+        "to": "l9.port-obligation-ir/v1",
+        "operations": ["derivation"],
+        "requires_additional_inputs": True,
+    },
+    {
+        "from": "l9.port-obligation-ir/v1",
+        "to": "l9.port-ir/v1",
+        "operations": ["projection", "synthesis"],
+        "requires_additional_inputs": ["l9.architecture-ir/v1"],
+    },
+)
+RC035_STAGE_LEDGERS = (
+    "semantics/compilation_profiles.yaml",
+    "semantics/solver_catalog.yaml",
+    "semantics/vocabulary.yaml",
+    PROFILES_PATH,
+)
+
+
+def _rc035_unsolved(docs: dict[str, dict], report: Report) -> None:
+    def fail(path: str, field: str, value: object, message: str) -> None:
+        report.fail("RC-035", path, field, value, message)
+
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get("requires")
+        ).get("artifact_schemas")
+    )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
+    transitions = _list(catalog.get("allowed_transitions"))
+    contracts = {
+        _mapping(e).get("id")
+        for e in _list(_mapping(docs.get(CONTRACTS_PATH)).get("contracts"))
+    }
+    derivations = {
+        _mapping(e).get("id"): _mapping(e)
+        for e in _list(
+            _mapping(docs.get("semantics/derivation_profiles.yaml")).get("profiles")
+        )
+    }
+    for path, (artifact_id, ir_id, semantic_class, producer) in RC035_UNSOLVED_SCHEMAS.items():
+        schema = _mapping(docs.get(path))
+        name = path.removeprefix("semantics/")
+        if listed.count(name) != 1:
+            fail(path, "artifact_schemas", name, "not listed exactly once")
+        if schema.get("schema") != "l9.schema-definition/v1" or schema.get("artifact_id") != artifact_id:
+            fail(path, "artifact_id", schema.get("artifact_id"), f"expected l9.schema-definition/v1 {artifact_id}")
+        props = _mapping(schema.get("properties"))
+        if _mapping(props.get("schema")).get("const") != ir_id:
+            fail(path, "properties.schema.const", _mapping(props.get("schema")).get("const"), f"expected {ir_id}")
+        records = [r for r in irs if r.get("id") == ir_id]
+        if len(records) != 1 or records[0].get("semantic_class") != semantic_class:
+            fail("semantics/ir_catalog.yaml", "irs", ir_id, f"must be one record with semantic_class {semantic_class}")
+        profile = derivations.get(producer)
+        if profile is None or semantic_class not in _list(profile.get("produces")):
+            fail("semantics/derivation_profiles.yaml", "produces", producer, f"must produce {semantic_class}")
+        else:
+            operators = list(_list(profile.get("allowed_operators")))
+            ref = _mapping(_mapping(_mapping(props.get("derivation")).get("properties")).get("profile_ref"))
+            if ref.get("const") != producer:
+                fail(path, "properties.derivation.properties.profile_ref.const", ref.get("const"), f"expected {producer}")
+            for member in ("obligations", "unresolved"):
+                enum = _mapping(
+                    _mapping(_mapping(_mapping(props.get(member)).get("items")).get("properties")).get("operator")
+                ).get("enum")
+                if enum != operators:
+                    fail(path, f"properties.{member}.items.properties.operator.enum", enum,
+                         f"must equal {producer} allowed_operators {operators}")
+        refs = _list(_mapping(schema.get("governed_by")).get("contracts"))
+        if not refs or any(r not in contracts for r in refs):
+            fail(path, "governed_by.contracts", refs, "missing or undefined contract")
+        governed = _mapping(schema.get("governed_by"))
+        if "projection_profile_ref" in governed or "composition_profile_ref" in governed:
+            fail(path, "governed_by", sorted(governed), "an IR schema names no governing profile")
+        enforcement = str(_mapping(schema.get("enforcement")).get("semantic_rules") or "")
+        if not enforcement.startswith("UNKNOWN"):
+            fail(path, "enforcement.semantic_rules", enforcement[:60],
+                 "no qualified stage solver exists; the solver must stay an explicit UNKNOWN (F5-D4)")
+        for ledger in RC035_STAGE_LEDGERS:
+            text = json.dumps(docs.get(ledger), sort_keys=True)
+            for token in (ir_id, semantic_class):
+                if token in text:
+                    fail(ledger, "consumption", token,
+                         "a stage names the IR while its solver is UNKNOWN; consumption needs a qualified solver")
+    for expected in RC035_PORT_OBLIGATION_TRANSITIONS:
+        if transitions.count(expected) != 1:
+            fail("semantics/ir_catalog.yaml", "allowed_transitions",
+                 f"{expected['from']}->{expected['to']}", "transition must appear exactly once")
+    kept = {
+        "from": "l9.architecture-ir/v1",
+        "to": "l9.port-ir/v1",
+    }
+    if sum(1 for t in transitions if {k: _mapping(t).get(k) for k in kept} == kept) != 1:
+        fail("semantics/ir_catalog.yaml", "allowed_transitions", "l9.architecture-ir/v1->l9.port-ir/v1",
+             "the existing architecture -> port edge must stay exactly once")
+
+
+RC035_PORT_OBLIGATION_WITNESS = {
+    "schema": "l9.port-obligation-ir/v1",
+    "subject": {"product_ref": "l9.product/witness@1"},
+    "derivation": {"profile_ref": "l9.derivation/pattern-to-port-obligations@1"},
+    "selection": {"selected_pattern_refs": ["l9.pattern/witness@1"]},
+    "obligations": [
+        {
+            "obligation_id": "o1",
+            "pattern_ref": "l9.pattern/witness@1",
+            "operator": "structural_requirement",
+            "source_field": "structure",
+            "item": "witness",
+        }
+    ],
+    "unresolved": [],
+    "provenance": {
+        "authority_revision": "0" * 40,
+        "pattern_catalog_digest": "sha256:" + "0" * 64,
+        "derivation_profile_digest": "sha256:" + "0" * 64,
+    },
+}
+
+
+def _rc035_unsolved_structure(fci: object, docs: dict[str, dict], report: Report) -> int:
+    """Phase-2 structural witnesses for each unsolved IR schema; semantic rules are not evaluated."""
+    path = "semantics/port_obligation_ir.schema.yaml"
+    schema = _mapping(docs.get(path))
+    found = fci.schema_violations(RC035_PORT_OBLIGATION_WITNESS, schema)
+    if found:
+        report.fail("RC-035", path, "positive witness", found[0], "structural witness rejected")
+    negatives = []
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    del case["selection"]
+    negatives.append(("selection absent", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    case["obligations"][0]["operator"] = "provider_choice"
+    negatives.append(("operator outside the derivation profile", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    case["schema"] = "l9.port-ir/v1"
+    negatives.append(("Port IR const", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    del case["obligations"][0]["source_field"]
+    negatives.append(("obligation without source field", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    del case["unresolved"]
+    negatives.append(("unresolved list absent", case))
+    for label, doc in negatives:
+        if not fci.schema_violations(doc, schema):
+            report.fail("RC-035", path, "structural negative", label, "mutation was accepted")
+    return len(negatives)
+
+
 def _canonical_digest(value: object) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -17805,6 +17975,31 @@ def _rc035_successor_negative_cases(
             "semantics/generic_compiler_manifest.yaml#requires.artifact_schemas",
             ["fixture_ir.schema.yaml", "conformance_ir.schema.yaml"],
         ),
+        (
+            "port_obligation_solver_claimed",
+            "semantics/port_obligation_ir.schema.yaml#enforcement.semantic_rules",
+            "reference-conformance/v1 (stage conformance)",
+        ),
+        (
+            "port_obligation_const_is_port_ir",
+            "semantics/port_obligation_ir.schema.yaml#properties.schema.const",
+            "l9.port-ir/v1",
+        ),
+        (
+            "port_obligation_operator_widened",
+            "semantics/port_obligation_ir.schema.yaml#properties.obligations.items.properties.operator.enum",
+            ["structural_requirement", "capability_requirement", "forbidden_surface", "provider_choice"],
+        ),
+        (
+            "port_obligation_transitions_dropped",
+            "semantics/ir_catalog.yaml#allowed_transitions",
+            [],
+        ),
+        (
+            "port_obligation_consumed_by_stage",
+            "semantics/solver_catalog.yaml#claimed_consumer",
+            "l9.port-obligation-ir/v1",
+        ),
     ]
 
 
@@ -17827,6 +18022,7 @@ def _check_rc035_negative_cases(docs: dict[str, dict], report: Report) -> None:
         probe = Report()
         _rc035_registration(mutated, probe)
         _rc035_successor_surfaces(mutated, probe)
+        _rc035_unsolved(mutated, probe)
         if probe.failures:
             rejected += 1
         else:
@@ -17848,6 +18044,7 @@ def check_rc035(root: Path, docs: dict[str, dict], report: Report) -> None:
     before = len(report.failures)
     _rc035_registration(docs, report)
     _rc035_successor_surfaces(docs, report)
+    _rc035_unsolved(docs, report)
     if len(report.failures) != before:
         return
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -17868,6 +18065,16 @@ def check_rc035(root: Path, docs: dict[str, dict], report: Report) -> None:
         return
     for line in failures:
         report.fail("RC-035", RC035_FIXTURES, "suite", line[:80], line)
+    structural = _rc035_unsolved_structure(fci, docs, report)
+    if len(report.failures) == before:
+        report.ok(
+            "RC-035",
+            "l9.schema/port-obligation-ir@1 (successor clause, F5-D1..D4) is a registered profile-less schema whose "
+            "const is the ir_catalog id produced by l9.derivation/pattern-to-port-obligations@1, with both declared "
+            "transitions, operators equal to the profile's allowed_operators, a structural witness that validates "
+            f"and {structural} structural mutations rejected; its semantic-rule solver is an explicit UNKNOWN and no "
+            "stage profile, solver or vocabulary term claims to consume it",
+        )
     if not failures:
         negatives = sum(1 for line in passes if line.startswith("negative "))
         report.ok(
