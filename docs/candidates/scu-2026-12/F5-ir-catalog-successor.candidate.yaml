@@ -1,0 +1,60 @@
+document_kind: ir_catalog_successor_candidate
+artifact_id: l9.candidate.scu-2026-12/F5/ir-catalog-successor@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+campaign: scu-2026-12
+lane: F5
+target_artifact: l9.ir-catalog/global@1
+target_path: semantics/ir_catalog.yaml
+authority_revision: 7ed3ac561c24443b4d687511beab8be940ef527f
+target_digest: sha256:271ec42339dfb6d35ee1ffd13c7758f89754fd6f6fa977660fb1597cab648654
+operation: append_only
+# Append-only delta. No existing irs[] record, allowed_transitions[] entry,
+# global rule or abstraction rule is changed, removed or reordered. The
+# precedent is v3.40.0 / ADR-037, which appended l9.harness-surface/v1 the
+# same way (commit 41df652, semantics/ir_catalog.yaml:40-42).
+#
+# Modelled field-for-field on the l9.port-ir/v1 record
+# (semantics/ir_catalog.yaml:47-50): id, semantic_class, purpose.
+# That record shape carries no schema reference and no producer or consumer
+# field. Producer and consumer are expressed only by allowed_transitions[]
+# (semantics/ir_catalog.yaml:109-224); the schema binds to the IR through its
+# own properties.schema.const (RC-035 IR-schema route).
+append:
+  irs:
+  - id: l9.port-obligation-ir/v1
+    semantic_class: port_obligation_ir
+    purpose: Provider-neutral port obligations derived under l9.derivation/pattern-to-port-obligations@1 from
+      explicitly selected admitted architecture patterns, each traced to the pattern record and field it follows from,
+      before port synthesis into Port IR. It adds no pattern semantics and selects no provider.
+  allowed_transitions:
+  # Producer edge. The derivation reads admitted pattern records and the
+  # explicit pattern selection, so it needs inputs beyond architecture IR
+  # (requires_additional_inputs: true, as at ir_catalog.yaml:142 and :184).
+  - from: l9.architecture-ir/v1
+    to: l9.port-obligation-ir/v1
+    operations:
+    - derivation
+    requires_additional_inputs: true
+  # Consumer edge. Port synthesis consumes the obligations together with
+  # architecture IR; the existing architecture -> port edge (ir_catalog.yaml:143-148)
+  # is kept unchanged.
+  - from: l9.port-obligation-ir/v1
+    to: l9.port-ir/v1
+    operations:
+    - projection
+    - synthesis
+    requires_additional_inputs:
+    - l9.architecture-ir/v1
+schema_candidate: docs/candidates/scu-2026-12/F5-port-obligation-ir.schema.candidate.yaml
+open_decisions:
+- id: F5-D1
+  question: Is port_obligation_ir its own IR (this candidate), or does pattern-to-port-obligations@1 emit into
+    l9.port-ir/v1? The record id and semantic_class above follow the law-to-fixture precedent, where
+    derivation_profiles.yaml:31-32 produces fixture_ir and ir_catalog.yaml:33-34 registers semantic_class fixture_ir.
+- id: F5-D2
+  question: Are the two transitions above in scope for this successor, or is the irs[] record alone admitted
+    first? The record alone is enough for the RC-035 IR-schema route; without the transitions the catalog does not
+    say who produces or consumes the IR.
