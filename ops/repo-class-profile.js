@@ -264,17 +264,28 @@ function parseMarker(markerText, contract = null) {
 	if (!profile || !/^[A-Za-z0-9_-]+$/.test(profile)) {
 		return { profile: null, error: "declares no parseable profile" };
 	}
-	if (contract) {
-		for (const key of MARKER_KEYS.filter((k) => k !== "profile")) {
-			if (values[key] !== undefined && values[key] !== contract[key]) {
-				return {
-					profile: null,
-					error: `declares ${key} ${values[key] || "(empty)"}, expected ${contract[key]}`,
-				};
-			}
-		}
-	}
+	const contractError = markerContractError(values, contract);
+	if (contractError) return { profile: null, error: contractError };
 	return { profile, error: null };
+}
+
+/**
+ * The first contract key (every marker key but `profile`) whose declared
+ * value differs from the policy's marker contract, as a refusal message.
+ * An absent key is not a mismatch; no contract means nothing to check.
+ * @param {Record<string,string>} values  declared marker values
+ * @param {object|null} contract  doc.profile_resolution.marker
+ * @returns {string|null}
+ */
+function markerContractError(values, contract) {
+	if (!contract) return null;
+	const key = MARKER_KEYS.find(
+		(k) =>
+			k !== "profile" && values[k] !== undefined && values[k] !== contract[k],
+	);
+	return key
+		? `declares ${key} ${values[key] || "(empty)"}, expected ${contract[key]}`
+		: null;
 }
 
 /**
