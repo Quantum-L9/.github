@@ -2,7 +2,8 @@
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
 - **Subject** (against the v3.52.0 candidate tree, `a45724b`): schema `auditor_execution_projection_v2.schema.yaml` (new), the output schema of `l9.projection/auditor-execution@2`.
-- **Validator**: every rule passes, including RC-038 and RC-043 (8 negative cases); SC-008 proves this release record: **127** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- **Validator**: every rule passes, including RC-038 and RC-043 (15 negative cases, including dispatch resolution); SC-008 proves this release record: **127** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- **Independent registration** (`.claude/skills/l9-projection-admission/scripts/check_admission_closure.py` `registration`, subject: profile `l9.projection/auditor-execution@2` and this schema): pass at this record; at the first cut (`f30e36a`) it reported that the profile declares source-class dispatch but its output schema is not an `l9.source-class-payload-schema/v1` registration.
 - `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
 ## Lifecycle phases
 - Phase 2: the schema lets the compiler resolve the output schema of auditor-execution@2. The candidate-only rerun is **NOT RUN** here.

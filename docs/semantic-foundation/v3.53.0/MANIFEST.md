@@ -141,7 +141,7 @@ v3.53.0 adds no ADR. The admission record is written only after the repository o
 
 ## Semantic changes
 Additive. Nothing is removed or renamed; no admitted schema changes in place.
-- `semantics/auditor_execution_projection_v2.schema.yaml` (new): `l9.schema/auditor-execution-projection@2`, payload `l9.projection.auditor-execution/v2`.
+- `semantics/auditor_execution_projection_v2.schema.yaml` (new): `l9.schema/auditor-execution-projection@2`, an `l9.source-class-payload-schema/v1` document with `schema_id` `l9.projection.auditor-execution/v2`, resolved through source-class dispatch.
 - `semantics/generic_compiler_manifest.yaml`: lists it in `artifact_schemas` beside @1.
 - `scripts/validate-semantics.py`: RC-043.
 

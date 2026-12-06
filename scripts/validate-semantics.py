@@ -20401,35 +20401,162 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
 
 
 # RC-043 (scu-2026-12, F1-closure-1; lifecycle phase 2 input contract).
-# l9.projection/auditor-execution@2 declares output l9.projection.auditor-execution/v2,
-# and auditor-execution has no composition, so no pair render can declare that
-# schema (candidate-only compiler run CAND-A: UNRESOLVED_REFERENCE). Following the
-# @1 precedent, l9.schema/auditor-execution-projection@2 is @1 with only its
-# identity changed: artifact_id, canonical_source.artifact, successor_of, the
-# governing profile ref, the payload const and the purpose text. Its shape is
-# @1's because @2's evaluated selection equals @1's (RC-038). @1 stays pinned.
+# l9.projection/auditor-execution@2 declares output l9.projection.auditor-execution/v2
+# and payload_validation source-class-dispatch@1, and auditor-execution has no
+# composition, so no pair render can declare that schema (candidate-only compiler
+# run CAND-A: UNRESOLVED_REFERENCE). A dispatch profile resolves its output through
+# a registered l9.source-class-payload-schema/v1 document whose top-level schema_id
+# equals output.schema (CAND-A2: an l9.schema-definition/v1 document cannot be
+# resolved that way). So l9.schema/auditor-execution-projection@2 is that document,
+# with one shape per profile source class in order, each bound to the class's
+# registered source, and each descriptor the mechanical translation of exactly
+# @1's constraints for that class's sections: no field, type or bound @1 lacks,
+# every object explicitly open. Its shape is @1's because @2's evaluated selection
+# equals @1's (RC-038). @1 stays pinned and keeps its own grammar.
 AUDITOR_V2_SCHEMA_PATH = "semantics/auditor_execution_projection_v2.schema.yaml"
+AUDITOR_V2_PROFILE_ID = "l9.projection/auditor-execution@2"
+AUDITOR_V2_OUTPUT = "l9.projection.auditor-execution/v2"
+SOURCE_CLASS_PAYLOAD_SCHEMA = "l9.source-class-payload-schema/v1"
+SOURCE_CLASS_DISPATCH_PROTOCOL = {
+    "protocol": "l9.payload-validation/source-class-dispatch@1"
+}
+CANDIDATE_V2_DIALECT = "l9.schema-dialect/candidate-v2@1"
 # Canonical-JSON digest of auditor_execution_projection.schema.yaml as admitted (v3.47.0).
 AUDITOR_V1_SCHEMA_DIGEST = (
     "6cdefc71e5df66437f76585ec9d0ea4bee1a72f443c1796e7651a6cd9752010e"
 )
 
 
-def _rc043_expected(v1: dict) -> dict:
-    exp = copy.deepcopy(v1)
-    exp["artifact_id"] = "l9.schema/auditor-execution-projection@2"
-    exp["successor_of"] = AUDITOR_SCHEMA_ARTIFACT_ID
-    _mapping(exp.get("canonical_source"))["artifact"] = (
-        "auditor_execution_projection_v2.schema.yaml"
+def _rc043_descriptor(node: dict) -> dict:
+    """Translate one @1 (l9.schema-definition/v1) node into candidate-v2, adding nothing."""
+    out: dict = {}
+    if "type" in node:
+        out["type"] = node["type"]
+    if node.get("type") == "object":
+        out["additional_properties"] = True
+        if "required" in node:
+            out["required"] = list(node["required"])
+        props = _mapping(node.get("properties"))
+        if props:
+            out["fields"] = {k: _rc043_descriptor(_mapping(v)) for k, v in props.items()}
+    if node.get("type") == "array" and "items" in node:
+        out["items"] = _rc043_descriptor(_mapping(node["items"]))
+    return out
+
+
+def _rc043_profile(docs: dict[str, dict]) -> dict:
+    profiles = _mapping(docs.get(PROFILES_PATH)).get("projection_profiles")
+    profiles = (
+        _list(_mapping(profiles).get("items"))
+        if isinstance(profiles, dict)
+        else _list(profiles)
     )
-    _mapping(exp.get("governed_by"))["projection_profile_ref"] = (
-        "l9.projection/auditor-execution@2"
+    found = [_mapping(p) for p in profiles if _mapping(p).get("id") == AUDITOR_V2_PROFILE_ID]
+    return found[0] if len(found) == 1 else {}
+
+
+def _rc043_registered_source(docs: dict[str, dict], source_class: str) -> list:
+    artifact = _mapping(
+        _mapping(_mapping(docs.get(PROFILES_PATH)).get("source_classes")).get(
+            source_class
+        )
+    ).get("canonical_artifact")
+    return [
+        _mapping(e).get("id")
+        for e in _list(_mapping(docs.get(CANONICAL_SOURCES_PATH)).get("sources"))
+        if _mapping(e).get("path") == f"semantics/{artifact}"
+    ]
+
+
+def _rc043_expected(v1: dict, profile: dict, docs: dict[str, dict]) -> dict:
+    props = _mapping(v1.get("properties"))
+    sections = {
+        "invariants": ["invariants"],
+        "contracts": ["contracts"],
+        "authority_model": [
+            "agent_authority",
+            "human_authority",
+            "escalation_rules",
+            "admission_rules",
+        ],
+    }
+    shapes = []
+    for source_class in _mapping(profile.get("sources")):
+        refs = _rc043_registered_source(docs, source_class)
+        shapes.append(
+            {
+                "source_class": source_class,
+                "source_ref": refs[0] if len(refs) == 1 else None,
+                "descriptor": {
+                    "type": "object",
+                    "additional_properties": True,
+                    "fields": {
+                        name: _rc043_descriptor(_mapping(props.get(name)))
+                        for name in sections.get(source_class, [])
+                    },
+                },
+            }
+        )
+    return {
+        "canonical": True,
+        "schema": SOURCE_CLASS_PAYLOAD_SCHEMA,
+        "artifact_id": "l9.schema/auditor-execution-projection@2",
+        "successor_of": AUDITOR_SCHEMA_ARTIFACT_ID,
+        "authority": {"owner": "Quantum-L9/.github"},
+        "schema_id": AUDITOR_V2_OUTPUT,
+        "document_kind": "projection_payload_schema",
+        "payload_validation": SOURCE_CLASS_DISPATCH_PROTOCOL,
+        "descriptor_dialect": CANDIDATE_V2_DIALECT,
+        "governed_by": {"projection_profile_ref": AUDITOR_V2_PROFILE_ID},
+        "source_shapes": shapes,
+    }
+
+
+def _rc043_dispatch_resolution(docs: dict[str, dict], profile: dict) -> list[str]:
+    """The @2 profile resolves its output schema through source-class dispatch."""
+    gaps = []
+    if _mapping(profile.get("output")).get("schema") != AUDITOR_V2_OUTPUT:
+        gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare output {AUDITOR_V2_OUTPUT}")
+    if profile.get("payload_validation") != SOURCE_CLASS_DISPATCH_PROTOCOL:
+        gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare source-class dispatch")
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
     )
-    _mapping(_mapping(exp.get("properties")).get("schema"))["const"] = (
-        "l9.projection.auditor-execution/v2"
-    )
-    exp.pop("purpose", None)
-    return exp
+    name = AUDITOR_V2_SCHEMA_PATH.removeprefix("semantics/")
+    if listed.count(name) != 1:
+        gaps.append(f"{name} not listed exactly once in requires.artifact_schemas")
+    resolving = [
+        f
+        for f in listed
+        if _mapping(docs.get(f"semantics/{f}")).get("schema")
+        == SOURCE_CLASS_PAYLOAD_SCHEMA
+        and _mapping(docs.get(f"semantics/{f}")).get("schema_id")
+        == _mapping(profile.get("output")).get("schema")
+    ]
+    if resolving != [name]:
+        gaps.append(f"output schema resolves through dispatch to {resolving}, not [{name}]")
+        return gaps
+    doc = _mapping(docs.get(AUDITOR_V2_SCHEMA_PATH))
+    if _mapping(doc.get("governed_by")) != {"projection_profile_ref": AUDITOR_V2_PROFILE_ID}:
+        gaps.append("the resolved schema is not governed by exactly the @2 profile")
+    if doc.get("payload_validation") != profile.get("payload_validation"):
+        gaps.append("the resolved schema does not declare the profile's protocol")
+    shapes = [_mapping(x) for x in _list(doc.get("source_shapes"))]
+    if [x.get("source_class") for x in shapes] != list(_mapping(profile.get("sources"))):
+        gaps.append("source_shapes do not cover the profile's source classes in order")
+    for x in shapes:
+        if _rc043_registered_source(docs, str(x.get("source_class"))) != [
+            x.get("source_ref")
+        ]:
+            gaps.append(
+                f"source class {x.get('source_class')} is bound to {x.get('source_ref')}, "
+                "not its registered source"
+            )
+    return gaps
 
 
 def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
@@ -20452,9 +20579,15 @@ def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
             "auditor-execution-projection@2 missing or unparsable",
         )
         return
+    profile = _rc043_profile(docs)
+    if not profile:
+        report.fail(
+            "RC-043", PROFILES_PATH, AUDITOR_V2_PROFILE_ID, None, "not declared exactly once"
+        )
+        return
     got = copy.deepcopy(v2)
     purpose = str(got.pop("purpose", "") or "")
-    if "l9.projection/auditor-execution@2" not in purpose:
+    if AUDITOR_V2_PROFILE_ID not in purpose:
         report.fail(
             "RC-043",
             AUDITOR_V2_SCHEMA_PATH,
@@ -20462,7 +20595,7 @@ def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
             None,
             "purpose must name the governing profile @2",
         )
-    exp = _rc043_expected(v1)
+    exp = _rc043_expected(v1, profile, docs)
     if _rc034_digest(got) != _rc034_digest(exp):
         diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
         report.fail(
@@ -20470,47 +20603,10 @@ def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
             AUDITOR_V2_SCHEMA_PATH,
             "contract",
             diff,
-            "@2 must be @1 with only its identity fields changed",
+            "@2 must be the source-class dispatch translation of exactly @1's constraints",
         )
-    listed = _list(
-        _mapping(
-            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
-                "requires"
-            )
-        ).get("artifact_schemas")
-    )
-    name = AUDITOR_V2_SCHEMA_PATH.removeprefix("semantics/")
-    if listed.count(name) != 1:
-        report.fail(
-            "RC-043",
-            "semantics/generic_compiler_manifest.yaml",
-            "requires.artifact_schemas",
-            name,
-            "not listed exactly once",
-        )
-    profiles = _mapping(docs.get(PROFILES_PATH)).get("projection_profiles")
-    profiles = (
-        _list(_mapping(profiles).get("items"))
-        if isinstance(profiles, dict)
-        else _list(profiles)
-    )
-    prof = [
-        _mapping(p)
-        for p in profiles
-        if _mapping(p).get("id") == "l9.projection/auditor-execution@2"
-    ]
-    if (
-        len(prof) != 1
-        or _mapping(prof[0].get("output")).get("schema")
-        != "l9.projection.auditor-execution/v2"
-    ):
-        report.fail(
-            "RC-043",
-            PROFILES_PATH,
-            "output.schema",
-            None,
-            "auditor-execution@2 must declare l9.projection.auditor-execution/v2",
-        )
+    for gap in _rc043_dispatch_resolution(docs, profile):
+        report.fail("RC-043", AUDITOR_V2_SCHEMA_PATH, "dispatch", None, gap)
 
 
 def check_rc043(docs: dict[str, dict], report: Report) -> None:
@@ -20525,17 +20621,41 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
         return d
 
     v2 = lambda d: d[AUDITOR_V2_SCHEMA_PATH]
+    shape = lambda d, i: v2(d)["source_shapes"][i]
+    prof = lambda d: [
+        p
+        for p in d[PROFILES_PATH]["projection_profiles"]
+        if p.get("id") == AUDITOR_V2_PROFILE_ID
+    ][0]
     cases = [
         ("@1 edited in place", lambda d: d[AUDITOR_SCHEMA_PATH].update(purpose="x")),
         (
-            "shape changed",
-            lambda d: v2(d)["properties"].__setitem__("extra", {"type": "string"}),
+            "legacy l9.schema-definition/v1 form",
+            lambda d: v2(d).update(schema="l9.schema-definition/v1"),
+        ),
+        ("no top-level schema_id", lambda d: v2(d).pop("schema_id")),
+        (
+            "schema_id names v1",
+            lambda d: v2(d).update(schema_id="l9.projection.auditor-execution/v1"),
+        ),
+        ("protocol dropped", lambda d: v2(d).pop("payload_validation")),
+        ("profile protocol dropped", lambda d: prof(d).pop("payload_validation")),
+        (
+            "a constraint @1 lacks",
+            lambda d: shape(d, 0)["descriptor"]["fields"]["invariants"]["items"][
+                "required"
+            ].append("severity"),
         ),
         (
-            "wrong const",
-            lambda d: v2(d)["properties"]["schema"].update(
-                const="l9.projection.auditor-execution/v1"
+            "a constraint of @1 dropped",
+            lambda d: shape(d, 1)["descriptor"]["fields"]["contracts"]["items"].pop(
+                "required"
             ),
+        ),
+        ("source classes reordered", lambda d: v2(d)["source_shapes"].reverse()),
+        (
+            "wrong source_ref",
+            lambda d: shape(d, 2).update(source_ref="l9.source/contracts@1"),
         ),
         (
             "governed by @1",
@@ -20544,12 +20664,6 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
             ),
         ),
         ("successor_of dropped", lambda d: v2(d).pop("successor_of")),
-        (
-            "wrong artifact_id",
-            lambda d: v2(d).update(
-                artifact_id="l9.schema/auditor-execution-projection@1"
-            ),
-        ),
         (
             "purpose names @1 only",
             lambda d: v2(d).update(
@@ -20561,6 +20675,15 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
             lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
                 "artifact_schemas"
             ].remove("auditor_execution_projection_v2.schema.yaml"),
+        ),
+        (
+            "a second schema claims the output",
+            lambda d: (
+                d.__setitem__("semantics/zz_dup.schema.yaml", copy.deepcopy(v2(d))),
+                d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                    "artifact_schemas"
+                ].append("zz_dup.schema.yaml"),
+            ),
         ),
     ]
     rejected = 0
@@ -20580,10 +20703,11 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
     if len(report.failures) == before:
         report.ok(
             "RC-043",
-            "auditor-execution-projection@2 is @1 (pinned at its admitted digest) with only its identity changed: "
-            "artifact_id, successor_of, canonical_source.artifact, governed_by @2, const "
-            f"l9.projection.auditor-execution/v2 and purpose; shape equal because @2's selection equals @1's (RC-038); "
-            f"{rejected} negative cases rejected",
+            "auditor-execution-projection@2 is an l9.source-class-payload-schema/v1 document (schema_id "
+            f"{AUDITOR_V2_OUTPUT}) that {AUDITOR_V2_PROFILE_ID} resolves through source-class dispatch: one "
+            "shape per source class in order, each bound to its registered source, each descriptor exactly @1's "
+            "constraints (pinned at its admitted digest) in candidate-v2; shape equal because @2's selection "
+            f"equals @1's (RC-038); {rejected} negative cases rejected",
         )
 
 
