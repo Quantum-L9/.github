@@ -1,0 +1,649 @@
+# Append-only successor records for the 16 patterns that do not meet ARCH-PATTERN-004
+# (every_pattern_declares_preconditions) or ARCH-PATTERN-006 (every_pattern_declares_forbidden_uses),
+# semantics/architecture_patterns.yaml:844-849. The rules are not narrowed: validation_rules (:837-861) are
+# unchanged, and no @1 record is edited (L9-REVISION-001; ADR-028 :45 makes a material pattern change a @2).
+# Each l9.pattern/<name>@2 is its @1 record copied field for field in the same order, plus `preconditions`
+# (placed before `guarantees`, as in the 8 complete records) and/or `forbidden` (after `guarantees`), plus
+# `successor_of`. Only the field the @1 record lacks is added; a field it already has is kept verbatim.
+# The ledger field is `forbidden` (all 11 records that declare it), not the rule's word `forbidden_uses`.
+# Every added entry is derived from text the @1 record already states; `derivations` names the source.
+document_kind: architecture_patterns_successor_candidate
+artifact_id: l9.candidate.scu-2026-12/F6/architecture-patterns-successor@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+campaign: scu-2026-12
+lane: F6
+target_artifact: l9.architecture-patterns/global@1
+target_path: semantics/architecture_patterns.yaml
+authority_revision: 7ed3ac561c24443b4d687511beab8be940ef527f
+operation: append_only
+rules_changed: none
+counts:
+  successor_records: 16
+  records_gaining_preconditions: 15
+  records_gaining_forbidden: 13
+  precondition_entries: 23
+  forbidden_entries: 33
+derivations:
+- pattern: l9.pattern/global-plus-domain-layering@1
+  line: 323
+  successor: l9.pattern/global-plus-domain-layering@2
+  forbidden:
+  - entry: global_law_duplicated_in_a_domain_layer
+    derived_from: 'guarantees: global_law_is_not_duplicated_in_each_domain'
+  - entry: domain_layer_mutates_global_semantics
+    derived_from: 'guarantees: domain_can_specialize_without_mutating_global_semantics'
+- pattern: l9.pattern/control-plane-execution-plane-separation@1
+  line: 343
+  successor: l9.pattern/control-plane-execution-plane-separation@2
+  preconditions:
+  - entry: every_canonical_role_has_an_explicit_owner
+    derived_from: canonical_roles.*.owner
+- pattern: l9.pattern/authority-candidate-admission@1
+  line: 363
+  successor: l9.pattern/authority-candidate-admission@2
+  preconditions:
+  - entry: candidate_revision_has_a_stable_digest
+    derived_from: 'admission_rule: CandidateDigestMatches; guarantees: approval_is_bound_to_exact_candidate_revision'
+  - entry: admitting_authority_is_identifiable
+    derived_from: 'admission_rule: AuthorityValid'
+  - entry: admission_checks_are_declared
+    derived_from: 'admission_rule: AdmissionChecksPass'
+- pattern: l9.pattern/immutable-revisioned-state@1
+  line: 386
+  successor: l9.pattern/immutable-revisioned-state@2
+  preconditions:
+  - entry: state_has_an_explicit_current_revision
+    derived_from: 'structure.nodes: current_revision; rules: expected_revision_required_for_transition'
+  - entry: operation_receipts_and_journal_are_persisted
+    derived_from: 'structure.nodes: operation_receipt, journal'
+  forbidden:
+  - entry: transition_without_expected_revision
+    derived_from: 'rules: expected_revision_required_for_transition'
+  - entry: historical_revision_mutated_in_place
+    derived_from: 'rules: historical_revision_immutable'
+  - entry: correction_by_overwriting_a_revision
+    derived_from: 'rules: correction_creates_new_revision'
+- pattern: l9.pattern/atomic-state-receipt-journal-outbox@1
+  line: 405
+  successor: l9.pattern/atomic-state-receipt-journal-outbox@2
+  preconditions:
+  - entry: persistence_commits_the_atomic_unit_in_one_transaction
+    derived_from: 'atomic_unit; invariant: Commit => StateRevision ∧ OperationReceipt ∧ JournalEvent ∧ OutboxIntent'
+  forbidden:
+  - entry: state_committed_without_receipt
+    derived_from: 'guarantees: no_state_without_receipt'
+  - entry: receipt_without_committed_state
+    derived_from: 'guarantees: no_receipt_without_committed_state'
+  - entry: commit_without_outbox_intent
+    derived_from: 'invariant: … ∧ OutboxIntent; guarantees: event_delivery_can_recover_from_outbox'
+- pattern: l9.pattern/provider-neutral-persistence@1
+  line: 426
+  successor: l9.pattern/provider-neutral-persistence@2
+  preconditions:
+  - entry: semantic_owner_is_explicit
+    derived_from: 'structure.nodes: semantic_owner (token as in l9.pattern/semantic-core-provider-adapter@1 preconditions)'
+  - entry: canonical_storage_port_exists
+    derived_from: 'purpose: "a canonical storage port"; structure.nodes: storage_port'
+  forbidden:
+  - entry: database_provider_becomes_semantic_owner
+    derived_from: 'guarantees: database_is_not_semantic_owner'
+  - entry: provider_specific_contract_exposed_as_public_contract
+    derived_from: 'guarantees: public_contract_is_provider_neutral'
+- pattern: l9.pattern/read-model-non-authority@1
+  line: 444
+  successor: l9.pattern/read-model-non-authority@2
+  preconditions:
+  - entry: authoritative_owner_is_explicit
+    derived_from: 'structure.nodes: authoritative_owner'
+  forbidden:
+  - entry: read_model_manufactures_authority
+    derived_from: 'purpose: "without allowing them to manufacture authority"; invariant: Authority(ReadModel) <
+      Authority(SourceOwner)'
+  - entry: read_model_failure_redefines_authority
+    derived_from: 'guarantees: cache_or_graph_failure_does_not_redefine_authority'
+- pattern: l9.pattern/facts-plus-lineage-compiled-views@1
+  line: 526
+  successor: l9.pattern/facts-plus-lineage-compiled-views@2
+  preconditions:
+  - entry: canonical_facts_are_stored_with_lineage
+    derived_from: 'invariant: Store(Facts + Lineage)'
+  forbidden:
+  - entry: manually_maintained_duplicate_representation
+    derived_from: 'purpose: "rather than maintaining duplicated representations manually"; guarantees: fewer_duplicate_ledgers'
+  - entry: view_not_compiled_from_stored_facts
+    derived_from: 'invariant: Compile(Views)'
+- pattern: l9.pattern/capability-owner-admission-projection@1
+  line: 539
+  successor: l9.pattern/capability-owner-admission-projection@2
+  preconditions:
+  - entry: capability_owner_declaration_exists
+    derived_from: 'layers: capability_owner_declaration'
+  forbidden:
+  - entry: declared_capability_treated_as_available
+    derived_from: 'relations.declared.implication_to_available: false'
+  - entry: available_capability_treated_as_authorized
+    derived_from: 'relations.available.implication_to_authorized: false; guarantees: capability_existence_is_not_permission'
+  - entry: authorized_capability_treated_as_available
+    derived_from: 'relations.authorized.implication_to_available: false'
+  - entry: agent_view_treated_as_independent_truth
+    derived_from: 'guarantees: agent_views_are_derived_not_independent_truth'
+- pattern: l9.pattern/session-projection-cache@1
+  line: 560
+  successor: l9.pattern/session-projection-cache@2
+  preconditions:
+  - entry: governing_inputs_are_digest_addressable
+    derived_from: 'validity: GoverningInputDigests == ProjectionInputDigests; structure.nodes: canonical_inputs,
+      digest'
+  forbidden:
+  - entry: cache_validity_decided_by_ttl
+    derived_from: 'guarantees: cache_correctness_does_not_depend_on_ttl'
+  - entry: cache_granted_authority
+    derived_from: 'guarantees: cache_has_zero_authority'
+  - entry: projection_served_after_governing_input_digest_change
+    derived_from: 'validity: ValidProjection iff digests equal; guarantees: changed_governing_input_yields_new_digest'
+- pattern: l9.pattern/stage-scoped-semantic-compilation@1
+  line: 584
+  successor: l9.pattern/stage-scoped-semantic-compilation@2
+  preconditions:
+  - entry: stage_projection_is_defined_for_each_stage
+    derived_from: 'formula.context: C_n = π_stage(S_n)'
+  - entry: each_stage_has_a_declared_solver
+    derived_from: 'formula.validation: Validate_(Solver(n+1))'
+  forbidden:
+  - entry: stage_committed_without_a_pass_receipt
+    derived_from: 'formula.commit: Commit(…) iff Receipt_(n+1) = PASS'
+  - entry: downstream_stage_advances_over_a_failed_stage
+    derived_from: 'guarantees: downstream_stage_cannot_advance_over_failed_stage'
+  - entry: stage_context_exceeds_its_projection
+    derived_from: 'purpose: "projecting only the minimum sufficient upstream semantics"; guarantees: bounded_stage_context'
+- pattern: l9.pattern/proof-carrying-stage-state@1
+  line: 610
+  successor: l9.pattern/proof-carrying-stage-state@2
+  preconditions:
+  - entry: compilation_profile_has_a_digest
+    derived_from: 'required_components: compilation_profile_digest'
+  - entry: stage_emits_a_validation_receipt
+    derived_from: 'required_components: validation_receipt'
+  forbidden:
+  - entry: stage_artifact_admitted_without_a_required_component
+    derived_from: required_components (all six)
+  - entry: stage_state_depends_on_conversation_history
+    derived_from: 'guarantees: stage_can_resume_without_conversation_history'
+- pattern: l9.pattern/incremental-semantic-recompilation@1
+  line: 625
+  successor: l9.pattern/incremental-semantic-recompilation@2
+  preconditions:
+  - entry: semantic_dependency_graph_is_declared
+    derived_from: 'formula.affected: TransitiveDependents(change)'
+  - entry: affected_artifacts_are_revisioned
+    derived_from: 'workflow: revise_earliest_affected_semantic_artifact; guarantees: history_not_rewritten'
+  - entry: provenance_is_resolvable
+    derived_from: 'workflow: resolve_provenance'
+  forbidden:
+  - entry: history_rewritten_during_repair
+    derived_from: 'guarantees: history_not_rewritten'
+  - entry: transitive_dependent_left_valid_after_upstream_revision
+    derived_from: 'workflow: invalidate_transitive_dependents'
+  - entry: unaffected_valid_artifact_invalidated
+    derived_from: 'guarantees: unrelated_valid_artifacts_remain_valid'
+- pattern: l9.pattern/stage-specific-mechanical-validation@1
+  line: 645
+  successor: l9.pattern/stage-specific-mechanical-validation@2
+  preconditions:
+  - entry: canonical_compilation_profile_declares_the_stage_solver
+    derived_from: 'solver_selection: Solver(Stage_n) = π_solver(CanonicalCompilationProfile, Stage_n)'
+- pattern: l9.pattern/global-fixture-domain-binding@1
+  line: 668
+  successor: l9.pattern/global-fixture-domain-binding@2
+  preconditions:
+  - entry: global_fixture_template_exists
+    derived_from: 'structure.nodes: global_fixture_template; composition: Bind(GlobalFixtureTemplate, DomainBinding)'
+  forbidden:
+  - entry: domain_binding_duplicates_global_law
+    derived_from: 'guarantees: global_law_remains_single_source; purpose: "without duplicating global semantic law"'
+  - entry: domain_binding_supplies_more_than_specialization
+    derived_from: 'guarantees: domains_only_supply_specialization'
+- pattern: l9.pattern/harvest-promote-recompile@1
+  line: 686
+  successor: l9.pattern/harvest-promote-recompile@2
+  preconditions:
+  - entry: authoritative_global_promotion_path_exists
+    derived_from: 'workflow: request_authorized_global_state_change, admit_global_invariant_or_contract'
+  forbidden:
+  - entry: repetition_self_creates_global_authority
+    derived_from: 'guarantees: repetition_does_not_self_create_global_authority'
+  - entry: global_artifact_compiled_before_admission
+    derived_from: 'workflow order: admit_global_invariant_or_contract precedes compile_global_law'
+append:
+  patterns:
+  - id: l9.pattern/global-plus-domain-layering@2
+    class: semantic_structure
+    purpose: 'Reuse an L9-wide semantic baseline while allowing each domain to add specialized laws, fixtures, contracts,
+      and capabilities.
+
+      '
+    structure:
+      layers:
+      - global_baseline
+      - domain_semantics
+    composition:
+      expression: ResolvedSemantics(domain) = GlobalBaseline ∪ DomainLayer
+    preconditions:
+    - global_baseline_is_versioned
+    - domain_owner_is_explicit
+    guarantees:
+    - global_law_is_not_duplicated_in_each_domain
+    - domain_can_specialize_without_mutating_global_semantics
+    forbidden:
+    - global_law_duplicated_in_a_domain_layer
+    - domain_layer_mutates_global_semantics
+    examples:
+    - global_fixture_profiles_plus_l9_state_fixtures
+    - global_contracts_plus_state_contracts
+    successor_of: l9.pattern/global-plus-domain-layering@1
+  - id: l9.pattern/control-plane-execution-plane-separation@2
+    class: governance
+    purpose: 'Separate authority and distribution control from executable semantic systems and user/agent operating
+      surfaces.
+
+      '
+    canonical_roles:
+      organization_governance_distribution:
+        owner: Quantum-L9/.github
+      executable_conformance:
+        owner: l9-conformance
+      user_agent_operating_plane:
+        owner: Cursor-Governance
+    preconditions:
+    - every_canonical_role_has_an_explicit_owner
+    guarantees:
+    - distribution_does_not_reinterpret_artifacts
+    - conformance_does_not_create_global_law
+    - operating_plane_consumes_governance_and_conformance
+    forbidden:
+    - conformance_self_defines_constitutional_law
+    - distribution_plane_mutates_payload_semantics
+    - operating_plane_becomes_hidden_global_ssot
+    successor_of: l9.pattern/control-plane-execution-plane-separation@1
+  - id: l9.pattern/authority-candidate-admission@2
+    class: governance
+    purpose: 'Separate candidate generation from authoritative admission using immutable digest-bound decisions.
+
+      '
+    lifecycle:
+      stages:
+      - candidate
+      - admission_evaluated
+      - awaiting_authority
+      - admitted
+      - published
+    admission_rule:
+      expression: 'Admit(candidate) iff AuthorityValid ∧ CandidateDigestMatches ∧ AdmissionChecksPass
+
+        '
+    preconditions:
+    - candidate_revision_has_a_stable_digest
+    - admitting_authority_is_identifiable
+    - admission_checks_are_declared
+    guarantees:
+    - candidate_generation_does_not_equal_authority
+    - approval_is_bound_to_exact_candidate_revision
+    - changed_candidate_requires_new_authority_decision
+    forbidden:
+    - floating_approval
+    - self_admission_without_grant
+    successor_of: l9.pattern/authority-candidate-admission@1
+  - id: l9.pattern/immutable-revisioned-state@2
+    class: persistence
+    purpose: 'Preserve authoritative history by committing new revisions rather than mutating previously admitted
+      semantic or operational state.
+
+      '
+    structure:
+      nodes:
+      - current_revision
+      - operation_receipt
+      - journal
+      - historical_revisions
+    rules:
+    - expected_revision_required_for_transition
+    - historical_revision_immutable
+    - correction_creates_new_revision
+    preconditions:
+    - state_has_an_explicit_current_revision
+    - operation_receipts_and_journal_are_persisted
+    guarantees:
+    - reproducible_history
+    - resumable_work
+    - surgical_repair_without_history_loss
+    forbidden:
+    - transition_without_expected_revision
+    - historical_revision_mutated_in_place
+    - correction_by_overwriting_a_revision
+    successor_of: l9.pattern/immutable-revisioned-state@1
+  - id: l9.pattern/atomic-state-receipt-journal-outbox@2
+    class: persistence
+    purpose: 'Ensure authoritative state mutation and its supporting execution evidence become externally visible
+      atomically.
+
+      '
+    atomic_unit:
+    - state_revision
+    - operation_receipt
+    - journal_event
+    - outbox_intent
+    invariant:
+      expression: 'Commit => StateRevision ∧ OperationReceipt ∧ JournalEvent ∧ OutboxIntent
+
+        '
+    preconditions:
+    - persistence_commits_the_atomic_unit_in_one_transaction
+    guarantees:
+    - no_state_without_receipt
+    - no_receipt_without_committed_state
+    - event_delivery_can_recover_from_outbox
+    forbidden:
+    - state_committed_without_receipt
+    - receipt_without_committed_state
+    - commit_without_outbox_intent
+    compatible_with:
+    - l9.pattern/immutable-revisioned-state@1
+    - l9.pattern/provider-neutral-persistence@1
+    successor_of: l9.pattern/atomic-state-receipt-journal-outbox@1
+  - id: l9.pattern/provider-neutral-persistence@2
+    class: persistence
+    purpose: 'Keep semantic persistence law independent of database technology through a canonical storage port
+      and conformance requirements.
+
+      '
+    structure:
+      nodes:
+      - semantic_owner
+      - storage_port
+      - storage_adapter
+      - database_provider
+    preconditions:
+    - semantic_owner_is_explicit
+    - canonical_storage_port_exists
+    guarantees:
+    - database_is_not_semantic_owner
+    - backend_replacement_is_conformance_problem
+    - public_contract_is_provider_neutral
+    forbidden:
+    - database_provider_becomes_semantic_owner
+    - provider_specific_contract_exposed_as_public_contract
+    examples:
+    - l9-state_to_mongodb
+    - future_l9-state_to_postgres
+    successor_of: l9.pattern/provider-neutral-persistence@1
+  - id: l9.pattern/read-model-non-authority@2
+    class: persistence
+    purpose: 'Allow rich materialized views, graphs, indexes, or caches without allowing them to manufacture authority.
+
+      '
+    structure:
+      nodes:
+      - authoritative_owner
+      - materialized_read_model
+    invariant:
+      expression: Authority(ReadModel) < Authority(SourceOwner)
+    preconditions:
+    - authoritative_owner_is_explicit
+    guarantees:
+    - rich_querying_without_truth_centralization
+    - cache_or_graph_failure_does_not_redefine_authority
+    forbidden:
+    - read_model_manufactures_authority
+    - read_model_failure_redefines_authority
+    examples:
+    - Graphiti_world_model
+    - Redis_projection_cache
+    successor_of: l9.pattern/read-model-non-authority@1
+  - id: l9.pattern/facts-plus-lineage-compiled-views@2
+    class: projection
+    purpose: 'Store canonical facts and their provenance once and generate multiple views rather than maintaining
+      duplicated representations manually.
+
+      '
+    invariant:
+      expression: Store(Facts + Lineage); Compile(Views)
+    preconditions:
+    - canonical_facts_are_stored_with_lineage
+    guarantees:
+    - fewer_duplicate_ledgers
+    - mechanically_detectable_staleness
+    - consumer_specific_views
+    forbidden:
+    - manually_maintained_duplicate_representation
+    - view_not_compiled_from_stored_facts
+    compatible_with:
+    - l9.pattern/canonical-source-derived-projections@1
+    successor_of: l9.pattern/facts-plus-lineage-compiled-views@1
+  - id: l9.pattern/capability-owner-admission-projection@2
+    class: governance
+    purpose: 'Separate semantic capability declaration, runtime admission, and consumer-specific capability visibility.
+
+      '
+    layers:
+    - capability_owner_declaration
+    - admission_runtime_state
+    - capability_graph_projection
+    - consumer_projection
+    relations:
+      declared:
+        implication_to_available: false
+      available:
+        implication_to_authorized: false
+      authorized:
+        implication_to_available: false
+    preconditions:
+    - capability_owner_declaration_exists
+    guarantees:
+    - capability_existence_is_not_permission
+    - unavailable_capability_remains_structurally_known
+    - agent_views_are_derived_not_independent_truth
+    forbidden:
+    - declared_capability_treated_as_available
+    - available_capability_treated_as_authorized
+    - authorized_capability_treated_as_available
+    - agent_view_treated_as_independent_truth
+    successor_of: l9.pattern/capability-owner-admission-projection@1
+  - id: l9.pattern/session-projection-cache@2
+    class: projection
+    purpose: 'Materialize digest-addressed derived projections for fast reuse while preserving authoritative source
+      validation.
+
+      '
+    structure:
+      nodes:
+      - canonical_inputs
+      - projection_compiler
+      - digest
+      - cache
+      - projected_view
+    validity:
+      expression: 'ValidProjection iff GoverningInputDigests == ProjectionInputDigests
+
+        '
+    preconditions:
+    - governing_inputs_are_digest_addressable
+    guarantees:
+    - cache_correctness_does_not_depend_on_ttl
+    - changed_governing_input_yields_new_digest
+    - cache_has_zero_authority
+    forbidden:
+    - cache_validity_decided_by_ttl
+    - cache_granted_authority
+    - projection_served_after_governing_input_digest_change
+    examples:
+    - agent_capability_projection
+    - workflow_projection
+    - context_bundle
+    successor_of: l9.pattern/session-projection-cache@1
+  - id: l9.pattern/stage-scoped-semantic-compilation@2
+    class: compiler
+    purpose: 'Build complex artifacts incrementally through ordered validated semantic stages, projecting only the
+      minimum sufficient upstream semantics into each stage.
+
+      '
+    formula:
+      context:
+        expression: C_n = π_stage(S_n)
+      candidate:
+        expression: Candidate_(n+1) = Compile_(n+1)(C_n, Input_(n+1))
+      validation:
+        expression: 'Receipt_(n+1) = Validate_(Solver(n+1))(Candidate_(n+1), C_n)
+
+          '
+      commit:
+        expression: 'S_(n+1) = Commit(S_n, Candidate_(n+1), Receipt_(n+1)) iff Receipt_(n+1) = PASS
+
+          '
+    preconditions:
+    - stage_projection_is_defined_for_each_stage
+    - each_stage_has_a_declared_solver
+    guarantees:
+    - bounded_stage_context
+    - early_error_localization
+    - validated_outputs_feed_next_stage
+    - downstream_stage_cannot_advance_over_failed_stage
+    forbidden:
+    - stage_committed_without_a_pass_receipt
+    - downstream_stage_advances_over_a_failed_stage
+    - stage_context_exceeds_its_projection
+    compatible_with:
+    - l9.pattern/proof-carrying-stage-state@1
+    - l9.pattern/incremental-semantic-recompilation@1
+    successor_of: l9.pattern/stage-scoped-semantic-compilation@1
+  - id: l9.pattern/proof-carrying-stage-state@2
+    class: compiler
+    purpose: 'Bind each admitted compilation-stage artifact to provenance, source digests, validation evidence,
+      profile identity, and state revision.
+
+      '
+    required_components:
+    - artifact_digest
+    - provenance
+    - validation_receipt
+    - source_digests
+    - compilation_profile_digest
+    - state_revision
+    preconditions:
+    - compilation_profile_has_a_digest
+    - stage_emits_a_validation_receipt
+    guarantees:
+    - stage_can_resume_without_conversation_history
+    - downstream_compilation_can_trust_exact_upstream_coordinates
+    forbidden:
+    - stage_artifact_admitted_without_a_required_component
+    - stage_state_depends_on_conversation_history
+    successor_of: l9.pattern/proof-carrying-stage-state@1
+  - id: l9.pattern/incremental-semantic-recompilation@2
+    class: compiler
+    purpose: 'Repair changed semantics by creating new upstream revisions and recompiling only their transitive
+      semantic dependents.
+
+      '
+    formula:
+      affected:
+        expression: Affected(change) = TransitiveDependents(change)
+    workflow:
+    - validation_failure
+    - identify_failure_or_unsat_core
+    - resolve_provenance
+    - revise_earliest_affected_semantic_artifact
+    - invalidate_transitive_dependents
+    - recompile_affected_subgraph
+    - revalidate
+    preconditions:
+    - semantic_dependency_graph_is_declared
+    - affected_artifacts_are_revisioned
+    - provenance_is_resolvable
+    guarantees:
+    - history_not_rewritten
+    - unrelated_valid_artifacts_remain_valid
+    - repair_surface_is_minimized
+    forbidden:
+    - history_rewritten_during_repair
+    - transitive_dependent_left_valid_after_upstream_revision
+    - unaffected_valid_artifact_invalidated
+    successor_of: l9.pattern/incremental-semantic-recompilation@1
+  - id: l9.pattern/stage-specific-mechanical-validation@2
+    class: compiler
+    purpose: 'Validate each semantic compilation stage using only the solver declared for that stage by the canonical
+      compilation profile.
+
+      '
+    solver_selection:
+      expression: 'Solver(Stage_n) = π_solver(CanonicalCompilationProfile, Stage_n)
+
+        '
+    allowed_results:
+    - pass
+    - fail
+    - unsat
+    - invalid
+    - unknown
+    forbidden:
+    - ad_hoc_solver_selection
+    - probably_ok
+    - llm_opinion_as_mechanical_validation
+    preconditions:
+    - canonical_compilation_profile_declares_the_stage_solver
+    guarantees:
+    - validator_identity_is_receiptable
+    - validation_is_profile_bound
+    - failures_are_stage_local_when_possible
+    successor_of: l9.pattern/stage-specific-mechanical-validation@1
+  - id: l9.pattern/global-fixture-domain-binding@2
+    class: projection
+    purpose: 'Define reusable global fixture templates and specialize them through domain-specific bindings without
+      duplicating global semantic law.
+
+      '
+    structure:
+      nodes:
+      - global_fixture_template
+      - domain_binding
+      - mixed_fixture
+    composition:
+      expression: 'MixedFixture = Bind(GlobalFixtureTemplate, DomainBinding)
+
+        '
+    preconditions:
+    - global_fixture_template_exists
+    guarantees:
+    - global_template_stays_thin
+    - domains_only_supply_specialization
+    - global_law_remains_single_source
+    forbidden:
+    - domain_binding_duplicates_global_law
+    - domain_binding_supplies_more_than_specialization
+    successor_of: l9.pattern/global-fixture-domain-binding@1
+  - id: l9.pattern/harvest-promote-recompile@2
+    class: governance
+    purpose: 'Harvest recurring domain semantics, propose higher-scope law, require authoritative promotion, and
+      then recompile canonical global artifacts.
+
+      '
+    workflow:
+    - normalize_domain_laws
+    - identify_repeated_semantics
+    - emit_globalization_candidate
+    - request_authorized_global_state_change
+    - admit_global_invariant_or_contract
+    - compile_global_law
+    - derive_global_fixture
+    - publish_global_profile
+    preconditions:
+    - authoritative_global_promotion_path_exists
+    guarantees:
+    - repetition_does_not_self_create_global_authority
+    - harvested_intelligence_can_propagate_constellation_wide_after_admission
+    forbidden:
+    - repetition_self_creates_global_authority
+    - global_artifact_compiled_before_admission
+    successor_of: l9.pattern/harvest-promote-recompile@1
