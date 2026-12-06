@@ -1,6 +1,6 @@
-aaacc611658b003251c6d50c7bf6be798f860fd7ed518cc82432258de8b92352  ./MANIFEST.md
-320161925977f4c114ab7bf96e769808a51de2e2b54adcec17b23c771da9b772  ./README.md
-0c2ca229f4fe9933a5bca27978f0206be30874cab221bdb51ee68867c681dbf9  ./RELEASE_VALIDATION.md
+7dbe012ba08175855eaf90c248b745089e200840741b9066385c0f64216d7f61  ./MANIFEST.md
+0ac0ba38f3ce86f0fa0e46776e5f827f0d628ed1e54295c2fe64ac8b156ef589  ./README.md
+baac16431850bf9aeb3183d2e61461cdda13e83c77f04ae8f589fbf8b0f2d37f  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -45,8 +45,8 @@ e5ea987b0ae10484fda609b6d08d5d9e4a98c9528011a13d14d09e00b91bf6f4  ./docs/adr/ADR
 ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR-042-manus-host-admission.md
 42feb4067f8a1dc326b2cd7c2e19f568a21326078a9c1b0ffc40ce0bc6327f3f  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
 7468ededd0269e314158b1e4d62c1615c62917eac502c3f6c88eb2b5dc7fe637  ./docs/adr/ADR-044-admission-of-v3.47.0-stage-provider-bindings-v2.md
-3f361e5a34a1a3a0ba05567943387f40ec939ffb3c6be07032a030fedae585fe  ./docs/adr/ADR-045-admission-of-v3.48.0-chatgpt-actor-and-chatgpt-web-surface.md
-6c1d8f6914bcc428df906a2db6186857989d6f61ddd3e99f515ba3d9873f9879  ./docs/adr/README.md
+1e125696e32e0f74b0cfddd27c097a4a43667296aa106b98fe07074f022142c5  ./docs/adr/ADR-045-admission-of-v3.48.0-chatgpt-actor-and-chatgpt-web-surface.md
+5fcff455edc29b2019e74b54e69dbd16a248ba04dbd4e71a7106a483b629949f  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml

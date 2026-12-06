@@ -1,6 +1,6 @@
 # Semantic Foundation Manifest v3.48.0
 
-Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
+Release status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-045, 2026-12-06)
 
 ## Install surface
 
@@ -131,7 +131,7 @@ The release contains **121** canonical semantic YAML files:
 
 The release contains **45** accepted ADRs plus the ADR index under `docs/adr/`.
 
-v3.48.0 adds ADR-045, its proposed admission record. Operator confirmation of the exact subject is pending, so v3.48.0 is not admitted.
+v3.48.0 adds ADR-045, its admission record.
 
 ## Semantic changes
 Additive identity registration for the ChatGPT agent. Nothing is removed or renamed, every existing actor, surface and alias is byte-for-byte unchanged, and no profile is edited (PROJECTION-013).
