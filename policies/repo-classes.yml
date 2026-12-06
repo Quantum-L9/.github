@@ -5,13 +5,15 @@
 # Distribution of published coordinates is semantics/lifecycle.yaml
 # (distribution). This file does not restate that law.
 #
-# It records, per birth class, which seed categories materialize, which paths
-# are inherited from this repository, which paths are forbidden, and which
-# GitHub API settings are applied. Mode definitions and marker precedence are
-# docs/REPO_BIRTH_PROFILES.md.
+# It is the one resolved distribution policy. It records, per birth class
+# (a birth profile: never a RepositoryClass or a ProductKind), which seed
+# categories materialize, which paths are inherited from this repository,
+# which paths are forbidden, and which GitHub API settings are applied; and,
+# for every category, each destination with its source or renderer and its
+# realization. Mode definitions are docs/REPO_BIRTH_PROFILES.md.
 #
 # A repository names its class in `.l9/org-birth-profile.yaml`.
-# Precedence: marker > overrides > default_class.
+# Precedence and outcomes: `profile_resolution` below.
 #
 # JSON-in-YAML so ops/repo-class-profile.js (JSON.parse after stripping
 # full-line comments) and the Python birth orchestrator (yaml.safe_load)
