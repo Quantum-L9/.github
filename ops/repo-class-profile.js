@@ -93,29 +93,50 @@ const RESOLUTION_STEPS = Object.freeze([
 	"default_class",
 ]);
 
+const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
 /**
- * Validate the resolved distribution policy: the seed-category catalog, the
- * resolution contract and the birth obligations. Every class category must be
- * defined, every destination must have exactly one owner of its bytes (a
- * `source` file or a `render`), and no destination may be written by two
- * categories. A policy that fails here would otherwise make the JavaScript the
- * owner of whatever it silently assumed.
- * @param {object} doc
- * @param {string} path  for messages
+ * One destination of a seed category: exactly one owner of its bytes, a known
+ * realization, and a known transform when one is named.
+ * @param {(msg: string) => never} fail
+ * @param {string} cat
+ * @param {object} d
  */
-function validateDistributionPolicy(doc, path) {
-	const fail = (msg) => {
-		throw new Error(`${path} ${msg}`);
-	};
+function validateDestination(fail, cat, d) {
+	if (typeof d?.dest !== "string" || !d.dest) {
+		fail(`seed category ${cat} has a destination without dest`);
+	}
+	const owners = ["source", "render"].filter((k) => d[k] !== undefined);
+	if (owners.length !== 1) {
+		fail(`${cat} ${d.dest} must name exactly one of source or render`);
+	}
+	if (d.source !== undefined && (typeof d.source !== "string" || !d.source)) {
+		fail(`${cat} ${d.dest} has an unreadable source`);
+	}
+	if (d.render !== undefined && !RENDERS.includes(d.render)) {
+		fail(`${cat} ${d.dest} names unknown render ${d.render}`);
+	}
+	if (!REALIZATIONS.includes(d.realization)) {
+		fail(`${cat} ${d.dest} has unknown realization ${d.realization}`);
+	}
+	if (d.transform !== undefined && !TRANSFORMS.includes(d.transform)) {
+		fail(`${cat} ${d.dest} names unknown transform ${d.transform}`);
+	}
+}
+
+/**
+ * The seed-category catalog: every category has destinations, none is also
+ * retired, no destination is written by two categories, and every class names
+ * only defined categories.
+ * @param {(msg: string) => never} fail
+ * @param {object} doc
+ */
+function validateSeedCategories(fail, doc) {
 	const cats = doc.seed_categories;
-	if (!cats || typeof cats !== "object" || Array.isArray(cats)) {
-		fail("has no seed_categories map");
-	}
+	if (!isMap(cats)) fail("has no seed_categories map");
 	const retired = doc.retired_seed_categories;
-	if (!retired || typeof retired !== "object" || Array.isArray(retired)) {
-		fail("has no retired_seed_categories map");
-	}
-	const seen = new Map();
+	if (!isMap(retired)) fail("has no retired_seed_categories map");
+	const writer = new Map();
 	for (const [cat, def] of Object.entries(cats)) {
 		if (Object.hasOwn(retired, cat)) {
 			fail(`seed category ${cat} is both active and retired`);
@@ -125,43 +146,31 @@ function validateDistributionPolicy(doc, path) {
 			fail(`seed category ${cat} declares no destinations`);
 		}
 		for (const d of dests) {
-			if (typeof d?.dest !== "string" || !d.dest) {
-				fail(`seed category ${cat} has a destination without dest`);
+			validateDestination(fail, cat, d);
+			if (writer.has(d.dest)) {
+				fail(`${d.dest} is written by both ${writer.get(d.dest)} and ${cat}`);
 			}
-			const owners = ["source", "render"].filter((k) => d[k] !== undefined);
-			if (owners.length !== 1) {
-				fail(`${cat} ${d.dest} must name exactly one of source or render`);
-			}
-			if (d.source !== undefined && (typeof d.source !== "string" || !d.source)) {
-				fail(`${cat} ${d.dest} has an unreadable source`);
-			}
-			if (d.render !== undefined && !RENDERS.includes(d.render)) {
-				fail(`${cat} ${d.dest} names unknown render ${d.render}`);
-			}
-			if (!REALIZATIONS.includes(d.realization)) {
-				fail(`${cat} ${d.dest} has unknown realization ${d.realization}`);
-			}
-			if (d.transform !== undefined && !TRANSFORMS.includes(d.transform)) {
-				fail(`${cat} ${d.dest} names unknown transform ${d.transform}`);
-			}
-			if (seen.has(d.dest)) {
-				fail(`${d.dest} is written by both ${seen.get(d.dest)} and ${cat}`);
-			}
-			seen.set(d.dest, cat);
+			writer.set(d.dest, cat);
 		}
 	}
 	for (const [name, cls] of Object.entries(doc.classes)) {
-		for (const cat of cls.seed_categories || []) {
-			if (!Object.hasOwn(cats, cat)) {
-				fail(`class ${name} names undefined seed category ${cat}`);
-			}
+		const undefinedCat = (cls.seed_categories || []).find(
+			(cat) => !Object.hasOwn(cats, cat),
+		);
+		if (undefinedCat) {
+			fail(`class ${name} names undefined seed category ${undefinedCat}`);
 		}
 	}
-	const res = doc.profile_resolution;
-	if (
-		!res ||
-		JSON.stringify(res.precedence) !== JSON.stringify(RESOLUTION_STEPS)
-	) {
+}
+
+/**
+ * The resolution contract: fixed precedence, no unknown-class default, a
+ * marker contract, and an operator override that grants no authority.
+ * @param {(msg: string) => never} fail
+ * @param {object} res  doc.profile_resolution
+ */
+function validateResolution(fail, res) {
+	if (JSON.stringify(res?.precedence) !== JSON.stringify(RESOLUTION_STEPS)) {
 		fail(`profile_resolution.precedence must be ${RESOLUTION_STEPS.join(" > ")}`);
 	}
 	if (res.unknown_class_defaults !== false) {
@@ -176,6 +185,22 @@ function validateDistributionPolicy(doc, path) {
 	if (res.operator_override?.grants_authority !== false) {
 		fail("profile_resolution.operator_override must not grant authority");
 	}
+}
+
+/**
+ * Validate the resolved distribution policy: the seed-category catalog, the
+ * resolution contract, the managed opt-out marker and the birth obligations.
+ * A policy that fails here would otherwise make the JavaScript the owner of
+ * whatever it silently assumed.
+ * @param {object} doc
+ * @param {string} path  for messages
+ */
+function validateDistributionPolicy(doc, path) {
+	const fail = (msg) => {
+		throw new Error(`${path} ${msg}`);
+	};
+	validateSeedCategories(fail, doc);
+	validateResolution(fail, doc.profile_resolution);
 	const optOut =
 		doc.surfaces?.materialize?.realizations?.managed?.opt_out_marker;
 	if (typeof optOut !== "string" || !optOut) {
@@ -188,6 +213,25 @@ function validateDistributionPolicy(doc, path) {
 }
 
 const MARKER_KEYS = Object.freeze(["schema", "profile", "authority"]);
+
+/**
+ * The value of one flat `key: value` marker line: a trailing ` # comment` is
+ * dropped, surrounding whitespace and one pair of matching quotes removed.
+ * Plain string operations, so no input can make the read backtrack.
+ * @param {string} raw  text after the first colon
+ * @returns {string}
+ */
+function markerValue(raw) {
+	let v = raw.replace(/\r$/, "");
+	const hash = v.search(/\s#/);
+	if (hash !== -1) v = v.slice(0, hash);
+	v = v.trim();
+	const q = v[0];
+	if (v.length >= 2 && (q === '"' || q === "'") && v.at(-1) === q) {
+		v = v.slice(1, -1);
+	}
+	return v;
+}
 
 /**
  * Validate a repository's marker file against the policy's marker contract.
@@ -207,22 +251,21 @@ function parseMarker(markerText, contract = null) {
 		return { profile: null, error: "declares no parseable profile" };
 	}
 	const values = {};
-	for (const line of markerText.split(/\r?\n/)) {
-		const m = line.match(
-			/^(schema|profile|authority):[ \t]*["']?([^"'#\s]*)["']?[ \t]*(#.*)?$/,
-		);
-		if (!m) continue;
-		if (Object.hasOwn(values, m[1])) {
-			return { profile: null, error: `declares ${m[1]} more than once` };
+	for (const line of markerText.split("\n")) {
+		const colon = line.indexOf(":");
+		const key = colon > 0 ? line.slice(0, colon) : "";
+		if (!MARKER_KEYS.includes(key)) continue;
+		if (Object.hasOwn(values, key)) {
+			return { profile: null, error: `declares ${key} more than once` };
 		}
-		values[m[1]] = m[2];
+		values[key] = markerValue(line.slice(colon + 1));
 	}
 	const profile = values.profile;
 	if (!profile || !/^[A-Za-z0-9_-]+$/.test(profile)) {
 		return { profile: null, error: "declares no parseable profile" };
 	}
 	if (contract) {
-		for (const key of ["schema", "authority"]) {
+		for (const key of MARKER_KEYS.filter((k) => k !== "profile")) {
 			if (values[key] !== undefined && values[key] !== contract[key]) {
 				return {
 					profile: null,

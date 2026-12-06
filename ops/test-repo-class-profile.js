@@ -897,7 +897,7 @@ try {
 	);
 	const B = require("./build-seed-payload.js");
 	const doc = loadRepoClasses(fs);
-	const clone = () => JSON.parse(JSON.stringify(doc));
+	const clone = () => structuredClone(doc);
 
 	// ── one owner: the JS constants are derived from the policy ────────────
 	const dests = (cat) => doc.seed_categories[cat].destinations.map((d) => d.dest);
@@ -912,8 +912,8 @@ try {
 		Object.keys(doc.retired_seed_categories),
 	);
 	assert.deepStrictEqual(
-		[...B.ALL_CATEGORIES].sort(),
-		Object.keys(doc.seed_categories).sort(),
+		[...B.ALL_CATEGORIES].sort(byName),
+		Object.keys(doc.seed_categories).sort(byName),
 		"every active category is selectable; no category exists only in JS",
 	);
 	assert.deepStrictEqual(
@@ -1195,18 +1195,13 @@ try {
 	);
 
 	// ── birth obligations map onto lifecycles.distribution ─────────────────
+	// The same pinned PyYAML reader the governance report uses for semantics/.
 	const { execFileSync } = require("node:child_process");
-	const stages = JSON.parse(
-		execFileSync(
-			"python3",
-			[
-				"-c",
-				"import json,sys,yaml; d=yaml.safe_load(open(sys.argv[1])); print(json.dumps(d['lifecycles']['distribution']['stages']))",
-				"semantics/lifecycle.yaml",
-			],
-			{ encoding: "utf8" },
-		),
-	);
+	const { pythonYamlParser } = require("./governance-report.js");
+	const readYaml = (p) => pythonYamlParser(execFileSync)(fs.readFileSync(p));
+	const stages = readYaml("semantics/lifecycle.yaml").lifecycles.distribution
+		.stages;
+	assert.ok(stages.length > 0, "lifecycles.distribution declares stages");
 	const states = doc.birth_obligations.states;
 	assert.deepStrictEqual(
 		states.map((s) => s.state),
@@ -1241,15 +1236,13 @@ try {
 	);
 
 	// ── orthogonality: no ProductKind / RepositoryClass conflation ─────────
-	const kinds = execFileSync(
-		"python3",
-		[
-			"-c",
-			"import json,sys,yaml\nk=yaml.safe_load(open('semantics/product_kinds.yaml'))\nc=yaml.safe_load(open('semantics/repository_classes.yaml'))\nprint(json.dumps({'kinds':list((k.get('kinds') or {}).keys()),'classes':(c.get('catalog_status') or {}).get('admitted_classes') or []}))",
-		],
-		{ encoding: "utf8" },
-	);
-	const foreign = JSON.parse(kinds);
+	const foreign = {
+		kinds: Object.keys(readYaml("semantics/product_kinds.yaml").kinds || {}),
+		classes:
+			readYaml("semantics/repository_classes.yaml").catalog_status
+				?.admitted_classes || [],
+	};
+	assert.ok(foreign.kinds.length && foreign.classes.length, "both catalogs read");
 	for (const name of Object.keys(doc.classes)) {
 		assert.ok(!foreign.kinds.includes(name), `birth profile ${name} is not a ProductKind`);
 		assert.ok(!foreign.classes.includes(name), `birth profile ${name} is not a RepositoryClass`);
