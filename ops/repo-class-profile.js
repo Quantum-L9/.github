@@ -79,26 +79,173 @@ function loadRepoClasses(fs, path = DEFAULT_CLASSES_PATH) {
 			throw new Error(`${path} override ${repo} names undefined class ${cls}`);
 		}
 	}
+	validateDistributionPolicy(doc, path);
 	return doc;
+}
+
+const REALIZATIONS = Object.freeze(["managed", "missing_only"]);
+const TRANSFORMS = Object.freeze(["advisory_url"]);
+const RENDERS = Object.freeze(["dependabot", "coderabbit"]);
+const RESOLUTION_STEPS = Object.freeze([
+	"marker",
+	"operator_override",
+	"overrides",
+	"default_class",
+]);
+
+/**
+ * Validate the resolved distribution policy: the seed-category catalog, the
+ * resolution contract and the birth obligations. Every class category must be
+ * defined, every destination must have exactly one owner of its bytes (a
+ * `source` file or a `render`), and no destination may be written by two
+ * categories. A policy that fails here would otherwise make the JavaScript the
+ * owner of whatever it silently assumed.
+ * @param {object} doc
+ * @param {string} path  for messages
+ */
+function validateDistributionPolicy(doc, path) {
+	const fail = (msg) => {
+		throw new Error(`${path} ${msg}`);
+	};
+	const cats = doc.seed_categories;
+	if (!cats || typeof cats !== "object" || Array.isArray(cats)) {
+		fail("has no seed_categories map");
+	}
+	const retired = doc.retired_seed_categories;
+	if (!retired || typeof retired !== "object" || Array.isArray(retired)) {
+		fail("has no retired_seed_categories map");
+	}
+	const seen = new Map();
+	for (const [cat, def] of Object.entries(cats)) {
+		if (Object.hasOwn(retired, cat)) {
+			fail(`seed category ${cat} is both active and retired`);
+		}
+		const dests = def?.destinations;
+		if (!Array.isArray(dests) || dests.length === 0) {
+			fail(`seed category ${cat} declares no destinations`);
+		}
+		for (const d of dests) {
+			if (typeof d?.dest !== "string" || !d.dest) {
+				fail(`seed category ${cat} has a destination without dest`);
+			}
+			const owners = ["source", "render"].filter((k) => d[k] !== undefined);
+			if (owners.length !== 1) {
+				fail(`${cat} ${d.dest} must name exactly one of source or render`);
+			}
+			if (d.source !== undefined && (typeof d.source !== "string" || !d.source)) {
+				fail(`${cat} ${d.dest} has an unreadable source`);
+			}
+			if (d.render !== undefined && !RENDERS.includes(d.render)) {
+				fail(`${cat} ${d.dest} names unknown render ${d.render}`);
+			}
+			if (!REALIZATIONS.includes(d.realization)) {
+				fail(`${cat} ${d.dest} has unknown realization ${d.realization}`);
+			}
+			if (d.transform !== undefined && !TRANSFORMS.includes(d.transform)) {
+				fail(`${cat} ${d.dest} names unknown transform ${d.transform}`);
+			}
+			if (seen.has(d.dest)) {
+				fail(`${d.dest} is written by both ${seen.get(d.dest)} and ${cat}`);
+			}
+			seen.set(d.dest, cat);
+		}
+	}
+	for (const [name, cls] of Object.entries(doc.classes)) {
+		for (const cat of cls.seed_categories || []) {
+			if (!Object.hasOwn(cats, cat)) {
+				fail(`class ${name} names undefined seed category ${cat}`);
+			}
+		}
+	}
+	const res = doc.profile_resolution;
+	if (
+		!res ||
+		JSON.stringify(res.precedence) !== JSON.stringify(RESOLUTION_STEPS)
+	) {
+		fail(`profile_resolution.precedence must be ${RESOLUTION_STEPS.join(" > ")}`);
+	}
+	if (res.unknown_class_defaults !== false) {
+		fail("profile_resolution.unknown_class_defaults must be false");
+	}
+	if (
+		typeof res.marker?.schema !== "string" ||
+		typeof res.marker?.authority !== "string"
+	) {
+		fail("profile_resolution.marker must name schema and authority");
+	}
+	if (res.operator_override?.grants_authority !== false) {
+		fail("profile_resolution.operator_override must not grant authority");
+	}
+	const optOut =
+		doc.surfaces?.materialize?.realizations?.managed?.opt_out_marker;
+	if (typeof optOut !== "string" || !optOut) {
+		fail("surfaces.materialize.realizations.managed names no opt_out_marker");
+	}
+	const states = doc.birth_obligations?.states;
+	if (!Array.isArray(states) || !states.length) {
+		fail("birth_obligations declares no states");
+	}
+}
+
+const MARKER_KEYS = Object.freeze(["schema", "profile", "authority"]);
+
+/**
+ * Validate a repository's marker file against the policy's marker contract.
+ *
+ * The marker is deliberately flat: top-level `key: value` lines. Only the
+ * three contract keys are read; any other line is ignored. A contract key
+ * declared twice refuses (Node would read the first and yaml.safe_load the
+ * last, so the two sides of one policy would disagree). `schema` and
+ * `authority`, when present, must equal the policy's marker contract.
+ *
+ * @param {string|null} markerText  contents of `.l9/org-birth-profile.yaml`
+ * @param {object} [contract]  doc.profile_resolution.marker
+ * @returns {{profile: string|null, error: string|null}}
+ */
+function parseMarker(markerText, contract = null) {
+	if (typeof markerText !== "string" || !markerText.trim()) {
+		return { profile: null, error: "declares no parseable profile" };
+	}
+	const values = {};
+	for (const line of markerText.split(/\r?\n/)) {
+		const m = line.match(
+			/^(schema|profile|authority):[ \t]*["']?([^"'#\s]*)["']?[ \t]*(#.*)?$/,
+		);
+		if (!m) continue;
+		if (Object.hasOwn(values, m[1])) {
+			return { profile: null, error: `declares ${m[1]} more than once` };
+		}
+		values[m[1]] = m[2];
+	}
+	const profile = values.profile;
+	if (!profile || !/^[A-Za-z0-9_-]+$/.test(profile)) {
+		return { profile: null, error: "declares no parseable profile" };
+	}
+	if (contract) {
+		for (const key of ["schema", "authority"]) {
+			if (values[key] !== undefined && values[key] !== contract[key]) {
+				return {
+					profile: null,
+					error: `declares ${key} ${values[key] || "(empty)"}, expected ${contract[key]}`,
+				};
+			}
+		}
+	}
+	return { profile, error: null };
 }
 
 /**
  * Read the class name a repository declares in its marker file.
  *
- * The marker is deliberately flat so it parses with one regex on the Node side
- * and with yaml.safe_load on the Python side. Anything unparseable resolves to
- * null, and the caller falls back to the default class — an unreadable marker
- * must never widen what a repository receives.
+ * Kept for callers that only need the name: null whenever parseMarker refuses
+ * (no profile, a duplicated key). It never widens: a caller must not turn a
+ * null from a PRESENT marker into the default class — classForRepo refuses.
  *
- * @param {string|null} markerText contents of `.l9/org-birth-profile.yaml`
+ * @param {string|null} markerText  contents of `.l9/org-birth-profile.yaml`
  * @returns {string|null}
  */
 function parseClassMarker(markerText) {
-	if (typeof markerText !== "string" || !markerText.trim()) return null;
-	const m = markerText.match(
-		/^profile:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/m,
-	);
-	return m ? m[1] : null;
+	return parseMarker(markerText).profile;
 }
 
 /**
@@ -128,90 +275,132 @@ function matchPattern(patterns, dest) {
 /**
  * Decide which class a repository belongs to.
  *
- * Precedence is marker > overrides > default_class, with one hard rule:
+ * The contract is `profile_resolution` in policies/repo-classes.yml:
+ * marker > operator override > overrides > default_class, and
  *
- *   marker absent                 -> override, else default_class
- *   marker present + known class  -> that class
- *   marker present + unparseable  -> ERROR. Never default.
- *   marker present + unknown class-> ERROR. Never default.
+ *   marker unreadable                  -> UNRESOLVED. Never default.
+ *   marker present + unparseable       -> REFUSED. Never default.
+ *   marker present + unknown class     -> REFUSED. Never default.
+ *   marker present + override disagrees-> REFUSED. The repository's own
+ *                                         declaration is not overruled.
+ *   marker present + known class       -> that class
+ *   marker absent + operator override  -> the override (a defined class only)
+ *   marker absent                      -> overrides, else default_class
  *
- * The last two matter more than they look. `default` is the WIDEST payload
- * there is, so silently falling back to it on a malformed marker turns a typo
- * (`profile: non_constelation_python`) into a broad-seeding candidate — which
- * is precisely the class of pull request this contract exists to stop. An
- * explicit declaration that cannot be honored must fail closed and be
- * reported, not quietly widened.
+ * `default` is the WIDEST payload there is, so silently falling back to it
+ * on a malformed marker turns a typo (`profile: non_constelation_python`) into
+ * a broad-seeding candidate. An explicit declaration that cannot be honored
+ * fails closed and is reported, not quietly widened. An operator override is
+ * an operator statement, not authority over the repository: it chooses only
+ * where the repository has not declared, and it never names an undefined class.
  *
  * Absence is different from malformation: a repository that never declared a
- * class has not made a statement to contradict, so the override map and then
- * the default apply as before.
+ * class has not made a statement to contradict.
  *
  * @param {object} doc  parsed policy document
  * @param {string} repoName  bare repository name (no owner)
  * @param {string|null} markerText  marker file contents, or null when ABSENT.
  *   An empty/whitespace string means the file exists but says nothing, which
  *   is a malformed declaration, not an absent one.
- * @returns {{name: string|null, source: string, error: string|null}}
+ * @param {{operatorClass?: string|null, markerError?: string|null}} [opts]
+ *   markerError: the marker could not be read (anything but a 404).
+ * @returns {{name: string|null, source: string, error: string|null,
+ *   outcome: 'resolved'|'refused'|'unresolved'}}
  *   `error` non-null means the caller must skip (sweep) or fail (birth); it
  *   must never be treated as "use the default".
  */
-function classForRepo(doc, repoName, markerText) {
-	const hasMarker = typeof markerText === "string";
-	if (hasMarker) {
-		const declared = parseClassMarker(markerText);
-		if (!declared) {
-			return {
-				name: null,
-				source: "marker",
-				error: `${doc.marker_path || "class marker"} is present but declares no parseable profile`,
-			};
+function classForRepo(doc, repoName, markerText, opts = {}) {
+	const { operatorClass = null, markerError = null } = opts || {};
+	const markerPath = doc.marker_path || "class marker";
+	const known = () => Object.keys(doc.classes).join(", ");
+	const refused = (source, error) => ({
+		name: null,
+		source,
+		error,
+		outcome: "refused",
+	});
+	if (markerError) {
+		return {
+			name: null,
+			source: "marker",
+			error: `${markerPath} unreadable (${markerError})`,
+			outcome: "unresolved",
+		};
+	}
+	if (operatorClass != null && !Object.hasOwn(doc.classes, operatorClass)) {
+		return refused(
+			"operator input",
+			`operator override names unknown class ${operatorClass} (known: ${known()})`,
+		);
+	}
+	if (typeof markerText === "string") {
+		const parsed = parseMarker(markerText, doc.profile_resolution?.marker);
+		if (parsed.error) {
+			return refused("marker", `${markerPath} is present but ${parsed.error}`);
 		}
-		if (!doc.classes[declared]) {
-			return {
-				name: null,
-				source: "marker",
-				error:
-					`${doc.marker_path || "class marker"} declares unknown class ${declared} ` +
-					`(known: ${Object.keys(doc.classes).join(", ")})`,
-			};
+		const declared = parsed.profile;
+		if (!Object.hasOwn(doc.classes, declared)) {
+			return refused(
+				"marker",
+				`${markerPath} declares unknown class ${declared} (known: ${known()})`,
+			);
 		}
-		return { name: declared, source: "marker", error: null };
+		if (operatorClass != null && operatorClass !== declared) {
+			return refused(
+				"marker",
+				`operator override ${operatorClass} disagrees with ${markerPath} class ${declared}; ` +
+					"the repository's declaration is not overruled",
+			);
+		}
+		return { name: declared, source: "marker", error: null, outcome: "resolved" };
+	}
+	if (operatorClass != null) {
+		return {
+			name: operatorClass,
+			source: "operator input",
+			error: null,
+			outcome: "resolved",
+		};
 	}
 	const overrides = doc.overrides || {};
-	if (repoName && Object.prototype.hasOwnProperty.call(overrides, repoName)) {
-		return { name: overrides[repoName], source: "org override", error: null };
+	if (repoName && Object.hasOwn(overrides, repoName)) {
+		return {
+			name: overrides[repoName],
+			source: "org override",
+			error: null,
+			outcome: "resolved",
+		};
 	}
-	return { name: null, source: "default", error: null };
+	return { name: null, source: "default", error: null, outcome: "resolved" };
 }
 
 /**
  * Resolve one class into a fully-defaulted profile.
  *
+ * null/absent resolves to default_class — that is the policy's answer for a
+ * repository that declared nothing (classForRepo returns name null). A NAMED
+ * class that is not defined always throws (`profile_resolution
+ * .unknown_class_defaults: false`): the default is the widest payload, so a
+ * silent fallback would widen exactly what a typo meant to narrow.
+ *
  * @param {object} doc  parsed policy document
  * @param {string|null|undefined} className  null/absent resolves to default_class
- * @param {{strict?: boolean}} [opts] strict throws on an unknown class instead
- *   of falling back. Birth is strict (a typo must not silently widen the
- *   payload); an org-wide sweep is not (an unreadable marker on one repo must
- *   not stop the sweep).
+ * @param {{strict?: boolean}} [_opts] accepted for compatibility; every call
+ *   is strict.
  * @returns {{name: string, description: string, seed_categories: string[],
  *   inherit: string[], forbid: string[], remote_apply: object,
  *   mandatory_files_waive: string[], resolved_from: string}}
  */
-function resolveProfile(doc, className, { strict = false } = {}) {
-	const fallback = doc.default_class;
+function resolveProfile(doc, className, _opts = {}) {
 	let name = className;
 	let resolvedFrom = "marker";
 	if (!name) {
-		name = fallback;
+		name = doc.default_class;
 		resolvedFrom = "default (no marker)";
-	} else if (!doc.classes[name]) {
-		if (strict) {
-			throw new Error(
-				`unknown repo class ${className} (known: ${Object.keys(doc.classes).join(", ")})`,
-			);
-		}
-		name = fallback;
-		resolvedFrom = `default (unknown class ${className})`;
+	} else if (!Object.hasOwn(doc.classes, name)) {
+		throw new Error(
+			`unknown repo class ${className} (known: ${Object.keys(doc.classes).join(", ")})`,
+		);
 	}
 	const cls = doc.classes[name];
 	return {
@@ -602,6 +791,8 @@ module.exports = {
 	MODES,
 	parseJsonInYaml,
 	loadRepoClasses,
+	validateDistributionPolicy,
+	parseMarker,
 	parseClassMarker,
 	classForRepo,
 	matchPattern,

@@ -157,13 +157,18 @@ try {
 	assert.strictEqual(def.name, "default");
 	assert.match(def.resolved_from, /no marker/);
 
-	const unknown = resolveProfile(doc, "does-not-exist");
-	assert.strictEqual(
-		unknown.name,
-		"default",
-		"unknown class falls back, never widens",
+	// INTENDED FIX (CG-ARC-01-BIRTH B1, finding c): the old assertion here
+	// required an unknown class to fall back to `default` and called that
+	// "never widens". `default` is the WIDEST payload, so the fallback widened
+	// exactly what a typo meant to narrow. A named class that is not defined
+	// now throws in every mode (profile_resolution.unknown_class_defaults:
+	// false); the strict-mode assertion below is unchanged.
+	assert.strictEqual(doc.profile_resolution.unknown_class_defaults, false);
+	assert.throws(
+		() => resolveProfile(doc, "does-not-exist"),
+		/unknown repo class does-not-exist/,
+		"an unknown class never falls back to the widest payload",
 	);
-	assert.match(unknown.resolved_from, /unknown class does-not-exist/);
 	assert.throws(
 		() => resolveProfile(doc, "does-not-exist", { strict: true }),
 		/unknown repo class/,
