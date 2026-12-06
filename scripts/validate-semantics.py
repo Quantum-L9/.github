@@ -19930,7 +19930,9 @@ def _rc041_expected(v1: dict) -> dict:
     props = _mapping(exp.get("properties"))
     _mapping(props.get("schema"))["const"] = "l9.harness-surface/v2"
     props["data_files"] = {"type": "array", "items": {"type": "string"}}
-    exp["semantic_rules"] = list(_list(exp.get("semantic_rules"))) + list(HARNESS_V2_RULES)
+    exp["semantic_rules"] = list(_list(exp.get("semantic_rules"))) + list(
+        HARNESS_V2_RULES
+    )
     for key in HARNESS_V2_FREE_TEXT:
         exp.pop(key, None)
     return exp
@@ -19940,25 +19942,59 @@ def _evaluate_rc041(docs: dict[str, dict], report: Report) -> None:
     v1 = _mapping(docs.get(HARNESS_V1))
     v2 = _mapping(docs.get(HARNESS_V2))
     if _rc034_digest(v1) != HARNESS_V1_DIGEST:
-        report.fail("RC-041", HARNESS_V1, "digest", _rc034_digest(v1)[:16], "harness-surface@1 changed in place")
+        report.fail(
+            "RC-041",
+            HARNESS_V1,
+            "digest",
+            _rc034_digest(v1)[:16],
+            "harness-surface@1 changed in place",
+        )
     if not v2:
-        report.fail("RC-041", HARNESS_V2, "file", None, "harness-surface@2 missing or unparsable")
+        report.fail(
+            "RC-041",
+            HARNESS_V2,
+            "file",
+            None,
+            "harness-surface@2 missing or unparsable",
+        )
         return
     witness = _mapping(v2.get("witness"))
     for key in ("representation_loss", "source", "phases"):
         if not str(witness.get(key) or "").strip():
-            report.fail("RC-041", HARNESS_V2, f"witness.{key}", None, "representation-loss witness incomplete")
+            report.fail(
+                "RC-041",
+                HARNESS_V2,
+                f"witness.{key}",
+                None,
+                "representation-loss witness incomplete",
+            )
     if not str(_mapping(v2.get("entries")).get("data_files") or "").strip():
-        report.fail("RC-041", HARNESS_V2, "entries.data_files", None, "data_files entry undocumented")
+        report.fail(
+            "RC-041",
+            HARNESS_V2,
+            "entries.data_files",
+            None,
+            "data_files entry undocumented",
+        )
     got = copy.deepcopy(v2)
     for key in HARNESS_V2_FREE_TEXT:
         got.pop(key, None)
     exp = _rc041_expected(v1)
     if _rc034_digest(got) != _rc034_digest(exp):
         diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
-        report.fail("RC-041", HARNESS_V2, "contract", diff, "v2 must be v1 plus only the optional data_files and its three rules")
-    if _mapping(v1.get("entries")) != {k: v for k, v in _mapping(v2.get("entries")).items() if k != "data_files"}:
-        report.fail("RC-041", HARNESS_V2, "entries", None, "v1 entry documentation changed")
+        report.fail(
+            "RC-041",
+            HARNESS_V2,
+            "contract",
+            diff,
+            "v2 must be v1 plus only the optional data_files and its three rules",
+        )
+    if _mapping(v1.get("entries")) != {
+        k: v for k, v in _mapping(v2.get("entries")).items() if k != "data_files"
+    }:
+        report.fail(
+            "RC-041", HARNESS_V2, "entries", None, "v1 entry documentation changed"
+        )
     if "data_files" in _list(v2.get("required")):
         report.fail("RC-041", HARNESS_V2, "required", None, "data_files is optional")
     rec = [
@@ -19967,7 +20003,13 @@ def _evaluate_rc041(docs: dict[str, dict], report: Report) -> None:
         if _mapping(e).get("id") == "l9.harness-surface/v2"
     ]
     if len(rec) != 1 or rec[0].get("semantic_class") != "harness_surface":
-        report.fail("RC-041", "semantics/ir_catalog.yaml", "irs", "l9.harness-surface/v2", "exactly one harness_surface record required")
+        report.fail(
+            "RC-041",
+            "semantics/ir_catalog.yaml",
+            "irs",
+            "l9.harness-surface/v2",
+            "exactly one harness_surface record required",
+        )
 
 
 def check_rc041(docs: dict[str, dict], report: Report) -> None:
@@ -19975,20 +20017,53 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
     _evaluate_rc041(docs, report)
     if len(report.failures) != before:
         return
+
     def m(fn):
         d = copy.deepcopy(docs)
         fn(d)
         return d
+
     cases = [
         ("@1 edited in place", lambda d: d[HARNESS_V1]["semantic_rules"].append("x")),
-        ("digest declared", lambda d: d[HARNESS_V2]["properties"]["data_files"].update(items={"type": "object", "required": ["path", "sha256"]})),
+        (
+            "digest declared",
+            lambda d: d[HARNESS_V2]["properties"]["data_files"].update(
+                items={"type": "object", "required": ["path", "sha256"]}
+            ),
+        ),
         ("made required", lambda d: d[HARNESS_V2]["required"].append("data_files")),
-        ("realization rule dropped", lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[1])),
-        ("inference allowed", lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[2])),
-        ("v1 field changed", lambda d: d[HARNESS_V2]["properties"]["harness_controls"]["items"]["required"].remove("implementation_ref")),
+        (
+            "realization rule dropped",
+            lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[1]),
+        ),
+        (
+            "inference allowed",
+            lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[2]),
+        ),
+        (
+            "v1 field changed",
+            lambda d: d[HARNESS_V2]["properties"]["harness_controls"]["items"][
+                "required"
+            ].remove("implementation_ref"),
+        ),
         ("witness missing", lambda d: d[HARNESS_V2].pop("witness")),
-        ("wrong const", lambda d: d[HARNESS_V2]["properties"]["schema"].update(const="l9.harness-surface/v1")),
-        ("ir record missing", lambda d: d["semantics/ir_catalog.yaml"]["irs"].__setitem__(slice(None), [e for e in d["semantics/ir_catalog.yaml"]["irs"] if e.get("id") != "l9.harness-surface/v2"])),
+        (
+            "wrong const",
+            lambda d: d[HARNESS_V2]["properties"]["schema"].update(
+                const="l9.harness-surface/v1"
+            ),
+        ),
+        (
+            "ir record missing",
+            lambda d: d["semantics/ir_catalog.yaml"]["irs"].__setitem__(
+                slice(None),
+                [
+                    e
+                    for e in d["semantics/ir_catalog.yaml"]["irs"]
+                    if e.get("id") != "l9.harness-surface/v2"
+                ],
+            ),
+        ),
     ]
     rejected = 0
     for label, fn in cases:
@@ -19997,7 +20072,13 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
         if probe.failures:
             rejected += 1
         else:
-            report.fail("RC-041", VALIDATOR_PATH, "negative case", label, "mutation was accepted")
+            report.fail(
+                "RC-041",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
     if len(report.failures) == before:
         report.ok(
             "RC-041",
