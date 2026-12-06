@@ -187,9 +187,7 @@ def _successor_accounted(
         and cac.release_status(at, v) != "ADMITTED"
     ]
     recorded = {
-        v: cac._hash_lines(
-            at.read(f"{cac.RELEASES}/{v}/HASHES.sha256") or b"", v
-        )[0]
+        v: cac._hash_lines(at.read(f"{cac.RELEASES}/{v}/HASHES.sha256") or b"", v)[0]
         for v in successors
     }
     gaps = []

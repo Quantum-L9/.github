@@ -14,8 +14,8 @@ import check_admission_closure as cac
 import verify_admission_evidence as vae
 from test_check_admission_closure import (
     ADMITTED,
-    CANDIDATE,
     ALL_NAMES,
+    CANDIDATE,
     LEDGERS,
     MAKEFILE,
     SUBJECT,
@@ -281,8 +281,14 @@ class SuccessorLandedFirst(_Fixture):
         "canonical_sources": ["l9.source/x-model@1"],
     }
 
-    def build(self, *, successor_edit=None, side_candidate=False, record_from="candidate",
-              account=True):
+    def build(
+        self,
+        *,
+        successor_edit=None,
+        side_candidate=False,
+        record_from="candidate",
+        account=True,
+    ):
         repo = self.repo
         repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
         repo.release("v1.1.0", CANDIDATE)
@@ -315,7 +321,10 @@ class SuccessorLandedFirst(_Fixture):
             }
             repo.git("checkout", "-q", candidate, "--", "semantics")
             for extra in set(later) - {
-                p for p in repo.git("ls-tree", "--name-only", f"{candidate}:semantics").split()
+                p
+                for p in repo.git(
+                    "ls-tree", "--name-only", f"{candidate}:semantics"
+                ).split()
             }:
                 (repo.root / "semantics" / extra).unlink()
             repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
@@ -334,8 +343,14 @@ class SuccessorLandedFirst(_Fixture):
         path.write_text(json.dumps(self.SUBJECT_V11), encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()):
             return vae.main(
-                ["--checkout", str(self.repo.root), "--subject", str(path),
-                 "--release", "v1.1.0"]
+                [
+                    "--checkout",
+                    str(self.repo.root),
+                    "--subject",
+                    str(path),
+                    "--release",
+                    "v1.1.0",
+                ]
             )
 
     def proof(self):
@@ -366,8 +381,11 @@ class SuccessorLandedFirst(_Fixture):
         self.assertIn(
             "semantics/x_model.yaml: a file the subject covers changed",
             "\n".join(
-                vae.subject_untouched(self.repo.root, self.proof(), cac.load_subject(
-                    self._subject(self.SUBJECT_V11)))
+                vae.subject_untouched(
+                    self.repo.root,
+                    self.proof(),
+                    cac.load_subject(self._subject(self.SUBJECT_V11)),
+                )
             ),
         )
 
