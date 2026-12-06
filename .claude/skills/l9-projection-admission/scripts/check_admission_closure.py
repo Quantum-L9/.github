@@ -1009,7 +1009,9 @@ class Registration:
         """
         where = f"{who}: selector {REFERENCE_CLOSURE_SELECTOR} on {cls}"
         if cls != "invariants":
-            self.gaps.append(f"{where}: reference_closure is admitted only on invariants")
+            self.gaps.append(
+                f"{where}: reference_closure is admitted only on invariants"
+            )
             return
         if self.tree.read(REFERENCE_CLOSURE_MODEL) is None:
             self.gaps.append(f"{where}: {REFERENCE_CLOSURE_MODEL} is not registered")
@@ -1017,7 +1019,9 @@ class Registration:
         spec = sources.get("contracts")
         roots_sel = spec.get("selectors") if isinstance(spec, dict) else None
         if not isinstance(roots_sel, list) or not roots_sel:
-            self.gaps.append(f"{where}: the profile has no contracts source to root the closure")
+            self.gaps.append(
+                f"{where}: the profile has no contracts source to root the closure"
+            )
             return
         contracts = self.tree.yaml_or_empty("semantics/contracts.yaml")
         try:

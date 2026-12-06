@@ -51,7 +51,13 @@ class _Reg:
         self.gaps: list[str] = []
 
 
-def run(sources=SOURCES, cls="invariants", contracts=CONTRACTS, model=True, invariants=INVARIANTS):
+def run(
+    sources=SOURCES,
+    cls="invariants",
+    contracts=CONTRACTS,
+    model=True,
+    invariants=INVARIANTS,
+):
     reg = _Reg(contracts, model)
     cac.Registration._reference_closure(reg, "p", cls, invariants, sources)
     return reg.gaps
