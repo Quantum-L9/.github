@@ -1,0 +1,39 @@
+schema: l9.selector-model/v1
+artifact_id: l9.selector-model/global@2
+canonical: true
+successor_of: l9.selector-model/global@1
+authority:
+  owner: Quantum-L9/.github
+  scope: l9_global_projection_selector_semantics
+  authority_class: canonical
+selector_language:
+  name: l9.selector
+  version: 2
+operations:
+  root:
+    syntax: "$"
+  field:
+    syntax: "$.field"
+  nested_field:
+    syntax: "$.parent.child"
+  all_items:
+    syntax: "$.items[*]"
+  item_field:
+    syntax: "$.items[*].field"
+  equality_filter:
+    syntax: '$.items[?(@.field=="value")]'
+  membership_filter:
+    syntax: '$.items[?(@.field contains "value")]'
+  reference_closure:
+    syntax: '$.items[?(@.field in $sources.source[*].reference_field)]'
+rules:
+  selectors_must_be_deterministic: true
+  selectors_must_not_execute_code: true
+  selectors_must_not_mutate_source: true
+  missing_required_selector_result_is_invalid: true
+  optional_selector_result_may_be_empty: true
+  reference_closure_roots_are_the_records_the_named_source_of_the_same_profile_selects: true
+  reference_closure_follows_exactly_one_hop_and_never_a_transitive_or_governed_by_reference: true
+  reference_closure_admits_only_contracts_source_invariants_into_invariants_by_id: true
+  unresolvable_reference_closure_reference_fails_closed_under_l9_unknown_001: true
+  reference_closure_target_outside_global_scope_or_owner_fails_closed_under_l9_unknown_001: true
