@@ -934,6 +934,98 @@ try {
 		"ok: categories, destinations, the managed set and the opt-out marker are derived from the policy",
 	);
 
+	// ── plan equivalence (executable) ──────────────────────────────────────
+	// A frozen copy of the category switch build-seed-payload.js carried at
+	// .github@aa10386, before the decisions moved into the policy. For every
+	// class, every explicit category and three repository shapes, the
+	// policy-driven builder must emit the same destinations, in the same
+	// order, with the same bytes. A difference here is a plan change and must
+	// be named as an intended fix, never absorbed.
+	{
+		const { renderDependabot } = require("./render-dependabot.js");
+		const { renderCoderabbit } = require("./render-coderabbit.js");
+		const read = (f) => fs.readFileSync(f, "utf8");
+		const legacy = (cats, repository, repoShape) => {
+			const out = {};
+			for (const cat of cats) {
+				switch (cat) {
+					case "codeowners":
+						out[".github/CODEOWNERS"] = read("policies/CODEOWNERS");
+						break;
+					case "dependabot":
+						out[".github/dependabot.yml"] = renderDependabot({ fs, shape: repoShape });
+						break;
+					case "coderabbit":
+						out[".coderabbit.yaml"] = renderCoderabbit({ fs });
+						break;
+					case "governance":
+						out[".github/workflows/governance.yml"] = read("policies/governance-caller.yml");
+						break;
+					case "labels":
+						out[".github/labels.yml"] = read(".github/labels.yml");
+						break;
+					case "community-health":
+						out["SECURITY.md"] = B.applyRepoPlaceholders(read("SECURITY.md"), repository);
+						break;
+					case "issue-templates":
+						for (const f of [
+							".github/ISSUE_TEMPLATE/1-bug.yml",
+							".github/ISSUE_TEMPLATE/2-feature.yml",
+							".github/ISSUE_TEMPLATE/3-task.yml",
+							".github/ISSUE_TEMPLATE/4-incident.yml",
+							".github/ISSUE_TEMPLATE/ci-failure.yml",
+							".github/ISSUE_TEMPLATE/gov-violation.yml",
+							".github/ISSUE_TEMPLATE/config.yml",
+						])
+							out[f] = B.applyRepoPlaceholders(read(f), repository);
+						break;
+					case "pr-templates":
+						for (const f of [
+							".github/pull_request_template.md",
+							".github/PULL_REQUEST_TEMPLATE/release.md",
+						])
+							out[f] = read(f);
+						break;
+					default:
+						throw new Error(`legacy switch has no category ${cat}`);
+				}
+			}
+			return out;
+		};
+		const shapes = [
+			shapeFromRoot({ names: [] }),
+			shapeFromRoot({ names: ["package.json"] }),
+			shapeFromRoot({
+				names: ["uv.lock", "pyproject.toml", ".pre-commit-config.yaml"],
+				pyprojectText: '[project]\nname = "x"\n',
+			}),
+		];
+		const repo = "Quantum-L9/plan-equivalence";
+		let compared = 0;
+		for (const shape of shapes) {
+			for (const cat of B.ALL_CATEGORIES) {
+				const want = legacy([cat], repo, shape);
+				const got = B.buildSeedPayload({ fs, categories: [cat], repository: repo, repoShape: shape });
+				assert.deepStrictEqual(Object.keys(got), Object.keys(want), `category ${cat}: destinations`);
+				assert.deepStrictEqual(got, want, `category ${cat}: bytes`);
+				compared += 1;
+			}
+			for (const name of Object.keys(doc.classes)) {
+				const profile = resolveProfile(doc, name);
+				const want = legacy(profile.seed_categories, repo, shape);
+				applyProfile(want, profile);
+				const got = B.buildSeedPayload({ fs, profile, repository: repo, repoShape: shape });
+				assert.deepStrictEqual(Object.keys(got), Object.keys(want), `class ${name}: destinations`);
+				assert.deepStrictEqual(got, want, `class ${name}: bytes`);
+				compared += 1;
+			}
+		}
+		assert.strictEqual(compared, 3 * (B.ALL_CATEGORIES.length + Object.keys(doc.classes).length));
+		console.log(
+			`ok: plan equivalence — ${compared} class/category × shape plans are byte-identical to the pre-policy switch (.github@aa10386)`,
+		);
+	}
+
 	// ── policy validation: negative cases ──────────────────────────────────
 	const rejects = (mutate, re, why) => {
 		const d = clone();
