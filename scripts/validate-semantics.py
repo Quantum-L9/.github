@@ -20089,6 +20089,229 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-042 (scu-2026-12, Quantum-L9/.github#307, decision OWN-1 #307 (a); lifecycle
+# phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
+# seed (payload id l9.repository-semantics/v1) from two vendored witnesses and the
+# compiler's validate_seed. Every declared field occurs in a witness; a field is
+# required only when validate_seed checks it (top level) or both witnesses carry it
+# under a present parent. The schema demands no realization evidence, and a valid
+# seed is never proof of realized projections.
+REPO_SPEC = "semantics/repository_spec.schema.yaml"
+REPO_SPEC_SOURCE = "l9.source/repository-spec-schema@1"
+REPO_SPEC_WITNESS_DIR = "ops/fixtures/repository-spec/witnesses"
+# sha256 of the raw bytes at Quantum-L9/l9-semantic-compiler-engine@fea45a69824713bb61d6c542436146b21f283752.
+REPO_SPEC_WITNESSES = {
+    "l9-semantic-compiler-engine.repository-spec.yaml": "7719302e833a5ce28220bbb4692802292d056900fc967f48698f1ad116227463",
+    "cog-rebirth-01-w2.repository-spec.yaml": "23a408eb203f3f2d1df125ec5cdb6f5e50c1838499d2f87419dbb75efcef2833",
+}
+# validate.py:375-384 (validate_seed, l9.repository-semantics/v1 branch), in order.
+REPO_SPEC_SEED_KEYS = [
+    "repository",
+    "product_binding",
+    "ownership",
+    "authority_order",
+    "repository_structure",
+    "projection_compilation",
+]
+# Group names inside source_surfaces.authoritative are repository-chosen.
+REPO_SPEC_OPEN = ("source_surfaces", "authoritative")
+
+
+def _rc042_values(docs: list, path: tuple) -> list:
+    """Every value found at path (lists are flattened at "[]") in the documents."""
+    found = list(docs)
+    for seg in path:
+        nxt = []
+        for v in found:
+            if seg == "[]":
+                nxt.extend(v if isinstance(v, list) else [])
+            elif seg == "*":
+                nxt.extend(v.values() if isinstance(v, dict) else [])
+            elif isinstance(v, dict) and seg in v:
+                nxt.append(v[seg])
+        found = nxt
+    return found
+
+
+def _rc042_walk(desc: dict, path: tuple, witnesses: list, fail) -> None:
+    props = _mapping(desc.get("properties"))
+    entry = path in {REPO_SPEC_OPEN + (g, "[]") for g in ("product", "repository")}
+    if entry:
+        # one entry shape across every authoritative group of every witness
+        scope = [_rc042_values([w], REPO_SPEC_OPEN + ("*", "[]")) for w in witnesses]
+    else:
+        scope = [_rc042_values([w], path) for w in witnesses]
+    seen = [v for vs in scope for v in vs if isinstance(v, dict)]
+    for key in props:
+        if not any(key in v for v in seen):
+            fail(".".join(path + (key,)), "declared field occurs in no witness")
+    for key in _list(desc.get("required")):
+        if not path:
+            continue
+        carried = all(
+            vs and all(isinstance(v, dict) and key in v for v in vs) for vs in scope
+        )
+        if not carried:
+            fail(".".join(path + (key,)), "required but not carried by both witnesses")
+    for key, child in props.items():
+        child = _mapping(child)
+        if child.get("type") == "object":
+            _rc042_walk(child, path + (key,), witnesses, fail)
+        elif child.get("type") == "array" and _mapping(child.get("items")).get("type") == "object":
+            _rc042_walk(_mapping(child["items"]), path + (key, "[]"), witnesses, fail)
+
+
+def _evaluate_rc042(docs: dict[str, dict], raw: dict[str, bytes], report: Report) -> None:
+    def fail(field, why, value=None, path=REPO_SPEC):
+        report.fail("RC-042", path, field, value, why)
+
+    schema = _mapping(docs.get(REPO_SPEC))
+    if not schema:
+        fail("file", "repository-spec@1 missing or unparsable")
+        return
+    if schema.get("schema") != "l9.schema-definition/v1":
+        fail("schema", "not l9.schema-definition/v1", schema.get("schema"))
+    if schema.get("artifact_id") != "l9.schema/repository-spec@1":
+        fail("artifact_id", "expected l9.schema/repository-spec@1", schema.get("artifact_id"))
+    const = _mapping(_mapping(schema.get("properties")).get("schema")).get("const")
+    if const != "l9.repository-semantics/v1":
+        fail("properties.schema.const", "payload id must stay l9.repository-semantics/v1", const)
+    if _list(schema.get("required")) != ["schema"] + REPO_SPEC_SEED_KEYS:
+        fail("required", "top level must require exactly schema plus the six keys validate_seed checks",
+             _list(schema.get("required")))
+    sources = [
+        _mapping(e)
+        for e in _list(_mapping(docs.get("semantics/canonical_sources.yaml")).get("sources"))
+        if _mapping(e).get("id") == REPO_SPEC_SOURCE
+    ]
+    if len(sources) != 1 or sources[0].get("path") != REPO_SPEC:
+        fail("sources", "registered exactly once as " + REPO_SPEC_SOURCE, len(sources),
+             "semantics/canonical_sources.yaml")
+    listed = _list(
+        _mapping(_mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get("requires")).get(
+            "semantic_catalogs"
+        )
+    )
+    if listed.count("repository_spec.schema.yaml") != 1:
+        fail("requires.semantic_catalogs", "listed exactly once", None,
+             "semantics/generic_compiler_manifest.yaml")
+    witness = _mapping(schema.get("witness"))
+    for key in ("representation_loss", "source", "field_rule", "open_shapes", "phases"):
+        if not str(witness.get(key) or "").strip():
+            fail(f"witness.{key}", "witness incomplete")
+    if "UNKNOWN" not in str(_mapping(schema.get("enforcement")).get("semantic_rules") or ""):
+        fail("enforcement.semantic_rules", "no admitted solver: must stay an explicit UNKNOWN with an owner")
+    witnesses = []
+    for name, digest in REPO_SPEC_WITNESSES.items():
+        path = f"{REPO_SPEC_WITNESS_DIR}/{name}"
+        data = raw.get(name)
+        if data is None or hashlib.sha256(data).hexdigest() != digest:
+            fail("sha256", "witness bytes differ from the pinned engine blob", name, path)
+            continue
+        doc = yaml.safe_load(data.decode("utf-8"))
+        witnesses.append(doc)
+        for msg in _rc042_shape(doc, schema):
+            fail("structure", f"witness rejected: {msg}", name, path)
+    if len(witnesses) != len(REPO_SPEC_WITNESSES):
+        return
+    _rc042_walk(schema, (), witnesses, lambda field, why: fail(field, why))
+    # Behaviour: dropping any key validate_seed checks is rejected, a non-digest
+    # topology digest is rejected, and dropping a one-witness field is accepted.
+    base = witnesses[1]
+    for key in REPO_SPEC_SEED_KEYS:
+        probe = copy.deepcopy(base)
+        probe.pop(key)
+        if not _rc042_shape(probe, schema):
+            fail("required", f"a seed without {key} was accepted")
+    probe = copy.deepcopy(base)
+    probe["product_binding"]["topology"]["digest"] = "unknown"
+    if not _rc042_shape(probe, schema):
+        fail("product_binding.topology.digest", "a non-sha256 topology digest was accepted")
+    probe = copy.deepcopy(base)
+    for key in ("packaging",):
+        probe.pop(key)
+    probe["repository"].pop("visibility")
+    probe["validation"].pop("birth")
+    if _rc042_shape(probe, schema):
+        fail("optional", "a seed without one-witness fields was rejected")
+
+
+def _rc042_shape(doc, schema: dict) -> list[str]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import fixture_conformance_ir as fci
+    finally:
+        sys.path.pop(0)
+    return [msg for _, _, msg in fci._shape(doc, schema)]
+
+
+def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
+    raw = {}
+    for name in REPO_SPEC_WITNESSES:
+        try:
+            raw[name] = (root / REPO_SPEC_WITNESS_DIR / name).read_bytes()
+        except OSError:
+            pass
+    before = len(report.failures)
+    _evaluate_rc042(docs, raw, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        r = dict(raw)
+        fn(d, r)
+        return d, r
+
+    s = lambda d: d[REPO_SPEC]  # noqa: E731
+    p = lambda d: d[REPO_SPEC]["properties"]  # noqa: E731
+    cases = [
+        ("payload id renamed", lambda d, r: p(d)["schema"].update(const="l9.repository-spec/v1")),
+        ("beyond the compiler at top level", lambda d, r: s(d)["required"].append("identity")),
+        ("a compiler key optional", lambda d, r: s(d)["required"].remove("ownership")),
+        ("invented field", lambda d, r: p(d).__setitem__("deployment", {"type": "object"})),
+        ("invented nested field",
+         lambda d, r: p(d)["repository"]["properties"].__setitem__("owner_team", {"type": "string"})),
+        ("one-witness field required", lambda d, r: p(d)["validation"]["required"].append("birth")),
+        ("one-witness subfield required",
+         lambda d, r: p(d)["repository"]["required"].append("visibility")),
+        ("entry authority_source required",
+         lambda d, r: p(d)["source_surfaces"]["properties"]["authoritative"]["properties"]["product"]["items"][
+             "required"].append("authority_source")),
+        ("witness bytes altered",
+         lambda d, r: r.__setitem__(next(iter(REPO_SPEC_WITNESSES)), r[next(iter(REPO_SPEC_WITNESSES))] + b"\n")),
+        ("witness rejected by schema",
+         lambda d, r: p(d)["product_binding"]["properties"]["topology"]["properties"]["digest"].update(
+             type="boolean")),
+        ("source unregistered",
+         lambda d, r: d["semantics/canonical_sources.yaml"]["sources"].__setitem__(
+             slice(None),
+             [e for e in d["semantics/canonical_sources.yaml"]["sources"] if e.get("id") != REPO_SPEC_SOURCE])),
+        ("not in the manifest",
+         lambda d, r: d["semantics/generic_compiler_manifest.yaml"]["requires"]["semantic_catalogs"].remove(
+             "repository_spec.schema.yaml")),
+        ("solver claimed", lambda d, r: s(d)["enforcement"].update(semantic_rules="repository-spec-validator/v1")),
+        ("witness missing", lambda d, r: s(d).pop("witness")),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc042(*m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail("RC-042", VALIDATOR_PATH, "negative case", label, "mutation was accepted")
+    if len(report.failures) == before:
+        report.ok(
+            "RC-042",
+            "repository-spec@1 (payload l9.repository-semantics/v1) is the exact field rule over the two "
+            "byte-pinned engine witnesses: top level requires exactly the six keys validate_seed checks, every "
+            "declared field occurs in a witness, nested fields are required only when both witnesses carry them; "
+            "both witnesses pass; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
+            f"contract, no realization claimed); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -20161,6 +20384,7 @@ def main(argv: list[str]) -> int:
     check_rc039(docs, report)
     check_rc040(docs, report)
     check_rc041(docs, report)
+    check_rc042(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
