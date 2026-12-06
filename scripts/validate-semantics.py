@@ -17449,6 +17449,14 @@ RC035_SCHEMAS = {
         "fixture-derivation-validator/v1",
         "fixtures",
     ),
+    # Successor with data_files (Quantum-L9/.github#306, decision OWN-1 (b));
+    # same route, same consuming solver. RC-041 proves it is v1 plus data_files.
+    "semantics/harness_surface_v2.schema.yaml": (
+        "l9.schema/harness-surface@2",
+        "l9.harness-surface/v2",
+        "fixture-derivation-validator/v1",
+        "fixtures",
+    ),
 }
 RC035_FIXTURES = "ops/fixtures/fixture-conformance-ir"
 # sha256 of json.dumps(<pytest/v1 entry>, sort_keys=True, separators=(",", ":"))
@@ -18166,7 +18174,7 @@ def check_rc035(root: Path, docs: dict[str, dict], report: Report) -> None:
         negatives = sum(1 for line in passes if line.startswith("negative "))
         report.ok(
             "RC-035",
-            "l9.schema/fixture-ir@1, l9.schema/conformance-ir@1 and l9.schema/harness-surface@1 are registered "
+            "l9.schema/fixture-ir@1, l9.schema/conformance-ir@1, l9.schema/harness-surface@1 and @2 are registered "
             "profile-less schemas whose const is an ir_catalog id, governed by defined contracts and enforced by the "
             "registered solver of the stage that produces or consumes them; every positive witness validates and "
             f"{negatives} falsifying fixtures are each rejected under the semantic rule they name, every "
@@ -19894,6 +19902,112 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-041 (scu-2026-12, Quantum-L9/.github#306, decision OWN-1 (b); lifecycle
+# phase 1 declaration, phase 2 contract). l9.schema/harness-surface@2 is @1 plus
+# the optional data_files (product-relative paths the harness reads) and three
+# rules: one document-decidable path rule (RC-035 fixtures falsify it) and two
+# realization rules owned by the runner (existence, no symlink, outside the
+# harness root, raw-bytes sha256: phase 3) and the compiler (emit only declared
+# files: phase 2). No digest is declared, so the declaration never stands in for
+# phase-3 proof. @1 stays byte-pinned.
+HARNESS_V1 = "semantics/harness_surface.schema.yaml"
+HARNESS_V2 = "semantics/harness_surface_v2.schema.yaml"
+# Canonical-JSON sha256 of harness_surface.schema.yaml as admitted.
+HARNESS_V1_DIGEST = "a0c6ed8922cb845962e799835c824c5068d7b8c2a25b927a9e4668c453d5ce09"
+HARNESS_V2_RULES = (
+    "data_files_are_unique_repository_relative_posix_paths_that_name_a_file_and_never_escape_the_repository",
+    "every_data_file_names_an_existing_regular_product_file_that_is_not_a_symlink_lies_outside_the_harness_root_and_is_bound_by_the_sha256_of_its_raw_bytes_at_realization",
+    "only_declared_data_files_are_emitted_and_no_data_file_is_inferred",
+)
+HARNESS_V2_FREE_TEXT = ("purpose", "witness", "entries", "enforcement")
+
+
+def _rc041_expected(v1: dict) -> dict:
+    exp = copy.deepcopy(v1)
+    exp["artifact_id"] = "l9.schema/harness-surface@2"
+    exp["successor_of"] = "l9.schema/harness-surface@1"
+    _mapping(exp.get("canonical_source"))["artifact"] = "harness_surface_v2.schema.yaml"
+    props = _mapping(exp.get("properties"))
+    _mapping(props.get("schema"))["const"] = "l9.harness-surface/v2"
+    props["data_files"] = {"type": "array", "items": {"type": "string"}}
+    exp["semantic_rules"] = list(_list(exp.get("semantic_rules"))) + list(HARNESS_V2_RULES)
+    for key in HARNESS_V2_FREE_TEXT:
+        exp.pop(key, None)
+    return exp
+
+
+def _evaluate_rc041(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(HARNESS_V1))
+    v2 = _mapping(docs.get(HARNESS_V2))
+    if _rc034_digest(v1) != HARNESS_V1_DIGEST:
+        report.fail("RC-041", HARNESS_V1, "digest", _rc034_digest(v1)[:16], "harness-surface@1 changed in place")
+    if not v2:
+        report.fail("RC-041", HARNESS_V2, "file", None, "harness-surface@2 missing or unparsable")
+        return
+    witness = _mapping(v2.get("witness"))
+    for key in ("representation_loss", "source", "phases"):
+        if not str(witness.get(key) or "").strip():
+            report.fail("RC-041", HARNESS_V2, f"witness.{key}", None, "representation-loss witness incomplete")
+    if not str(_mapping(v2.get("entries")).get("data_files") or "").strip():
+        report.fail("RC-041", HARNESS_V2, "entries.data_files", None, "data_files entry undocumented")
+    got = copy.deepcopy(v2)
+    for key in HARNESS_V2_FREE_TEXT:
+        got.pop(key, None)
+    exp = _rc041_expected(v1)
+    if _rc034_digest(got) != _rc034_digest(exp):
+        diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+        report.fail("RC-041", HARNESS_V2, "contract", diff, "v2 must be v1 plus only the optional data_files and its three rules")
+    if _mapping(v1.get("entries")) != {k: v for k, v in _mapping(v2.get("entries")).items() if k != "data_files"}:
+        report.fail("RC-041", HARNESS_V2, "entries", None, "v1 entry documentation changed")
+    if "data_files" in _list(v2.get("required")):
+        report.fail("RC-041", HARNESS_V2, "required", None, "data_files is optional")
+    rec = [
+        _mapping(e)
+        for e in _list(_mapping(docs.get("semantics/ir_catalog.yaml")).get("irs"))
+        if _mapping(e).get("id") == "l9.harness-surface/v2"
+    ]
+    if len(rec) != 1 or rec[0].get("semantic_class") != "harness_surface":
+        report.fail("RC-041", "semantics/ir_catalog.yaml", "irs", "l9.harness-surface/v2", "exactly one harness_surface record required")
+
+
+def check_rc041(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc041(docs, report)
+    if len(report.failures) != before:
+        return
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+    cases = [
+        ("@1 edited in place", lambda d: d[HARNESS_V1]["semantic_rules"].append("x")),
+        ("digest declared", lambda d: d[HARNESS_V2]["properties"]["data_files"].update(items={"type": "object", "required": ["path", "sha256"]})),
+        ("made required", lambda d: d[HARNESS_V2]["required"].append("data_files")),
+        ("realization rule dropped", lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[1])),
+        ("inference allowed", lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[2])),
+        ("v1 field changed", lambda d: d[HARNESS_V2]["properties"]["harness_controls"]["items"]["required"].remove("implementation_ref")),
+        ("witness missing", lambda d: d[HARNESS_V2].pop("witness")),
+        ("wrong const", lambda d: d[HARNESS_V2]["properties"]["schema"].update(const="l9.harness-surface/v1")),
+        ("ir record missing", lambda d: d["semantics/ir_catalog.yaml"]["irs"].__setitem__(slice(None), [e for e in d["semantics/ir_catalog.yaml"]["irs"] if e.get("id") != "l9.harness-surface/v2"])),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc041(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail("RC-041", VALIDATOR_PATH, "negative case", label, "mutation was accepted")
+    if len(report.failures) == before:
+        report.ok(
+            "RC-041",
+            "harness-surface@2 is @1 (byte-pinned) plus the optional data_files paths and three rules: the path rule "
+            "(RC-035 fixtures), runner-owned existence/symlink/harness-root/raw-bytes-digest binding (phase 3) and "
+            f"compiler-owned emission of only declared files (phase 2); no digest is declared; {rejected} negative "
+            "cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -19965,6 +20079,7 @@ def main(argv: list[str]) -> int:
     check_rc038(docs, report)
     check_rc039(docs, report)
     check_rc040(docs, report)
+    check_rc041(docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
