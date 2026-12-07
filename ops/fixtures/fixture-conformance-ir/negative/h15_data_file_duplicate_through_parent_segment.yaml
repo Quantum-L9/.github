@@ -1,0 +1,9 @@
+# Falsifying fixture: mutates positive/harness_surface_v2.yaml; must be rejected under `violates`.
+# A spelling through a parent segment that stays inside the repository names the same file.
+document: harness_surface_v2
+violates: data_files_are_unique_repository_relative_posix_paths_that_name_a_file_and_never_escape_the_repository
+mutation:
+- op: append
+  path:
+  - "data_files"
+  value: "contracts/x/../harness/receipt-count.yaml"
