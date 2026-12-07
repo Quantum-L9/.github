@@ -35,17 +35,20 @@ witness:
   field_rule: The owner-governed grammar of l9.repository-semantics/v1 is the compiler's validate_seed
     (validate.py:341-385 at fea45a69), which checks the payload id and the presence of the six top-level keys
     repository, product_binding, ownership, authority_order, repository_structure and projection_compilation, and
-    nothing below them. This schema declares exactly those seven, all required, and types each of the six only at
-    the top level (authority_order is a list in every witness and specimen, the other five are mappings). Nothing
-    below the six is declared, typed or required, because no owner grammar says anything there; a requirement or
-    type inferred from witness occurrence is forbidden (operator audit SF-PR-AUDIT-2026-12-06-R2 F03, ruling A;
+    nothing below them. It checks presence only (if k not in document), never a value type. This schema declares
+    exactly those seven, all required, and constrains the six by presence alone; none of them carries a type, and
+    nothing below them is declared, typed or required, because no owner grammar says anything there. A requirement
+    or type inferred from witness occurrence is forbidden (operator audit SF-PR-AUDIT-2026-12-06-R2 F03, ruling A as
+    corrected by the CTO at 05:16Z;
     counterexample Quantum-L9/l9-state@354a177e, a mission without statement). Every other top-level field a
     repository writes is an undeclared extension and stays open. The payload id stays l9.repository-semantics/v1,
     the id both witnesses and the compiler use.
   open_shapes: Everything below the six top-level keys, and every top-level field other than them, is open. Its
-    grammar is the typed open item nested_grammar below, not a constraint here.
+    grammar, including the value type of each of the six keys, is the typed open item nested_grammar below, not a
+    constraint here.
   nested_grammar:
     status: undeclared
+    value_types: undeclared
     code: repository_semantics_nested_grammar_undeclared
     owner: the l9.repository-semantics/v1 semantic owner, Quantum-L9/l9-semantic-compiler-engine (validate_seed)
     product_owned_extensions: open
@@ -67,25 +70,19 @@ required:
 properties:
   schema:
     const: l9.repository-semantics/v1
-  repository:
-    type: object
-  product_binding:
-    type: object
-  ownership:
-    type: object
-  authority_order:
-    type: array
-  repository_structure:
-    type: object
-  projection_compilation:
-    type: object
+  repository: {}
+  product_binding: {}
+  ownership: {}
+  authority_order: {}
+  repository_structure: {}
+  projection_compilation: {}
 semantic_rules:
 - product_semantics_resolve_only_from_the_exactly_bound_product_topology_and_a_stale_or_mismatched_topology_binding_fails_closed
 - a_repository_spec_never_restates_or_reinterprets_product_semantics_as_independent_authority
 - derived_surfaces_are_never_semantic_authority_and_the_authoritative_source_wins_any_conflict_with_them
 enforcement:
   structural: This schema, through the l9.schema-definition/v1 interpreter. Like the compiler's validate_seed, it
-    requires only the payload id and the six top-level keys and declares nothing below them; RC-042 checks that
-    no nested field is declared, typed or required.
+    requires only the payload id and the presence of the six top-level keys, types none of them and declares
+    nothing below them; RC-042 checks that no seed key carries a type or a nested constraint.
   semantic_rules: UNKNOWN. No admitted solver checks them. Owner of their realization check is
     Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state all three.
