@@ -261,8 +261,10 @@ function profileValue(raw) {
  * @returns {{name: string, bare: boolean}|null}
  */
 function markerKey(raw) {
-	if (/^[ \t]/.test(raw)) return null;
-	let name = raw.replace(/[ \t]+$/, "");
+	if (raw[0] === " " || raw[0] === "\t") return null;
+	let end = raw.length;
+	while (end > 0 && (raw[end - 1] === " " || raw[end - 1] === "\t")) end--;
+	let name = raw.slice(0, end);
 	const q = name[0];
 	if (name.length >= 2 && (q === '"' || q === "'") && name.at(-1) === q) {
 		name = name.slice(1, -1);
@@ -271,12 +273,36 @@ function markerKey(raw) {
 }
 
 /**
+ * The raw values of the top-level contract keys in a marker, keyed by the
+ * name YAML reads; stops at the first key declared twice in any spelling.
+ *
+ * @param {string} markerText
+ * @returns {{values: Record<string,string>, profileSpelledBare: boolean, duplicate: string|null}}
+ */
+function readMarkerKeys(markerText) {
+	const values = {};
+	let profileSpelledBare = false;
+	for (const line of markerText.split("\n")) {
+		const colon = line.indexOf(":");
+		const key = colon > 0 ? markerKey(line.slice(0, colon)) : null;
+		if (!key || !MARKER_KEYS.includes(key.name)) continue;
+		if (Object.hasOwn(values, key.name)) {
+			return { values, profileSpelledBare, duplicate: key.name };
+		}
+		values[key.name] = line.slice(colon + 1);
+		if (key.name === "profile") profileSpelledBare = key.bare;
+	}
+	return { values, profileSpelledBare, duplicate: null };
+}
+
+/**
  * Validate a repository's marker file against the policy's marker contract.
  *
  * The marker is deliberately flat: top-level `key: value` lines. Only the
  * three contract keys are read; any other line is ignored. A contract key
- * declared twice, in any spelling YAML reads as the same key, refuses (Node would read the first and yaml.safe_load the
- * last, so the two sides of one policy would disagree). `schema` and
+ * declared twice, in any spelling YAML reads as the same key, refuses
+ * (Node would read the first and yaml.safe_load the last, so the two sides
+ * of one policy would disagree). `schema` and
  * `authority`, when present, must equal the policy's marker contract.
  *
  * @param {string|null} markerText  contents of `.l9/org-birth-profile.yaml`
@@ -287,18 +313,11 @@ function parseMarker(markerText, contract = null) {
 	if (typeof markerText !== "string" || !markerText.trim()) {
 		return { profile: null, error: "declares no parseable profile" };
 	}
-	const values = {};
-	let profileSpelledBare = false;
-	for (const line of markerText.split("\n")) {
-		const colon = line.indexOf(":");
-		const key = colon > 0 ? markerKey(line.slice(0, colon)) : null;
-		if (!key || !MARKER_KEYS.includes(key.name)) continue;
-		if (Object.hasOwn(values, key.name)) {
-			return { profile: null, error: `declares ${key.name} more than once` };
-		}
-		values[key.name] = line.slice(colon + 1);
-		if (key.name === "profile") profileSpelledBare = key.bare;
+	const read = readMarkerKeys(markerText);
+	if (read.duplicate) {
+		return { profile: null, error: `declares ${read.duplicate} more than once` };
 	}
+	const { values, profileSpelledBare } = read;
 	// aa10386 read only the bare `profile:` spelling; a profile declared only
 	// as `"profile":`, `'profile':` or `profile :` stays refused there and here.
 	const profile = profileSpelledBare ? profileValue(values.profile) : null;
