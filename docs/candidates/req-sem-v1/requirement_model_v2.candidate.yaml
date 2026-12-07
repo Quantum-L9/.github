@@ -1,0 +1,343 @@
+document_kind: requirement_model_successor_candidate
+artifact_id: l9.candidate.req-sem-v1/requirement-model-successor@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+workstream: REQ-SEM (U-05, U-06), operator decision COG-SEMANTIC-REBIRTH-01
+predecessor: l9.requirement-model/global@1
+predecessor_path: semantics/requirement_model.yaml
+predecessor_sha256: 7865723e78b7f02817db9d5f54aedb1350cb08b45d42759c8bdafeba1320c7c2
+authority_revision: aa10386465ed4945be11b1ce4c37678c8219fd39
+census: docs/candidates/req-sem-v1/CENSUS.md
+# The predecessor file stays byte-identical. The successor is a new document. Its
+# requirement_classes are copied verbatim from semantics/requirement_model.yaml:24-53,
+# and its global_rules and closure_rules keep every @1 rule except closure rule :73,
+# which @2 replaces with the conditional canonicalization rules below (census R6-1).
+# No projection profile, source class, composition profile or consumer binding
+# selects @2: no consumer migrates and there is no implicit latest.
+proposed_path: semantics/requirement_model_v2.yaml
+proposed_registration:
+  canonical_sources:
+    id: l9.source/requirement-model@2
+    path: semantics/requirement_model_v2.yaml
+    format: yaml
+    canonical: true
+    projection_allowed: true
+    derivation_allowed: true
+  generic_compiler_manifest:
+    requires.semantic_catalogs: requirement_model_v2.yaml
+  unchanged:
+    - semantics/requirement_model.yaml
+    - semantics/contracts.yaml
+    - semantics/invariants.yaml
+    - semantics/resolution_model.yaml
+    - semantics/receipt_catalog.yaml
+    - semantics/ir_catalog.yaml
+    - semantics/solver_catalog.yaml
+    - semantics/compilation_profiles.yaml
+    - semantics/projection_profiles.yaml
+    - semantics/composition_profiles.yaml
+    - semantics/domain_consumer_bindings.yaml
+successor_document:
+  schema: l9.requirement-model/v2
+  artifact_id: l9.requirement-model/global@2
+  canonical: true
+  successor_of: l9.requirement-model/global@1
+  authority:
+    owner: Quantum-L9/.github
+    scope: l9_global_requirement_semantics
+    authority_class: canonical
+  canonical_source:
+    format: yaml
+    artifact: requirement_model_v2.yaml
+  governed_by:
+    contracts:
+      - l9.contract/requirement-resolution@1
+      - l9.contract/hard-constraint@1
+      - l9.contract/unknown-and-degradation@1
+      - l9.contract/evidence-and-receipt@1
+      - l9.contract/assurance-and-verification@1
+      - l9.contract/semantic-identity-and-compatibility@1
+      - l9.contract/provenance-and-coordinate@1
+      - l9.contract/capability-state@1
+      - l9.contract/validation-and-correctness@1
+  ownership:
+    quantum_l9_github:
+      - generic_requirement_semantics
+      - satisfaction_criterion_binding_semantics
+      - requirement_equivalence_constraints
+      - applicable_global_contracts_and_grammars
+    requirement_semantic_owner:
+      - specific_requirement_meaning
+      - applicable_satisfaction_criteria
+      - legitimate_equivalence_declarations
+    semantic_compiler:
+      - generic_typed_representation_realization
+      - deterministic_normalization_and_lowering
+      - dependency_and_provenance_preservation
+    independent_conformance:
+      - executable_verification
+      - independently_established_expected_results
+      - applicable_conformance_evidence
+    not_owned_here:
+      - mission_relative_satisfaction_evaluation
+      - verified_coverage_relation
+      - residual_demand
+      - demand_currentness_and_reevaluation
+      - domain_specific_satisfaction_criteria
+      - runtime_observations
+  global_rules:
+    # Inherited verbatim from requirement_model@1:17-23.
+    requirements_are_typed: true
+    requirements_preserve_source_provenance: true
+    hard_requirements_are_non_compensable: true
+    preferences_do_not_satisfy_hard_requirements: true
+    unresolved_requirements_remain_explicit: true
+    resolution_does_not_create_authority: true
+    provider_capability_is_not_semantic_requirement_ownership: true
+    # U-05 (census R5-1..R5-8).
+    satisfaction_is_established_only_through_the_owner_declared_criterion_at_its_exact_revision: true
+    capability_contract_or_receipt_reference_or_matching_identifier_alone_does_not_establish_satisfaction: true
+    unrelated_validation_success_does_not_establish_satisfaction: true
+    missing_evidence_is_never_refutation_unsat_or_incompatibility: true
+    unknown_applicability_of_a_requirement_remains_explicit: true
+    satisfaction_grants_no_admission_authorization_invocation_or_execution_authority: true
+    criteria_are_not_expressed_in_a_generic_expression_language: true
+    semantic_law_ir_common_operators_are_not_a_satisfaction_criterion_language: true
+    absence_of_evidence_is_never_evidence_of_absence: true
+    no_executable_code_or_model_reasoning_defines_canonical_satisfaction: true
+    # U-06 (census R6-1..R6-6).
+    equivalence_requires_an_applicable_owner_declaration_and_a_resolvable_verification_basis: true
+    canonicalization_collapses_only_proven_equivalent_requirements: true
+    canonicalization_preserves_every_origin_constraint_dependency_conflict_evidence_association_and_lineage: true
+    same_identity_conflict_is_reported_never_resolved_by_order: true
+    hardness_is_never_merged_by_maximum: true
+    subsumption_or_implication_is_not_equivalence: true
+    shared_evidence_or_a_shared_satisfying_witness_does_not_imply_equivalence: true
+    similarity_embedding_heuristic_or_model_based_merging_is_forbidden: true
+    canonicalization_digest_is_an_identity_aid_never_proof_of_equivalence: true
+    # Lifecycle phases (operator: declaration, applicability, closure, realization
+    # feasibility, fulfillment, independent verification and acceptance stay distinct).
+    requirement_closure_never_consumes_satisfaction_evaluation_records: true
+  requirement_classes:
+    # Verbatim from requirement_model@1:24-53.
+    semantic:
+      meaning: Required domain or L9 meaning that must be preserved.
+      default_hardness: hard
+    authority:
+      meaning: Required authority or admission condition.
+      default_hardness: hard
+    capability:
+      meaning: Required semantic capability or capability closure.
+      default_hardness: hard
+    interface:
+      meaning: Required semantic port or interface obligation.
+      default_hardness: hard
+    architecture:
+      meaning: Required structural guarantee or prohibited structure.
+      default_hardness: hard
+    technology:
+      meaning: Required realization property or declared technology constraint.
+      default_hardness: hard
+      note: Technology preferences are modeled separately as soft objectives.
+    conformance:
+      meaning: Required independently verifiable behavioral obligation.
+      default_hardness: hard
+    operational:
+      meaning: Required runtime, deployment, observability, or packaging property.
+      default_hardness: hard
+      note: Operational preferences are modeled separately as soft objectives.
+    objective:
+      meaning: Optimization objective evaluated only among feasible candidates.
+      default_hardness: soft
+  requirement_identity:
+    # Census R6-4. Operator: "If the same exact requirement identity carries
+    # conflicting material meaning, report the conflict; do not choose the first or
+    # last declaration."
+    identity: exact_requirement_id
+    origin_is_not_identity: true
+    material_content:
+      - class
+      - owner
+      - hardness
+      - scope
+      - satisfaction_criterion_binding
+      - depends_on
+      - conflicts_with
+      - priority
+    same_identity_identical_material_content: one_requirement_with_every_origin_preserved
+    same_identity_different_material_content: conflict
+    conflict_outcome_source: l9.contract/requirement-resolution@1#outcomes.ambiguous
+    conflict_record: resolution_model.yaml#resolution_record.conflict_refs
+  requirement_entry_contract:
+    required:
+      - id
+      - class
+      - source_ref
+      - owner
+      - hardness
+      - satisfaction_criterion_binding
+    optional:
+      - scope
+      - depends_on
+      - conflicts_with
+      - priority
+    hardness_domain:
+      - hard
+      - soft
+  satisfaction_criterion_record:
+    # Census R5-2. The grammar is .github's; each record's meaning, revision and
+    # obligations belong to the requirement semantic owner.
+    semantic_owner: requirement_semantic_owner
+    required:
+      - id
+      - revision
+      - owner
+      - subject_class
+      - parameters
+      - evidence_obligations
+    optional:
+      - applicability_conditions
+      - successor_of
+    rules:
+      - criterion_identity_is_id_at_exact_revision
+      - criterion_revision_changes_only_by_successor_never_in_place
+      - parameters_are_named_and_each_names_a_resolvable_semantic_type
+      - evidence_obligations_are_non_empty
+      - every_evidence_obligation_is_required
+      - a_criterion_is_atomic_and_composes_no_other_criterion
+  evidence_obligation:
+    # Census R5-4. Reuses evidence-and-receipt@1 and the receipt kernel; adds no family.
+    required:
+      - id
+      - claim_class
+      - receipt_family_refs
+      - exact_subject_binding
+      - producer_independence
+      - currentness
+    rules:
+      - receipt_family_refs_name_families_registered_in_receipt_catalog
+      - exact_subject_binding_is_the_bound_subject_and_parameters_never_an_ambient_head_phase_or_flag
+      - producer_independence_excludes_the_subject_and_its_producer_as_sole_verification_basis
+      - currentness_is_evaluated_under_provenance_and_coordinate_at_1
+    obligation_outcome_source: l9.contract/evidence-and-receipt@1#outcomes
+  satisfaction_criterion_binding:
+    # Census R5-1, R5-3.
+    required:
+      - criterion_ref
+      - criterion_revision
+      - criterion_owner
+      - subject_binding
+      - parameter_bindings
+    rules:
+      - binding_names_one_criterion_at_one_exact_revision
+      - criterion_owner_equals_the_owner_declared_by_the_criterion_record
+      - every_required_criterion_parameter_is_bound_exactly_once
+      - unbound_or_unresolvable_parameter_leaves_satisfaction_unverified
+  applicability:
+    # Census R5-7.
+    condition_owner: requirement_semantic_owner
+    condition_shape:
+      required:
+        - id
+        - condition_ref
+    outcomes:
+      applicable: every_applicability_condition_resolves_and_holds
+      not_applicable: an_applicability_condition_resolves_and_does_not_hold
+      unresolved: an_applicability_condition_cannot_be_resolved
+    rules:
+      - a_criterion_without_applicability_conditions_applies_to_every_bound_subject
+      - unresolved_applicability_of_a_hard_requirement_is_never_reported_complete_or_not_applicable
+  satisfaction_evaluation_record:
+    # Census R5-5, R5-6. A record shape, not a receipt family. Phase 3 output,
+    # consumed only at phase 4 acceptance.
+    lifecycle_phase: independent_verification
+    consumed_at: acceptance
+    required:
+      - requirement_ref
+      - criterion_ref
+      - criterion_revision
+      - criterion_owner
+      - subject_binding
+      - parameter_bindings
+      - applicability
+      - obligation_results
+      - evidence_refs
+      - governing_coordinates
+      - provenance
+    optional:
+      - outcome
+      - conflict_refs
+      - unresolved_refs
+    outcome_source: l9.contract/assurance-and-verification@1#outcomes
+    outcome_rules:
+      - outcome_is_present_only_when_applicability_is_applicable
+      - supported_requires_every_obligation_attested_current_independent_and_establishing_the_criterion
+      - unsupported_requires_an_attested_current_independent_observation_refuting_the_criterion
+      - every_other_state_is_unverified
+      - attested_observations_that_both_establish_and_refute_leave_the_outcome_unverified_and_are_listed_in_conflict_refs
+      - a_failed_hard_requirement_is_not_compensated_by_any_soft_objective_or_other_requirement
+    authority:
+      grants_admission: false
+      grants_authorization: false
+      grants_invocability: false
+      grants_execution_authority: false
+  equivalence_declaration:
+    # Census R6-1, R6-2.
+    declarer: requirement_semantic_owner
+    required:
+      - id
+      - declarer
+      - member_requirement_refs
+      - representation_contract_ref
+      - representation_contract_revision
+      - verification_basis_ref
+    rules:
+      - members_are_at_least_two_distinct_requirement_identities
+      - declarer_is_the_requirement_semantic_owner_of_every_member
+      - representation_contract_is_owner_defined_and_preserves_every_material_distinction
+      - a_producer_or_compiler_assertion_is_not_a_declaration
+    verification_basis_class: UNKNOWN
+    verification_basis_class_owner: requirement_semantic_owner
+    verification_basis_class_note: >-
+      Whether the verification basis is declarative or executable is the requirement
+      semantic owner's decision (census section 9). Until it is decided, no declaration
+      establishes equivalence, and the members stay distinct.
+    equivalence_basis:
+      # Operator U-06: every dimension must be equal under the representation contract.
+      - resolved_semantic_identity_and_governing_authority
+      - requirement_class_and_subject
+      - scope_and_applicability_conditions
+      - satisfaction_criterion_and_bound_parameters
+      - hardness_and_priority
+      - evidence_obligations_and_freshness
+      - dependencies_and_conflict_relationships
+      - cardinality_independence_and_distinct_instance_obligations
+  canonical_requirement:
+    # Census R6-3. Derived entry produced only from an established equivalence.
+    derived: true
+    required:
+      - canonical_id
+      - member_requirement_refs
+      - origin_refs
+      - equivalence_declaration_ref
+      - depends_on
+      - conflicts_with
+      - evidence_obligation_refs
+    optional:
+      - canonicalization_digest
+    rules:
+      - origin_refs_is_the_union_of_every_member_source_ref
+      - depends_on_and_conflicts_with_are_the_union_over_members_with_lineage
+      - canonicalization_is_idempotent_and_independent_of_input_order
+      - without_established_equivalence_members_remain_distinct_requirements
+  closure_rules:
+    # @1 closure rules :72, :74 and :75 verbatim; :73 is replaced by the U-06 rules.
+    - transitive_requirements_are_preserved
+    - conflicting_hard_requirements_produce_explicit_conflict_or_unsat
+    - soft_objectives_are_evaluated_only_after_hard_feasibility
+    - duplicate_declarations_of_one_identity_merge_only_when_material_content_is_identical
+    - distinct_identities_collapse_only_under_an_established_equivalence_declaration
+    - closure_inputs_are_declarations_criterion_bindings_and_applicability_conditions
+    - closure_never_waits_on_satisfaction_evidence

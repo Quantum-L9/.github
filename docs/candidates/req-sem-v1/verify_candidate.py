@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Executable verification of the REQ-SEM requirement_model@2 candidate.
+
+Candidate evidence, not product implementation and not an auditor test. It changes
+no tracked file: every check reads the repository, and the promotion rehearsal runs
+in a temporary copy.
+
+Checks:
+  P1  predecessor bytes: semantics/requirement_model.yaml equals the pinned sha256,
+      both in the working tree and at the candidate's authority_revision.
+  P2  verbatim inheritance: requirement_classes, the seven @1 global rules and the
+      @1 closure rules other than :73 are carried unchanged.
+  P3  reuse resolves: every governed_by contract and every *_source coordinate the
+      successor names resolves to a record and outcome map that exist today.
+  P4  no consumer migrates: no profile, source class, composition or consumer binding
+      names the successor, its file or its source id.
+  P5  promotion rehearsal: the successor plus its two registration lines, in a
+      temporary copy with a rehearsal release record, passes
+      scripts/validate-semantics.py with zero FAIL lines.
+  P6  blast radius: the rehearsal changes exactly the declared files, and every
+      current consumer of requirement_model@1, resolution_model@1 and
+      requirement-resolution@1 is byte-identical.
+
+    python3 docs/candidates/req-sem-v1/verify_candidate.py
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+LANE = ROOT / "docs/candidates/req-sem-v1"
+CANDIDATE = LANE / "requirement_model_v2.candidate.yaml"
+V1 = "semantics/requirement_model.yaml"
+REHEARSAL_RELEASE = "v99.0.0-rehearsal"
+
+failures: list[str] = []
+
+
+def check(cond: bool, label: str, detail: str = "") -> None:
+    print(("PASS " if cond else "FAIL ") + label + (f": {detail}" if detail else ""))
+    if not cond:
+        failures.append(label)
+
+
+def load(path: Path):
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def git_show(rev: str, path: str) -> bytes:
+    return subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"{rev}:{path}"],
+        check=True,
+        capture_output=True,
+    ).stdout
+
+
+def contract_outcomes(contracts: dict) -> dict[str, dict]:
+    return {c["id"]: c.get("outcomes") or {} for c in contracts["contracts"]}
+
+
+def main() -> int:
+    cand = load(CANDIDATE)
+    succ = cand["successor_document"]
+    v1 = load(ROOT / V1)
+    rev = cand["authority_revision"]
+
+    # P1
+    pin = cand["predecessor_sha256"]
+    tree = hashlib.sha256((ROOT / V1).read_bytes()).hexdigest()
+    at_rev = hashlib.sha256(git_show(rev, V1)).hexdigest()
+    check(tree == pin, "P1 predecessor bytes in working tree", tree)
+    check(at_rev == pin, "P1 predecessor bytes at authority_revision", at_rev)
+
+    # P2
+    check(
+        succ["requirement_classes"] == v1["requirement_classes"],
+        "P2 requirement_classes verbatim",
+    )
+    for key, value in v1["global_rules"].items():
+        check(succ["global_rules"].get(key) == value, f"P2 global rule {key}")
+    replaced = (
+        "duplicate_semantic_requirements_may_be_canonicalized_without_losing_provenance"
+    )
+    for rule in v1["closure_rules"]:
+        if rule == replaced:
+            check(rule not in succ["closure_rules"], "P2 @1 closure rule :73 replaced")
+        else:
+            check(rule in succ["closure_rules"], f"P2 closure rule {rule}")
+    check(
+        set(v1["requirement_entry_contract"]["hardness_domain"])
+        == set(succ["requirement_entry_contract"]["hardness_domain"]),
+        "P2 hardness domain unchanged",
+    )
+    check(succ["successor_of"] == v1["artifact_id"], "P2 successor_of names @1")
+    check(succ["artifact_id"] == "l9.requirement-model/global@2", "P2 artifact id")
+
+    # P3
+    contracts = load(ROOT / "semantics/contracts.yaml")
+    outcomes = contract_outcomes(contracts)
+    for cid in succ["governed_by"]["contracts"]:
+        check(cid in outcomes, f"P3 governed_by {cid} defined")
+    for cid in v1["governed_by"]["contracts"]:
+        check(cid in succ["governed_by"]["contracts"], f"P3 @1 contract {cid} kept")
+
+    def resolve_outcome(coord: str, key: str | None = None) -> bool:
+        cid, _, frag = coord.partition("#")
+        if cid not in outcomes or not frag.startswith("outcomes"):
+            return False
+        return key is None or key in outcomes[cid]
+
+    srcs = {
+        "requirement_identity.conflict_outcome_source": (
+            succ["requirement_identity"]["conflict_outcome_source"],
+            "ambiguous",
+        ),
+        "evidence_obligation.obligation_outcome_source": (
+            succ["evidence_obligation"]["obligation_outcome_source"],
+            None,
+        ),
+        "satisfaction_evaluation_record.outcome_source": (
+            succ["satisfaction_evaluation_record"]["outcome_source"],
+            None,
+        ),
+    }
+    for label, (coord, key) in srcs.items():
+        check(resolve_outcome(coord, key), f"P3 {label} resolves", coord)
+    assurance = outcomes["l9.contract/assurance-and-verification@1"]
+    check(
+        set(assurance) == {"supported", "unsupported", "unverified"},
+        "P3 assurance outcomes are the establish/refute/insufficient triple",
+        str(sorted(assurance)),
+    )
+    resolution = load(ROOT / "semantics/resolution_model.yaml")
+    check(
+        "conflict_refs" in resolution["resolution_record"]["optional"],
+        "P3 resolution_record.conflict_refs exists",
+    )
+    families = {
+        f["family_id"]
+        for f in (load(ROOT / "semantics/receipt_catalog.yaml")["receipts"]).values()
+    }
+    check(
+        "l9.receipt/conformance@1" in families
+        and "l9.receipt/validation@1" in families,
+        "P3 receipt families the obligations reference exist",
+        str(sorted(families)),
+    )
+
+    # P4
+    needles = (
+        "requirement_model_v2",
+        "l9.requirement-model/global@2",
+        "l9.source/requirement-model@2",
+    )
+    for path in sorted((ROOT / "semantics").glob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        hits = [n for n in needles if n in text]
+        check(not hits, f"P4 {path.name} names no successor coordinate", str(hits))
+
+    # P5, P6
+    with tempfile.TemporaryDirectory() as tmp:
+        dst = Path(tmp) / "repo"
+        shutil.copytree(
+            ROOT,
+            dst,
+            ignore=shutil.ignore_patterns(".git", ".l9", ".cursor*", "__pycache__"),
+            symlinks=True,
+        )
+        before = {p.name: p.read_bytes() for p in (dst / "semantics").glob("*.yaml")}
+
+        (dst / cand["proposed_path"]).write_text(
+            yaml.safe_dump(succ, sort_keys=False, width=110), encoding="utf-8"
+        )
+        reg = cand["proposed_registration"]["canonical_sources"]
+        cs = dst / "semantics/canonical_sources.yaml"
+        text = cs.read_text(encoding="utf-8")
+        anchor = (
+            "- id: l9.source/requirement-model@1\n"
+            "  path: semantics/requirement_model.yaml\n"
+            "  format: yaml\n"
+            "  canonical: true\n"
+            "  projection_allowed: true\n"
+            "  derivation_allowed: true\n"
+        )
+        check(text.count(anchor) == 1, "P5 canonical_sources anchor unique")
+        entry = (
+            f"- id: {reg['id']}\n  path: {reg['path']}\n  format: yaml\n"
+            "  canonical: true\n  projection_allowed: true\n  derivation_allowed: true\n"
+        )
+        cs.write_text(text.replace(anchor, anchor + entry), encoding="utf-8")
+        gm = dst / "semantics/generic_compiler_manifest.yaml"
+        text = gm.read_text(encoding="utf-8")
+        line = "  - requirement_model.yaml\n"
+        check(text.count(line) == 1, "P5 generic_compiler_manifest anchor unique")
+        gm.write_text(
+            text.replace(line, line + "  - requirement_model_v2.yaml\n"),
+            encoding="utf-8",
+        )
+
+        base = dst / "docs/semantic-foundation"
+        latest = max(
+            (p for p in base.iterdir() if p.is_dir()),
+            key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)],
+        )
+        rel = base / REHEARSAL_RELEASE
+        rel.mkdir()
+        sem = sorted(f"semantics/{p.name}" for p in (dst / "semantics").glob("*.yaml"))
+        adrs = sorted((dst / "docs/adr").glob("ADR-*.md"))
+        (rel / "MANIFEST.md").write_text(
+            f"# Rehearsal release (not a release; copy of {latest.name} plus the candidate)\n\n"
+            f"This release contains **{len(sem)}** canonical semantic YAML files and "
+            f"contains **{len(adrs)}** accepted ADRs.\n\n"
+            + "".join(f"- `{p}`\n" for p in sem),
+            encoding="utf-8",
+        )
+        (rel / "README.md").write_text("Status: rehearsal only\n", encoding="utf-8")
+        (rel / "RELEASE_VALIDATION.md").write_text("rehearsal\n", encoding="utf-8")
+        inv = [f"./{p}" for p in sem]
+        inv += [f"./docs/adr/{p.name}" for p in adrs] + ["./docs/adr/README.md"]
+        lines = [
+            f"{hashlib.sha256((dst / p[2:]).read_bytes()).hexdigest()}  {p}"
+            for p in inv
+        ]
+        lines += [
+            f"{hashlib.sha256((rel / n).read_bytes()).hexdigest()}  ./{n}"
+            for n in ("MANIFEST.md", "README.md", "RELEASE_VALIDATION.md")
+        ]
+        lines.sort(key=lambda s: s.split()[1].encode())
+        (rel / "HASHES.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        run = subprocess.run(
+            [sys.executable, str(dst / "scripts/validate-semantics.py")],
+            cwd=dst,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        fails = [ln for ln in run.stdout.splitlines() if ln.startswith("FAIL")]
+        for ln in fails[:20]:
+            print("  " + ln)
+        check(not fails, "P5 validate-semantics on the rehearsal", f"{len(fails)} FAIL")
+        check(
+            "RC-006" in run.stdout and not any("RC-006" in f for f in fails),
+            "P5 RC-006 (registry == semantic_catalogs) passes with @2 registered",
+        )
+
+        after = {p.name: p.read_bytes() for p in (dst / "semantics").glob("*.yaml")}
+        changed = sorted(n for n in before if before[n] != after.get(n))
+        added = sorted(set(after) - set(before))
+        check(
+            changed == ["canonical_sources.yaml", "generic_compiler_manifest.yaml"],
+            "P6 rehearsal changes exactly the two registration files",
+            str(changed),
+        )
+        check(added == ["requirement_model_v2.yaml"], "P6 one new file", str(added))
+        consumers = sorted(
+            n
+            for n, data in before.items()
+            if re.search(
+                rb"requirement_model\.yaml|requirement-model@1|resolution_model\.yaml|"
+                rb"resolution-model@1|requirement-resolution@1|\brequirement_model\b",
+                data,
+            )
+        )
+        untouched = [n for n in consumers if n not in changed]
+        print(
+            f"INFO P6 consumers of @1 coordinates: {len(consumers)}: {', '.join(consumers)}"
+        )
+        check(
+            all(before[n] == after[n] for n in untouched),
+            "P6 every other consumer byte-identical",
+            f"{len(untouched)} files",
+        )
+
+    print(f"RESULT {'PASS' if not failures else 'FAIL'} ({len(failures)} failing)")
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
