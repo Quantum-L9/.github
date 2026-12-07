@@ -20983,17 +20983,9 @@ REPO_SPEC_SPECIMEN_DIR = "ops/fixtures/repository-spec/specimens"
 REPO_SPEC_SPECIMENS = {
     "l9-state-354a177e.repository-spec.yaml": "fbadf64dd7f0d0377e94722944a426d40926a812150318f7374f42064e5bcc4d",
 }
-# The only top-level types: each seed key as every witness and specimen carries it.
-REPO_SPEC_SEED_TYPES = {
-    "repository": "object",
-    "product_binding": "object",
-    "ownership": "object",
-    "authority_order": "array",
-    "repository_structure": "object",
-    "projection_compilation": "object",
-}
 REPO_SPEC_NESTED_GRAMMAR = {
     "status": "undeclared",
+    "value_types": "undeclared",
     "code": "repository_semantics_nested_grammar_undeclared",
     "product_owned_extensions": "open",
 }
@@ -21074,8 +21066,8 @@ def _evaluate_rc042(
         if open_item.get(key) != want:
             fail(
                 f"witness.nested_grammar.{key}",
-                "the nested grammar is a typed open item: undeclared, product-owned "
-                "extensions open",
+                "the nested grammar is a typed open item: undeclared, value types "
+                "undeclared, product-owned extensions open",
                 open_item.get(key),
             )
     if "compiler-engine" not in str(open_item.get("owner") or ""):
@@ -21093,13 +21085,13 @@ def _evaluate_rc042(
             "field has no owner grammar and stays open",
             sorted(props),
         )
-    for key, want in REPO_SPEC_SEED_TYPES.items():
+    for key in REPO_SPEC_SEED_KEYS:
         desc = _mapping(props.get(key))
-        if desc != {"type": want}:
+        if desc:
             fail(
                 f"properties.{key}",
-                f"exactly {{type: {want}}}: nothing below a seed key is declared, "
-                "typed or required (validate_seed checks nothing nested; F03)",
+                "a seed key carries no type and no nested constraint: validate_seed "
+                "checks its presence only (F03, ruling A as corrected)",
                 desc,
             )
     specimens = []
@@ -21134,6 +21126,15 @@ def _evaluate_rc042(
             "mission.statement",
             "the l9-state specimen is the F03 counterexample: its mission carries no "
             "statement",
+        )
+    probe = copy.deepcopy(specimens[1])
+    probe["authority_order"] = {"not": "a list"}
+    probe["repository"] = ["not", "a", "mapping"]
+    if _rc042_shape(probe, schema):
+        fail(
+            "value_types",
+            "a seed key of another JSON type was rejected; the owner constrains "
+            "presence only",
         )
     probe = copy.deepcopy(specimens[1])
     probe["node_runtime"] = {"engine": "any"}
@@ -21227,6 +21228,20 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             lambda d, r: p(d)["authority_order"].update(type="object"),
         ),
         (
+            "authority_order typed array",
+            lambda d, r: p(d)["authority_order"].update(type="array"),
+        ),
+        (
+            "repository typed object",
+            lambda d, r: p(d)["repository"].update(type="object"),
+        ),
+        (
+            "value types claimed declared",
+            lambda d, r: s(d)["witness"]["nested_grammar"].update(
+                value_types="declared"
+            ),
+        ),
+        (
             "nested grammar claimed declared",
             lambda d, r: s(d)["witness"]["nested_grammar"].update(status="declared"),
         ),
@@ -21247,10 +21262,6 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
                 next(iter(REPO_SPEC_WITNESSES)),
                 r[next(iter(REPO_SPEC_WITNESSES))] + b"\n",
             ),
-        ),
-        (
-            "witness rejected by schema",
-            lambda d, r: p(d)["repository"].update(type="array"),
         ),
         (
             "source unregistered",
@@ -21295,9 +21306,9 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         report.ok(
             "RC-042",
             "repository-spec@1 (payload l9.repository-semantics/v1) is the owner grammar and nothing else: "
-            "exactly schema plus the six top-level keys validate_seed checks, all required, each typed only at "
-            "the top level, nothing below them declared, typed or required (F03, ruling A); the nested grammar is "
-            "a typed open item owned by the compiler engine; both byte-pinned engine witnesses and the "
+            "exactly schema plus the six top-level keys validate_seed checks, all required, presence only (no seed "
+            "key carries a type or a nested constraint; a value of any JSON type is accepted, F03 ruling A as "
+            "corrected); the nested grammar and the value types are a typed open item owned by the compiler engine; both byte-pinned engine witnesses and the "
             "l9-state@354a177e specimen (mission without statement) are accepted and reject the loss of any seed "
             "key; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
             f"contract, no realization claimed); {rejected} negative cases rejected",
