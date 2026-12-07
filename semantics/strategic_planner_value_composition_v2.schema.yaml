@@ -1465,6 +1465,16 @@ source_shapes:
         - candidate
         - evidence
         fields:
+          global_governance:
+            type: object
+            additional_properties: true
+            fields:
+              owner:
+                type: string
+              roles:
+                type: string_list
+              does_not_own:
+                type: string_list
           canonical:
             type: object
             additional_properties: true
@@ -1472,6 +1482,8 @@ source_shapes:
             - meaning
             - implicit_derivation_allowed
             fields:
+              meaning:
+                type: string
               implicit_derivation_allowed:
                 type: boolean
                 const: false
