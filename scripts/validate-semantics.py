@@ -20436,9 +20436,8 @@ AUDITOR_V1_SCHEMA_DIGEST = (
 # invariants and contracts source shapes of
 # domain_contracts_conformance_projection_v2.schema.yaml (ADR-032 precedent;
 # lines of each `type:` at origin/main aa10386 below). The validator reads the
-# type from that document, never from this table. A key with no admitted
-# same-record type (agent_authority.rules, human_authority.rules; a typed field
-# for escalation_rules and admission_rules) stays UNKNOWN and untyped here.
+# type from that document, never from this table. The authority_model keys
+# with no admitted same-record type are typed by operator decision D22W below.
 RC043_TYPE_PRECEDENT = (
     "semantics/domain_contracts_conformance_projection_v2.schema.yaml"
 )
@@ -20452,6 +20451,76 @@ RC043_PRECEDENT_TYPED_KEYS = {
         "forbidden": 270,
     },
 }
+
+
+# Operator decision D22W (2026-12-07, relayed by the Foundation CTO): the one
+# field grammar of authority_model's sections, declared once here and reused by
+# every candidate-v2 consumer (RC-043 auditor-execution@2, RC-044
+# strategic-planner-value@2). candidate-v2 (vocabulary.yaml
+# strict_descriptor_dialect) has no keyword that references a shared declaration,
+# so each consumer repeats it and the validator proves the repetitions identical.
+# A typed key is never made required; @1 requiredness, cardinality, consts and
+# openness are preserved; every entry must match the exact values of
+# authority_model.yaml (D22W_SOURCE_PATH).
+D22W_SOURCE_PATH = "semantics/authority_model.yaml"
+D22W_FIELD_TYPES = {
+    "agent_authority": {"rules": "string_list"},
+    "human_authority": {"rules": "string_list"},
+    "escalation_rules": {
+        "authority_missing": "string",
+        "semantic_conflict": "string",
+        "unknown": "string",
+        "changed_candidate_after_decision": "string",
+    },
+    "admission_rules": {
+        "global_requirements": "string_list",
+        "candidate_generation_is_not_admission": "boolean",
+        "self_admission_without_target_class_authority_forbidden": "boolean",
+        "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it": "boolean",
+    },
+}
+
+
+def _d22w_value_has_type(value: object, kind: str) -> bool:
+    if kind == "string_list":
+        return isinstance(value, list) and all(isinstance(v, str) for v in value)
+    if kind == "boolean":
+        return isinstance(value, bool)
+    if kind == "string":
+        return isinstance(value, str)
+    return False
+
+
+def _d22w_source_gaps(docs: dict[str, dict]) -> list[str]:
+    """D22W must type exactly the keys authority_model.yaml carries, as their values are."""
+    source = _mapping(docs.get(D22W_SOURCE_PATH))
+    gaps = []
+    for section, fields in D22W_FIELD_TYPES.items():
+        values = _mapping(source.get(section))
+        if set(values) != set(fields):
+            gaps.append(
+                f"{section}: D22W keys {sorted(fields)} != source keys {sorted(values)}"
+            )
+        for key, kind in fields.items():
+            if key in values and not _d22w_value_has_type(values[key], kind):
+                gaps.append(f"{section}.{key}: source value is not {kind}")
+    return gaps
+
+
+def _d22w_normal_type(node: dict) -> object:
+    """A descriptor's type grammar alone: requiredness, cardinality and consts dropped,
+    an array of strings read as string_list."""
+    node = _mapping(node)
+    kind = node.get("type")
+    if kind == "array" and _mapping(node.get("items")).get("type") == "string":
+        return "string_list"
+    if kind == "object":
+        return {
+            "object": {
+                k: _d22w_normal_type(v) for k, v in _mapping(node.get("fields")).items()
+            }
+        }
+    return kind
 
 
 def _rc043_precedent_type(docs: dict[str, dict], section: str, key: str):
@@ -20544,6 +20613,12 @@ def _rc043_expected(v1: dict, profile: dict, docs: dict[str, dict]) -> dict:
                 },
             }
         )
+        if source_class == "authority_model":
+            for name, node in shapes[-1]["descriptor"]["fields"].items():
+                node["fields"] = {
+                    key: {"type": kind}
+                    for key, kind in D22W_FIELD_TYPES.get(name, {}).items()
+                }
         typed = RC043_PRECEDENT_TYPED_KEYS.get(source_class, {})
         if typed:
             items = shapes[-1]["descriptor"]["fields"][source_class]["items"]
@@ -20676,6 +20751,8 @@ def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
         )
     for gap in _rc043_dispatch_resolution(docs, profile):
         report.fail("RC-043", AUDITOR_V2_SCHEMA_PATH, "dispatch", None, gap)
+    for gap in _d22w_source_gaps(docs):
+        report.fail("RC-043", D22W_SOURCE_PATH, "D22W", None, gap)
 
 
 def check_rc043(docs: dict[str, dict], report: Report) -> None:
@@ -20696,6 +20773,7 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
         for p in d[PROFILES_PATH]["projection_profiles"]
         if p.get("id") == AUDITOR_V2_PROFILE_ID
     )
+    am = lambda d, name: shape(d, 2)["descriptor"]["fields"][name]
     cases = [
         ("@1 edited in place", lambda d: d[AUDITOR_SCHEMA_PATH].update(purpose="x")),
         (
@@ -20763,9 +20841,43 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
             for key in RC043_PRECEDENT_TYPED_KEYS[section]
         ],
         (
-            "a type with no admitted same-record precedent (agent_authority.rules)",
-            lambda d: shape(d, 2)["descriptor"]["fields"]["agent_authority"].update(
-                fields={"rules": {"type": "string_list"}}
+            "D22W string_list: agent_authority.rules typed string",
+            lambda d: am(d, "agent_authority")["fields"]["rules"].update(type="string"),
+        ),
+        (
+            "D22W string: escalation_rules.unknown typed boolean",
+            lambda d: am(d, "escalation_rules")["fields"]["unknown"].update(
+                type="boolean"
+            ),
+        ),
+        (
+            "D22W boolean: admission_rules.candidate_generation_is_not_admission typed string",
+            lambda d: am(d, "admission_rules")["fields"][
+                "candidate_generation_is_not_admission"
+            ].update(type="string"),
+        ),
+        (
+            "D22W field dropped (escalation_rules.semantic_conflict)",
+            lambda d: am(d, "escalation_rules")["fields"].pop("semantic_conflict"),
+        ),
+        (
+            "D22W rule object flattened (admission_rules as string_list)",
+            lambda d: shape(d, 2)["descriptor"]["fields"].update(
+                admission_rules={"type": "string_list"}
+            ),
+        ),
+        (
+            "a D22W-typed key made required (human_authority adds none; escalation_rules.unknown)",
+            lambda d: am(d, "escalation_rules").update(required=["unknown"]),
+        ),
+        (
+            "the source no longer carries a D22W key",
+            lambda d: d[D22W_SOURCE_PATH]["escalation_rules"].pop("unknown"),
+        ),
+        (
+            "the source value contradicts its D22W type",
+            lambda d: d[D22W_SOURCE_PATH]["admission_rules"].update(
+                candidate_generation_is_not_admission="yes"
             ),
         ),
         (
@@ -20808,8 +20920,9 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
             "auditor-execution-projection@2 is an l9.source-class-payload-schema/v1 document (schema_id "
             f"{AUDITOR_V2_OUTPUT}) that {AUDITOR_V2_PROFILE_ID} resolves through source-class dispatch: one "
             "shape per source class in order, each bound to its registered source, each descriptor exactly @1's "
-            "constraints (pinned at its admitted digest) in candidate-v2; shape equal because @2's selection "
-            f"equals @1's (RC-038); {rejected} negative cases rejected",
+            "constraints (pinned at its admitted digest) in candidate-v2, typed from the admitted precedent and, "
+            "for authority_model, from operator decision D22W (matching authority_model.yaml's values, no key made "
+            f"required); shape equal because @2's selection equals @1's (RC-038); {rejected} negative cases rejected",
         )
 
 

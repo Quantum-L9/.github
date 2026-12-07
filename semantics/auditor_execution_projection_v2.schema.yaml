@@ -17,7 +17,8 @@ purpose: 'Define the payload of one source projection emitted under l9.projectio
   of l9.schema/auditor-execution-projection@1 for that section, no more; record collections require the identity
   fields their canonical source declares, and every object stays explicitly open. Where candidate-v2 needs a type
   @1 does not declare, the type is the one an admitted declaration of the same records declares
-  (domain_contracts_conformance_projection_v2.schema.yaml); keys with no such declaration stay untyped and UNKNOWN. This schema constrains shape
+  (domain_contracts_conformance_projection_v2.schema.yaml) or, for the authority_model sections, the
+  operator decision D22W (2026-12-07); a typed key is never made required. This schema constrains shape
   and adds no meaning, obligation, or authority.'
 source_shapes:
 - source_class: invariants
@@ -84,14 +85,38 @@ source_shapes:
         additional_properties: true
         required:
         - rules
+        fields:
+          rules:
+            type: string_list
       human_authority:
         type: object
         additional_properties: true
         required:
         - rules
+        fields:
+          rules:
+            type: string_list
       escalation_rules:
         type: object
         additional_properties: true
+        fields:
+          authority_missing:
+            type: string
+          semantic_conflict:
+            type: string
+          unknown:
+            type: string
+          changed_candidate_after_decision:
+            type: string
       admission_rules:
         type: object
         additional_properties: true
+        fields:
+          global_requirements:
+            type: string_list
+          candidate_generation_is_not_admission:
+            type: boolean
+          self_admission_without_target_class_authority_forbidden:
+            type: boolean
+          changed_material_subject_requires_new_decision_unless_compatibility_preserves_it:
+            type: boolean
