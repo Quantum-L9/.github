@@ -22279,6 +22279,213 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-047 (scu-2026-12, RG-09; lifecycle phase 1/2 input contract, document-
+# decidable). implementation_ir@1 and @2 carry unresolved[].result as an enum
+# copied from resolution_model.yaml#result_domain minus `resolved` (semantic rule
+# each_unresolved_entry_result_is_the_resolution_model_result_...). The compiler
+# keeps a private copy of the same set (UNRESOLVED_RESULTS, implementation.py:47
+# at engine 289ef236), read by the implementation-IR rule and provider
+# compatibility. RC-047 binds both copies to the admitted domain: the expected
+# set is read from resolution_model.yaml, never restated here. It claims no
+# realization; requirement classes and hardness have no consumer and stay out.
+RC047_RESOLUTION = "semantics/resolution_model.yaml"
+RC047_RESOLVED = "resolved"
+RC047_SCHEMAS = (
+    "semantics/implementation_ir.schema.yaml",
+    "semantics/implementation_ir_v2.schema.yaml",
+)
+RC047_WITNESS_DIR = "ops/fixtures/result-domain/witnesses"
+RC047_WITNESS = "l9-semantic-compiler-engine.implementation.py-L42-50.txt"
+# sha256 of the relayed excerpt bytes (implementation.py:42-50 at engine 289ef236).
+RC047_WITNESS_SHA256 = (
+    "d3209e5b9365aeb94d255b6fbd3dab42199cbd918998cf2ca6471410a45b61fc"
+)
+RC047_WITNESS_NAME = "UNRESOLVED_RESULTS"
+
+
+def _rc047_witness_tuple(data: bytes):
+    import ast
+
+    try:
+        tree = ast.parse(data.decode("utf-8"))
+    except (SyntaxError, UnicodeDecodeError):
+        return None
+    for node in tree.body:
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == RC047_WITNESS_NAME
+        ):
+            try:
+                value = ast.literal_eval(node.value)
+            except ValueError:
+                return None
+            return list(value) if isinstance(value, tuple) else None
+    return None
+
+
+def _evaluate_rc047(docs: dict[str, dict], raw: bytes | None, report: Report) -> None:
+    def fail(path, field, why, value=None):
+        report.fail("RC-047", path, field, value, why)
+
+    domain = list(_mapping(_mapping(docs.get(RC047_RESOLUTION)).get("result_domain")))
+    if RC047_RESOLVED not in domain or len(domain) < 2:
+        fail(
+            RC047_RESOLUTION,
+            "result_domain",
+            "must declare `resolved` and at least one non-resolved result",
+            domain,
+        )
+        return
+    expected = [r for r in domain if r != RC047_RESOLVED]
+    for path in RC047_SCHEMAS:
+        entry = _mapping(
+            _mapping(
+                _mapping(
+                    _mapping(_mapping(docs.get(path)).get("properties")).get(
+                        "unresolved"
+                    )
+                ).get("items")
+            ).get("properties")
+        ).get("result")
+        enum = _list(_mapping(entry).get("enum"))
+        if enum != expected:
+            fail(
+                path,
+                "properties.unresolved.items.properties.result.enum",
+                "must equal resolution_model result_domain minus resolved, in order",
+                enum,
+            )
+    if raw is None or hashlib.sha256(raw).hexdigest() != RC047_WITNESS_SHA256:
+        fail(
+            f"{RC047_WITNESS_DIR}/{RC047_WITNESS}",
+            "sha256",
+            "witness bytes differ from the relayed excerpt",
+        )
+        return
+    _rc047_check_witness_tuple(docs, raw, report)
+
+
+def _rc047_check_witness_tuple(
+    docs: dict[str, dict], raw: bytes, report: Report
+) -> None:
+    """The compiler's private copy equals result_domain minus resolved, as a set."""
+    domain = list(_mapping(_mapping(docs.get(RC047_RESOLUTION)).get("result_domain")))
+    expected = {r for r in domain if r != RC047_RESOLVED}
+    observed = _rc047_witness_tuple(raw)
+    if observed is None or set(observed) != expected or len(observed) != len(expected):
+        report.fail(
+            "RC-047",
+            f"{RC047_WITNESS_DIR}/{RC047_WITNESS}",
+            RC047_WITNESS_NAME,
+            observed,
+            "compiler copy differs from result_domain minus resolved (a finding for the compiler lane)",
+        )
+
+
+def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
+    try:
+        raw = (root / RC047_WITNESS_DIR / RC047_WITNESS).read_bytes()
+    except OSError:
+        raw = None
+    before = len(report.failures)
+    _evaluate_rc047(docs, raw, report)
+    if len(report.failures) != before:
+        return
+
+    def enum_of(d, path):
+        return d[path]["properties"]["unresolved"]["items"]["properties"]["result"][
+            "enum"
+        ]
+
+    v1, v2 = RC047_SCHEMAS
+    rd = lambda d: d[RC047_RESOLUTION]["result_domain"]
+    cases = [
+        ("v1 enum loses a result", lambda d, r: (enum_of(d, v1).remove("unsat"), r)[1]),
+        ("v2 enum loses a result", lambda d, r: (enum_of(d, v2).remove("unsat"), r)[1]),
+        (
+            "v1 enum gains an undeclared result",
+            lambda d, r: (enum_of(d, v1).append("blocked"), r)[1],
+        ),
+        (
+            "v2 enum gains an undeclared result",
+            lambda d, r: (enum_of(d, v2).append("blocked"), r)[1],
+        ),
+        (
+            "v1 enum admits resolved",
+            lambda d, r: (enum_of(d, v1).append(RC047_RESOLVED), r)[1],
+        ),
+        (
+            "v2 enum admits resolved",
+            lambda d, r: (enum_of(d, v2).append(RC047_RESOLVED), r)[1],
+        ),
+        ("v1 enum reordered", lambda d, r: (enum_of(d, v1).reverse(), r)[1]),
+        (
+            "result_domain gains a result",
+            lambda d, r: (rd(d).__setitem__("deferred", "x"), r)[1],
+        ),
+        (
+            "result_domain loses a result",
+            lambda d, r: (rd(d).pop("ambiguous"), r)[1],
+        ),
+        (
+            "result_domain loses resolved",
+            lambda d, r: (rd(d).pop(RC047_RESOLVED), r)[1],
+        ),
+        ("witness bytes altered", lambda d, r: r + b"\n"),
+        ("witness missing", lambda d, r: None),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        d = copy.deepcopy(docs)
+        r = fn(d, raw)
+        probe = Report()
+        _evaluate_rc047(d, r, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-047",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    # The witness tuple drifting is checked on parsed bytes, so it is proven with
+    # a substituted excerpt whose digest is recomputed for the probe only.
+    for label, text in (
+        ("witness copy loses a result", '"unresolved", "incompatible", "unsat"'),
+        (
+            "witness copy admits resolved",
+            '"resolved", "unresolved", "incompatible", "unsat", "ambiguous"',
+        ),
+    ):
+        old = '"unresolved", "incompatible", "unsat", "ambiguous"'
+        drifted = raw.replace(old.encode(), text.encode(), 1)
+        probe = Report()
+        _rc047_check_witness_tuple(docs, drifted, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-047",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-047",
+            "implementation_ir@1 and @2 unresolved[].result equal resolution_model result_domain minus resolved "
+            "(read, not restated), and the compiler's relayed private copy (UNRESOLVED_RESULTS, implementation.py:47 "
+            "at engine 289ef236, excerpt byte-pinned) equals it; requirement classes and hardness have no consumer "
+            "(UNKNOWN); the product-topology-ir to requirement-ir transition is admitted but no witness shows the "
+            f"compiler performing it (UNKNOWN, owner compiler); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -22356,6 +22563,7 @@ def main(argv: list[str]) -> int:
     check_rc043(docs, report)
     check_rc044(docs, report)
     check_rc046(root, docs, report)
+    check_rc047(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
