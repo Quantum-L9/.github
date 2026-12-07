@@ -309,41 +309,68 @@ successor_document:
       grants_execution_authority: false
   acceptance_aggregation:
     # UG-1 (compiler-relayed, CAND-B): combine per-requirement satisfaction results into
-    # one overall acceptance result. Derived from admitted law only; no interim
-    # precedence is taken as given. Phase 4 (acceptance); never a closure input.
+    # one overall acceptance result. Phase 4 (acceptance); never a closure input.
+    # Exact split: a case with `decided_by` restates the admitted line that decides it;
+    # a case with result UNKNOWN is not decided by admitted law and names its owner, the
+    # reason it stays open, and the admitted line it is consistent with. No precedence
+    # is chosen. B07's interim precedence is not adopted.
     lifecycle_phase: acceptance
     subject: the_complete_resolved_requirement_closure_for_one_bound_subject
     outcome_source: l9.contract/hard-constraint@1#outcomes
-    # Each case is a restatement of the admitted line that decides it (frame
-    # contracts.yaml@aa10386; I = invariants.yaml, R = resolution_model.yaml,
-    # RM1 = requirement_model.yaml). A case the admitted text does not decide is
-    # UNKNOWN with an owner; no precedence is chosen.
+    # Frame contracts.yaml@aa10386; I = invariants.yaml, R = resolution_model.yaml,
+    # RM1 = requirement_model.yaml.
     cases:
-      - case: every_applicable_hard_requirement_supported_and_applicability_of_every_hard_requirement_resolved
+      - case: every_hard_requirement_has_resolved_applicability_no_conflict_and_every_applicable_one_is_supported
         result: admissible
         decided_by: [contracts.yaml:347, contracts.yaml:358]
-      - case: at_least_one_applicable_hard_requirement_unsupported_and_no_hard_requirement_unverified_or_unresolved
+      - case: at_least_one_applicable_hard_requirement_unsupported_and_every_other_is_supported_or_not_applicable
         result: inadmissible
         decided_by: [contracts.yaml:351, contracts.yaml:359, RM1:19, I:93-99]
-      - case: no_applicable_hard_requirement_unsupported_and_at_least_one_unverified_or_with_unresolved_applicability_or_in_same_identity_conflict
+      - case: no_applicable_hard_requirement_unsupported_at_least_one_unverified_and_every_hard_requirement_has_resolved_applicability_and_no_conflict
         result: unresolved
-        decided_by: [contracts.yaml:348, contracts.yaml:360, I:84-92, R:26]
-        derivation: admissible_is_excluded_by_contracts_347_358_and_I_84_92_inadmissible_requires_a_failure_by_contracts_359_so_only_unresolved_remains
-      - case: at_least_one_applicable_hard_requirement_unsupported_and_at_least_one_other_unverified_or_unresolved
+        decided_by: [contracts.yaml:348, contracts.yaml:360, contracts.yaml:291, I:84-92]
+        note: an_unverified_applicable_hard_requirement_is_one_that_cannot_be_resolved_per_contracts_360
+      - case: at_least_one_applicable_hard_requirement_unsupported_and_at_least_one_other_unverified_with_unresolved_applicability_or_in_conflict
+        rule_ref: 2a
         result: UNKNOWN
-        result_owner: semantic_authority
+        result_owner: requirement_semantic_authority_at_admission
         undecided_because: contracts_359_inadmissible_and_contracts_360_unresolved_both_hold_and_no_admitted_line_orders_them
-        decided_regardless: [acceptance_is_blocked_by_contracts_351, every_failed_and_unresolved_ref_remains_explicit_by_I_84_92]
-      - case: closure_complete_and_no_hard_requirement_applicable
+        conservative_reason: acceptance_is_blocked_whichever_label_is_chosen
+        consistent_with: [contracts.yaml:351, I:84-92]
+      - case: a_hard_requirement_in_same_identity_conflict_and_no_applicable_hard_requirement_unsupported
+        rule_ref: 2b
         result: UNKNOWN
-        result_owner: semantic_authority
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: a_same_identity_conflict_is_requirement_resolution_ambiguous_per_contracts_714_and_no_admitted_line_maps_ambiguous_into_a_hard_constraint_outcome
+        conservative_reason: a_conflicted_requirement_has_no_single_material_meaning_so_it_is_never_counted_supported
+        consistent_with: [I:84-92, contracts.yaml:325]
+      - case: a_hard_requirement_with_unresolved_applicability_and_no_applicable_hard_requirement_unsupported
+        rule_ref: 2c
+        result: UNKNOWN
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: contracts_360_covers_only_applicable_constraints_and_applicability_here_is_itself_unknown
+        conservative_reason: unknown_applicability_is_never_coerced_to_not_applicable
+        consistent_with: [I:84-88]
+      - case: closure_complete_and_no_hard_requirement_applicable
+        rule_ref: 4
+        result: UNKNOWN
+        result_owner: requirement_semantic_authority_at_admission
         undecided_because: contracts_358_admissible_over_an_empty_applicable_set_is_vacuous_and_no_admitted_line_decides_whether_vacuous_satisfaction_counts
+        conservative_reason: an_empty_set_must_not_accidentally_establish_acceptance
+        consistent_with: [I:84-88]
       - case: any_soft_requirement_outcome
         result: does_not_change_the_hard_result
         decided_by: [contracts.yaml:350, contracts.yaml:352, contracts.yaml:354-356, RM1:20]
     rules:
-      - every_per_requirement_outcome_unresolved_ref_and_conflict_ref_is_preserved_whatever_the_result
-      - the_result_is_independent_of_requirement_order
+      - rule: every_per_requirement_outcome_unresolved_ref_and_conflict_ref_is_preserved_whatever_the_result
+        status: derived
+        decided_by: [I:84-92]
+      - rule: the_result_is_independent_of_requirement_order
+        rule_ref: 7
+        status: proposed
+        source: operator_REQ_SEM_witness_input_permutation_preserves_semantic_result
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: no_admitted_line_states_order_independence_and_compiler_contract_35_determinism_treats_order_as_pinned_input
     basis:
       - contracts.yaml#l9.contract/hard-constraint@1.requires.acceptance_requires_all_applicable_hard_constraints_to_be_satisfied
       - contracts.yaml#l9.contract/hard-constraint@1.guarantees.failed_hard_constraints_block_acceptance
@@ -404,6 +431,11 @@ successor_document:
       - depends_on_and_conflicts_with_are_the_union_over_members_with_lineage
       - canonicalization_is_idempotent_and_independent_of_input_order
       - without_established_equivalence_members_remain_distinct_requirements
+    rule_status:
+      canonicalization_is_idempotent_and_independent_of_input_order:
+        status: proposed
+        source: operator_REQ_SEM_witnesses_input_permutation_preserves_semantic_result_and_repeated_normalization_is_idempotent
+        result_owner: requirement_semantic_authority_at_admission
   closure_rules:
     # @1 closure rules :72, :74 and :75 verbatim; :73 is replaced by the U-06 rules.
     - transitive_requirements_are_preserved

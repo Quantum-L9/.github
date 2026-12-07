@@ -17,7 +17,7 @@ This is a candidate only. It has `canonical: false` and admission has not been g
 
 This follows the selector-model precedent (F1-D1, `semantics/selector_model_v2.yaml`).
 
-**Preserved.** `requirement_model.yaml` keeps its bytes (sha `7865723e…`, P1). @2 carries these from @1 verbatim (P2):
+**Preserved and changed.** The @2 `requirement_entry_contract` is **not** carried verbatim from @1; the table below states every change, including the UG-2 addition of optional `applicability_conditions`. Everything else listed here is carried verbatim. **Preserved.** `requirement_model.yaml` keeps its bytes (sha `7865723e…`, P1). @2 carries these from @1 verbatim (P2):
 - the `requirement_classes`;
 - the seven @1 `global_rules`;
 - the hardness domain;
@@ -56,7 +56,7 @@ This follows the selector-model precedent (F1-D1, `semantics/selector_model_v2.y
 | `requirement_identity`: identity is the exact requirement id. Origin is not identity. Different material content under one id is a conflict, reported and never resolved by order. | R6-4 (CTO constraint 6) |
 | `equivalence_declaration`: owner-declared, at least two members, a representation contract at an exact revision, a verification basis. The eight-dimension basis comes from operator U-06. | R6-1, R6-2 |
 | `canonical_requirement`: derived; `origin_refs` is the union of members' origins; dependencies and conflicts are unioned with lineage; idempotent and order-independent | R6-3 |
-| `acceptance_aggregation`, in phase 4. The outcome domain is `hard-constraint@1` (admissible / inadmissible / unresolved). Each case restates the admitted line that decides it (`contracts.yaml:346-360`, RM1:19-20, I:84-99, R:26). Two cases are **UNKNOWN**, owned by the semantic authority: a failure together with an unresolved requirement, and an empty applicable hard set. See witness AG1. | **R5-10** (UG-1, compiler-relayed) |
+| `acceptance_aggregation`, in phase 4. The outcome domain is `hard-constraint@1` (admissible / inadmissible / unresolved). **Exact split:** the admissible, inadmissible and unresolved cases, the soft rule and the ref-preservation rule are **derived**, each restating the line that decides it (`contracts.yaml:291,347-360`, RM1:19-20, I:84-99). Rules 2a (failure plus unresolved), 2b (same-identity conflict, `ambiguous`), 2c (unknown applicability) and 4 (empty applicable set) are **UNKNOWN**. Rule 7 (order independence) is **PROPOSED** from the operator witness. Each is owned by the requirement semantic authority at admission, with a conservative reason and the admitted line it is consistent with. See witness AG1. | **R5-10** (UG-1, compiler-relayed) |
 | Requirement applicability: a requirement applies **through its bound criterion**. Its applicability is that of `satisfaction_criterion_binding` → the criterion's `applicability_conditions`, joined with the optional requirement-level `requirement_entry_contract.optional.applicability_conditions`. It is applicable only when both resolve `applicable`. This covers the conditional applicability the Cog WorkflowSpec needs (`workflow-spec.yaml:76-78`, compiler-relayed, not re-read here). | R5-7 (UG-2, compiler-relayed) |
 | `evidence_obligation.verifier`: the admitted definition is any independent party that can verify from the basis. `declared_verifier_set: UNKNOWN`. | R5-4 (UG-3, compiler-relayed) |
 | Closure rules: no max-hardness merge; subsumption is not equivalence; shared evidence is not equivalence; closure never consumes satisfaction records | R6-5, R6-6, phase separation (CTO constraint 2) |
@@ -80,7 +80,7 @@ Neither "proof gate too early" nor "declaration as proof" appears. No phase-2 ru
 
 ## D. Blast radius
 
-Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this head it reports `RESULT PASS`: 209 checks, 0 failing.
+Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this head it reports `RESULT PASS`: 221 checks, 0 failing. Ordered data is compared in order: classes, rules and closure rules as sequences. Outcome maps and the aggregation result set are compared as sets, deliberately: the outcomes are mapping keys, and YAML mapping order carries no meaning.
 - **P5 promotion rehearsal.** In a temporary copy of the repository, the run adds the successor and its two lines, plus a rehearsal release record listing every canonical file with full hashes. `scripts/validate-semantics.py` then reports 0 FAIL, and RC-006 (registry equals `semantic_catalogs`) passes with @2 registered.
 - **P6.** The rehearsal changes exactly `canonical_sources.yaml` and `generic_compiler_manifest.yaml` and adds `requirement_model_v2.yaml`. Every other `semantics/*.yaml` is compared after the rehearsal against its admitted blob at the authority revision (`git show aa10386:…`), not against the rehearsal's own copy, and is byte-identical. P6 also checks with `git diff aa10386 HEAD` that this branch changes nothing under `semantics/`, `scripts/`, `generated/` or workflows. Byte-identical files, including the 20 current consumer files of @1 coordinates:
 
@@ -114,3 +114,5 @@ Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this he
 6. Independent semantic review (A3). Owner: Auditor.
 7. Release version at promotion. The highest directory on main is v3.49.0, and v3.50.0 to v3.58.0 are claimed by open stacked candidates (#316 to #329). The promotion PR takes the next free version above the base it lands on. This is decided at promotion, not in the candidate.
 8. CENSUS.md citation for `revision-and-supersession@1`: corrected in CENSUS.md on this PR (`contracts.yaml:428-457`, `in_place_rewrite_of_admitted_semantic_content` at `:451`).
+
+**Proposed, not derived (listed for the owner at admission):** aggregation rule 7 and `canonical_requirement` `canonicalization_is_idempotent_and_independent_of_input_order` (witnesses E10/E11). Their source is the operator's REQ-SEM witness list, not admitted law.

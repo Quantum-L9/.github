@@ -82,9 +82,22 @@ def main() -> int:
     check(at_rev == pin, "P1 predecessor bytes at authority_revision", at_rev)
 
     # P2
+    # Ordered comparisons: YAML mapping order and list order are compared as
+    # sequences, so a reordering is a finding, not an equality.
     check(
-        succ["requirement_classes"] == v1["requirement_classes"],
-        "P2 requirement_classes verbatim",
+        list(succ["requirement_classes"].items())
+        == list(v1["requirement_classes"].items()),
+        "P2 requirement_classes verbatim and in order",
+    )
+    check(
+        list(succ["global_rules"])[: len(v1["global_rules"])]
+        == list(v1["global_rules"]),
+        "P2 @1 global rules lead @2 in @1 order",
+    )
+    kept = [r for r in v1["closure_rules"] if r in succ["closure_rules"]]
+    check(
+        [r for r in succ["closure_rules"] if r in v1["closure_rules"]] == kept,
+        "P2 kept @1 closure rules keep @1 order",
     )
     for key, value in v1["global_rules"].items():
         check(succ["global_rules"].get(key) == value, f"P2 global rule {key}")
@@ -174,10 +187,13 @@ def main() -> int:
     clines = (
         (ROOT / "semantics/contracts.yaml").read_text(encoding="utf-8").splitlines()
     )
-    hc_start = clines.index("- id: l9.contract/hard-constraint@1") + 1
-    hc_end = next(
-        i for i in range(hc_start, len(clines)) if clines[i].startswith("- id: ")
-    )
+    owner_of_line: dict[int, str | None] = {}
+    current = None
+    for n, text in enumerate(clines, 1):
+        if text.startswith("- id: "):
+            current = text[len("- id: ") :]
+        owner_of_line[n] = current
+    governing = set(succ["governed_by"]["contracts"])
     agg = succ["acceptance_aggregation"]
     for case in agg["cases"]:
         refs = [
@@ -187,8 +203,10 @@ def main() -> int:
             lo, _, hi = ref.split(":", 1)[1].partition("-")
             for n in range(int(lo), int(hi or lo) + 1):
                 check(
-                    hc_start <= n <= hc_end,
-                    f"P3 aggregation case {case['case'][:40]} cites hard-constraint@1 line {n}",
+                    owner_of_line.get(n) in governing,
+                    f"P3 aggregation case {case['case'][:40]} cites contracts.yaml:{n} "
+                    "inside a governed_by contract",
+                    str(owner_of_line.get(n)),
                 )
         if case["result"] == "UNKNOWN":
             check(
@@ -200,6 +218,29 @@ def main() -> int:
                 bool(case.get("decided_by")),
                 f"P3 decided aggregation case {case['case'][:40]} cites its basis",
             )
+    for rule in agg["rules"]:
+        ok = (rule.get("status") == "derived" and bool(rule.get("decided_by"))) or (
+            rule.get("status") == "proposed"
+            and bool(rule.get("source"))
+            and bool(rule.get("result_owner"))
+        )
+        check(
+            ok,
+            f"P3 aggregation rule {rule['rule'][:40]} is derived with a basis "
+            "or proposed with a source and owner",
+        )
+    for case in agg["cases"]:
+        if case["result"] == "UNKNOWN":
+            check(
+                bool(case.get("conservative_reason"))
+                and bool(case.get("consistent_with")),
+                f"P3 UNKNOWN case {case['case'][:40]} states a conservative reason "
+                "and the admitted line it is consistent with",
+            )
+    check(
+        "admitted law only" not in CANDIDATE.read_text(encoding="utf-8").lower(),
+        "P3 candidate makes no blanket derived-only claim",
+    )
     check(
         {c["result"] for c in agg["cases"]}
         - {"UNKNOWN", "does_not_change_the_hard_result"}

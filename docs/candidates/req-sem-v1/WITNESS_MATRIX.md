@@ -43,8 +43,8 @@ Shorthand: `C` = `semantics/contracts.yaml`, `I` = `semantics/invariants.yaml`, 
 | E7 | conflicting_same_identity_is_not_silently_merged | One `id` with different material content gives a conflict (`ambiguous`) with `conflict_refs`. Neither first nor last is chosen. | C:313, C:325; C:714 (`ambiguous`); R:43 (`conflict_refs`); operator U-06 "report the conflict; do not choose the first or last declaration" | `requirement_identity.same_identity_different_material_content: conflict`; `global_rules.same_identity_conflict_is_reported…` | STRUCTURAL; executable: compiler CTO |
 | E8 | unauthorized_equivalence_claim_is_rejected | A declaration by anyone other than the members' semantic owner, or a producer or compiler assertion, establishes nothing. | I:25-32 (L9-OWNER-001); I:128-134; operator U-06 "an arbitrary producer assertion is insufficient" | `equivalence_declaration.rules.declarer_is_the_requirement_semantic_owner…`, `…a_producer_or_compiler_assertion_is_not_a_declaration` | STRUCTURAL; executable: compiler CTO |
 | E9 | shared_evidence_does_not_imply_requirement_equivalence | Two requirements satisfied by one receipt stay distinct. | C:421; operator U-06 "Do not merge requirements merely because one witness satisfies both" | `global_rules.shared_evidence_or_a_shared_satisfying_witness_does_not_imply_equivalence` | STRUCTURAL; executable: compiler CTO |
-| E10 | input_permutation_preserves_semantic_result | Any input order of declarations gives the same closure. | `semantics/compiler_contract.yaml:35` (`deterministic_given_pinned_inputs`); operator U-05 "deterministic and bounded" | `canonical_requirement.rules.canonicalization_is_idempotent_and_independent_of_input_order` | STRUCTURAL; executable: compiler CTO (realization property) |
-| E11 | repeated_normalization_is_idempotent | Normalizing the closure again gives a byte-identical result. | same as E10 | same rule | STRUCTURAL; executable: compiler CTO |
+| E10 | input_permutation_preserves_semantic_result | Any input order of declarations gives the same closure. | **PROPOSED**: the operator witness itself is the source. No admitted line states order independence, and `semantics/compiler_contract.yaml:35` (`deterministic_given_pinned_inputs`) treats order as pinned input. Owner: requirement semantic authority at admission. | `canonical_requirement.rules.canonicalization_is_idempotent_and_independent_of_input_order` | STRUCTURAL; executable: compiler CTO (realization property) |
+| E11 | repeated_normalization_is_idempotent | Normalizing the closure again gives a byte-identical result. | **PROPOSED**, same basis as E10 (the operator witness) | same rule | STRUCTURAL; executable: compiler CTO |
 | E12 | dependency_and_conflict_lineage_is_preserved | The canonical `depends_on` and `conflicts_with` are the union over members, with lineage. Transitive requirements are kept. | RM1:72; I:107-113 | `canonical_requirement.rules.depends_on_and_conflicts_with_are_the_union…`; `closure_rules.transitive_requirements_are_preserved` | STRUCTURAL; executable: compiler CTO |
 
 ## Cross-consumer (7)
@@ -83,13 +83,19 @@ All four items are **compiler-relayed**. They are cited at `.github` `95015fcb19
 
 ### AG1: acceptance aggregation over a requirement set (CTO-required row; frame `contracts.yaml@aa10386`)
 
-| Case (one bound subject, complete closure) | Expected result | Decided by |
-|---|---|---|
-| Every applicable hard requirement `supported`, and the applicability of every hard requirement resolved | `admissible` | C:347, C:358 |
-| ≥1 applicable hard requirement `unsupported`, and no hard requirement `unverified` or unresolved | `inadmissible` | C:351, C:359; RM1:19; I:93-99 |
-| No applicable hard requirement `unsupported`, and ≥1 `unverified`, with unresolved applicability, or in a same-identity conflict | `unresolved` | C:348, C:360; I:84-92; R:26. `admissible` is excluded by C:347/C:358 and I:84-92; `inadmissible` needs a failure (C:359). |
-| ≥1 `unsupported` and ≥1 other `unverified` or unresolved | **UNKNOWN**, owner: semantic authority. Both C:359 and C:360 hold, and no admitted line orders them. Decided regardless: acceptance is blocked (C:351), and every failed and unresolved ref stays explicit (I:84-92). | — |
-| Complete closure in which no hard requirement is applicable | **UNKNOWN**, owner: semantic authority. C:358 over an empty applicable set is vacuous, and no admitted line decides whether vacuous satisfaction counts. | — |
-| Any soft requirement outcome | does not change the hard result | C:350, C:352, C:354-356; RM1:20 |
+Exact split: rows with a "Decided by" line are restatements of admitted law; every other row is **UNKNOWN** or **PROPOSED**. Each of those is owned by the requirement semantic authority and decided at admission, with a conservative reason and the admitted line it is consistent with. No precedence is chosen, and B07 is not adopted.
 
-Status: STRUCTURAL; executable: independent conformance. No operator or contract is added.
+| Case (one bound subject, complete closure) | Expected result | Decided by / status |
+|---|---|---|
+| Every hard requirement has resolved applicability and no conflict, and every applicable one is `supported` | `admissible` | C:347, C:358 |
+| ≥1 applicable hard requirement `unsupported`, and every other is `supported` or not applicable | `inadmissible` | C:351, C:359; RM1:19; I:93-99 |
+| No `unsupported`, ≥1 applicable hard requirement `unverified`, all applicability resolved, no conflict | `unresolved` | C:348, C:360 (an `unverified` applicable hard requirement, C:291, is one that cannot be resolved); I:84-92 |
+| **2a**: ≥1 `unsupported` and ≥1 other `unverified`, with unresolved applicability, or in conflict | **UNKNOWN** | C:359 and C:360 both hold, unordered. Conservative: acceptance is blocked either way. Consistent with C:351 and I:84-92. |
+| **2b**: a hard requirement in same-identity conflict (`ambiguous`, C:714), no `unsupported` | **UNKNOWN** | No admitted line maps `ambiguous` into a hard-constraint outcome. Conservative: never counted `supported`. Consistent with I:84-92, C:325. |
+| **2c**: a hard requirement with unresolved applicability, no `unsupported` | **UNKNOWN** | C:360 covers only applicable constraints. Conservative: unknown applicability is never coerced to not applicable. Consistent with I:84-88. |
+| **4**: complete closure in which no hard requirement is applicable | **UNKNOWN** | C:358 over an empty set is vacuous. Conservative: an empty set must not accidentally establish acceptance. Consistent with I:84-88. |
+| Any soft requirement outcome | does not change the hard result | C:350, C:352, C:354-356; RM1:20 |
+| Preserve every per-requirement outcome and every unresolved and conflict ref | derived | I:84-92 |
+| **7**: result independent of requirement order | **PROPOSED** | Source: the operator witness `input_permutation_preserves_semantic_result`. No admitted line states it; `compiler_contract.yaml:35` treats order as pinned input. |
+
+Status: STRUCTURAL. P3 checks that every cited `contracts.yaml` line is inside a `governed_by` contract, that every UNKNOWN case names an owner, a reason and a consistent-with line, and that no blanket "derived" claim remains. Executable: independent conformance. No operator or contract is added.
