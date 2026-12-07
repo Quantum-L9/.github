@@ -2,7 +2,7 @@
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
 - **Subject** (against the v3.50.0 candidate tree, `6567e7a`): canonical source `l9.source/ir-catalog@1` (declared revision); schema `harness_surface_v2.schema.yaml` (new).
-- **Validator**: every rule passes, including RC-035 (v2 registration, positive witness, h08-h19 rejected under the path rule (a trailing slash, a final `.` or `..` segment, or a normalisation that changes the final segment names a directory; the code at `594e45d` accepted h17-h19), uniqueness judged on canonical path identity (`posixpath.normpath` of a path that passed the path check), so h14 `docs/./product/product-topology.yaml` and h15 `contracts/x/../harness/receipt-count.yaml` are duplicates; the previous raw-string comparison accepted h14, h15 and h16, rule-set drift check over v2) and RC-041 (9 negative cases); SC-008 proves this release record: **125** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- **Validator**: every rule passes, including RC-035 (v2 registration, positive witness, h08-h19 rejected under the path rule (a trailing slash, a final `.` or `..` segment, or a normalisation that changes the final segment names a directory; the code at `594e45d` accepted h17-h19), uniqueness judged on canonical path identity (`posixpath.normpath` of a path that passed the path check), so h14 `docs/./product/product-topology.yaml` and h15 `contracts/x/../harness/receipt-count.yaml` are duplicates; the previous raw-string comparison accepted h14, h15 and h16, rule-set drift check over v2) and RC-041 (9 negative cases); SC-008 proves this release record: **125** canonical sources, **45** ADRs (ADR-045 admits v3.48.0), and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
 - `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
 ## Lifecycle phases
 - Phase 1: a product declares paths. Nothing is demanded that only realization can produce.
@@ -17,6 +17,6 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
   Positive witness: l9-state (driver reading topology and harness contracts).
 - Phase 4: not claimed.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical to the integrated base, including v3.48.0's ADMITTED record (ADR-045, merged up from #325).
 ## Admission state
 Not admitted. Depends on v3.50.0.
