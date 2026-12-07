@@ -19942,12 +19942,19 @@ def _rc040_select_clauses(topology: dict, docs: dict[str, dict]) -> dict[str, An
     if None in verdicts:
         return {**out, "code": "python_ecosystem_predicate_undeclared"}
     if not any(verdicts):
-        owner = eco.get("unknown_owner")
+        owner_path = eco.get("unknown_owner")
+        owner = (
+            _rc040_dotted(topology, owner_path) if isinstance(owner_path, str) else None
+        )
+        if not (isinstance(owner, str) and owner.strip()):
+            # A typed unknown has an owner; without one the evaluator fails closed
+            # rather than emit an ownerless UNKNOWN (audit F04-1).
+            return {**out, "code": "python_ecosystem_unknown_owner_unresolved"}
         return {
             **out,
             "result": eco.get("otherwise"),
             "code": eco.get("unknown_code"),
-            "owner": _rc040_dotted(topology, owner) if isinstance(owner, str) else None,
+            "owner": owner,
             "unresolved": mapped,
         }
     unresolved = []
