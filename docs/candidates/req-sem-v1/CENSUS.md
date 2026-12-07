@@ -6,7 +6,7 @@ Summary:
 - `requirement_model@1` (`l9.requirement-model/global@1`, digest `7865723e…`) has never been revised since v3.5.0. Its material closure is three contracts plus their invariants (§2a), with a wide inbound blast radius (§2b, §6).
 - U-05 and U-06 are partly expressed already. Missing evidence is never false/UNSAT/incompatible (L9-UNKNOWN-001; `resolution_model.yaml:26`), silent conflict reconciliation is forbidden, equivalence must be declared (L9-COMPAT-001), and satisfaction grants no authority. These are **covered, not residual**.
 - Residuals: U-05 R5-1..R5-7 (criterion reference, criterion identity, bindings, typed evidence obligations, satisfaction record, requirement-level outcome binding, applicability), R5-8 (design constraint), R5-9 (Cog-owned). U-06 R6-1..R6-6 (unconditional canonicalization, no declaration record, singular origin, undefined same-identity conflict, max-hardness merge, subsumption merge). Each has a counterexample in §4 and an owner in §5.
-- `contracts.yaml:443-453` (revision-and-supersession@1) and the frozen catalog at `scripts/validate-semantics.py:15383` mean the route is additive: no in-place edit of `requirement_model@1` or `requirement-resolution@1`.
+- `contracts.yaml:428-457` (revision-and-supersession@1; `in_place_rewrite_of_admitted_semantic_content` at `:451`) and the frozen catalog at `scripts/validate-semantics.py:15383` mean the route is additive: no in-place edit of `requirement_model@1` or `requirement-resolution@1`.
 All citations are `path:line` on `Quantum-L9/.github` `origin/main` at the sha below unless they say otherwise.
 Legend: **[V]** verified by reading the cited lines. **[I]** inference from the cited lines. **UNKNOWN** means not determined.
 
@@ -122,7 +122,7 @@ The stage profiles compose through the generic `l9.compose/stage-context@1` (`:2
 - Other near-misses for U-06:
   - `l9.contract/domain-composition-compatibility@1` `:1366-1410`: `an_identity_bearing_record_selected_by_two_members_is_canonically_equivalent_and_has_one_owner` (`:1389`). Forbids `silent_precedence_between_members` (`:1400`), `reconciliation_of_conflicting_identity_bearing_records` (`:1401`) and `assumed_equivalence_of_different_revisions` (`:1402`). Scoped to domain projection sets (`:1381-1385`).
   - `admission-and-promotion@1` forbids `treating_derivation_or_validation_as_automatic_canonicalization` (`:176`); `derived-artifact@1` forbids `implicit_canonicalization` (`:206`).
-  - `l9.contract/independent-audit@1` (`:1459-1520`): an audit criterion is executable, and the producer may not weaken it (`:1489,1498,1511`). It is audit-scoped.
+  - `l9.contract/independent-audit@1` (`:1454-1520`): an audit criterion is executable, and the producer may not weaken it (`:1489,1498,1511`). It is audit-scoped.
 
 ### `semantics/invariants.yaml`
 - L9-IDENTITY-001 `:121-127`; **L9-COMPAT-001 `:128-134`** ("Semantic equivalence and compatibility must be declared by the applicable type or contract"); L9-PROV-001 `:107-113`; L9-COORD-001 `:114-120`; L9-UNKNOWN-001 `:84-92` ("authority does not manufacture missing evidence"); L9-EVIDENCE-001 `:68-74`; L9-ASSURANCE-001 `:75-83`; L9-CORRECTNESS-001 `:165-172`; L9-VALIDATION-001 `:157-164`; L9-OWNER-001 `:25-32`; L9-HARD-001 `:93-99`.
@@ -135,7 +135,7 @@ The stage profiles compose through the generic `l9.compose/stage-context@1` (`:2
 
 ### `semantics/conformance_model.yaml`
 - `ownership_boundary` `:15-22`: l9-conformance owns fixture identity and admission, profile resolution, executable conformance and conformance receipts.
-- `system_under_test_must_not_define_expected_result` (`:27`); `unresolved_semantics_do_not_compile_to_false_conformance` (`:28`).
+- `system_under_test_must_not_define_expected_result` (`:28`); `unresolved_semantics_do_not_compile_to_false_conformance` (`:29`).
 - `conformance_requirement_shape` `:37-47`: required `id, subject_class, governing_refs, observable_semantics, verification_class`; optional `profile_hint, binding_constraints, evidence_requirements`. This is the closest typed "criterion-like" shape, but it describes proof obligations for conformance, not the satisfaction of a requirement.
 - `semantics/conformance_ir.schema.yaml` `verdicts` `:38-42` (`pass, fail, error, unresolved`; error and unresolved are never pass). `evidence_requirements: [semantic_ref]` (`:161-164`).
 
@@ -188,7 +188,7 @@ Near-misses checked:
 - The `criterion_language` blocks (`composition_profiles.yaml:16`; `projection_profiles.yaml:3759`) are profile-local, closed vocabularies.
 
 **R5-2. No criterion identity, revision or owner as a semantic object.**
-No ledger defines a criterion record (id, revision, owner, successor). A grep for `criterion` across `semantics/*.yaml` finds only the profile-local blocks above and audit criteria (`contracts.yaml:1459-1520`).
+No ledger defines a criterion record (id, revision, owner, successor). A grep for `criterion` across `semantics/*.yaml` finds only the profile-local blocks above and audit criteria (`contracts.yaml:1454-1520`).
 Counterexample: two owners each publish `latency-p99`. Nothing gives each criterion its own owner or identity.
 `L9-OWNER-001` (`invariants.yaml:25-32`) requires one owner per concept, but no criterion concept exists for it to apply to.
 
@@ -229,7 +229,7 @@ Near-misses: `contracts.yaml:1236,1290,1357` use `applicability:` blocks, but in
 **R5-8. "No generic expression language" is not stated.**
 No rule forbids encoding criteria in a general expression language, and `semantic_law_ir.common_operators` (`vocabulary.yaml:151-160`) is an available generic operator set [I: risk, not a gap in meaning]. This is listed as a design constraint to carry, not a semantic residual.
 
-*Covered:* "satisfaction grants no authority" follows from `resolution_does_not_create_authority` (`requirement_model.yaml:22`), `L9-EVIDENCE-001`, `contracts.yaml:242,247` and `conformance_evidence_does_not_grant_authority` (`conformance_model.yaml:29`). No explicit "satisfaction" wording exists; a successor may restate it [I].
+*Covered:* "satisfaction grants no authority" follows from `resolution_does_not_create_authority` (`requirement_model.yaml:22`), `L9-EVIDENCE-001`, `contracts.yaml:242,247` and `conformance_evidence_does_not_grant_authority` (`conformance_model.yaml:30`). No explicit "satisfaction" wording exists; a successor may restate it [I].
 
 **R5-9. Mission-relative evaluation, coverage relation, residual demand and demand currentness.**
 These have no semantics in `.github`: grep for `coverage relation|residual demand|demand currentness|\bcog\b` in `semantics/` returned nothing. Cog is `l9.cognitive-runtime` (compiler evidence, §7); `l9-cognitive-runtime` is registered at `repository_registry.yaml:243-249`. Per the operator's ownership table these belong to Cog and stay out of `.github` scope.
@@ -308,7 +308,7 @@ Nothing limits canonicalization to proven equivalence. Example: canonicalizing "
 - `scripts/validate-semantics.py:15383` (frozen `DOMAIN_V1_CONTRACT_CATALOG`; `@2` is checked against the live catalog per `:15354-15360`).
 
 **Effects of change [I]:**
-- An in-place edit of `requirement_model.yaml` or `contracts.yaml:678-714` is forbidden for admitted content by `revision-and-supersession@1` (`contracts.yaml:443-453`; L9-REVISION-001).
+- An in-place edit of `requirement_model.yaml` or `contracts.yaml:678-714` is forbidden for admitted content by `revision-and-supersession@1` (`contracts.yaml:428-457`, `in_place_rewrite_of_admitted_semantic_content` at `:451`; L9-REVISION-001).
 - An edit would also move the source digest, making every projection above `stale` (`compiler_contract.yaml:80-82`).
 - It would invalidate the derivation pins of the payload schemas (`authority_revision 290bcd9…` at e.g. `hard_constraint_context_projection.schema.yaml:20`).
 
@@ -358,7 +358,7 @@ Consequence: the witness matrix (workstream C) has one product witness (Cog) for
 ### 7d. Compile↔verify (Q3)
 
 - No cycle today.
-- Hazards: `repository_structure_realized` (`compiler.py:2614`); `birth_closure.py:417` → `rehearsal.py:414-420` under `final_conformance_required` (Cog topology `:224`).
+- Hazards: `repository_structure_realized` (`src/l9_semantic_compiler/product/compiler.py:2614@289ef236`); `birth_closure.py:417` → `rehearsal.py:414-420` under `final_conformance_required` (Cog topology `:224`).
 - Mitigations are compiler-owned (W2-3, W2-RG08).
 - Whether factory birth ordering expects realized roots before birth is **UNKNOWN** (owner: compiler/factory).
 - Hard line for workstream B: no successor may make `requirement-resolution` closure (phase 2) depend on conformance evidence (phase 3). A satisfaction record (R5-5) is a phase 3/4 artifact, consumed after realization, never an input to closure.
