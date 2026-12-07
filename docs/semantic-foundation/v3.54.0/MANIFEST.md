@@ -1,4 +1,4 @@
-# Semantic Foundation Manifest v3.53.0
+# Semantic Foundation Manifest v3.54.0
 
 Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
@@ -137,7 +137,7 @@ The release contains **127** canonical semantic YAML files:
 
 The release contains **44** accepted ADRs plus the ADR index under `docs/adr/`.
 
-v3.53.0 adds no ADR. The admission record is written only after the repository owner's explicit decision for the exact subject.
+v3.54.0 adds no ADR. The admission record is written only after the repository owner's explicit decision for the exact subject.
 
 ## Semantic changes
 Additive. Nothing is removed or renamed; no admitted schema changes in place.
@@ -148,8 +148,8 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.47.0/` (ADR-044). v3.48.0 has an owner decision to admit; its admission record is bound separately.
-- Immediate predecessor: `docs/semantic-foundation/v3.52.0/` (open candidate, Quantum-L9/.github#320, stacked on v3.51.0, #317, and v3.50.0, #316), preserved unchanged. Cannot be admitted before v3.52.0.
+- Immediate predecessor: `docs/semantic-foundation/v3.53.0/` (open candidate: the identity-assurance@1 surface-status revision, stacked on v3.52.0, #320), preserved unchanged. Cannot be admitted before v3.53.0.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.52.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.53.0/`, preserved unchanged.

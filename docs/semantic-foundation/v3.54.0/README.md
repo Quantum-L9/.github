@@ -1,4 +1,4 @@
-# Semantic Foundation v3.53.0
+# Semantic Foundation v3.54.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject.
 ## What this release adds
 F1 reference-closure completion (campaign scu-2026-12, F1-closure-1).

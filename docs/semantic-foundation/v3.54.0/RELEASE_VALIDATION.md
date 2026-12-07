@@ -1,7 +1,7 @@
-# Release Validation v3.53.0
+# Release Validation v3.54.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
-- **Subject** (against the v3.52.0 candidate tree, `a45724b`): schema `auditor_execution_projection_v2.schema.yaml` (new), the output schema of `l9.projection/auditor-execution@2`.
+- **Subject** (against the v3.53.0 candidate tree, `e36fa19`; first cut against v3.52.0 `a45724b`, renumbered from v3.53.0 per the Foundation CTO): schema `auditor_execution_projection_v2.schema.yaml` (new), the output schema of `l9.projection/auditor-execution@2`.
 - **Validator**: every rule passes, including RC-038 and RC-043 (27 negative cases, including dispatch resolution, `successor_of` on the dispatch document, profile succession dropped, each of the nine precedent-typed fields replaced, a type with no same-record precedent, and the precedent's own type changed); SC-008 proves this release record: **127** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
 - **Independent registration** (`.claude/skills/l9-projection-admission/scripts/check_admission_closure.py` `registration`, subject: profile `l9.projection/auditor-execution@2` and this schema): pass at this record; at the first cut (`f30e36a`) it reported that the profile declares source-class dispatch but its output schema is not an `l9.source-class-payload-schema/v1` registration.
 - `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
@@ -11,4 +11,4 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
 ## Admission state
-Not admitted. Depends on v3.52.0.
+Not admitted. Depends on v3.53.0.
