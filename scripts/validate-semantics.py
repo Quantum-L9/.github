@@ -20981,6 +20981,18 @@ def _evaluate_rc045(docs: dict[str, dict], report: Report) -> None:
             ).get("status")
         )
         expected = {"type": "string", "enum": declared}
+        item_required = _list(
+            _mapping(_mapping(props.get("surfaces")).get("items")).get("required")
+        )
+        if "status" not in item_required:
+            report.fail(
+                "RC-045",
+                path,
+                "surfaces.items.required",
+                item_required,
+                "status must stay required: the schema-definition/v1 interpreter is open, so an "
+                "unrequired status may be absent",
+            )
         if status != expected:
             report.fail(
                 "RC-045",
@@ -21048,6 +21060,18 @@ def check_rc045(docs: dict[str, dict], report: Report) -> None:
             lambda d: status(d, 0)["enum"].append("deprecated"),
         ),
         (
+            "projection: status no longer required",
+            lambda d: _rc045_node(
+                d[IA_V1_SURFACE_STATUS[0][0]], IA_V1_SURFACE_STATUS[0][1]
+            )["surfaces"]["items"]["required"].remove("status"),
+        ),
+        (
+            "composition: status no longer required",
+            lambda d: _rc045_node(
+                d[IA_V1_SURFACE_STATUS[1][0]], IA_V1_SURFACE_STATUS[1][1]
+            )["surfaces"]["items"]["required"].remove("status"),
+        ),
+        (
             "registry: a surface with an undeclared status",
             lambda d: d[SURFACE_REGISTRY_PATH]["surfaces"][0].update(
                 status="deprecated"
@@ -21074,8 +21098,8 @@ def check_rc045(docs: dict[str, dict], report: Report) -> None:
         count = len(_list(_mapping(docs.get(SURFACE_REGISTRY_PATH)).get("surfaces")))
         report.ok(
             "RC-045",
-            "identity-assurance@1 projection and composition schemas admit exactly the registry's declared "
-            f"surface statuses; all {count} registered surfaces (retired and superseded included) pass "
+            "identity-assurance@1 projection and composition schemas require a surface status and admit exactly "
+            f"the registry's declared surface statuses; all {count} registered surfaces (retired and superseded included) pass "
             f"(positive witness); {rejected} negative cases rejected",
         )
 
