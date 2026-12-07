@@ -1187,6 +1187,34 @@ try {
 		assert.strictEqual(parseClassMarkerAa10386(t), null);
 		assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused", JSON.stringify(t));
 	}
+	// F05-b (#319 audit): key forms this reader cannot match to YAML's
+	// reading refuse rather than being skipped — YAML reads these as `profile`
+	// (or, without a blank, as no mapping at all).
+	const unreadable = {
+		"hex escape": ['profile: default\n"\\x70rofile": non_constellation_python\n', /double-quoted key with an escape/],
+		"unicode escape": ['profile: default\n"pro\\u0066ile": non_constellation_python\n', /double-quoted key with an escape/],
+		"long unicode escape": ['profile: default\n"\\U00000070rofile": non_constellation_python\n', /double-quoted key with an escape/],
+		"escape first": ['"\\x70rofile": non_constellation_python\nprofile: default\n', /double-quoted key with an escape/],
+		"explicit key": ["profile: default\n? profile\n: non_constellation_python\n", /explicit \(\?\) key/],
+		"explicit quoted key": ['profile: default\n? "profile"\n: non_constellation_python\n', /explicit \(\?\) key/],
+		"tagged key": ["profile: default\n!!str profile: non_constellation_python\n", /tagged, anchored or aliased key/],
+		"anchored key": ["profile: default\n&a profile: non_constellation_python\n", /tagged, anchored or aliased key/],
+		"no blank after colon": ["profile:default\n", /profile with no blank after the colon/],
+		"schema with no blank": ["schema:l9.org-birth-profile-marker/v1\nprofile: default\n", /schema with no blank after the colon/],
+	};
+	for (const [label, [t, why]] of Object.entries(unreadable)) {
+		const res = parseMarker(t, contract);
+		assert.strictEqual(res.profile, null, `${label}: refused`);
+		assert.match(res.error, why, label);
+		assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused", label);
+	}
+	// An escaped double-quoted key refuses even when it is not a contract key:
+	// the reader cannot tell what it decodes to.
+	assert.strictEqual(parseMarker('"x\\y": 1\nprofile: default\n', contract).profile, null);
+	// A blank (space, or tab as at aa10386) after the colon and CRLF still read.
+	for (const t of ["profile: default\n", "profile:\tdefault\n", "profile: default\r\n"]) {
+		assert.strictEqual(parseMarker(t, contract).profile, "default", JSON.stringify(t));
+	}
 	// Nested keys are not marker keys in any spelling.
 	assert.strictEqual(
 		parseMarker('profile: default\nbirth:\n  "profile": self_governed\n', contract).profile,

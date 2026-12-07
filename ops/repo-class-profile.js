@@ -252,9 +252,11 @@ function profileValue(raw) {
 }
 
 /**
- * The YAML key of a top-level marker line, as YAML reads it: `profile`,
- * `"profile"`, `'profile'` and `profile ` (blanks before the colon) are one
- * key. An indented line belongs to a nested mapping and is not a marker key.
+ * The key of a top-level marker line for the spellings this reader matches
+ * to YAML: `profile`, `"profile"`, `'profile'` and `profile ` (blanks before
+ * the colon) are one key. Every other key form is refused by
+ * unreadableKeyReason, not read here. An indented line belongs to a nested
+ * mapping and is not a marker key.
  * `bare` is true only for the unquoted, unpadded spelling.
  *
  * @param {string} raw text before the first `:`
@@ -273,26 +275,67 @@ function markerKey(raw) {
 }
 
 /**
+ * Why a top-level marker line declares a key this reader cannot match to
+ * YAML's reading, or null. The reader recognises a key only as plain text or
+ * one pair of quotes without escapes, so every other key form fails closed:
+ * an explicit `?` key, a tag/anchor/alias (`!`, `&`, `*`) before the key, a
+ * double-quoted key containing a `\` escape, and a contract key with no blank
+ * after its colon (YAML reads `profile:default` as one scalar, not a mapping).
+ *
+ * @param {string} line one marker line
+ * @param {number} colon index of its first `:` (-1 when absent)
+ * @returns {string|null}
+ */
+function unreadableKeyReason(line, colon) {
+	if (line.startsWith("?")) return "declares an explicit (?) key";
+	if (colon <= 0) return null;
+	const raw = line.slice(0, colon);
+	if (/^[!&*]/.test(raw)) return "declares a tagged, anchored or aliased key";
+	if (raw.startsWith('"') && raw.includes("\\")) {
+		return "declares a double-quoted key with an escape";
+	}
+	const key = markerKey(raw);
+	const after = line[colon + 1];
+	if (
+		key &&
+		MARKER_KEYS.includes(key.name) &&
+		after !== undefined &&
+		!/[ \t\r]/.test(after)
+	) {
+		return `declares ${key.name} with no blank after the colon`;
+	}
+	return null;
+}
+
+/**
  * The raw values of the top-level contract keys in a marker, keyed by the
- * name YAML reads; stops at the first key declared twice in any spelling.
+ * name the reader recognises (plain, one pair of quotes without escapes, or
+ * blanks before the colon). Stops with a refusal at the first such key
+ * declared twice, and at any key form unreadableKeyReason rejects.
  *
  * @param {string} markerText
- * @returns {{values: Record<string,string>, profileSpelledBare: boolean, duplicate: string|null}}
+ * @returns {{values: Record<string,string>, profileSpelledBare: boolean, refusal: string|null}}
  */
 function readMarkerKeys(markerText) {
 	const values = {};
 	let profileSpelledBare = false;
 	for (const line of markerText.split("\n")) {
 		const colon = line.indexOf(":");
+		const refusal = unreadableKeyReason(line, colon);
+		if (refusal) return { values, profileSpelledBare, refusal };
 		const key = colon > 0 ? markerKey(line.slice(0, colon)) : null;
 		if (!key || !MARKER_KEYS.includes(key.name)) continue;
 		if (Object.hasOwn(values, key.name)) {
-			return { values, profileSpelledBare, duplicate: key.name };
+			return {
+				values,
+				profileSpelledBare,
+				refusal: `declares ${key.name} more than once`,
+			};
 		}
 		values[key.name] = line.slice(colon + 1);
 		if (key.name === "profile") profileSpelledBare = key.bare;
 	}
-	return { values, profileSpelledBare, duplicate: null };
+	return { values, profileSpelledBare, refusal: null };
 }
 
 /**
@@ -300,9 +343,11 @@ function readMarkerKeys(markerText) {
  *
  * The marker is deliberately flat: top-level `key: value` lines. Only the
  * three contract keys are read; any other line is ignored. A contract key
- * declared twice, in any spelling YAML reads as the same key, refuses
- * (Node would read the first and yaml.safe_load the last, so the two sides
- * of one policy would disagree). `schema` and
+ * declared twice refuses, in any spelling the reader recognises (plain,
+ * one pair of quotes without escapes, blanks before the colon); any key form
+ * it cannot match to YAML's reading refuses (see unreadableKeyReason).
+ * Otherwise Node would read the first and yaml.safe_load the last, and the
+ * two sides of one policy would disagree. `schema` and
  * `authority`, when present, must equal the policy's marker contract.
  *
  * @param {string|null} markerText  contents of `.l9/org-birth-profile.yaml`
@@ -314,9 +359,7 @@ function parseMarker(markerText, contract = null) {
 		return { profile: null, error: "declares no parseable profile" };
 	}
 	const read = readMarkerKeys(markerText);
-	if (read.duplicate) {
-		return { profile: null, error: `declares ${read.duplicate} more than once` };
-	}
+	if (read.refusal) return { profile: null, error: read.refusal };
 	const { values, profileSpelledBare } = read;
 	// aa10386 read only the bare `profile:` spelling; a profile declared only
 	// as `"profile":`, `'profile':` or `profile :` stays refused there and here.
