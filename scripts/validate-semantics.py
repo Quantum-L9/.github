@@ -20100,6 +20100,14 @@ def _rc040_selection_mutations(w2: dict) -> list[tuple[str, Any]]:
     ]
 
 
+# Ruling E-1: the dependency kind forbids implicit_gate_registration
+# (product_kinds.yaml:103); no admitted path makes declared interfaces.actions a refusal.
+RC040_GATE_RULE = "the_dependency_kinds_forbidden_implicit_gate_registration_stays_an_unresolved_realization_requirement_on_every_outcome_that_is_not_refused"
+RC040_UNGROUNDED_GATE_RULE = (
+    "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
+)
+
+
 def _evaluate_rc040_selection(
     w2: dict,
     docs: dict[str, dict],
@@ -20592,9 +20600,15 @@ def _evaluate_rc040(docs: dict[str, dict], report: Report) -> None:
             "installable_artifact names no binding",
         ),
         (
-            "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
-            in rules,
-            "Gate action refusal",
+            RC040_GATE_RULE in rules,
+            "implicit_gate_registration kept as an unresolved realization requirement",
+        ),
+        (
+            RC040_UNGROUNDED_GATE_RULE not in rules,
+            (
+                "ungrounded inbound-gate-actions refusal (ruling E-1: product_kinds.yaml:103 "
+                "forbids implicit_gate_registration, not declaring interfaces.actions)"
+            ),
         ),
         (
             "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity"
@@ -20682,6 +20696,14 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
             lambda d: d["semantics/ir_catalog.yaml"]["allowed_transitions"].pop(),
         ),
         (
+            "grounded gate rule dropped",
+            lambda d: binding(d)["rules"].remove(RC040_GATE_RULE),
+        ),
+        (
+            "ungrounded inbound-gate-actions rule reinstated",
+            lambda d: binding(d)["rules"].append(RC040_UNGROUNDED_GATE_RULE),
+        ),
+        (
             "binding applies to node",
             lambda d: binding(d).update(applies_to={"product_kind": "node"}),
         ),
@@ -20699,12 +20721,6 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
             lambda d: d["semantics/product_kinds.yaml"]["catalog_status"][
                 "admitted_kinds"
             ].remove("dependency"),
-        ),
-        (
-            "gate refusal dropped",
-            lambda d: binding(d)["rules"].remove(
-                "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
-            ),
         ),
     ]
     rejected = 0
