@@ -370,6 +370,24 @@ class SuccessorLandedFirst(_Fixture):
         self.assertNotEqual(proof["subject_commit"], proof["admission_commit"])
         self.assertEqual(self.run_main(), 0)
 
+    def test_closure_admission_covers_the_subject_tree_when_the_successor_landed_first(
+        self,
+    ):
+        # check_admission_closure.admission judges release coverage on the subject tree.
+        # The successor also edits a shared ledger (no subject record drifts), so the
+        # admission commit's bytes for it differ from the release hash.
+        self.build(
+            successor_edit=(
+                "semantics/canonical_sources.yaml",
+                canonical_sources(SOURCES + (("y-successor", "y_successor.yaml"),)),
+            )
+        )
+        subject = cac.load_subject(self._subject(self.SUBJECT_V11))
+        head = cac.registration(cac.Tree(self.repo.root, "HEAD"), subject)
+        result = cac.admission(self.repo.root, "origin/main", subject, head["records"])
+        self.assertEqual(result["status"], "pass", result.get("reason"))
+        self.assertEqual(result["release"], "v1.1.0")
+
     def test_subject_file_changed_after_the_candidate_fails(self):
         self.build(
             successor_edit=(
