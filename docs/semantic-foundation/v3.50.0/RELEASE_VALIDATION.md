@@ -15,7 +15,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
   - unresolved public API (a surface missing `contract_ref`, or carrying an undeclared `implementation_ref`): `selected`, but the surface is an unresolved realization and nothing is lowered. No public surface declared: `public_programmatic_contract` unresolved;
   - kind `node`: `refused`.
 - Phase 2 (compilation contract): RC-040.
-- Phase 3 (independent verification): **NOT RUN.** Needs a candidate-only compiler run emitting implementation-ir v2 for the Cog witness and verifying exact preservation.
+- Phase 3 (independent verification): **NOT RUN.** no realization witness; realization blocked on W2-G (Cog rehearsal). Master ruling: this candidate is remediated and audited at the declaration level only; W2-G is in the operator owner packet. Phase 3 needs a candidate-only compiler run emitting implementation-ir v2 for the Cog witness and verifying exact preservation.
 - Phase 4 (acceptance): not claimed. No operational realization is claimed: selection is not realization (binding rule `selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance`).
 ## Does implementation-ir@2 fully determine its field set and the mapping from ProductTopology?
 - (a) Field set: v2 is v1 (byte-pinned and recomputed by RC-040) plus `interfaces.public_programmatic_surfaces` with items `{id, capability_ref, contract_ref}`. Structure alone did not fully determine it. The repository's structural interpreter treats objects as open, so an extra key such as an invented `implementation_ref` would have passed. The new key-set rule closes this for public surfaces, with the RC-040 witness "undeclared key". The v1 objects are unchanged and are not reopened here.
