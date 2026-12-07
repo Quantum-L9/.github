@@ -140,9 +140,10 @@ v3.50.0 adds no ADR. The admission record is written only after the repository o
 Additive. Nothing is removed or renamed; no admitted schema or binding changes in place.
 - `semantics/implementation_ir_v2.schema.yaml` (new): `l9.schema/implementation-ir@2`.
 - `semantics/ir_catalog.yaml`: new `l9.implementation-ir/v2` (`semantic_class: implementation_ir`) and three `allowed_transitions`.
-- `semantics/binding_catalog.yaml`: new `l9.binding/python-dependency-package@1`.
+- `semantics/binding_catalog.yaml`: new `l9.binding/python-dependency-package@1`, with its phase-1 `selection` block.
+- `ops/fixtures/python-dependency-package/w2-product-topology.yaml`: the byte-exact Cog W2 ProductTopology witness relay (sha256 `ad01c86c32abc52767d72e96e6b05eefd7d42de01bea55f06b707379c328531d`), not admitted meaning.
 - `semantics/generic_compiler_manifest.yaml`: lists `implementation_ir_v2.schema.yaml` in `artifact_schemas`.
-- `scripts/validate-semantics.py`: RC-040.
+- `scripts/validate-semantics.py`: RC-040 (contract, phase 2; selection witnesses, phase 1).
 
 ## Lineage
 
