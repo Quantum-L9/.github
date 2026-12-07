@@ -22316,10 +22316,13 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
 # copied from resolution_model.yaml#result_domain minus `resolved` (semantic rule
 # each_unresolved_entry_result_is_the_resolution_model_result_...). The compiler
 # keeps a private copy of the same set (UNRESOLVED_RESULTS, implementation.py:47
-# at engine 289ef236), read by the implementation-IR rule and provider
+# at engine 081c9739), read by the implementation-IR rule and provider
 # compatibility. RC-047 binds both copies to the admitted domain: the expected
-# set is read from resolution_model.yaml, never restated here. It claims no
-# realization; requirement classes and hardness have no consumer and stay out.
+# set is read from resolution_model.yaml, never restated here. No admitted file
+# is edited and no realization is claimed. Typed UNKNOWNs: requirement classes
+# and hardness have no consumer yet; the admitted product-topology-ir/v1 ->
+# requirement-ir/v1 transition (ir_catalog.yaml) has no execution witness
+# (owner: the compiler).
 RC047_RESOLUTION = "semantics/resolution_model.yaml"
 RC047_RESOLVED = "resolved"
 RC047_SCHEMAS = (
@@ -22328,7 +22331,8 @@ RC047_SCHEMAS = (
 )
 RC047_WITNESS_DIR = "ops/fixtures/result-domain/witnesses"
 RC047_WITNESS = "l9-semantic-compiler-engine.implementation.py-L42-50.txt"
-# sha256 of the relayed excerpt bytes (implementation.py:42-50 at engine 289ef236).
+# sha256 of implementation.py:42-50 at engine 081c9739 (file sha256 f978e565…,
+# 59128 bytes, verified by the compiler lane; identical at 289ef236).
 RC047_WITNESS_SHA256 = (
     "d3209e5b9365aeb94d255b6fbd3dab42199cbd918998cf2ca6471410a45b61fc"
 )
@@ -22512,7 +22516,7 @@ def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
             "RC-047",
             "implementation_ir@1 and @2 unresolved[].result equal resolution_model result_domain minus resolved "
             "(read, not restated), and the compiler's relayed private copy (UNRESOLVED_RESULTS, implementation.py:47 "
-            "at engine 289ef236, excerpt byte-pinned) equals it; requirement classes and hardness have no consumer "
+            "at engine 081c9739, excerpt byte-pinned) equals it; requirement classes and hardness have no consumer "
             "(UNKNOWN); the product-topology-ir to requirement-ir transition is admitted but no witness shows the "
             f"compiler performing it (UNKNOWN, owner compiler); {rejected} negative cases rejected",
         )
