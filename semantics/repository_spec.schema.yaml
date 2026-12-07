@@ -91,8 +91,9 @@ enforcement:
   semantic_rules: UNKNOWN. No admitted solver checks them. Owner of their realization check is
     Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state the first
     three. product_ref_equals_bound_topology_product_id follows the one admitted equality for a product ref,
-    product_kinds.yaml subject_product_ref_equals_declared_product_id, so product_binding.product_ref names the bound
-    ProductTopology's product.id, never an identity dimension. It is checked at phase 2, when the compiler resolves
+    product_kinds.yaml subject_product_ref_equals_declared_product_id, so where a seed carries
+    product_binding.product_ref it names the bound ProductTopology's product.id, never an identity dimension. The rule
+    adds no field, type or requirement; product_ref stays inside the undeclared nested grammar (witness.nested_grammar). It is checked at phase 2, when the compiler resolves
     the exact topology binding. Both witnesses carry product_ref in the l9.product/<name> form, which no admitted
     file defines, and do not conform until they carry product.id (owner finding for Quantum-L9/l9-semantic-compiler-engine
     and Quantum-L9/l9-cognitive-runtime-next).
