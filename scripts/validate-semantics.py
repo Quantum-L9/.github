@@ -21662,6 +21662,12 @@ WORKFLOW_IDENTITY = {
     ),
 }
 WORKFLOW_PAYLOAD = "l9.workflow-spec/v1"
+# Positive instance witness: the engine's own WorkflowSpec (repository root
+# workflow-spec.yaml at 289ef236), which the compiler's validate-seeds accepts.
+WORKFLOW_INSTANCE = "l9-semantic-compiler-engine.workflow-spec.yaml"
+WORKFLOW_INSTANCE_SHA256 = (
+    "b3b95a0a8467be34752b847bfe09cdab51d5e709e0ff625463797beb25413f2b"
+)
 # Phase guards: declaration, success and receipts are never authority or admission.
 WORKFLOW_PHASE_GUARDS = {
     WORKFLOW_CALCULUS: (
@@ -21809,6 +21815,35 @@ def _evaluate_rc046(
                 )
 
     spec = _mapping(docs.get(WORKFLOW_SPEC))
+    instance_path = f"{WORKFLOW_WITNESS_DIR}/{WORKFLOW_INSTANCE}"
+    data = raw.get("witness:" + WORKFLOW_INSTANCE)
+    if data is None or hashlib.sha256(data).hexdigest() != WORKFLOW_INSTANCE_SHA256:
+        fail(
+            instance_path,
+            "sha256",
+            "instance witness bytes differ from the engine's at 289ef236",
+        )
+    else:
+        instance = yaml.safe_load(data.decode("utf-8"))
+        for msg in _rc042_shape(instance, spec):
+            fail(instance_path, "structure", f"instance witness rejected: {msg}")
+        # calculus_ref_must_resolve, witnessed for this instance only; no general solver.
+        ref = _mapping(_mapping(instance).get("workflow")).get("calculus_ref")
+        if not artifact_ids.get(ref):
+            fail(
+                instance_path,
+                "workflow.calculus_ref",
+                "instance names a calculus no canonical source declares",
+                ref,
+            )
+        for key in _list(spec.get("required")):
+            probe = copy.deepcopy(instance)
+            _mapping(probe).pop(key, None)
+            if not _rc042_shape(probe, spec):
+                fail(
+                    WORKFLOW_SPEC, "required", f"an instance without {key} was accepted"
+                )
+    spec = _mapping(docs.get(WORKFLOW_SPEC))
     props = _mapping(spec.get("properties"))
     if _mapping(props.get("schema")).get("const") != WORKFLOW_PAYLOAD:
         fail(WORKFLOW_SPEC, "properties.schema.const", f"expected {WORKFLOW_PAYLOAD}")
@@ -21822,6 +21857,12 @@ def _evaluate_rc046(
 
 def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
     raw: dict[str, bytes] = {}
+    try:
+        raw["witness:" + WORKFLOW_INSTANCE] = (
+            root / WORKFLOW_WITNESS_DIR / WORKFLOW_INSTANCE
+        ).read_bytes()
+    except OSError:
+        pass
     for path, (name, _digest) in WORKFLOW_WITNESSES.items():
         for key, file in (
             ("witness:" + name, root / WORKFLOW_WITNESS_DIR / name),
@@ -21877,6 +21918,31 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
         (
             "candidate schema diverges from witness",
             lambda d, r: r.__setitem__(WORKFLOW_SPEC, r[WORKFLOW_SPEC] + b"# x\n"),
+        ),
+        (
+            "instance witness bytes altered",
+            lambda d, r: r.__setitem__(
+                "witness:" + WORKFLOW_INSTANCE,
+                r["witness:" + WORKFLOW_INSTANCE] + b"\n",
+            ),
+        ),
+        (
+            "instance witness missing",
+            lambda d, r: r.pop("witness:" + WORKFLOW_INSTANCE),
+        ),
+        (
+            "schema demands a field the instance lacks",
+            lambda d, r: s(d)["properties"]["workflow"]["required"].append(
+                "owner_team"
+            ),
+        ),
+        (
+            "schema types a field the instance carries otherwise",
+            lambda d, r: s(d)["properties"]["passes"].update(type="object"),
+        ),
+        (
+            "instance calculus unresolvable",
+            lambda d, r: c(d).update(artifact_id="l9.workflow-calculus/other@1"),
         ),
         (
             "calculus artifact id renamed",
@@ -21971,7 +22037,8 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
         report.ok(
             "RC-046",
             "workflow-spec@1 (payload l9.workflow-spec/v1) and workflow-calculus/global@1 are byte-identical "
-            "to the compiler's byte-pinned assumed_admitted_bundle witness (engine 289ef236), registered once "
+            "to the compiler's byte-pinned assumed_admitted_bundle witness (engine 289ef236); the engine's own WorkflowSpec "
+            "(byte-pinned instance witness) passes the schema and its calculus_ref resolves; registered once "
             "as canonical non-derivable sources owned by Quantum-L9/.github and listed in the compiler manifest; "
             "the phase guards stand (a definition, success or receipt is never execution authority or "
             "admission); every stated rule carries a recorded UNKNOWN disposition, owner the compiler "
