@@ -1,6 +1,6 @@
-dcc381b97c5dc88d79b4ffe38da557c0a96b354db0547fd879652799813506eb  ./MANIFEST.md
+ec3fe8630ff0c0e994c131dfabf5c926dc03652a4bb3bd636ab94301807e4dca  ./MANIFEST.md
 f492d0e99bf1b8ff2ed4d8bf5b64429a6bf3ba4387e2168279a763e6bdbbcfd8  ./README.md
-40e28451b88efce22dda8aedb1d4ce6fbc49b024c49d2c8dabb8a72aac578f51  ./RELEASE_VALIDATION.md
+12a9b976ee4b3fec11a3ef8bcbf7680310b5f191d693fba9a728ea8b05c0a7bd  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -45,7 +45,8 @@ e5ea987b0ae10484fda609b6d08d5d9e4a98c9528011a13d14d09e00b91bf6f4  ./docs/adr/ADR
 ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR-042-manus-host-admission.md
 42feb4067f8a1dc326b2cd7c2e19f568a21326078a9c1b0ffc40ce0bc6327f3f  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
 7468ededd0269e314158b1e4d62c1615c62917eac502c3f6c88eb2b5dc7fe637  ./docs/adr/ADR-044-admission-of-v3.47.0-stage-provider-bindings-v2.md
-cf632caef1fe4ef71a7f31b46f9cda5de49edd73ce89ba8e0095be72fd15a46b  ./docs/adr/README.md
+6b2b19731da72646f27d594e8226a3b3e4338526b61baab939c2328b6de7aa6c  ./docs/adr/ADR-045-admission-of-v3.48.0-chatgpt-actor-and-chatgpt-web-surface.md
+5fcff455edc29b2019e74b54e69dbd16a248ba04dbd4e71a7106a483b629949f  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml
@@ -60,7 +61,7 @@ c4adbeff6e953404aaafe275a13a387e9fdd0d9bd8dbe3adfa46af88cfe2a323  ./semantics/ar
 9303ee5910f3db2b10abe71bdcb5e360128ee77e7e4bd3ebe9e05dba77018620  ./semantics/authority_model.yaml
 86c6a8ffde6c4146d9a553580c756c8c6e437e1f7021a4928bf140e15dbfbb02  ./semantics/authority_resolution_composition.schema.yaml
 dcacdf3c2557b32f91e3048a5f7b1ff791e6eb1fbc34c975b2d64f5a8830fbbe  ./semantics/authority_resolution_projection.schema.yaml
-4dd2b3acee42831aa2deff2f0d480767c957845bf8557914138b184855c8cae0  ./semantics/binding_catalog.yaml
+3292fe53a98d06132959b0c8f6a76d31a2287e25b6f9b2ccf5319ab8587e3441  ./semantics/binding_catalog.yaml
 b156a014c014e78a689a63f9f3bcd8551873e321d5c086032a893a9af66681e8  ./semantics/canonical_sources.yaml
 9c790f706c79ede4d525806f68ff971ad3df20a988740f0c147ce95cdd381bf1  ./semantics/capabilities.yaml
 7063ca77d6fa9253cd1a71839f50960d2109d6afb32dda1c609b057008e36954  ./semantics/capability_resolution.yaml
@@ -116,7 +117,7 @@ e7182acefd2d28b25bf057b70a3c034c3be5bff22c86bc0ca919d5737a0efe7b  ./semantics/ha
 10ce8fb424d5fba926ba1cc254f35655886d1296cb5cbad90086ef3698f96688  ./semantics/identity_assurance_projection_v2.schema.yaml
 b9245eca99501a38976e909e1d151942c1253b2eee2bd6bab9c6382687db4288  ./semantics/identity_model.yaml
 ecd8423b052edbf5496249464d3d1f567b328b1a37c0fceb40af93dfdccb08d6  ./semantics/implementation_ir.schema.yaml
-e0761700de7fd9dd6e4a05d0695ef9e30c86c75f18795be80f2ccc6036493b7b  ./semantics/implementation_ir_v2.schema.yaml
+e3013a6df0d06eb9b8762294e9d94fc088a15e26adb74283060c67fc974009f9  ./semantics/implementation_ir_v2.schema.yaml
 a2d454c13e0eada529490f2c1584f79e4d90da4a30155b2ee35cc28e388274e4  ./semantics/invariants.yaml
 3cf3aa7f488e5f899801036905eb852a5debad8185b9a141e25790f0df3c3fc9  ./semantics/ir_catalog.yaml
 5693c6c87d1d7530ace6d1e628a31920d7b2cc93937a5093312b3d1eb75190d2  ./semantics/lifecycle.yaml
