@@ -9,6 +9,6 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 - Phase 2: no candidate-only compiler run at this head: **NOT RUN**. CAND-C observed that removing the const makes both lists pass at `aa103864` and `95015fcb`; that is an observation on other inputs, not qualification.
 - Phases 3 and 4: not claimed.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical. The inventory counts **45** ADRs (ADR-045 admits v3.48.0, merged up from Quantum-L9/.github#325).
 ## Admission state
 Not admitted. Depends on v3.52.0.
