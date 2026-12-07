@@ -21313,7 +21313,8 @@ def _rc044_apply_delta(descriptor: dict, section_path: list[str]) -> None:
 # CAND-A4 (e519a3d3…): @1 requires authority_classes.global_governance and
 # authority_classes.canonical.meaning but declares no descriptor for them. They are
 # typed from the admitted same-record grammar: the authority_model source shape of
-# domain-governance@2 (admitted at v3.47.0), read from that document, never copied.
+# l9.schema/domain-governance-projection@1 (admitted by ADR-033 at v3.36.0), read
+# from that document, never copied.
 SPV_SAME_RECORD_GRAMMAR = "semantics/domain_governance_projection.schema.yaml"
 
 
