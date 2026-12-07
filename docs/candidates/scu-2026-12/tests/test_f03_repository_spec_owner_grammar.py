@@ -3,8 +3,9 @@ the owner-governed grammar of l9.repository-semantics/v1 and nothing else.
 
 That grammar is the compiler's validate_seed (validate.py:341-385 at
 Quantum-L9/l9-semantic-compiler-engine@fea45a69): the payload id plus six top-level
-keys, nothing below them. Ruling A: the schema declares exactly those seven, types each
-seed key only at the top level, and declares, types or requires nothing below them. A
+keys, nothing below them. Ruling A (as corrected 05:16Z): the schema declares exactly those
+seven by presence only; no seed key carries a type, and nothing below them is declared,
+typed or required. A
 requirement or type inferred from what the witnesses happen to carry is forbidden. Counterexample: Quantum-L9/l9-state@354a177e has a mission with
 summary and repository_responsibility but no statement, and is a valid seed.
 
@@ -100,11 +101,14 @@ class F03RepositorySpecOwnerGrammar(unittest.TestCase):
         self.assertEqual(sorted(props), sorted(["schema", *SEED_KEYS]))
         for key in SEED_KEYS:
             with self.subTest(key=key):
-                self.assertEqual(set(props[key]), {"type"})
+                self.assertEqual(
+                    props[key], {}, "presence only: no type, nothing nested"
+                )
 
     def test_nested_grammar_is_a_typed_open_item_with_an_owner(self):
         item = SCHEMA_DOC["witness"]["nested_grammar"]
         self.assertEqual(item["status"], "undeclared")
+        self.assertEqual(item["value_types"], "undeclared")
         self.assertEqual(item["product_owned_extensions"], "open")
         self.assertIn("l9-semantic-compiler-engine", item["owner"])
 
@@ -131,6 +135,15 @@ class F03RepositorySpecOwnerGrammar(unittest.TestCase):
                     probe = copy.deepcopy(doc)
                     probe.pop(key)
                     self.assertTrue(_shape(probe))
+
+    def test_positive_a_seed_key_of_another_json_type_is_accepted(self):
+        # validate_seed checks presence, not type, so the owner does not constrain it.
+        for name, doc in SPECIMENS.items():
+            with self.subTest(specimen=name):
+                probe = copy.deepcopy(doc)
+                probe["authority_order"] = {"not": "a list"}
+                probe["repository"] = ["not", "a", "mapping"]
+                self.assertEqual(_shape(probe), [])
 
     def test_negative_a_different_payload_id_is_rejected(self):
         for name, doc in SPECIMENS.items():
