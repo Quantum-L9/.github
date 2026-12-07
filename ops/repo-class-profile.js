@@ -234,21 +234,65 @@ function markerValue(raw) {
 }
 
 /**
- * The profile value, read exactly as `.github@aa10386` read it: optional
- * blanks and quotes around a bare name, nothing else on the line. A trailing
- * comment or any other text refuses (a CRLF line ending, which aa10386's
- * multiline `$` accepted, still does) — markers fail closed,
- * and no marker refused there may resolve here.
+ * Plain scalars YAML 1.1 (yaml.safe_load) does not read as strings: null,
+ * bool, int, float and timestamp, as PyYAML's implicit resolvers match them.
+ * @type {[string, RegExp][]}
+ */
+const YAML11_TYPED_PLAIN = [
+	["null", /^(?:~|null|Null|NULL|)$/],
+	[
+		"bool",
+		/^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$/,
+	],
+	[
+		"int",
+		/^(?:[-+]?0b[01_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][\d_]*)|[-+]?0x[\da-fA-F_]+|[-+]?[1-9][\d_]*(?::[0-5]?\d)+)$/,
+	],
+	[
+		"float",
+		/^(?:[-+]?\d[\d_]*\.[\d_]*(?:[eE][-+]\d+)?|\.\d[\d_]*(?:[eE][-+]\d+)?|[-+]?\d[\d_]*(?::[0-5]?\d)+\.[\d_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/,
+	],
+	[
+		"date",
+		/^(?:\d{4}-\d\d-\d\d|\d{4}-\d\d?-\d\d?(?:[Tt]|[ \t]+)\d\d?:\d\d:\d\d(?:\.\d*)?(?:[ \t]*(?:Z|[-+]\d\d?(?::\d\d)?))?)$/,
+	],
+];
+
+/**
+ * The profile value. The value forms are the ones `.github@aa10386` read:
+ * blanks around a bare name, nothing else on the line. A trailing comment or
+ * any other text refuses; a CRLF line ending, which aa10386's multiline `$`
+ * accepted, still reads. Markers fail closed, and no marker refused there
+ * may resolve here.
+ * The value must also mean the same string to YAML:
+ * - Kind 7: quotes must be one matched pair (`"x"` or `'x'`). aa10386 also
+ *   read `x'`, which YAML reads as the plain scalar `x'`.
+ * - Kind 8: a plain value that YAML 1.1 types (null, bool, int, float, date)
+ *   is not a string to yaml.safe_load, so it refuses.
  *
  * @param {string|undefined} raw text after `profile:`
- * @returns {string|null}
+ * @returns {{value: string|null, refusal: string|null}}
  */
 function profileValue(raw) {
-	if (typeof raw !== "string") return null;
-	const m = /^[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/.exec(
-		raw.replace(/\r$/, ""),
-	);
-	return m ? m[1] : null;
+	if (typeof raw !== "string") return { value: null, refusal: null };
+	const text = raw.replace(/\r$/, "");
+	const m = /^[ \t]*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))[ \t]*$/.exec(text);
+	if (!m) {
+		const unmatched = /^[ \t]*["']?[\w-]+["']?[ \t]*$/.test(text);
+		return {
+			value: null,
+			refusal: unmatched ? "declares profile with an unmatched quote" : null,
+		};
+	}
+	const plain = m[3];
+	const typed = plain && YAML11_TYPED_PLAIN.find(([, re]) => re.test(plain));
+	if (typed) {
+		return {
+			value: null,
+			refusal: `declares profile as a YAML ${typed[0]}, not a string`,
+		};
+	}
+	return { value: m[1] ?? m[2] ?? plain, refusal: null };
 }
 
 /**
@@ -537,7 +581,11 @@ function parseMarker(markerText, contract = null) {
 	const { values, profileSpelledBare } = read;
 	// aa10386 read only the bare `profile:` spelling; a profile declared only
 	// as `"profile":`, `'profile':` or `profile :` stays refused there and here.
-	const profile = profileSpelledBare ? profileValue(values.profile) : null;
+	const declared = profileSpelledBare
+		? profileValue(values.profile)
+		: { value: null, refusal: null };
+	if (declared.refusal) return { profile: null, error: declared.refusal };
+	const profile = declared.value;
 	if (!profile) {
 		return { profile: null, error: "declares no parseable profile" };
 	}

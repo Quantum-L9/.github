@@ -1245,6 +1245,25 @@ try {
 		assert.strictEqual(res.profile, null, `${label}: refused`);
 		assert.match(res.error, /would not read as a mapping entry/, label);
 	}
+	// DECLARED KIND 7 (#319 audit F05-c): quotes around the profile must be
+	// one matched pair. aa10386 read `default'` as `default`; YAML reads the
+	// plain scalar `default'`.
+	for (const t of ["profile: default'\n", 'profile: default"\n', "profile: 'default\"\n", "schema: l9.org-birth-profile-marker/v1\nprofile: self_governed'\n", "profile: \"self_governed\n"]) {
+		assert.strictEqual(parseMarker(t, contract).profile, null, JSON.stringify(t));
+	}
+	assert.strictEqual(parseMarker("profile: default'\n", contract).error, "declares profile with an unmatched quote");
+	// DECLARED KIND 8: a plain profile that YAML 1.1 types is not a string to
+	// yaml.safe_load, so it refuses. Quoted, it is a string and reads.
+	for (const [v, type] of Object.entries({ null: "null", Null: "null", NULL: "null", true: "bool", False: "bool", yes: "bool", No: "bool", on: "bool", OFF: "bool", 123: "int", "-1": "int", "017": "int", "0x1F": "int", "0b101": "int", "1_0": "int", "0": "int", "2001-12-14": "date" })) {
+		const res = parseMarker(`profile: ${v}\n`, contract);
+		assert.strictEqual(res.profile, null, v);
+		assert.strictEqual(res.error, `declares profile as a YAML ${type}, not a string`, v);
+		assert.strictEqual(parseMarker(`profile: '${v}'\n`, contract).profile, v, `'${v}' is a string`);
+	}
+	// Plain values PyYAML 1.1 leaves as strings still read.
+	for (const v of ["default", "self_governed", "08", "1e3", "y", "n", "Yes-no", "2001-12-1x", "non_constellation_python"]) {
+		assert.strictEqual(parseMarker(`profile: ${v}\n`, contract).profile, v, v);
+	}
 	// Live org marker shapes (header comments, contract keys, a nested
 	// `birth:` block, timestamps and SHAs) still resolve.
 	for (const [t, want] of [
