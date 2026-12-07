@@ -20115,6 +20115,11 @@ REPO_SPEC_SEED_KEYS = [
 ]
 # Group names inside source_surfaces.authoritative are repository-chosen.
 REPO_SPEC_OPEN = ("source_surfaces", "authoritative")
+# U-01 (RC-042 successor clause, phase 2): product_binding.product_ref names the
+# bound ProductTopology's product.id. Grounded in the one admitted equality for a
+# product ref, product_kinds.yaml subject_product_ref_equals_declared_product_id.
+REPO_SPEC_PRODUCT_REF_RULE = "product_ref_equals_bound_topology_product_id"
+REPO_SPEC_PRODUCT_REF_PRECEDENT = "subject_product_ref_equals_declared_product_id"
 
 
 def _rc042_values(docs: list, path: tuple) -> list:
@@ -20233,6 +20238,32 @@ def _evaluate_rc042(
         fail(
             "enforcement.semantic_rules",
             "no admitted solver: must stay an explicit UNKNOWN with an owner",
+        )
+    rules = _list(schema.get("semantic_rules"))
+    if rules.count(REPO_SPEC_PRODUCT_REF_RULE) != 1:
+        fail(
+            "semantic_rules",
+            "must state " + REPO_SPEC_PRODUCT_REF_RULE + " exactly once",
+            rules.count(REPO_SPEC_PRODUCT_REF_RULE),
+        )
+    grounded = any(
+        REPO_SPEC_PRODUCT_REF_PRECEDENT in _list(_mapping(e).get("binding_requires"))
+        for e in _mapping(docs.get("semantics/product_kinds.yaml")).values()
+    )
+    if not grounded:
+        fail(
+            "semantic_rules",
+            "the product_ref rule has lost its admitted precedent "
+            + REPO_SPEC_PRODUCT_REF_PRECEDENT,
+            None,
+            "semantics/product_kinds.yaml",
+        )
+    if REPO_SPEC_PRODUCT_REF_RULE not in str(
+        _mapping(schema.get("enforcement")).get("semantic_rules") or ""
+    ):
+        fail(
+            "enforcement.semantic_rules",
+            "the product_ref rule's phase and the witnesses' owner finding are not recorded",
         )
     witnesses = []
     for name, digest in REPO_SPEC_WITNESSES.items():
@@ -20374,6 +20405,36 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             ),
         ),
         ("witness missing", lambda d, r: s(d).pop("witness")),
+        (
+            "product_ref rule dropped",
+            lambda d, r: s(d)["semantic_rules"].remove(REPO_SPEC_PRODUCT_REF_RULE),
+        ),
+        (
+            "product_ref rule stated twice",
+            lambda d, r: s(d)["semantic_rules"].append(REPO_SPEC_PRODUCT_REF_RULE),
+        ),
+        (
+            "product_ref bound to an identity dimension instead",
+            lambda d, r: s(d)["semantic_rules"].__setitem__(
+                s(d)["semantic_rules"].index(REPO_SPEC_PRODUCT_REF_RULE),
+                "product_ref_equals_bound_topology_identity_dimensions_product",
+            ),
+        ),
+        (
+            "product_ref precedent removed",
+            lambda d, r: [
+                e["binding_requires"].remove(REPO_SPEC_PRODUCT_REF_PRECEDENT)
+                for e in d["semantics/product_kinds.yaml"].values()
+                if isinstance(e, dict)
+                and REPO_SPEC_PRODUCT_REF_PRECEDENT in e.get("binding_requires", [])
+            ],
+        ),
+        (
+            "product_ref disposition unrecorded",
+            lambda d, r: s(d)["enforcement"].update(
+                semantic_rules="UNKNOWN. No admitted solver checks them."
+            ),
+        ),
     ]
     rejected = 0
     for label, fn in cases:
@@ -20395,8 +20456,10 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             "repository-spec@1 (payload l9.repository-semantics/v1) is the exact field rule over the two "
             "byte-pinned engine witnesses: top level requires exactly the six keys validate_seed checks, every "
             "declared field occurs in a witness, nested fields are required only when both witnesses carry them; "
-            "both witnesses pass; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
-            f"contract, no realization claimed); {rejected} negative cases rejected",
+            "both witnesses pass; its four semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
+            "contract, no realization claimed); product_binding.product_ref names the bound topology's "
+            "product.id (U-01, grounded in product_kinds.yaml subject_product_ref_equals_declared_product_id; "
+            f"both witnesses recorded as non-conforming owner findings); {rejected} negative cases rejected",
         )
 
 

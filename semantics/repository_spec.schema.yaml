@@ -502,8 +502,15 @@ semantic_rules:
 - product_semantics_resolve_only_from_the_exactly_bound_product_topology_and_a_stale_or_mismatched_topology_binding_fails_closed
 - a_repository_spec_never_restates_or_reinterprets_product_semantics_as_independent_authority
 - derived_surfaces_are_never_semantic_authority_and_the_authoritative_source_wins_any_conflict_with_them
+- product_ref_equals_bound_topology_product_id
 enforcement:
   structural: This schema, through the l9.schema-definition/v1 interpreter. The compiler's validate_seed checks only
     the six top-level keys; the nested required fields are checked here and by RC-042.
   semantic_rules: UNKNOWN. No admitted solver checks them. Owner of their realization check is
-    Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state all three.
+    Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state the first
+    three. product_ref_equals_bound_topology_product_id follows the one admitted equality for a product ref,
+    product_kinds.yaml subject_product_ref_equals_declared_product_id, so product_binding.product_ref names the bound
+    ProductTopology's product.id, never an identity dimension. It is checked at phase 2, when the compiler resolves
+    the exact topology binding. Both witnesses carry product_ref in the l9.product/<name> form, which no admitted
+    file defines, and do not conform until they carry product.id (owner finding for Quantum-L9/l9-semantic-compiler-engine
+    and Quantum-L9/l9-cognitive-runtime-next).
