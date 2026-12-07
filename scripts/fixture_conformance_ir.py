@@ -1060,6 +1060,12 @@ def data_file_problem(path: str) -> str | None:
         return f"{path!r} names a symbol, not a file"
     if path.endswith("/"):
         return f"{path!r} names a directory, not a file"
+    # A final "." or ".." segment names a directory exactly as a trailing slash
+    # does, and so does any spelling whose normalisation changes the final
+    # segment: the file a path names is its final segment, unchanged.
+    final = path.rsplit("/", 1)[-1]
+    if final in (".", "..") or posixpath.basename(posixpath.normpath(path)) != final:
+        return f"{path!r} names a directory, not a file"
     return implementation_ref_problem(path)
 
 
