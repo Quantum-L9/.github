@@ -21246,6 +21246,56 @@ def _rc044_apply_delta(descriptor: dict, section_path: list[str]) -> None:
         ident["enum"].extend(x for x in delta if x not in ident["enum"])
 
 
+# CAND-A4 (e519a3d3…): @1 requires authority_classes.global_governance and
+# authority_classes.canonical.meaning but declares no descriptor for them. They are
+# typed from the admitted same-record grammar: the authority_model source shape of
+# domain-governance@2 (admitted at v3.47.0), read from that document, never copied.
+SPV_SAME_RECORD_GRAMMAR = "semantics/domain_governance_projection.schema.yaml"
+
+
+def _rc044_grammar_root(docs: dict[str, dict]) -> dict:
+    for shape in _list(
+        _mapping(docs.get(SPV_SAME_RECORD_GRAMMAR)).get("source_shapes")
+    ):
+        if _mapping(shape).get("source_class") == "authority_model":
+            return _mapping(_mapping(shape).get("descriptor"))
+    return {}
+
+
+def _rc044_fill_required(node: dict, grammar: dict) -> None:
+    fields = _mapping(node.get("fields"))
+    gfields = _mapping(grammar.get("fields"))
+    for key in _list(node.get("required")):
+        if key not in fields and isinstance(gfields.get(key), dict):
+            node.setdefault("fields", {})[key] = copy.deepcopy(gfields[key])
+    for key, child in _mapping(node.get("fields")).items():
+        if isinstance(child, dict) and isinstance(gfields.get(key), dict):
+            _rc044_fill_required(child, gfields[key])
+
+
+def _rc044_apply_same_record_grammar(descriptor: dict, docs: dict[str, dict]) -> None:
+    node = _mapping(_mapping(descriptor.get("fields")).get("authority_classes"))
+    grammar = _mapping(
+        _mapping(_rc044_grammar_root(docs).get("fields")).get("authority_classes")
+    )
+    if node and grammar:
+        _rc044_fill_required(node, grammar)
+
+
+def _rc044_untyped_required(node: object, path: str, out: list[str]) -> None:
+    """Required keys with no field descriptor (the compiler's required_field_missing_descriptor)."""
+    if not isinstance(node, dict):
+        return
+    fields = _mapping(node.get("fields"))
+    for key in _list(node.get("required")):
+        if key not in fields:
+            out.append(f"{path}.{key}")
+    for key, child in fields.items():
+        _rc044_untyped_required(child, f"{path}.{key}", out)
+    if "items" in node:
+        _rc044_untyped_required(node["items"], f"{path}[]", out)
+
+
 def _rc044_apply_d22w(descriptor: dict) -> None:
     """Add the D22W-typed keys @1 leaves untyped; keep @1's own nodes (consts, cardinality)."""
     for name, node in _mapping(descriptor.get("fields")).items():
@@ -21302,6 +21352,7 @@ def _rc044_expected(docs: dict[str, dict], path: str) -> dict:
             _rc044_apply_delta(descriptor, ["invariants"])
         if source_class == "authority_model":
             _rc044_apply_d22w(descriptor)
+            _rc044_apply_same_record_grammar(descriptor, docs)
         shapes.append(
             {
                 "source_class": source_class,
@@ -21394,6 +21445,21 @@ def _evaluate_rc044(docs: dict[str, dict], report: Report) -> None:
             )
         for gap in _rc044_dispatch(docs, path):
             report.fail("RC-044", path, "dispatch", None, gap)
+        untyped: list[str] = []
+        for shape in _list(doc.get("source_shapes")):
+            _rc044_untyped_required(
+                _mapping(_mapping(shape).get("descriptor")),
+                str(_mapping(shape).get("source_class")),
+                untyped,
+            )
+        if untyped:
+            report.fail(
+                "RC-044",
+                path,
+                "required_field_missing_descriptor",
+                untyped,
+                "a required key has no field descriptor; type it from admitted grammar or report UNKNOWN",
+            )
     for gap in _rc044_d22w_identity_gaps(docs):
         report.fail("RC-044", D22W_SOURCE_PATH, "D22W identity", None, gap)
 
@@ -21420,6 +21486,10 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
         desc = shape(d, path, "contracts")["descriptor"]
         return desc["fields"]["contracts"]["items"]["fields"]["outcomes"]
 
+    def auth_classes(d: dict, path: str) -> dict:
+        desc = shape(d, path, "authority_model")["descriptor"]
+        return desc["fields"]["authority_classes"]
+
     def first_boolean(node: dict) -> dict:
         if node.get("type") == "boolean" and "const" in node:
             return node
@@ -21433,6 +21503,32 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
         return {}
 
     cases = [
+        (
+            "global_governance descriptor dropped",
+            lambda d: auth_classes(d, proj)["fields"].pop("global_governance"),
+        ),
+        (
+            "canonical.meaning descriptor dropped",
+            lambda d: auth_classes(d, comp)["fields"]["canonical"]["fields"].pop(
+                "meaning"
+            ),
+        ),
+        (
+            "canonical.meaning typed otherwise than the same-record grammar",
+            lambda d: auth_classes(d, proj)["fields"]["canonical"]["fields"].update(
+                meaning={"type": "boolean"}
+            ),
+        ),
+        (
+            "same-record grammar edited (roles typed string)",
+            lambda d: next(
+                x
+                for x in d[SPV_SAME_RECORD_GRAMMAR]["source_shapes"]
+                if x["source_class"] == "authority_model"
+            )["descriptor"]["fields"]["authority_classes"]["fields"][
+                "global_governance"
+            ]["fields"].update(roles={"type": "string"}),
+        ),
         (
             "projection @1 edited",
             lambda d: d[SPV_PROJECTION_V1_PATH].update(purpose="x"),
