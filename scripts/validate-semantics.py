@@ -21016,18 +21016,40 @@ SPV_V2_DOCUMENTS = {
 
 
 def _rc044_scalar_type(values: list) -> str | None:
-    """The candidate-v2 type every declared scalar value entails, or None."""
-    kinds = set()
-    for v in values:
-        if isinstance(v, bool):
-            kinds.add("boolean")
-        elif isinstance(v, int):
-            kinds.add("integer")
-        elif isinstance(v, str):
-            kinds.add("string")
+    """The one candidate-v2 type the declared const/enum values entail, or None.
+
+    Foundation CTO ruling (scu-2026-12): all strings -> string; all booleans ->
+    boolean; the single value null -> null. Integer-valued numbers are ambiguous
+    between integer and number, and a mixed set entails no one type: both are
+    UNKNOWN and stay untyped.
+    """
+    if not values:
+        return None
+    if all(isinstance(v, str) for v in values):
+        return "string"
+    if all(isinstance(v, bool) for v in values):
+        return "boolean"
+    if values == [None]:
+        return "null"
+    return None
+
+
+def _rc044_entailment_census(node: object, path: str, census: dict) -> None:
+    """Count the untyped const/enum @1 nodes a descriptor translates, by entailed class; list the UNKNOWN ones."""
+    if not isinstance(node, dict):
+        return
+    if node.get("type") is None and ("const" in node or "enum" in node):
+        values = [node["const"]] if "const" in node else _list(node.get("enum"))
+        kind = _rc044_scalar_type(values)
+        if kind is None:
+            census.setdefault("UNKNOWN", []).append(path)
         else:
-            return None
-    return kinds.pop() if len(kinds) == 1 else None
+            census[kind] = census.get(kind, 0) + 1
+    for key in ("properties", "fields"):
+        for name, child in _mapping(node.get(key)).items():
+            _rc044_entailment_census(child, f"{path}.{name}", census)
+    if "items" in node:
+        _rc044_entailment_census(node["items"], f"{path}[]", census)
 
 
 def _rc044_descriptor(node: dict) -> dict:
@@ -21219,6 +21241,18 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
         desc = shape(d, path, "contracts")["descriptor"]
         return desc["fields"]["contracts"]["items"]["fields"]["outcomes"]
 
+    def first_boolean(node: dict) -> dict:
+        if node.get("type") == "boolean" and "const" in node:
+            return node
+        children = list(_mapping(node.get("fields")).values())
+        if "items" in node:
+            children.append(node["items"])
+        for child in children:
+            found = first_boolean(_mapping(child))
+            if found:
+                return found
+        return {}
+
     cases = [
         (
             "projection @1 edited",
@@ -21249,6 +21283,14 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
             lambda d: inv_id(d, proj).update(type="integer"),
         ),
         ("composition: id type dropped", lambda d: inv_id(d, comp).pop("type")),
+        (
+            "projection: a boolean-entailed node typed string",
+            lambda d: next(
+                found
+                for x in d[proj]["source_shapes"]
+                if (found := first_boolean(x["descriptor"]))
+            ).update(type="string"),
+        ),
         (
             "projection: min_items raised to 13",
             lambda d: shape(d, proj, "invariants")["descriptor"]["fields"][
@@ -21321,14 +21363,50 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
                 label,
                 "mutation was accepted",
             )
+    # The ruling itself, one case per entailment class plus the ambiguous ones:
+    # a descriptor claiming any other type than the one derived is refused.
+    entailment = [
+        ("string class typed integer", {"enum": ["a", "b"]}, "integer"),
+        ("boolean class typed string", {"const": True}, "string"),
+        ("null class typed string", {"const": None}, "string"),
+        ("ambiguous integer values typed integer", {"enum": [1, 2]}, "integer"),
+        ("ambiguous mixed values typed string", {"enum": ["a", True]}, "string"),
+    ]
+    for label, node, claimed in entailment:
+        derived = _rc044_descriptor(node)
+        if derived.get("type") != claimed:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-044",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    census: dict = {}
+    projection = _rc044_profile(docs, composition=False)
+    for _, _, kind, _, v1_path in SPV_V2_DOCUMENTS.values():
+        v1 = _mapping(_mapping(docs.get(v1_path)).get("properties"))
+        for source_class, spec in _mapping(projection.get("sources")).items():
+            names = (
+                _rc044_sections(_list(_mapping(spec).get("selectors")))
+                if kind == "projection_payload_schema"
+                else [source_class]
+            )
+            for name in names:
+                _rc044_entailment_census(v1.get(name), f"{v1_path}#$.{name}", census)
+    unknown = census.pop("UNKNOWN", [])
+    classes = ", ".join(f"{k} {census[k]}" for k in sorted(census)) or "none"
     if len(report.failures) == before:
         report.ok(
             "RC-044",
             "strategic-planner-value projection@2 and composition@2 are l9.source-class-payload-schema/v1 "
             "documents its @2 profiles resolve through source-class dispatch: each the candidate-v2 translation "
             "of exactly its @1 (pinned), plus RC-038's declared delta in the one invariant id enum and the scalar "
-            f"type each untyped const/enum entails; contracts[].outcomes stays UNKNOWN; {rejected} negative cases "
-            "rejected",
+            f"type each untyped const/enum entails (entailed nodes over both documents: {classes}; UNKNOWN "
+            f"ambiguous nodes: {len(unknown)}{': ' + ', '.join(unknown) if unknown else ''}); "
+            f"contracts[].outcomes stays UNKNOWN; {rejected} negative cases rejected",
         )
 
 
