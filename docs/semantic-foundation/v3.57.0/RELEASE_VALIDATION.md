@@ -11,6 +11,6 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 - Phase 2: the rule is UNKNOWN (no admitted solver), owner the compiler. No candidate-only compiler run at this head: **NOT RUN**.
 - Phases 3 and 4: not claimed. The witnesses' non-conformance is an owner finding, not a validator failure: deciding it needs the bound topology, which this repository does not hold.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical. The inventory counts **45** ADRs (ADR-045 admits v3.48.0, merged up from Quantum-L9/.github#325).
 ## Admission state
 Not admitted. Depends on v3.56.0.
