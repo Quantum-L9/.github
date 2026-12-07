@@ -20946,9 +20946,11 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
 # phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
 # seed (payload id l9.repository-semantics/v1) from two vendored witnesses and the
 # compiler's validate_seed. Every declared field occurs in a witness; a field is
-# required only when validate_seed checks it (top level) or both witnesses carry it
-# under a present parent. The schema demands no realization evidence, and a valid
-# seed is never proof of realized projections.
+# required only when validate_seed, the owner-governed grammar, checks it: the payload
+# id and six top-level keys. No nested field is required, because a requirement
+# inferred from witness occurrence is forbidden (operator audit
+# SF-PR-AUDIT-2026-12-06-R2 F03). The schema demands no realization evidence, and a
+# valid seed is never proof of realized projections.
 REPO_SPEC = "semantics/repository_spec.schema.yaml"
 REPO_SPEC_SOURCE = "l9.source/repository-spec-schema@1"
 REPO_SPEC_WITNESS_DIR = "ops/fixtures/repository-spec/witnesses"
@@ -21006,23 +21008,22 @@ def _rc042_walk(desc: dict, path: tuple, witnesses: list, fail) -> None:
         if not any(key in v for v in seen):
             fail(".".join(path + (key,)), "declared field occurs in no witness")
     # The converse: every field a witness carries is declared (group names other
-    # than product and repository are repository-chosen and stay undeclared), and
-    # below the top level, where validate_seed checks nothing, a field both
-    # witnesses carry is required. The top level is the validate_seed clause,
-    # checked exactly in _evaluate_rc042.
+    # than product and repository are repository-chosen and stay undeclared). Below
+    # the top level validate_seed checks nothing, so nothing is required there:
+    # occurrence in the witnesses is not owner grammar (F03). The top level is the
+    # validate_seed clause, checked exactly in _evaluate_rc042.
     carried_keys = {k for v in seen for k in v}
     if path == REPO_SPEC_OPEN:
         carried_keys &= {"product", "repository"}
     for key in sorted(carried_keys, key=str):
         if key not in props:
             fail(".".join(path + (str(key),)), "witness field not declared")
-        elif path and carried(key) and key not in required:
-            fail(".".join(path + (key,)), "both witnesses carry it but not required")
-    for key in required:
-        if not path:
-            continue
-        if not carried(key):
-            fail(".".join(path + (key,)), "required but not carried by both witnesses")
+    if path and required:
+        fail(
+            ".".join(path) + ".required",
+            "a nested requirement has no owner grammar (validate_seed checks only "
+            "the top level); occurrence in the witnesses is not a requirement",
+        )
     for key, child in props.items():
         child = _mapping(child)
         if child.get("type") == "object":
@@ -21142,6 +21143,15 @@ def _evaluate_rc042(
     probe["validation"].pop("birth")
     if _rc042_shape(probe, schema):
         fail("optional", "a seed without one-witness fields was rejected")
+    # F03 counterexample (Quantum-L9/l9-state@354a177e): a mission carrying summary
+    # and repository_responsibility but no statement is a valid seed.
+    probe = copy.deepcopy(base)
+    probe.setdefault("mission", {}).pop("statement", None)
+    if _rc042_shape(probe, schema):
+        fail(
+            "mission.statement",
+            "a seed whose mission has no statement was rejected (F03)",
+        )
 
 
 def _rc042_shape(doc, schema: dict) -> list[str]:
@@ -21195,17 +21205,31 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         ),
         (
             "one-witness field required",
-            lambda d, r: p(d)["validation"]["required"].append("birth"),
+            lambda d, r: p(d)["validation"].setdefault("required", []).append("birth"),
         ),
         (
             "one-witness subfield required",
-            lambda d, r: p(d)["repository"]["required"].append("visibility"),
+            lambda d, r: (
+                p(d)["repository"].setdefault("required", []).append("visibility")
+            ),
         ),
         (
             "entry authority_source required",
-            lambda d, r: p(d)["source_surfaces"]["properties"]["authoritative"][
-                "properties"
-            ]["product"]["items"]["required"].append("authority_source"),
+            lambda d, r: (
+                p(d)["source_surfaces"]["properties"]["authoritative"]["properties"][
+                    "product"
+                ]["items"]
+                .setdefault("required", [])
+                .append("authority_source")
+            ),
+        ),
+        (
+            "F03: mission.statement required (l9-state@354a177e omits it)",
+            lambda d, r: p(d)["mission"].setdefault("required", []).append("statement"),
+        ),
+        (
+            "F03: a field both witnesses carry made required",
+            lambda d, r: p(d)["repository"].setdefault("required", []).append("id"),
         ),
         (
             "witness bytes altered",
@@ -21244,29 +21268,6 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             ),
         ),
         ("witness missing", lambda d, r: s(d).pop("witness")),
-        # converse direction: a requirement both witnesses carry is dropped
-        (
-            "both-carried repository.id optional",
-            lambda d, r: p(d)["repository"]["required"].remove("id"),
-        ),
-        (
-            "both-carried topology.digest optional",
-            lambda d, r: p(d)["product_binding"]["properties"]["topology"][
-                "required"
-            ].remove("digest"),
-        ),
-        (
-            "both-carried entry path optional",
-            lambda d, r: p(d)["source_surfaces"]["properties"]["authoritative"][
-                "properties"
-            ]["product"]["items"]["required"].remove("path"),
-        ),
-        (
-            "both-carried outputs[].mode optional",
-            lambda d, r: p(d)["projection_compilation"]["properties"]["outputs"][
-                "items"
-            ]["required"].remove("mode"),
-        ),
         # converse direction: a field a witness carries is removed from the schema
         ("witness field mission undeclared", lambda d, r: p(d).pop("mission")),
         (
@@ -21275,14 +21276,9 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         ),
         (
             "witness field staleness.policy undeclared",
-            lambda d, r: (
-                p(d)["projection_compilation"]["properties"]["staleness"][
-                    "properties"
-                ].pop("policy"),
-                p(d)["projection_compilation"]["properties"]["staleness"][
-                    "required"
-                ].remove("policy"),
-            ),
+            lambda d, r: p(d)["projection_compilation"]["properties"]["staleness"][
+                "properties"
+            ].pop("policy"),
         ),
         (
             "witness entry field coordinate undeclared",
@@ -21310,8 +21306,9 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             "RC-042",
             "repository-spec@1 (payload l9.repository-semantics/v1) is the exact field rule over the two "
             "byte-pinned engine witnesses: top level requires exactly the six keys validate_seed checks, every "
-            "declared field occurs in a witness and every witness field is declared, a nested field is required "
-            "exactly when both witnesses carry it (authoritative entries pooled); "
+            "declared field occurs in a witness and every witness field is declared, no nested field is required "
+            "(validate_seed checks none; occurrence is not owner grammar, F03), a mission without statement is "
+            "accepted; "
             "both witnesses pass; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
             f"contract, no realization claimed); {rejected} negative cases rejected",
         )
