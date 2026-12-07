@@ -234,28 +234,30 @@ function markerValue(raw) {
 }
 
 /**
- * Plain scalars YAML 1.1 (yaml.safe_load) does not read as strings: null,
- * bool, int, float and timestamp, as PyYAML's implicit resolvers match them.
- * @type {[string, RegExp][]}
+ * Plain scalars YAML 1.1 (yaml.safe_load) does not read as strings, as
+ * PyYAML's implicit resolvers match them, restricted to the characters a
+ * profile value may hold (`[A-Za-z0-9_-]`): null, bool, int and date. A
+ * YAML float always holds a `.`, and the timestamp and sexagesimal forms a
+ * `:`, so no profile value can be one of those.
+ * @type {[string, (v: string) => boolean][]}
  */
 const YAML11_TYPED_PLAIN = [
-	["null", /^(?:~|null|Null|NULL|)$/],
+	["null", (v) => ["null", "Null", "NULL"].includes(v)],
 	[
 		"bool",
-		/^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$/,
+		(v) =>
+			["yes", "no", "true", "false", "on", "off"].some(
+				(w) => v === w || v === w.toUpperCase() || v === w[0].toUpperCase() + w.slice(1),
+			),
 	],
 	[
 		"int",
-		/^(?:[-+]?0b[01_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][\d_]*)|[-+]?0x[\da-fA-F_]+|[-+]?[1-9][\d_]*(?::[0-5]?\d)+)$/,
+		(v) =>
+			[/^-?0b[01_]+$/, /^-?0x[\da-fA-F_]+$/, /^-?0[0-7_]*$/, /^-?[1-9][\d_]*$/].some((re) =>
+				re.test(v),
+			),
 	],
-	[
-		"float",
-		/^(?:[-+]?\d[\d_]*\.[\d_]*(?:[eE][-+]\d+)?|\.\d[\d_]*(?:[eE][-+]\d+)?|[-+]?\d[\d_]*(?::[0-5]?\d)+\.[\d_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/,
-	],
-	[
-		"date",
-		/^(?:\d{4}-\d\d-\d\d|\d{4}-\d\d?-\d\d?(?:[Tt]|[ \t]+)\d\d?:\d\d:\d\d(?:\.\d*)?(?:[ \t]*(?:Z|[-+]\d\d?(?::\d\d)?))?)$/,
-	],
+	["date", (v) => /^\d{4}-\d\d-\d\d$/.test(v)],
 ];
 
 /**
@@ -267,7 +269,7 @@ const YAML11_TYPED_PLAIN = [
  * The value must also mean the same string to YAML:
  * - Kind 7: quotes must be one matched pair (`"x"` or `'x'`). aa10386 also
  *   read `x'`, which YAML reads as the plain scalar `x'`.
- * - Kind 8: a plain value that YAML 1.1 types (null, bool, int, float, date)
+ * - Kind 8: a plain value that YAML 1.1 types (null, bool, int, date)
  *   is not a string to yaml.safe_load, so it refuses.
  *
  * @param {string|undefined} raw text after `profile:`
@@ -285,7 +287,7 @@ function profileValue(raw) {
 		};
 	}
 	const plain = m[3];
-	const typed = plain && YAML11_TYPED_PLAIN.find(([, re]) => re.test(plain));
+	const typed = plain && YAML11_TYPED_PLAIN.find(([, is]) => is(plain));
 	if (typed) {
 		return {
 			value: null,
