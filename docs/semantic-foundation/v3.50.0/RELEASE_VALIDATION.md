@@ -2,18 +2,18 @@
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
 - **Subject** (against the v3.49.0 candidate tree, `ad53cb103c906ef8ded011aeb19f0376c220698c`): canonical sources `l9.source/ir-catalog@1` and the binding catalog (declared revisions); schema `implementation_ir_v2.schema.yaml` (new); binding `l9.binding/python-dependency-package@1`.
-- **Validator**: every rule passes, including RC-040 (16 negative contract cases rejected; 11 selection witnesses over the byte-exact W2 relay, plus a check that `installable_artifact` does not resolve without the pyproject ecosystem rule); SC-008 proves this release record: **124** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- **Validator**: every rule passes, including RC-040 (16 negative contract cases rejected; the binding's declared `selection` block pinned to its expected form and evaluated from its own paths, conditions, results, codes and owners; 14 selection witnesses over the byte-exact W2 relay, plus a check that `installable_artifact` does not resolve without the pyproject ecosystem rule; 24 selection-declaration negative cases rejected, each independently by the pinned form and by the evaluation); SC-008 proves this release record: **124** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
 - `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
 ## Lifecycle phases
-- Phase 1 (selection): the binding's `selection` block reads only declared paths and admitted catalogs; no realization evidence is demanded. Witnesses (RC-040), each a mutation of the W2 relay:
-  - as relayed: `unknown`, `python_ecosystem_unresolved`, owner `Quantum-L9/l9-cognitive-runtime-next`;
+- Phase 1 (selection): the binding's `selection` block reads only declared paths and admitted catalogs; no realization evidence is demanded. Every path it reads is an admitted ProductTopology field that is not a free string; the ecosystem unknown's owner is the declared `semantic_ref` path `identity.semantic_owner`. Gate exposure is not a selection predicate: no admitted ProductTopology path declares Gate registration (`interfaces.actions` is a plain `interface_entry_list`), so the clause `gate_exposure` is grounded in `product_kinds.yaml#kinds.dependency.forbidden` and carries `implicit_gate_registration` as an unresolved realization requirement on every outcome that is not refused. Witnesses (RC-040), each a mutation of the W2 relay (every outcome not refused also carries `forbidden:implicit_gate_registration` unresolved):
+  - as relayed: `unknown`, `python_ecosystem_unresolved`, owner `Quantum-L9/l9-cognitive-runtime-next` read from the declared owner path (a changed semantic owner is followed); free-string `deployment.artifact_forms: [python_package]` alone stays `unknown`;
   - plus `technology.language_constraints: [technology_capabilities.yaml#technologies[python]]`: `selected`; the public surface `mission_demand` lowers exactly; `installable_artifact` resolves to `l9.binding/repository-operations-pyproject@1`;
   - plus `build.target_binding_refs: [l9.binding/python-dependency-package@1]`: `selected`;
   - non-Python dependency (a language constraint naming another technology): `incompatible_until_resolved`. Another implementation target binding gives the same result;
-  - Gate actions declared: `refused`;
+  - interface actions declared: not a Gate predicate; `selected`, with the Gate prohibition carried unresolved;
   - the hosted-Memory exception declared: `not_selected`, with `installable_artifact` and `public_programmatic_contract` still unresolved;
   - unresolved public API (a surface missing `contract_ref`, or carrying an undeclared `implementation_ref`): `selected`, but the surface is an unresolved realization and nothing is lowered. No public surface declared: `public_programmatic_contract` unresolved;
-  - kind `node`: `refused`.
+  - kind `node` or `service`: `refused`.
 - Phase 2 (compilation contract): RC-040.
 - Phase 3 (independent verification): **NOT RUN.** no realization witness; realization blocked on W2-G (Cog rehearsal). Master ruling: this candidate is remediated and audited at the declaration level only; W2-G is in the operator owner packet. Phase 3 needs a candidate-only compiler run emitting implementation-ir v2 for the Cog witness and verifying exact preservation.
 - Phase 4 (acceptance): not claimed. No operational realization is claimed: selection is not realization (binding rule `selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance`).

@@ -24,6 +24,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 try:
     import yaml
@@ -19592,6 +19593,91 @@ def _rc040_expected_v2(v1: dict) -> dict:
     return exp
 
 
+# The declared selection form of python-dependency-package@1, pinned the way
+# _rc040_expected_v2 pins v2: every structural key and value, with the free-text
+# explanations (RC040_SELECTION_PROSE) required as non-empty strings instead.
+# Owners are declared as topology paths or as the Foundation itself; nothing
+# product-specific is pinned (operator D18=B).
+RC040_SELECTION_PROSE = {
+    (): ("rule",),
+    ("kind_exception",): ("protected_requirements_remain",),
+    ("gate_exposure",): ("protected_requirements_remain",),
+    ("python_ecosystem",): ("not_resolved_by_reason",),
+    ("distribution_form",): ("reason",),
+}
+RC040_SELECTION_FORM = {
+    "phase": "selection",
+    "product_kind": {
+        "path": "product.kind",
+        "selected_when": "equals dependency",
+        "otherwise": "refused",
+    },
+    "kind_exception": {
+        "path": "product.kind_exception_ref",
+        "selected_when": "absent",
+        "otherwise": "not_selected",
+    },
+    "gate_exposure": {
+        "grounded_in": "product_kinds.yaml#kinds.dependency.forbidden",
+        "forbidden": "implicit_gate_registration",
+        "selection_path": "none",
+        "carried_as": "unresolved_realization",
+    },
+    "python_ecosystem": {
+        "resolved_when_any": [
+            {
+                "path": "technology.language_constraints",
+                "contains": PYTHON_TECHNOLOGY_REF,
+            },
+            {"path": "build.target_binding_refs", "contains": DEPENDENCY_BINDING},
+        ],
+        "incompatible_when_any": [
+            {
+                "path": "technology.language_constraints",
+                "contains_a_technology_ref_other_than": PYTHON_TECHNOLOGY_REF,
+            },
+            {
+                "path": "build.target_binding_refs",
+                "contains_a_binding_other_than_this_one_whose_source_ir_is": "implementation_ir",
+            },
+        ],
+        "incompatible_result": "incompatible_until_resolved",
+        "otherwise": "unknown",
+        "unknown_code": "python_ecosystem_unresolved",
+        "unknown_owner": "identity.semantic_owner",
+        "not_resolved_by": [
+            "deployment.artifact_forms",
+            "deployment.deployment_unit",
+            "distribution.artifact_forms",
+            "consumption.public_entry_modes",
+        ],
+    },
+    "distribution_form": {
+        "status": "unknown",
+        "unknown_code": "artifact_form_vocabulary_unadmitted",
+        "unknown_owner": "Quantum-L9/.github",
+    },
+}
+# Selection clauses gated by a single declared path, evaluated in this order.
+RC040_PATH_CLAUSES = ("product_kind", "kind_exception")
+# Every selection key the evaluator reads; any other clause must be a carried one.
+RC040_SELECTION_VOCABULARY = (
+    "phase",
+    "rule",
+    *RC040_PATH_CLAUSES,
+    "python_ecosystem",
+    "distribution_form",
+)
+# A binding map key and the kind-exception protected requirement it realizes.
+RC040_MAP_REQUIREMENT = {
+    "installable_artifact": "installable_artifact",
+    "public_programmatic_surface": "public_programmatic_contract",
+}
+TECHNOLOGY_REF_PREFIX = "technology_capabilities.yaml#"
+# ProductTopology field types with no admitted vocabulary: evidence, never a predicate.
+RC040_FREE_STRING_TYPES = ("string", "string_list")
+
+
 def _rc040_dotted(doc: dict, path: str) -> Any:
     node: Any = doc
     for part in path.split("."):
@@ -19601,22 +19687,206 @@ def _rc040_dotted(doc: dict, path: str) -> Any:
     return node
 
 
-def _rc040_select(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
-    """Reference evaluation of python-dependency-package@1 selection (phase 1).
-
-    Reads only declared topology paths and admitted catalogs. Returns the selection
-    result and the realizations that stay unresolved; claims no realization.
-    """
-    binding = next(
+def _rc040_binding(docs: dict[str, dict], binding_id: str) -> dict:
+    return next(
         (
             _mapping(b)
             for b in _list(
                 _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
             )
-            if _mapping(b).get("id") == DEPENDENCY_BINDING
+            if _mapping(b).get("id") == binding_id
         ),
         {},
     )
+
+
+def _rc040_selection_form_violations(sel: dict) -> list[str]:
+    """Where the declared selection departs from RC040_SELECTION_FORM."""
+    got = copy.deepcopy(sel)
+    bad = []
+    for where, keys in RC040_SELECTION_PROSE.items():
+        node = got
+        for part in where:
+            node = _mapping(node.get(part)) if isinstance(node, dict) else {}
+        for key in keys:
+            text = node.pop(key, None) if isinstance(node, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                bad.append(".".join((*where, key)))
+    for key in sorted(set(got) | set(RC040_SELECTION_FORM)):
+        if got.get(key) != RC040_SELECTION_FORM.get(key):
+            bad.append(key)
+    return bad
+
+
+def _rc040_condition(value: Any, condition: Any) -> bool | None:
+    """Closed vocabulary of a declared selected_when; None when undeclared."""
+    if condition == "absent":
+        return value is None
+    if condition == "absent_or_empty":
+        return value is None or value in ([], {}, "")
+    if isinstance(condition, str) and condition.startswith("equals "):
+        return value == condition[len("equals ") :]
+    return None
+
+
+def _rc040_predicate(
+    topology: dict, pred: dict, bindings: dict[str, dict]
+) -> bool | None:
+    """Closed vocabulary of a declared ecosystem predicate; None when undeclared."""
+    keys = set(pred) - {"path"}
+    if not isinstance(pred.get("path"), str) or len(keys) != 1:
+        return None
+    (op,) = keys
+    arg = pred[op]
+    items = [
+        x for x in _list(_rc040_dotted(topology, pred["path"])) if isinstance(x, str)
+    ]
+    if op == "contains":
+        return arg in items
+    if op == "contains_a_technology_ref_other_than":
+        return any(x.startswith(TECHNOLOGY_REF_PREFIX) and x != arg for x in items)
+    if op == "contains_a_binding_other_than_this_one_whose_source_ir_is":
+        return any(
+            x != DEPENDENCY_BINDING
+            and _mapping(bindings.get(x)).get("source_ir") == arg
+            for x in items
+        )
+    return None
+
+
+def _rc040_resolve_ref(docs: dict[str, dict], ref: Any) -> Any:
+    """Resolve an admitted 'file.yaml#dotted.path' reference; None when it does not."""
+    if not isinstance(ref, str) or ref.count("#") != 1:
+        return None
+    file, path = ref.split("#")
+    doc = docs.get(f"semantics/{file}")
+    return _rc040_dotted(doc, path) if isinstance(doc, dict) and path else None
+
+
+def _rc040_carried(
+    docs: dict[str, dict], binding: dict
+) -> tuple[list[str], str | None]:
+    """Requirements the declaration carries as unresolved realizations, never predicates.
+
+    Each carried clause must be grounded: its grounded_in resolves to an admitted list
+    of the binding's own product kind that contains its forbidden entry, it reads no
+    selection path, and it says why the requirement remains. Returns the carried
+    requirements and the first ungrounded clause, if any.
+    """
+    sel = _mapping(binding.get("selection"))
+    kind = _mapping(binding.get("applies_to")).get("product_kind")
+    carried = []
+    for name, clause in sel.items():
+        clause = _mapping(clause)
+        if "carried_as" not in clause:
+            continue
+        forbidden = clause.get("forbidden")
+        grounded = _rc040_resolve_ref(docs, clause.get("grounded_in"))
+        if (
+            clause.get("carried_as") != "unresolved_realization"
+            or clause.get("selection_path") != "none"
+            or "path" in clause
+            or "selected_when" in clause
+            or clause.get("grounded_in") != f"product_kinds.yaml#kinds.{kind}.forbidden"
+            or not isinstance(grounded, list)
+            or forbidden not in grounded
+            or not str(clause.get("protected_requirements_remain") or "").strip()
+        ):
+            return carried, name
+        carried.append(f"forbidden:{forbidden}")
+    return carried, None
+
+
+def _rc040_field_type(docs: dict[str, dict], path: Any) -> Any:
+    """The admitted ProductTopology field type of a dotted path; None if undeclared."""
+    if not isinstance(path, str) or path.count(".") != 1:
+        return None
+    section, field = path.split(".")
+    props = _mapping(
+        _mapping(docs.get("semantics/product_topology.schema.yaml")).get("properties")
+    )
+    return _mapping(_mapping(props.get(section)).get("fields")).get(field)
+
+
+def _rc040_ungrounded_path(sel: dict, docs: dict[str, dict]) -> str | None:
+    """First declared path not grounded in the admitted ProductTopology, if any.
+
+    Every path a selection clause or ecosystem predicate reads must be a declared
+    field that is not a free string; the ecosystem unknown owner must be a declared
+    semantic_ref field; the non-resolving evidence must be declared, non-empty and
+    consist only of free-string fields.
+    """
+    eco = _mapping(sel.get("python_ecosystem"))
+    reads = [_mapping(sel.get(n)).get("path") for n in RC040_PATH_CLAUSES if n in sel]
+    reads += [
+        _mapping(p).get("path")
+        for key in ("resolved_when_any", "incompatible_when_any")
+        for p in _list(eco.get(key))
+    ]
+    for path in reads:
+        if _rc040_field_type(docs, path) in (None, *RC040_FREE_STRING_TYPES):
+            return str(path)
+    if _rc040_field_type(docs, eco.get("unknown_owner")) != "semantic_ref":
+        return "python_ecosystem.unknown_owner"
+    banned = _list(eco.get("not_resolved_by"))
+    if not banned or any(
+        _rc040_field_type(docs, p) not in RC040_FREE_STRING_TYPES for p in banned
+    ):
+        return "python_ecosystem.not_resolved_by"
+    return None
+
+
+def _rc040_select(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
+    """Selection result plus the declaration's carried unresolved realizations.
+
+    Fails closed (result None) unless the declaration is a phase-1 selection whose
+    clauses are all in the evaluator's vocabulary and whose paths are grounded in
+    the admitted ProductTopology. A carried requirement is added to every outcome
+    that is not refused; an ungrounded carried clause fails closed.
+    """
+    binding = _rc040_binding(docs, DEPENDENCY_BINDING)
+    sel = _mapping(binding.get("selection"))
+    if sel.get("phase") != "selection":
+        return {
+            "result": None,
+            "code": "selection_phase_not_declared",
+            "unresolved": [],
+        }
+    ungrounded_path = _rc040_ungrounded_path(sel, docs)
+    if ungrounded_path:
+        return {
+            "result": None,
+            "code": f"selection_path_ungrounded:{ungrounded_path}",
+            "unresolved": [],
+        }
+    for name, clause in sel.items():
+        if name not in RC040_SELECTION_VOCABULARY and "carried_as" not in _mapping(
+            clause
+        ):
+            return {
+                "result": None,
+                "code": f"selection_clause_undeclared:{name}",
+                "unresolved": [],
+            }
+    got = _rc040_select_clauses(topology, docs)
+    carried, ungrounded = _rc040_carried(docs, binding)
+    if ungrounded:
+        return {"result": None, "code": f"{ungrounded}_ungrounded", "unresolved": []}
+    if got.get("result") not in (None, "refused"):
+        got["unresolved"] = list(got.get("unresolved") or []) + carried
+    return got
+
+
+def _rc040_select_clauses(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
+    """Evaluate python-dependency-package@1 selection (phase 1) from its declaration.
+
+    Every path, condition, result, code and owner is read from the binding's declared
+    selection block in its closed vocabulary; nothing is decided here that the
+    declaration does not say. An undeclared condition or a predicate reading a path
+    the declaration calls non-resolving yields result None (fail closed). Claims no
+    realization.
+    """
+    binding = _rc040_binding(docs, DEPENDENCY_BINDING)
     bindings = {
         _mapping(b).get("id"): _mapping(b)
         for b in _list(
@@ -19627,54 +19897,58 @@ def _rc040_select(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
     protected = set(
         _list(_mapping(kinds.get("kind_exception_model")).get("protected_requirements"))
     )
-    mapped = {
-        "installable_artifact",
-        "public_programmatic_contract",
-    } & protected
+    maps = _mapping(binding.get("maps"))
+    mapped = sorted({RC040_MAP_REQUIREMENT.get(k) for k in maps} & protected)
     sel = _mapping(binding.get("selection"))
     out: dict[str, Any] = {"result": None, "code": None, "unresolved": []}
-    if _rc040_dotted(topology, "product.kind") != "dependency":
-        return {**out, "result": "refused", "code": "product_kind_not_dependency"}
-    exception = _rc040_dotted(topology, "product.kind_exception_ref")
-    if exception:
+    for name in RC040_PATH_CLAUSES:
+        if name not in sel:
+            continue
+        clause = _mapping(sel[name])
+        held = _rc040_condition(
+            _rc040_dotted(topology, str(clause.get("path"))),
+            clause.get("selected_when"),
+        )
+        if held is None:
+            return {**out, "code": f"{name}_condition_undeclared"}
+        if not held:
+            remain = (
+                mapped
+                if str(clause.get("protected_requirements_remain") or "").strip()
+                else []
+            )
+            return {
+                **out,
+                "result": clause.get("otherwise"),
+                "code": name,
+                "unresolved": remain,
+            }
+    eco = _mapping(sel.get("python_ecosystem"))
+    banned = set(_list(eco.get("not_resolved_by")))
+    resolving = [_mapping(p) for p in _list(eco.get("resolved_when_any"))]
+    incompatible = [_mapping(p) for p in _list(eco.get("incompatible_when_any"))]
+    if any(p.get("path") in banned for p in resolving + incompatible):
+        return {**out, "code": "python_ecosystem_reads_a_non_resolving_path"}
+    verdicts = [_rc040_predicate(topology, p, bindings) for p in incompatible]
+    if None in verdicts:
+        return {**out, "code": "python_ecosystem_predicate_undeclared"}
+    if any(verdicts):
         return {
             **out,
-            "result": "not_selected",
-            "code": "kind_exception_declared",
-            "unresolved": sorted(mapped),
+            "result": eco.get("incompatible_result"),
+            "code": "python_ecosystem_incompatible",
         }
-    if _rc040_dotted(topology, "interfaces.actions"):
-        return {**out, "result": "refused", "code": "gate_actions_declared"}
-    langs = [
-        x
-        for x in _list(_rc040_dotted(topology, "technology.language_constraints"))
-        if isinstance(x, str) and x.startswith("technology_capabilities.yaml#")
-    ]
-    targets = [
-        x
-        for x in _list(_rc040_dotted(topology, "build.target_binding_refs"))
-        if isinstance(x, str)
-    ]
-    other_impl = [
-        t
-        for t in targets
-        if t != DEPENDENCY_BINDING
-        and _mapping(bindings.get(t)).get("source_ir") == "implementation_ir"
-    ]
-    if any(x != PYTHON_TECHNOLOGY_REF for x in langs) or other_impl:
+    verdicts = [_rc040_predicate(topology, p, bindings) for p in resolving]
+    if None in verdicts:
+        return {**out, "code": "python_ecosystem_predicate_undeclared"}
+    if not any(verdicts):
+        owner = eco.get("unknown_owner")
         return {
             **out,
-            "result": _mapping(sel.get("python_ecosystem")).get("incompatible_result"),
-            "code": "non_python_or_other_target_declared",
-        }
-    if PYTHON_TECHNOLOGY_REF not in langs and DEPENDENCY_BINDING not in targets:
-        owner = _rc040_dotted(topology, "identity.semantic_owner")
-        return {
-            **out,
-            "result": "unknown",
-            "code": _mapping(sel.get("python_ecosystem")).get("unknown_code"),
-            "owner": owner,
-            "unresolved": sorted(mapped),
+            "result": eco.get("otherwise"),
+            "code": eco.get("unknown_code"),
+            "owner": _rc040_dotted(topology, owner) if isinstance(owner, str) else None,
+            "unresolved": mapped,
         }
     unresolved = []
     surfaces = _rc040_dotted(topology, "interfaces.public_programmatic_surfaces")
@@ -19689,13 +19963,14 @@ def _rc040_select(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
             unresolved.append(f"public_programmatic_surface:{e.get('id')}")
         else:
             lowered.append(e)
-    installable = _mapping(binding.get("maps")).get("installable_artifact")
+    installable = maps.get("installable_artifact")
     pyproject_rules = _list(_mapping(bindings.get(PYPROJECT_BINDING)).get("rules"))
     if (
         installable != PYPROJECT_BINDING
         or "applies_only_when_python_ecosystem_is_resolved" not in pyproject_rules
     ):
         unresolved.append("installable_artifact")
+    dist = _mapping(sel.get("distribution_form"))
     return {
         **out,
         "result": "selected",
@@ -19703,77 +19978,155 @@ def _rc040_select(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
         "installable_artifact": installable
         if "installable_artifact" not in unresolved
         else None,
+        "distribution_form": {
+            "status": dist.get("status"),
+            "code": dist.get("unknown_code"),
+            "owner": dist.get("unknown_owner"),
+        }
+        if dist
+        else None,
         "unresolved": unresolved,
     }
 
 
-def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> None:
-    """RC-040 selection clause: witnesses over the relayed Cog W2 topology."""
-    before = len(report.failures)
-    path = root / RC040_W2
-    if not path.is_file() or sha256_file(path) != RC040_W2_SHA256:
-        report.fail(
-            "RC-040",
-            RC040_W2,
-            "sha256",
-            None,
-            "W2 witness relay missing or not byte-exact",
-        )
-        return
-    w2 = yaml.safe_load(path.read_text(encoding="utf-8"))
-    sel = _mapping(
-        next(
-            (
-                _mapping(b)
-                for b in _list(
-                    _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
-                )
-                if _mapping(b).get("id") == DEPENDENCY_BINDING
+def _rc040_selection_mutations(w2: dict) -> list[tuple[str, Any]]:
+    """Declaration weakenings RC-040 must reject (Quantum-L9/.github#316 audit)."""
+
+    def sel(d):
+        return _rc040_binding(d, DEPENDENCY_BINDING)["selection"]
+
+    def gate(d):
+        return sel(d)["gate_exposure"]
+
+    return [
+        ("phase changed", lambda d: sel(d).update(phase="realization")),
+        ("product_kind clause removed", lambda d: sel(d).pop("product_kind")),
+        (
+            "product_kind selected for service",
+            lambda d: sel(d)["product_kind"].update(selected_when="equals service"),
+        ),
+        (
+            "product_kind otherwise selected",
+            lambda d: sel(d)["product_kind"].update(otherwise="selected"),
+        ),
+        ("kind_exception clause removed", lambda d: sel(d).pop("kind_exception")),
+        (
+            "kind_exception otherwise selected",
+            lambda d: sel(d)["kind_exception"].update(otherwise="selected"),
+        ),
+        (
+            "protected requirements no longer kept",
+            lambda d: sel(d)["kind_exception"].pop("protected_requirements_remain"),
+        ),
+        ("gate_exposure clause removed", lambda d: sel(d).pop("gate_exposure")),
+        (
+            "gate_exposure made a predicate on interfaces.actions",
+            lambda d: gate(d).update(selection_path="interfaces.actions"),
+        ),
+        (
+            "ungrounded gate_actions predicate reinstated",
+            lambda d: sel(d).update(
+                gate_actions={
+                    "path": "interfaces.actions",
+                    "selected_when": "absent_or_empty",
+                    "otherwise": "refused",
+                }
             ),
-            {},
-        ).get("selection")
-    )
-    eco = _mapping(sel.get("python_ecosystem"))
-    for key, want in (("phase", "selection"),):
-        if sel.get(key) != want:
-            report.fail(
-                "RC-040",
-                "semantics/binding_catalog.yaml",
-                f"selection.{key}",
-                sel.get(key),
-                "selection must be phase 1",
-            )
-    if set(_list(eco.get("not_resolved_by"))) != {
-        "deployment.artifact_forms",
-        "deployment.deployment_unit",
-        "distribution.artifact_forms",
-        "consumption.public_entry_modes",
-    }:
+        ),
+        (
+            "gate_exposure grounded outside the dependency kind's forbidden list",
+            lambda d: gate(d).update(
+                grounded_in="product_kinds.yaml#kind_exception_model.protected_prohibitions"
+            ),
+        ),
+        (
+            "gate_exposure names an entry the forbidden list lacks",
+            lambda d: gate(d).update(forbidden="gate_registration"),
+        ),
+        (
+            "gate_exposure no longer carried as unresolved",
+            lambda d: gate(d).update(carried_as="satisfied"),
+        ),
+        (
+            "gate_exposure protected requirement no longer kept",
+            lambda d: gate(d).pop("protected_requirements_remain"),
+        ),
+        (
+            "ecosystem resolved from a free string",
+            lambda d: sel(d)["python_ecosystem"]["resolved_when_any"].append(
+                {"path": "deployment.artifact_forms", "contains": "python_package"}
+            ),
+        ),
+        (
+            "ecosystem resolution clause removed",
+            lambda d: sel(d)["python_ecosystem"].pop("resolved_when_any"),
+        ),
+        (
+            "incompatibility clause removed",
+            lambda d: sel(d)["python_ecosystem"].pop("incompatible_when_any"),
+        ),
+        (
+            "incompatible result weakened to selected",
+            lambda d: sel(d)["python_ecosystem"].update(incompatible_result="selected"),
+        ),
+        (
+            "unknown ecosystem selected otherwise",
+            lambda d: sel(d)["python_ecosystem"].update(otherwise="selected"),
+        ),
+        (
+            "unknown code changed",
+            lambda d: sel(d)["python_ecosystem"].update(unknown_code="unknown"),
+        ),
+        (
+            "unknown owner a literal repository, not a declared path",
+            lambda d: sel(d)["python_ecosystem"].update(
+                unknown_owner=_rc040_dotted(w2, "identity.semantic_owner")
+            ),
+        ),
+        (
+            "free strings no longer declared non-resolving",
+            lambda d: sel(d)["python_ecosystem"].pop("not_resolved_by"),
+        ),
+        (
+            "distribution_form unknown removed",
+            lambda d: sel(d).pop("distribution_form"),
+        ),
+        (
+            "distribution_form owner changed",
+            lambda d: sel(d)["distribution_form"].update(
+                unknown_owner=_rc040_dotted(w2, "identity.semantic_owner")
+            ),
+        ),
+    ]
+
+
+def _evaluate_rc040_selection(
+    w2: dict,
+    docs: dict[str, dict],
+    report: Report,
+    *,
+    pin: bool = True,
+    evaluate: bool = True,
+) -> int:
+    """Declared-form pin and witnesses evaluated from the declaration; returns witnesses.
+
+    pin and evaluate are independent: each negative case must be rejected by each.
+    """
+    binding = _rc040_binding(docs, DEPENDENCY_BINDING)
+    sel = _mapping(binding.get("selection"))
+    for where in _rc040_selection_form_violations(sel) if pin else []:
         report.fail(
             "RC-040",
             "semantics/binding_catalog.yaml",
-            "selection.python_ecosystem.not_resolved_by",
+            f"selection.{where}",
             None,
-            "free-string paths must be declared non-resolving",
+            "declared selection departs from its pinned form",
         )
     for rule in (
         "installable_artifact_is_realized_only_through_exactly_l9_binding_repository_operations_pyproject_at_1_and_only_when_this_bindings_python_ecosystem_predicate_resolves_otherwise_it_is_an_unresolved_realization",
         "selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance",
     ):
-        if rule not in _list(
-            next(
-                (
-                    _mapping(b)
-                    for b in _list(
-                        _mapping(docs.get("semantics/binding_catalog.yaml")).get(
-                            "bindings"
-                        )
-                    )
-                    if _mapping(b).get("id") == DEPENDENCY_BINDING
-                ),
-                {},
-            ).get("rules")
-        ):
+        if rule not in _list(binding.get("rules")):
             report.fail(
                 "RC-040",
                 "semantics/binding_catalog.yaml",
@@ -19781,8 +20134,6 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
                 rule[:60],
                 "rule missing",
             )
-    if len(report.failures) != before:
-        return
 
     def w(fn=None):
         d = copy.deepcopy(w2)
@@ -19807,7 +20158,10 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
     def surface(**kv):
         return lambda d: d["interfaces"]["public_programmatic_surfaces"][0].update(kv)
 
+    if not evaluate:
+        return 0
     witness_entry = w2["interfaces"]["public_programmatic_surfaces"][0]
+    w2_owner = _rc040_dotted(w2, "identity.semantic_owner")
     cases = [
         (
             "W2 as relayed: ecosystem unresolved",
@@ -19815,8 +20169,31 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             {
                 "result": "unknown",
                 "code": "python_ecosystem_unresolved",
-                "owner": "Quantum-L9/l9-cognitive-runtime-next",
+                "owner": w2_owner,
+                "unresolved": [
+                    "installable_artifact",
+                    "public_programmatic_contract",
+                    "forbidden:implicit_gate_registration",
+                ],
             },
+        ),
+        (
+            "W2 as relayed, semantic owner changed: the owner follows the declared path",
+            w(
+                lambda d: d["identity"].update(
+                    semantic_owner="Quantum-L9/witness-owner"
+                )
+            ),
+            {"result": "unknown", "owner": "Quantum-L9/witness-owner"},
+        ),
+        (
+            "W2 + free-string python evidence only: still unknown",
+            w(
+                lambda d: d.setdefault("deployment", {}).update(
+                    artifact_forms=["python_package"]
+                )
+            ),
+            {"result": "unknown", "code": "python_ecosystem_unresolved"},
         ),
         (
             "W2 + python language constraint",
@@ -19825,18 +20202,29 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
                 "result": "selected",
                 "public_api_surface": [witness_entry],
                 "installable_artifact": PYPROJECT_BINDING,
-                "unresolved": [],
+                "distribution_form": {
+                    "status": "unknown",
+                    "code": "artifact_form_vocabulary_unadmitted",
+                    "owner": "Quantum-L9/.github",
+                },
+                "unresolved": ["forbidden:implicit_gate_registration"],
             },
         ),
         (
             "W2 + explicit target binding",
             w(lambda d: d["build"].update(target_binding_refs=[DEPENDENCY_BINDING])),
-            {"result": "selected", "unresolved": []},
+            {
+                "result": "selected",
+                "unresolved": ["forbidden:implicit_gate_registration"],
+            },
         ),
         (
             "non-Python language constraint",
             w(lang("technology_capabilities.yaml#technologies[typescript]")),
-            {"result": "incompatible_until_resolved"},
+            {
+                "result": "incompatible_until_resolved",
+                "unresolved": ["forbidden:implicit_gate_registration"],
+            },
         ),
         (
             "other implementation target binding",
@@ -19851,7 +20239,7 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             {"result": "incompatible_until_resolved"},
         ),
         (
-            "Gate actions declared",
+            "interface actions declared: not a Gate predicate, gate prohibition carried",
             w(
                 both(
                     lang(py),
@@ -19860,7 +20248,11 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
                     ),
                 )
             ),
-            {"result": "refused", "code": "gate_actions_declared"},
+            {
+                "result": "selected",
+                "code": None,
+                "unresolved": ["forbidden:implicit_gate_registration"],
+            },
         ),
         (
             "hosted-Memory exception keeps its requirements",
@@ -19874,7 +20266,12 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             ),
             {
                 "result": "not_selected",
-                "unresolved": ["installable_artifact", "public_programmatic_contract"],
+                "code": "kind_exception",
+                "unresolved": [
+                    "installable_artifact",
+                    "public_programmatic_contract",
+                    "forbidden:implicit_gate_registration",
+                ],
             },
         ),
         (
@@ -19890,7 +20287,10 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             {
                 "result": "selected",
                 "public_api_surface": [],
-                "unresolved": ["public_programmatic_surface:mission_demand"],
+                "unresolved": [
+                    "public_programmatic_surface:mission_demand",
+                    "forbidden:implicit_gate_registration",
+                ],
             },
         ),
         (
@@ -19899,7 +20299,10 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             {
                 "result": "selected",
                 "public_api_surface": [],
-                "unresolved": ["public_programmatic_surface:mission_demand"],
+                "unresolved": [
+                    "public_programmatic_surface:mission_demand",
+                    "forbidden:implicit_gate_registration",
+                ],
             },
         ),
         (
@@ -19910,12 +20313,23 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
                     lambda d: d["interfaces"].pop("public_programmatic_surfaces"),
                 )
             ),
-            {"result": "selected", "unresolved": ["public_programmatic_contract"]},
+            {
+                "result": "selected",
+                "unresolved": [
+                    "public_programmatic_contract",
+                    "forbidden:implicit_gate_registration",
+                ],
+            },
         ),
         (
             "node kind refused",
             w(both(lang(py), lambda d: d["product"].update(kind="node"))),
-            {"result": "refused", "code": "product_kind_not_dependency"},
+            {"result": "refused", "code": "product_kind", "unresolved": []},
+        ),
+        (
+            "service kind refused",
+            w(both(lang(py), lambda d: d["product"].update(kind="service"))),
+            {"result": "refused", "code": "product_kind", "unresolved": []},
         ),
     ]
     for label, topo, want in cases:
@@ -19925,11 +20339,14 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             report.fail(
                 "RC-040", RC040_W2, "selection witness", label, f"got/expected {bad}"
             )
-    # the evaluator must not resolve the ecosystem from free strings: removing the
-    # declaration-only predicate would select W2, which must stay unknown
+    # installable_artifact must not resolve without the pyproject ecosystem rule
     probe = copy.deepcopy(docs)
-    for b in probe["semantics/binding_catalog.yaml"]["bindings"]:
-        if b.get("id") == PYPROJECT_BINDING:
+    for b in _list(
+        _mapping(probe.get("semantics/binding_catalog.yaml")).get("bindings")
+    ):
+        if _mapping(b).get("id") == PYPROJECT_BINDING and (
+            "applies_only_when_python_ecosystem_is_resolved" in _list(b.get("rules"))
+        ):
             b["rules"].remove("applies_only_when_python_ecosystem_is_resolved")
     if "installable_artifact" not in _rc040_select(w(lang(py)), probe)["unresolved"]:
         report.fail(
@@ -19939,17 +20356,63 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             "ecosystem rule",
             "installable_artifact resolved without the pyproject ecosystem rule",
         )
+    return len(cases)
+
+
+def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> None:
+    """RC-040 selection clause: the declared selection, evaluated over the W2 relay."""
+    before = len(report.failures)
+    path = root / RC040_W2
+    if not path.is_file() or sha256_file(path) != RC040_W2_SHA256:
+        report.fail(
+            "RC-040",
+            RC040_W2,
+            "sha256",
+            None,
+            "W2 witness relay missing or not byte-exact",
+        )
+        return
+    w2 = yaml.safe_load(path.read_text(encoding="utf-8"))
+    witnesses = _evaluate_rc040_selection(w2, docs, report)
+    if len(report.failures) != before:
+        return
+    rejected = 0
+    for label, fn in _rc040_selection_mutations(w2):
+        d = copy.deepcopy(docs)
+        fn(d)
+        missed = []
+        for mode, flags in (
+            ("pinned form", {"evaluate": False}),
+            ("evaluation", {"pin": False}),
+        ):
+            probe = Report()
+            _evaluate_rc040_selection(w2, d, probe, **flags)
+            if not probe.failures:
+                missed.append(mode)
+        if missed:
+            report.fail(
+                "RC-040",
+                VALIDATOR_PATH,
+                "selection negative case",
+                label,
+                f"mutation was accepted by the {' and the '.join(missed)}",
+            )
+        else:
+            rejected += 1
     if len(report.failures) == before:
         report.ok(
             "RC-040",
-            f"{DEPENDENCY_BINDING} selection (phase 1) over the byte-exact Cog W2 witness relay "
-            f"({RC040_W2_SHA256[:12]}): W2 as relayed is a typed unknown python_ecosystem_unresolved owned by "
-            "its semantic owner (its python_package/python_api strings are not admitted vocabulary); with a declared "
-            "python language constraint or explicit target binding it is selected, its public surface lowers exactly "
-            f"and installable_artifact resolves only through {PYPROJECT_BINDING}; {len(cases)} witnesses hold "
-            "(non-Python and other-target incompatible_until_resolved, Gate actions refused, the hosted-Memory "
-            "exception not selected with installable_artifact and public_programmatic_contract unresolved, a "
-            "malformed or absent public API unresolved, node refused); no realization claimed",
+            f"{DEPENDENCY_BINDING} selection (phase 1) is evaluated from its declared selection block (paths, "
+            "conditions, results, codes and owners, in a closed vocabulary; a predicate over a declared "
+            "non-resolving path fails closed) and the declaration is pinned to its expected form; over the "
+            f"byte-exact Cog W2 witness relay ({RC040_W2_SHA256[:12]}): W2 as relayed is a typed unknown "
+            "python_ecosystem_unresolved owned by its declared semantic owner (its python_package/python_api "
+            "strings are not admitted vocabulary); with a declared python language constraint or explicit target "
+            "binding it is selected, its public surface lowers exactly and installable_artifact resolves only "
+            f"through {PYPROJECT_BINDING}; Gate exposure is not a selection predicate: the dependency kind's forbidden "
+            "implicit_gate_registration is carried as an unresolved realization on every outcome not refused; "
+            f"{witnesses} witnesses hold; {rejected} selection-declaration negative "
+            "cases rejected, each by the pinned form and by the evaluation independently; no realization claimed",
         )
 
 
