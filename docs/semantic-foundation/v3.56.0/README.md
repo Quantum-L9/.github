@@ -14,6 +14,7 @@ See `RELEASE_VALIDATION.md`.
 - The lock also binds `l9.binding/workflow-spec-to-semantic-compiler-plan@1` and `l9.binding/workflow-stage-context@1`, defined by the engine's `authority/admitted/semantic-compiler-foundation/patches/binding_catalog.patch` (sha256 `025ba02e…`, 832 bytes; base revision `e24c0c2d`, an ancestor of this repository's `main` that differs from our current `binding_catalog.yaml`).
   - Applied verbatim to `bindings`, both entries fail SC-006: `target.technology: l9-semantic-compiler` is not registered in `technology_capabilities.yaml`, neither here nor at `e24c0c2d`.
   - Making them pass would need new meaning (a technology registration) that the patch does not carry, so they are not in this release and nothing was hand-merged.
+  - Disposition (Foundation CTO, option 2): the bindings stay compiler-local, blocked on the Quantum-L9/.github#323 identity-collision owner decision; no technology registration is witnessed. `l9-semantic-compiler` is already the `semantic_owner` id at `semantics/authority_model.yaml:61` and `:198`, so registering it as a technology needs that owner decision first. No follow-up PR is opened.
   - Owner: the compiler lane, routed through the Foundation CTO.
 - The compiler's lock still records these as assumed. Switching it to this release needs admission first and then a compiler change (phase 2).
 ## Authority
