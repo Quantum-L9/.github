@@ -18,10 +18,12 @@ from test_check_admission_closure import (
     CANDIDATE,
     LEDGERS,
     MAKEFILE,
+    SOURCES,
     SUBJECT,
     VALIDATOR,
     Repo,
     _Fixture,
+    canonical_sources,
 )
 
 
@@ -406,6 +408,28 @@ class SuccessorLandedFirst(_Fixture):
         proof = self.proof()
         self.assertIn("no unadmitted successor release", self.gaps(proof))
         self.assertEqual(self.run_main(), 1)
+
+    def test_subject_unregistered_at_the_admission_commit_fails_closed(self):
+        # A standalone caller of subject_untouched must not get an empty result when
+        # the subject is no longer registered at the admission commit. Only the shared
+        # ledger changes, so no per-file gap can stand in for the registration gap.
+        self.build()
+        proof = dict(self.proof())
+        self.repo.write(
+            "semantics/canonical_sources.yaml",
+            canonical_sources(tuple(e for e in SOURCES if e[0] != "x-model")),
+        )
+        proof["admission_commit"] = self.repo.commit("unregister x-model")
+        gaps = vae.subject_untouched(
+            self.repo.root, proof, cac.load_subject(self._subject(self.SUBJECT_V11))
+        )
+        self.assertEqual(
+            gaps,
+            [
+                "the subject is not registered at admission commit "
+                f"{proof['admission_commit'][:12]}"
+            ],
+        )
 
 
 class ProducerChecks(unittest.TestCase):

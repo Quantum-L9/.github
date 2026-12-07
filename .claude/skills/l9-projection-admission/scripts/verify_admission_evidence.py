@@ -231,7 +231,9 @@ def subject_untouched(
     reg_after = cac.registration(after, subject)
     if reg_before["status"] != "pass":
         gaps.append(f"the subject is not registered at candidate {subject_commit[:12]}")
-    elif reg_after["status"] == "pass":
+    elif reg_after["status"] != "pass":
+        gaps.append(f"the subject is not registered at admission commit {commit[:12]}")
+    else:
         gaps += [
             f"{key}: subject record changed after candidate {subject_commit[:12]}"
             for key in cac._drift(reg_before["records"], reg_after["records"])
