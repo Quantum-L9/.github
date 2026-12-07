@@ -171,7 +171,7 @@ class F04BindingApplicability(unittest.TestCase):
         got = _select(_topology(product__kind_exception_ref=HOSTED, **PYTHON))
         self.assertEqual(got["result"], "not_selected")
         self.assertEqual(got["code"], "kind_exception")
-        self.assertTrue(PROTECTED <= set(got["unresolved"]))
+        self.assertLessEqual(PROTECTED, set(got["unresolved"]))
         self.assertIn(GATE, got["unresolved"])
 
     def test_5_negative_without_the_exception_the_binding_is_selected(self):
@@ -200,7 +200,7 @@ class F04BindingApplicability(unittest.TestCase):
         self.assertEqual(got["result"], "unknown")
         self.assertEqual(got["code"], "python_ecosystem_unresolved")
         self.assertEqual(got["owner"], W2["identity"]["semantic_owner"])
-        self.assertTrue(PROTECTED <= set(got["unresolved"]))
+        self.assertLessEqual(PROTECTED, set(got["unresolved"]))
         moved = _select(_topology(identity__semantic_owner="Quantum-L9/other-owner"))
         self.assertEqual(moved["owner"], "Quantum-L9/other-owner")
 
@@ -208,6 +208,21 @@ class F04BindingApplicability(unittest.TestCase):
         got = _select(_topology(**PYTHON))
         self.assertNotEqual(got["result"], "unknown")
         self.assertNotIn("owner", got)
+
+    def test_7_negative_an_unknown_without_an_owner_fails_closed(self):
+        for owner in (None, "", "  "):
+            with self.subTest(owner=owner):
+                topo = _topology()
+                if owner is None:
+                    topo["identity"].pop("semantic_owner")
+                else:
+                    topo["identity"]["semantic_owner"] = owner
+                got = _select(topo)
+                self.assertIsNone(got["result"])
+                self.assertEqual(
+                    got["code"], "python_ecosystem_unknown_owner_unresolved"
+                )
+                self.assertNotIn("owner", got)
 
 
 if __name__ == "__main__":
