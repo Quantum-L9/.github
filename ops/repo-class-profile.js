@@ -338,7 +338,7 @@ function readMarkerKeys(markerText) {
 	return { values, profileSpelledBare, refusal: null };
 }
 
-const PLAIN_KEY = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+const PLAIN_KEY = /^\w[\w.-]*$/;
 
 /**
  * Whether `rest` (text after a complete scalar) is only blanks, or blanks
@@ -359,7 +359,7 @@ function blankOrComment(rest) {
  * @returns {number}
  */
 function quotedEnd(text) {
-	if (text[0] === '"') return text.includes("\\") ? -1 : text.indexOf('"', 1);
+	if (text.startsWith('"')) return text.includes("\\") ? -1 : text.indexOf('"', 1);
 	let i = 1;
 	while (i < text.length) {
 		if (text[i] === "'" && text[i + 1] === "'") i += 2;
@@ -466,32 +466,45 @@ function placeIndent(stack, indent, open) {
  * @returns {string|null}
  */
 function markerShapeError(markerText) {
-	const stack = [{ indent: 0, kind: "entry" }];
-	let open = false;
-	let started = false;
+	const state = { stack: [{ indent: 0, kind: "entry" }], open: false, started: false };
 	const lines = markerText.split("\n");
 	for (let n = 0; n < lines.length; n++) {
 		const line = lines[n].endsWith("\r") ? lines[n].slice(0, -1) : lines[n];
-		const content = line.trimStart();
-		if (content === "" || content.startsWith("#")) continue;
-		const indent = line.length - content.length;
-		const bad = `declares line ${n + 1}, which YAML would not read as a mapping entry`;
-		if (indent === 0 && content === "---" && !started) {
-			started = true;
-			continue;
-		}
-		if (line.slice(0, indent).includes("\t")) return bad;
-		if (!placeIndent(stack, indent, open)) return bad;
-		const shape = lineShape(content);
-		if (shape.tabAfter && indent === 0 && MARKER_KEYS.includes(shape.tabAfter)) {
-			return `declares ${shape.tabAfter} with a tab after the colon`;
-		}
-		const block = stack.at(-1);
-		if (!shape.kind || (block.kind && block.kind !== shape.kind)) return bad;
-		block.kind = shape.kind;
-		open = shape.opens;
-		started = true;
+		const error = shapeLineError(state, line, n + 1);
+		if (error) return error;
 	}
+	return null;
+}
+
+/**
+ * Check one marker line against the block state markerShapeError keeps,
+ * and advance that state. Blank and comment lines, and one leading `---`
+ * before any entry, are skipped.
+ * @param {{stack: {indent: number, kind: string|null}[], open: boolean, started: boolean}} state
+ * @param {string} line the line without its line break
+ * @param {number} lineNo 1-based line number, for the refusal
+ * @returns {string|null} the refusal, or null
+ */
+function shapeLineError(state, line, lineNo) {
+	const content = line.trimStart();
+	if (content === "" || content.startsWith("#")) return null;
+	const indent = line.length - content.length;
+	if (indent === 0 && content === "---" && !state.started) {
+		state.started = true;
+		return null;
+	}
+	const bad = `declares line ${lineNo}, which YAML would not read as a mapping entry`;
+	if (line.slice(0, indent).includes("\t")) return bad;
+	if (!placeIndent(state.stack, indent, state.open)) return bad;
+	const shape = lineShape(content);
+	if (shape.tabAfter && indent === 0 && MARKER_KEYS.includes(shape.tabAfter)) {
+		return `declares ${shape.tabAfter} with a tab after the colon`;
+	}
+	const block = state.stack.at(-1);
+	if (!shape.kind || (block.kind && block.kind !== shape.kind)) return bad;
+	block.kind = shape.kind;
+	state.open = shape.opens;
+	state.started = true;
 	return null;
 }
 
