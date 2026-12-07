@@ -21386,7 +21386,8 @@ def _rc044_apply_delta(descriptor: dict, section_path: list[str]) -> None:
 # CAND-A4 (e519a3d3…): @1 requires authority_classes.global_governance and
 # authority_classes.canonical.meaning but declares no descriptor for them. They are
 # typed from the admitted same-record grammar: the authority_model source shape of
-# domain-governance@2 (admitted at v3.47.0), read from that document, never copied.
+# l9.schema/domain-governance-projection@1 (admitted by ADR-033 at v3.36.0), read
+# from that document, never copied.
 SPV_SAME_RECORD_GRAMMAR = "semantics/domain_governance_projection.schema.yaml"
 
 
@@ -21431,6 +21432,25 @@ def _rc044_untyped_required(node: object, path: str, out: list[str]) -> None:
         _rc044_untyped_required(child, f"{path}.{key}", out)
     if "items" in node:
         _rc044_untyped_required(node["items"], f"{path}[]", out)
+
+
+# F-SPV-2 / D22W: contracts[].outcomes is a contract-local mapping from string keys
+# to string values, never a global enum or shared key set. Typed additional_properties
+# (a descriptor every key outside fields must satisfy) expresses exactly that.
+SPV_OUTCOMES_VALUES = {"type": "string"}
+
+
+def _rc044_apply_outcomes(descriptor: dict) -> None:
+    node = descriptor
+    if "contracts" in _mapping(node.get("fields")):
+        node = _mapping(node["fields"]["contracts"])
+    outcomes = _mapping(
+        _mapping(_mapping(node.get("items")).get("fields")).get("outcomes")
+    )
+    if outcomes.get("type") == "object" and not outcomes.get("fields"):
+        # exactly {type: object, fields: {}, additional_properties: {type: string}}
+        outcomes["fields"] = {}
+        outcomes["additional_properties"] = dict(SPV_OUTCOMES_VALUES)
 
 
 def _rc044_apply_d22w(descriptor: dict) -> None:
@@ -21490,6 +21510,8 @@ def _rc044_expected(docs: dict[str, dict], path: str) -> dict:
         if source_class == "authority_model":
             _rc044_apply_d22w(descriptor)
             _rc044_apply_same_record_grammar(descriptor, docs)
+        if source_class == "contracts":
+            _rc044_apply_outcomes(descriptor)
         shapes.append(
             {
                 "source_class": source_class,
@@ -21744,6 +21766,16 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
         (
             "projection: a type invented for outcomes (F-SPV-2)",
             lambda d: outcomes(d, proj).update(fields={"x": {"type": "string"}}),
+        ),
+        (
+            "outcomes left an untyped open object",
+            lambda d: outcomes(d, proj).update(additional_properties=True),
+        ),
+        (
+            "outcomes values typed boolean",
+            lambda d: outcomes(d, proj).update(
+                additional_properties={"type": "boolean"}
+            ),
         ),
         (
             "legacy schema-definition form",

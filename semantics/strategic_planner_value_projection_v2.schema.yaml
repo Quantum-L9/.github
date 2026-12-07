@@ -1418,7 +1418,9 @@ source_shapes:
               type: string_list
             outcomes:
               type: object
-              additional_properties: true
+              fields: {}
+              additional_properties:
+                type: string
 - source_class: authority_model
   source_ref: l9.source/authority-model@1
   descriptor:
