@@ -1033,12 +1033,24 @@ def harness_surface_violations(doc: dict, schema: dict) -> list[Violation]:
                 out.append((H_IMPL, f"$.{group}({entry[key]})", problem))
     if doc.get("schema") == "l9.harness-surface/v2":
         paths = doc.get("data_files") or []
-        for path in sorted({p for p in paths if paths.count(p) > 1}):
-            out.append((H_DATA, "$.data_files", f"{path!r} is declared more than once"))
+        # Uniqueness is over the file a path names, not its spelling: two
+        # spellings of one valid path (docs/x, docs/./x, docs/y/../x) are one file.
+        canonical: dict[str, list[str]] = {}
         for path in paths:
             problem = data_file_problem(path)
             if problem:
                 out.append((H_DATA, f"$.data_files({path})", problem))
+            else:
+                canonical.setdefault(posixpath.normpath(path), []).append(path)
+        for name, spellings in sorted(canonical.items()):
+            if len(spellings) > 1:
+                out.append(
+                    (
+                        H_DATA,
+                        "$.data_files",
+                        f"{name!r} is declared more than once (as {spellings!r})",
+                    )
+                )
     return out
 
 
@@ -1046,6 +1058,14 @@ def data_file_problem(path: str) -> str | None:
     """None for a repository-relative POSIX file path that stays inside the repository."""
     if "::" in path:
         return f"{path!r} names a symbol, not a file"
+    if path.endswith("/"):
+        return f"{path!r} names a directory, not a file"
+    # A final "." or ".." segment names a directory exactly as a trailing slash
+    # does, and so does any spelling whose normalisation changes the final
+    # segment: the file a path names is its final segment, unchanged.
+    final = path.rsplit("/", 1)[-1]
+    if final in (".", "..") or posixpath.basename(posixpath.normpath(path)) != final:
+        return f"{path!r} names a directory, not a file"
     return implementation_ref_problem(path)
 
 

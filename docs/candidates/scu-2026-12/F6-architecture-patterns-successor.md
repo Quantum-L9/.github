@@ -1,5 +1,9 @@
 # F6 — architecture_patterns successor candidate: preconditions and forbidden for 16 patterns
 
+> **Revised.** [F6-precondition-review.md](F6-precondition-review.md) supersedes the design below: the candidate now
+> carries 6 successors (10 dropped), and the precondition dispositions, revision-selection verdict (NOT PROVEN) and
+> compatibility verdict are recorded there. This document is kept as the first-draft record.
+
 Campaign `scu-2026-12`, lane F6. Candidate only: `canonical: false`, admission not granted. Nothing under
 `semantics/`, `scripts/`, `generated/**`, workflows or any release record is edited. Every `file:line` is at `main`
 `7ed3ac561c24443b4d687511beab8be940ef527f` unless it names another repository.

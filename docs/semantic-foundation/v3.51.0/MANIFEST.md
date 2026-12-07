@@ -133,9 +133,9 @@ The release contains **125** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **44** accepted ADRs plus the ADR index under `docs/adr/`.
+The release contains **45** accepted ADRs plus the ADR index under `docs/adr/`.
 
-v3.51.0 adds no ADR. The admission record is written only after the repository owner's explicit decision for the exact subject.
+v3.51.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up from Quantum-L9/.github#325) and is counted and hashed here because v3.51.0 is the highest release in this branch. The admission record is written only after the repository owner's explicit decision for the exact subject.
 
 ## Semantic changes
 Additive. Nothing is removed or renamed; no admitted schema changes in place.
@@ -143,11 +143,11 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 - `semantics/ir_catalog.yaml`: new `l9.harness-surface/v2` (`semantic_class: harness_surface`).
 - `semantics/generic_compiler_manifest.yaml`: lists `harness_surface_v2.schema.yaml` in `artifact_schemas`.
 - `scripts/validate-semantics.py`: RC-035 registers harness-surface@2; RC-041.
-- `scripts/fixture_conformance_ir.py` and `ops/fixtures/fixture-conformance-ir/`: the v2 positive witness and six falsifying fixtures for the path rule.
+- `scripts/fixture_conformance_ir.py` and `ops/fixtures/fixture-conformance-ir/`: the v2 positive witness and twelve falsifying fixtures for the path rule (h14 and h15: a second spelling of a declared path; h16: a trailing slash naming a directory; h17 and h18: a final `.` or `..` segment; h19: a spelling whose normalisation changes the final segment). The Auditor's tests `docs/candidates/scu-2026-12/tests/test_h2_audit_data_files_canonical.py` and `test_h3_audit_data_files_directory_forms.py` are carried unmodified.
 
 ## Lineage
 
-- Last admission on record: `docs/semantic-foundation/v3.47.0/` (ADR-044). v3.48.0 has an owner decision to admit; its admission record is bound separately.
+- Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged.
 - Immediate predecessor: `docs/semantic-foundation/v3.50.0/` (open candidate, Quantum-L9/.github#316, itself stacked on v3.49.0, #315), preserved unchanged. Cannot be admitted before v3.50.0.
 
 ## Replacement basis
