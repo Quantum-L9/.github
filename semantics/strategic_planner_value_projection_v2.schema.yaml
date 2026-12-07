@@ -1491,6 +1491,8 @@ source_shapes:
           self_admission_without_target_class_authority_forbidden:
             type: boolean
             const: true
+          changed_material_subject_requires_new_decision_unless_compatibility_preserves_it:
+            type: boolean
       promotion_rules:
         type: object
         additional_properties: true

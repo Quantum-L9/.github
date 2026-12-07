@@ -21222,6 +21222,40 @@ def _rc044_apply_delta(descriptor: dict, section_path: list[str]) -> None:
         ident["enum"].extend(x for x in delta if x not in ident["enum"])
 
 
+def _rc044_apply_d22w(descriptor: dict) -> None:
+    """Add the D22W-typed keys @1 leaves untyped; keep @1's own nodes (consts, cardinality)."""
+    for name, node in _mapping(descriptor.get("fields")).items():
+        if name in D22W_FIELD_TYPES and isinstance(node, dict):
+            fields = node.setdefault("fields", {})
+            for key, kind in D22W_FIELD_TYPES[name].items():
+                fields.setdefault(key, {"type": kind})
+
+
+def _rc044_d22w_identity_gaps(docs: dict[str, dict]) -> list[str]:
+    """Each D22W section a consumer carries has exactly the D22W type grammar, so every
+    consumer's repetition (auditor-execution@2, strategic-planner-value@2) is identical."""
+    declared = {
+        name: _rc034_digest(
+            _d22w_normal_type(
+                {"type": "object", "fields": {k: {"type": t} for k, t in keys.items()}}
+            )
+        )
+        for name, keys in D22W_FIELD_TYPES.items()
+    }
+    gaps = []
+    for path in (*SPV_V2_DOCUMENTS, AUDITOR_V2_SCHEMA_PATH):
+        for shape in _list(_mapping(docs.get(path)).get("source_shapes")):
+            if _mapping(shape).get("source_class") != "authority_model":
+                continue
+            fields = _mapping(_mapping(_mapping(shape).get("descriptor")).get("fields"))
+            for name, node in fields.items():
+                if name in declared and (
+                    _rc034_digest(_d22w_normal_type(node)) != declared[name]
+                ):
+                    gaps.append(f"{path}: {name} differs from the D22W grammar")
+    return gaps
+
+
 def _rc044_expected(docs: dict[str, dict], path: str) -> dict:
     artifact_id, schema_id, kind, governed_by, v1_path = SPV_V2_DOCUMENTS[path]
     v1 = _mapping(_mapping(docs.get(v1_path)).get("properties"))
@@ -21242,6 +21276,8 @@ def _rc044_expected(docs: dict[str, dict], path: str) -> dict:
             descriptor = _rc044_descriptor(_mapping(v1.get(source_class)))
         if source_class == "invariants":
             _rc044_apply_delta(descriptor, ["invariants"])
+        if source_class == "authority_model":
+            _rc044_apply_d22w(descriptor)
         shapes.append(
             {
                 "source_class": source_class,
@@ -21334,6 +21370,8 @@ def _evaluate_rc044(docs: dict[str, dict], report: Report) -> None:
             )
         for gap in _rc044_dispatch(docs, path):
             report.fail("RC-044", path, "dispatch", None, gap)
+    for gap in _rc044_d22w_identity_gaps(docs):
+        report.fail("RC-044", D22W_SOURCE_PATH, "D22W identity", None, gap)
 
 
 def check_rc044(docs: dict[str, dict], report: Report) -> None:
@@ -21349,6 +21387,10 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
     def inv_id(d: dict, path: str) -> dict:
         desc = shape(d, path, "invariants")["descriptor"]
         return desc["fields"]["invariants"]["items"]["fields"]["id"]
+
+    def d22w_admission(d: dict, path: str) -> dict:
+        desc = shape(d, path, "authority_model")["descriptor"]
+        return desc["fields"]["admission_rules"]
 
     def outcomes(d: dict, path: str) -> dict:
         desc = shape(d, path, "contracts")["descriptor"]
@@ -21409,6 +21451,38 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
             lambda d: shape(d, proj, "invariants")["descriptor"]["fields"][
                 "invariants"
             ].update(min_items=13),
+        ),
+        (
+            "projection: outcomes turned into an enum (F-SPV-2)",
+            lambda d: outcomes(d, proj).update(enum=["met", "not_met"]),
+        ),
+        (
+            "composition: D22W boolean admission flag typed string",
+            lambda d: d22w_admission(d, comp)["fields"][
+                "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it"
+            ].update(type="string"),
+        ),
+        (
+            "projection: D22W admission flag dropped",
+            lambda d: d22w_admission(d, proj)["fields"].pop(
+                "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it"
+            ),
+        ),
+        (
+            "projection: D22W admission flag made required",
+            lambda d: d22w_admission(d, proj)["required"].append(
+                "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it"
+            ),
+        ),
+        (
+            "D22W repetition differs in auditor-execution@2 (global_requirements typed string)",
+            lambda d: next(
+                x
+                for x in d[AUDITOR_V2_SCHEMA_PATH]["source_shapes"]
+                if x["source_class"] == "authority_model"
+            )["descriptor"]["fields"]["admission_rules"]["fields"][
+                "global_requirements"
+            ].update(type="string"),
         ),
         (
             "projection: a type invented for outcomes (F-SPV-2)",
@@ -21519,7 +21593,8 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
             "of exactly its @1 (pinned), plus RC-038's declared delta in the one invariant id enum and the scalar "
             f"type each untyped const/enum entails (entailed nodes over both documents: {classes}; UNKNOWN "
             f"ambiguous nodes: {len(unknown)}{': ' + ', '.join(unknown) if unknown else ''}); "
-            f"contracts[].outcomes stays UNKNOWN; {rejected} negative cases rejected",
+            f"admission_rules carries D22W's grammar identically to auditor-execution@2; contracts[].outcomes stays "
+            f"open (candidate-v2 has no value descriptor); {rejected} negative cases rejected",
         )
 
 
