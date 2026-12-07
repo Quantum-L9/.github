@@ -9,6 +9,6 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 - Phase 2: the documents let the compiler resolve both outputs, `contracts[].outcomes` included, under the compiler's typed `additional_properties` (D22W-MAP, merged at compiler `271b8a23`) (F-SPV-2). No candidate-only compiler run at this head: **NOT RUN**. The cross-check against the compiler's rendered pair is **NOT RUN**.
 - Phases 3 and 4: not claimed.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical. The inventory counts **45** ADRs (ADR-045 admits v3.48.0, merged up from Quantum-L9/.github#325).
 ## Admission state
 Not admitted. Depends on v3.54.0.
