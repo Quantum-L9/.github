@@ -24,6 +24,6 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 - Phase 3: **NOT RUN**. A structurally valid WorkflowSpec, a workflow's success and its receipts are never proof of realization or admission.
 - Phase 4: not claimed.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
+`HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical. The inventory counts **45** ADRs (ADR-045 admits v3.48.0, merged up from Quantum-L9/.github#325).
 ## Admission state
 Not admitted. Depends on v3.55.0.
