@@ -16,7 +16,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-CLI = ROOT / ".claude/skills/l9-projection-admission/scripts/verify_admission_evidence.py"
+CLI = (
+    ROOT / ".claude/skills/l9-projection-admission/scripts/verify_admission_evidence.py"
+)
 ADMISSION_MERGE = "95015fcb"  # merge of #302, which admitted v3.47.0 (ADR-044)
 SUBJECT = {
     "schema": "l9.projection-admission-subject/v1",
@@ -38,9 +40,21 @@ class V347StillVerifies(unittest.TestCase):
             subject = Path(tmp) / "subject.json"
             subject.write_text(json.dumps(SUBJECT))
             done = subprocess.run(
-                [sys.executable, str(CLI), "--checkout", str(ROOT), "--subject",
-                 str(subject), "--release", "v3.47.0", "--main-ref", "HEAD"],
-                capture_output=True, text=True, timeout=600,
+                [
+                    sys.executable,
+                    str(CLI),
+                    "--checkout",
+                    str(ROOT),
+                    "--subject",
+                    str(subject),
+                    "--release",
+                    "v3.47.0",
+                    "--main-ref",
+                    "HEAD",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=600,
             )
         result = json.loads(done.stdout)
         self.assertEqual(result.get("status"), "pass", result.get("gaps"))
