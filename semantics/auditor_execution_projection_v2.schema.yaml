@@ -1,7 +1,6 @@
 canonical: true
 schema: l9.source-class-payload-schema/v1
 artifact_id: l9.schema/auditor-execution-projection@2
-successor_of: l9.schema/auditor-execution-projection@1
 authority:
   owner: Quantum-L9/.github
 schema_id: l9.projection.auditor-execution/v2

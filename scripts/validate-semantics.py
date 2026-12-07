@@ -20412,7 +20412,11 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
 # registered source, and each descriptor the mechanical translation of exactly
 # @1's constraints for that class's sections: no field, type or bound @1 lacks,
 # every object explicitly open. Its shape is @1's because @2's evaluated selection
-# equals @1's (RC-038). @1 stays pinned and keeps its own grammar.
+# equals @1's (RC-038). @1 stays pinned and keeps its own grammar. The document
+# carries no successor_of: the compiler refuses it on a registered dispatch
+# document (CAND-A3, registered_schema_fields_unsupported), and ADR-032's @2 pairs
+# (identity_assurance_projection_v2.schema.yaml among them) carry succession on the
+# profile's successor_of only, which RC-043 pins.
 AUDITOR_V2_SCHEMA_PATH = "semantics/auditor_execution_projection_v2.schema.yaml"
 AUDITOR_V2_PROFILE_ID = "l9.projection/auditor-execution@2"
 AUDITOR_V2_OUTPUT = "l9.projection.auditor-execution/v2"
@@ -20505,7 +20509,6 @@ def _rc043_expected(v1: dict, profile: dict, docs: dict[str, dict]) -> dict:
         "canonical": True,
         "schema": SOURCE_CLASS_PAYLOAD_SCHEMA,
         "artifact_id": "l9.schema/auditor-execution-projection@2",
-        "successor_of": AUDITOR_SCHEMA_ARTIFACT_ID,
         "authority": {"owner": "Quantum-L9/.github"},
         "schema_id": AUDITOR_V2_OUTPUT,
         "document_kind": "projection_payload_schema",
@@ -20523,6 +20526,11 @@ def _rc043_dispatch_resolution(docs: dict[str, dict], profile: dict) -> list[str
         gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare output {AUDITOR_V2_OUTPUT}")
     if profile.get("payload_validation") != SOURCE_CLASS_DISPATCH_PROTOCOL:
         gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare source-class dispatch")
+    if profile.get("successor_of") != "l9.projection/auditor-execution@1":
+        gaps.append(
+            f"{AUDITOR_V2_PROFILE_ID} must carry succession as successor_of its @1 "
+            "(ADR-032 places succession on the profile, not the dispatch document)"
+        )
     listed = _list(
         _mapping(
             _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
@@ -20677,7 +20685,14 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
                 projection_profile_ref="l9.projection/auditor-execution@1"
             ),
         ),
-        ("successor_of dropped", lambda d: v2(d).pop("successor_of")),
+        (
+            "successor_of carried on the registered dispatch document",
+            lambda d: v2(d).update(successor_of=AUDITOR_SCHEMA_ARTIFACT_ID),
+        ),
+        (
+            "profile successor_of dropped",
+            lambda d: prof(d).pop("successor_of"),
+        ),
         (
             "purpose names @1 only",
             lambda d: v2(d).update(
