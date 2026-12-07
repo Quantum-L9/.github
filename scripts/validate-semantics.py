@@ -21622,6 +21622,363 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-046 (scu-2026-12, Quantum-L9/.github#307 WorkflowSpec authority, RG-07;
+# lifecycle phase 2 input contract). The compiler already consumes
+# l9.schema/workflow-spec@1 and l9.workflow-calculus/global@1 from its
+# assumed_admitted_bundle (Quantum-L9/l9-semantic-compiler-engine@289ef236,
+# authority/admitted/semantic-compiler-foundation/semantics/, assumption_basis
+# explicit_user_instruction). Those bytes are a witness only, vendored
+# byte-identical under ops/fixtures/workflow-spec/witnesses/. The candidate
+# canonical sources adopt them verbatim, so the lock's assumed digests equal the
+# candidate's and nothing the compiler consumes changes. RC-046 pins the witness,
+# the adoption, the identities and registration, keeps the phase guards (a
+# workflow definition, success or receipt is never execution authority or
+# admission), and requires every stated rule to carry a recorded disposition:
+# none has an admitted solver, so each stays UNKNOWN with the compiler as owner.
+WORKFLOW_SPEC = "semantics/workflow_spec.schema.yaml"
+WORKFLOW_CALCULUS = "semantics/workflow_calculus.yaml"
+WORKFLOW_WITNESS_DIR = "ops/fixtures/workflow-spec/witnesses"
+# sha256 of the raw bytes at l9-semantic-compiler-engine@289ef2366a7401459b5bb95fea433f3991310664.
+WORKFLOW_WITNESSES = {
+    WORKFLOW_CALCULUS: (
+        "workflow_calculus.yaml",
+        "a0094d1bb0242dc7b24ebe332bd18a813ba9953012e70890f618f9009690a0c6",
+    ),
+    WORKFLOW_SPEC: (
+        "workflow_spec.schema.yaml",
+        "547e6e3bc1438c46da6dc57848c8c6d111989148b83721f16fb9aa22f941b644",
+    ),
+}
+WORKFLOW_IDENTITY = {
+    WORKFLOW_CALCULUS: (
+        "l9.source/workflow-calculus@1",
+        "l9.workflow-calculus/v1",
+        "l9.workflow-calculus/global@1",
+    ),
+    WORKFLOW_SPEC: (
+        "l9.source/workflow-spec-schema@1",
+        "l9.schema-definition/v1",
+        "l9.schema/workflow-spec@1",
+    ),
+}
+WORKFLOW_PAYLOAD = "l9.workflow-spec/v1"
+# Phase guards: declaration, success and receipts are never authority or admission.
+WORKFLOW_PHASE_GUARDS = {
+    WORKFLOW_CALCULUS: (
+        ("rules",),
+        [
+            "workflow_definition_does_not_grant_execution_authority",
+            "workflow_success_does_not_imply_semantic_admission",
+            "step_implementation_does_not_define_step_correctness",
+        ],
+    ),
+    WORKFLOW_SPEC: (
+        ("semantic_rules",),
+        [
+            "workflow_spec_is_scoped_semantics_not_global_authority",
+            "workflow_receipts_are_evidence_not_execution_authority",
+        ],
+    ),
+}
+# Every stated rule, with its disposition: no admitted solver evaluates any of
+# them, so each is UNKNOWN, owner the compiler that consumes WorkflowSpecs.
+WORKFLOW_RULE_DISPOSITIONS = {
+    WORKFLOW_CALCULUS: {
+        ("rules",): [
+            "workflow_definition_does_not_grant_execution_authority",
+            "workflow_success_does_not_imply_semantic_admission",
+            "step_implementation_does_not_define_step_correctness",
+            "missing_required_input_remains_blocking_or_unknown_per_workflow_contract",
+            "workflow_specialization_may_narrow_but_not_weaken_applicable_global_semantics",
+        ],
+        ("recovery", "generic_rules"): [
+            "interruption_does_not_rewrite_completed_history",
+            "continuation_requires_current_predecessor_evidence_when_the_workflow_contract_requires_it",
+            "stale_predecessor_evidence_must_not_be_consumed",
+            "recovery_frontier_is_evidence_derived_not_authority_creating",
+        ],
+    },
+    WORKFLOW_SPEC: {
+        ("semantic_rules",): [
+            "workflow_spec_is_scoped_semantics_not_global_authority",
+            "calculus_ref_must_resolve",
+            "material_unknowns_remain_explicit",
+            "blank_or_omitted_values_must_not_be_silently_defaulted",
+            "workflow_receipts_are_evidence_not_execution_authority",
+            "workflow_specific_rules_must_not_be_globalized_implicitly",
+        ],
+    },
+}
+WORKFLOW_RULE_OWNER = "Quantum-L9/l9-semantic-compiler-engine"
+
+
+def _rc046_at(doc: object, path: tuple) -> object:
+    for seg in path:
+        doc = _mapping(doc).get(seg)
+    return doc
+
+
+def _evaluate_rc046(
+    docs: dict[str, dict], raw: dict[str, bytes], report: Report
+) -> None:
+    def fail(path, field, why, value=None):
+        report.fail("RC-046", path, field, value, why)
+
+    sources = _mapping(docs.get("semantics/canonical_sources.yaml")).get("sources")
+    by_id = {e.get("id"): e for e in _list(sources) if isinstance(e, dict)}
+    catalogs = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("semantic_catalogs")
+    )
+    artifact_ids: dict[str, list[str]] = {}
+    for p, d in docs.items():
+        if p.startswith("semantics/") and isinstance(d, dict):
+            aid = d.get("artifact_id")
+            if isinstance(aid, str):
+                artifact_ids.setdefault(aid, []).append(p)
+
+    for path, (name, digest) in WORKFLOW_WITNESSES.items():
+        witness = raw.get("witness:" + name)
+        if witness is None:
+            fail(f"{WORKFLOW_WITNESS_DIR}/{name}", "witness", "witness file missing")
+            continue
+        actual = hashlib.sha256(witness).hexdigest()
+        if actual != digest:
+            fail(
+                f"{WORKFLOW_WITNESS_DIR}/{name}",
+                "sha256",
+                f"witness bytes differ from the engine's at 289ef236 ({digest})",
+                actual,
+            )
+        if raw.get(path) != witness:
+            fail(path, "bytes", "candidate source is not byte-identical to its witness")
+        doc = _mapping(docs.get(path))
+        source_id, schema, artifact_id = WORKFLOW_IDENTITY[path]
+        if doc.get("schema") != schema:
+            fail(path, "schema", f"expected {schema}", doc.get("schema"))
+        if doc.get("artifact_id") != artifact_id:
+            fail(path, "artifact_id", f"expected {artifact_id}", doc.get("artifact_id"))
+        if artifact_ids.get(artifact_id, []) != [path]:
+            fail(
+                path,
+                "artifact_id",
+                "artifact id must be declared by exactly this source",
+                artifact_ids.get(artifact_id),
+            )
+        if _mapping(doc.get("authority")).get("owner") != "Quantum-L9/.github":
+            fail(path, "authority.owner", "owner must be Quantum-L9/.github")
+        entry = _mapping(by_id.get(source_id))
+        want = {
+            "path": path,
+            "format": "yaml",
+            "canonical": True,
+            "projection_allowed": True,
+            "derivation_allowed": False,
+        }
+        got = {k: entry.get(k) for k in want}
+        if got != want:
+            fail(
+                "semantics/canonical_sources.yaml",
+                source_id,
+                f"registration must be exactly {want}",
+                got,
+            )
+        if catalogs.count(path.removeprefix("semantics/")) != 1:
+            fail(
+                "semantics/generic_compiler_manifest.yaml",
+                "requires.semantic_catalogs",
+                f"{path} must be listed exactly once",
+            )
+        guard_path, guards = WORKFLOW_PHASE_GUARDS[path]
+        stated = _list(_rc046_at(doc, guard_path))
+        for g in guards:
+            if g not in stated:
+                fail(path, ".".join(guard_path), f"phase guard {g} missing")
+        for rule_path, recorded in WORKFLOW_RULE_DISPOSITIONS[path].items():
+            stated = _list(_rc046_at(doc, rule_path))
+            if stated != recorded:
+                fail(
+                    path,
+                    ".".join(rule_path),
+                    "stated rules differ from the recorded UNKNOWN dispositions "
+                    f"(owner {WORKFLOW_RULE_OWNER}); record a disposition for each rule",
+                    stated,
+                )
+
+    spec = _mapping(docs.get(WORKFLOW_SPEC))
+    props = _mapping(spec.get("properties"))
+    if _mapping(props.get("schema")).get("const") != WORKFLOW_PAYLOAD:
+        fail(WORKFLOW_SPEC, "properties.schema.const", f"expected {WORKFLOW_PAYLOAD}")
+    if "calculus_ref" not in _list(_mapping(props.get("workflow")).get("required")):
+        fail(
+            WORKFLOW_SPEC,
+            "properties.workflow.required",
+            "a WorkflowSpec must name its calculus (calculus_ref)",
+        )
+
+
+def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
+    raw: dict[str, bytes] = {}
+    for path, (name, _digest) in WORKFLOW_WITNESSES.items():
+        for key, file in (
+            ("witness:" + name, root / WORKFLOW_WITNESS_DIR / name),
+            (path, root / path),
+        ):
+            try:
+                raw[key] = file.read_bytes()
+            except OSError:
+                pass
+    before = len(report.failures)
+    _evaluate_rc046(docs, raw, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        r = dict(raw)
+        fn(d, r)
+        return d, r
+
+    c = lambda d: d[WORKFLOW_CALCULUS]
+    s = lambda d: d[WORKFLOW_SPEC]
+    srcs = lambda d: d["semantics/canonical_sources.yaml"]["sources"]
+
+    def unregister(source_id):
+        return lambda d, r: srcs(d).__setitem__(
+            slice(None), [e for e in srcs(d) if e.get("id") != source_id]
+        )
+
+    def reg(source_id, **kw):
+        return lambda d, r: next(e for e in srcs(d) if e.get("id") == source_id).update(
+            **kw
+        )
+
+    cases = [
+        (
+            "calculus witness bytes altered",
+            lambda d, r: r.__setitem__(
+                "witness:workflow_calculus.yaml",
+                r["witness:workflow_calculus.yaml"] + b"\n",
+            ),
+        ),
+        (
+            "schema witness missing",
+            lambda d, r: r.pop("witness:workflow_spec.schema.yaml"),
+        ),
+        (
+            "candidate calculus diverges from witness",
+            lambda d, r: r.__setitem__(
+                WORKFLOW_CALCULUS, r[WORKFLOW_CALCULUS] + b"# x\n"
+            ),
+        ),
+        (
+            "candidate schema diverges from witness",
+            lambda d, r: r.__setitem__(WORKFLOW_SPEC, r[WORKFLOW_SPEC] + b"# x\n"),
+        ),
+        (
+            "calculus artifact id renamed",
+            lambda d, r: c(d).update(artifact_id="l9.workflow-calculus/global@2"),
+        ),
+        (
+            "schema artifact id declared twice",
+            lambda d, r: d.__setitem__(
+                "semantics/x_dup.yaml", {"artifact_id": "l9.schema/workflow-spec@1"}
+            ),
+        ),
+        (
+            "payload id renamed",
+            lambda d, r: s(d)["properties"]["schema"].update(
+                const="l9.workflow-spec/v2"
+            ),
+        ),
+        (
+            "calculus_ref optional",
+            lambda d, r: s(d)["properties"]["workflow"]["required"].remove(
+                "calculus_ref"
+            ),
+        ),
+        (
+            "owner changed",
+            lambda d, r: c(d)["authority"].update(
+                owner="Quantum-L9/l9-semantic-compiler-engine"
+            ),
+        ),
+        ("calculus unregistered", unregister("l9.source/workflow-calculus@1")),
+        ("schema unregistered", unregister("l9.source/workflow-spec-schema@1")),
+        (
+            "schema derivation allowed",
+            reg("l9.source/workflow-spec-schema@1", derivation_allowed=True),
+        ),
+        (
+            "registered at another path",
+            reg("l9.source/workflow-calculus@1", path="semantics/workflow.yaml"),
+        ),
+        (
+            "not in the manifest",
+            lambda d, r: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "semantic_catalogs"
+            ].remove("workflow_calculus.yaml"),
+        ),
+        (
+            "no-execution-authority guard dropped",
+            lambda d, r: c(d)["rules"].remove(
+                "workflow_definition_does_not_grant_execution_authority"
+            ),
+        ),
+        (
+            "success-is-not-admission guard dropped",
+            lambda d, r: c(d)["rules"].remove(
+                "workflow_success_does_not_imply_semantic_admission"
+            ),
+        ),
+        (
+            "receipts-are-evidence guard dropped",
+            lambda d, r: s(d)["semantic_rules"].remove(
+                "workflow_receipts_are_evidence_not_execution_authority"
+            ),
+        ),
+        (
+            "rule added without a disposition",
+            lambda d, r: s(d)["semantic_rules"].append(
+                "workflow_success_admits_outputs"
+            ),
+        ),
+        (
+            "recovery rule without a disposition",
+            lambda d, r: c(d)["recovery"]["generic_rules"].append(
+                "recovery_frontier_grants_continuation_authority"
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc046(*m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-046",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-046",
+            "workflow-spec@1 (payload l9.workflow-spec/v1) and workflow-calculus/global@1 are byte-identical "
+            "to the compiler's byte-pinned assumed_admitted_bundle witness (engine 289ef236), registered once "
+            "as canonical non-derivable sources owned by Quantum-L9/.github and listed in the compiler manifest; "
+            "the phase guards stand (a definition, success or receipt is never execution authority or "
+            "admission); every stated rule carries a recorded UNKNOWN disposition, owner the compiler "
+            f"(phase 2 input contract, no realization claimed); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -21698,6 +22055,7 @@ def main(argv: list[str]) -> int:
     check_rc042(root, docs, report)
     check_rc043(docs, report)
     check_rc044(docs, report)
+    check_rc046(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
