@@ -19592,321 +19592,6 @@ def _rc040_expected_v2(v1: dict) -> dict:
     return exp
 
 
-def _evaluate_rc040(docs: dict[str, dict], report: Report) -> None:
-    v1 = _mapping(docs.get(IMPL_IR_V1))
-    v2 = _mapping(docs.get(IMPL_IR_V2))
-    if _rc034_digest(v1) != IMPL_IR_V1_DIGEST:
-        report.fail(
-            "RC-040",
-            IMPL_IR_V1,
-            "digest",
-            _rc034_digest(v1)[:16],
-            "implementation-ir@1 changed in place",
-        )
-    if not v2:
-        report.fail(
-            "RC-040",
-            IMPL_IR_V2,
-            "file",
-            None,
-            "implementation-ir@2 missing or unparsable",
-        )
-        return
-    got = copy.deepcopy(v2)
-    got.pop("purpose", None)
-    witness = _mapping(got.pop("witness", None))
-    for key in ("representation_loss", "source", "item_shape"):
-        if not str(witness.get(key) or "").strip():
-            report.fail(
-                "RC-040",
-                IMPL_IR_V2,
-                f"witness.{key}",
-                None,
-                "representation-loss witness incomplete",
-            )
-    expected = _rc040_expected_v2(v1)
-    if _rc034_digest(got) != _rc034_digest(expected):
-        diff = sorted(
-            k for k in set(got) | set(expected) if got.get(k) != expected.get(k)
-        )
-        report.fail(
-            "RC-040",
-            IMPL_IR_V2,
-            "contract",
-            diff,
-            "v2 must be v1 plus only the witness-derived public_programmatic_surfaces and its preservation rule",
-        )
-    required = _list(
-        _mapping(_mapping(v2.get("properties")).get("interfaces")).get("required")
-    )
-    if "public_programmatic_surfaces" in required:
-        report.fail(
-            "RC-040",
-            IMPL_IR_V2,
-            "interfaces.required",
-            required,
-            "public_programmatic_surfaces is optional",
-        )
-    listed = _list(
-        _mapping(
-            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
-                "requires"
-            )
-        ).get("artifact_schemas")
-    )
-    if listed.count("implementation_ir_v2.schema.yaml") != 1:
-        report.fail(
-            "RC-040", IMPL_IR_V2, "artifact_schemas", None, "not listed exactly once"
-        )
-    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
-    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
-    rec = [e for e in irs if e.get("id") == "l9.implementation-ir/v2"]
-    if len(rec) != 1 or rec[0].get("semantic_class") != "implementation_ir":
-        report.fail(
-            "RC-040",
-            "semantics/ir_catalog.yaml",
-            "irs",
-            "l9.implementation-ir/v2",
-            "exactly one implementation_ir record required",
-        )
-    transitions = [_mapping(t) for t in _list(catalog.get("allowed_transitions"))]
-    for src, dst, ops, extra in IMPL_IR_V2_TRANSITIONS:
-        hits = [
-            t
-            for t in transitions
-            if t.get("from") == src
-            and t.get("to") == dst
-            and t.get("operations") == ops
-            and t.get("requires_additional_inputs") == extra
-        ]
-        if len(hits) != 1:
-            report.fail(
-                "RC-040",
-                "semantics/ir_catalog.yaml",
-                "allowed_transitions",
-                f"{src} -> {dst}",
-                "transition missing or not exact",
-            )
-    v2_edges = [
-        t
-        for t in transitions
-        if "l9.implementation-ir/v2" in (t.get("from"), t.get("to"))
-    ]
-    if len(v2_edges) != len(IMPL_IR_V2_TRANSITIONS):
-        report.fail(
-            "RC-040",
-            "semantics/ir_catalog.yaml",
-            "allowed_transitions",
-            len(v2_edges),
-            "unexpected implementation-ir/v2 transition",
-        )
-    bindings = [
-        _mapping(b)
-        for b in _list(
-            _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
-        )
-    ]
-    found = [b for b in bindings if b.get("id") == DEPENDENCY_BINDING]
-    path = "semantics/binding_catalog.yaml"
-    if len(found) != 1:
-        report.fail(
-            "RC-040",
-            path,
-            "bindings",
-            DEPENDENCY_BINDING,
-            "exactly one record required",
-        )
-        return
-    b = found[0]
-    kinds = _list(
-        _mapping(
-            _mapping(docs.get("semantics/product_kinds.yaml")).get("catalog_status")
-        ).get("admitted_kinds")
-    )
-    target = _mapping(b.get("target"))
-    maps = _mapping(b.get("maps"))
-    rules = [str(r) for r in _list(b.get("rules"))]
-    checks = [
-        (
-            b.get("class") == "target"
-            and b.get("source_ir") == "implementation_ir"
-            and b.get("target_ir") == "target_ir",
-            "class/source_ir/target_ir",
-        ),
-        (
-            b.get("applies_to") == {"product_kind": "dependency"},
-            "applies_to must be exactly product_kind dependency",
-        ),
-        ("dependency" in kinds, "dependency is not an admitted product kind"),
-        (
-            target.get("technology") == "python"
-            and "transport_technology" not in target,
-            "python target with no transport technology",
-        ),
-        (
-            rules[:1]
-            == [
-                "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate"
-            ],
-            "first rule must bind v2",
-        ),
-        (
-            maps.get("public_programmatic_surface") == "package_public_api_surface",
-            "public surface map",
-        ),
-        (
-            not {
-                "composition_root",
-                "inbound_interface_action",
-                "consequential_operation",
-            }
-            & set(maps),
-            "no Gate or composition-root map",
-        ),
-        (
-            any(x.get("id") == maps.get("installable_artifact") for x in bindings),
-            "installable_artifact names no binding",
-        ),
-        (
-            "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
-            in rules,
-            "Gate action refusal",
-        ),
-        (
-            "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity"
-            in rules,
-            "no Gate SDK emission",
-        ),
-        (
-            "unresolved_contract_port_adapter_or_implementation_ref_fails_closed"
-            in rules,
-            "fail-closed rule",
-        ),
-    ]
-    for ok, what in checks:
-        if not ok:
-            report.fail(
-                "RC-040",
-                path,
-                DEPENDENCY_BINDING,
-                what,
-                "dependency target binding contract violated",
-            )
-
-
-def check_rc040(docs: dict[str, dict], report: Report) -> None:
-    before = len(report.failures)
-    _evaluate_rc040(docs, report)
-    if len(report.failures) != before:
-        return
-
-    def m(fn):
-        d = copy.deepcopy(docs)
-        fn(d)
-        return d
-
-    def pps(d):
-        return d[IMPL_IR_V2]["properties"]["interfaces"]["properties"][
-            "public_programmatic_surfaces"
-        ]["items"]
-
-    def binding(d):
-        return next(
-            b
-            for b in d["semantics/binding_catalog.yaml"]["bindings"]
-            if b.get("id") == DEPENDENCY_BINDING
-        )
-
-    cases = [
-        ("@1 edited in place", lambda d: d[IMPL_IR_V1]["semantic_rules"].append("x")),
-        (
-            "invented implementation_ref",
-            lambda d: pps(d)["properties"].update(
-                implementation_ref={"type": "string"}
-            ),
-        ),
-        ("item field dropped", lambda d: pps(d)["required"].remove("contract_ref")),
-        (
-            "made required",
-            lambda d: d[IMPL_IR_V2]["properties"]["interfaces"]["required"].append(
-                "public_programmatic_surfaces"
-            ),
-        ),
-        (
-            "preservation rule removed",
-            lambda d: d[IMPL_IR_V2]["semantic_rules"].remove(IMPL_IR_PRESERVATION_RULE),
-        ),
-        (
-            "v1 field changed in v2",
-            lambda d: d[IMPL_IR_V2]["required"].remove("adapters"),
-        ),
-        ("witness missing", lambda d: d[IMPL_IR_V2].pop("witness")),
-        (
-            "wrong const",
-            lambda d: d[IMPL_IR_V2]["properties"]["schema"].update(
-                const="l9.implementation-ir/v1"
-            ),
-        ),
-        (
-            "unlisted schema",
-            lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
-                "artifact_schemas"
-            ].remove("implementation_ir_v2.schema.yaml"),
-        ),
-        (
-            "transition dropped",
-            lambda d: d["semantics/ir_catalog.yaml"]["allowed_transitions"].pop(),
-        ),
-        (
-            "binding applies to node",
-            lambda d: binding(d).update(applies_to={"product_kind": "node"}),
-        ),
-        (
-            "binding gains gate transport",
-            lambda d: binding(d)["target"].update(transport_technology="gate-sdk"),
-        ),
-        (
-            "binding composition root",
-            lambda d: binding(d)["maps"].update(composition_root="x"),
-        ),
-        ("binding consumes v1", lambda d: binding(d)["rules"].pop(0)),
-        (
-            "dependency kind unadmitted",
-            lambda d: d["semantics/product_kinds.yaml"]["catalog_status"][
-                "admitted_kinds"
-            ].remove("dependency"),
-        ),
-        (
-            "gate refusal dropped",
-            lambda d: binding(d)["rules"].remove(
-                "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
-            ),
-        ),
-    ]
-    rejected = 0
-    for label, fn in cases:
-        probe = Report()
-        _evaluate_rc040(m(fn), probe)
-        if probe.failures:
-            rejected += 1
-        else:
-            report.fail(
-                "RC-040",
-                VALIDATOR_PATH,
-                "negative case",
-                label,
-                "mutation was accepted",
-            )
-    if len(report.failures) == before:
-        report.ok(
-            "RC-040",
-            "implementation-ir@2 is @1 (byte-pinned) plus the witness-derived optional "
-            "interfaces.public_programmatic_surfaces {id, capability_ref, contract_ref} and its exact-preservation "
-            f"rule; {DEPENDENCY_BINDING} consumes v2 for product kind dependency only and refuses Gate realization "
-            f"(phase 2; no realization claimed); {rejected} negative cases rejected",
-        )
-
-
 def _rc040_dotted(doc: dict, path: str) -> Any:
     node: Any = doc
     for part in path.split("."):
@@ -20268,6 +19953,321 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
         )
 
 
+def _evaluate_rc040(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(IMPL_IR_V1))
+    v2 = _mapping(docs.get(IMPL_IR_V2))
+    if _rc034_digest(v1) != IMPL_IR_V1_DIGEST:
+        report.fail(
+            "RC-040",
+            IMPL_IR_V1,
+            "digest",
+            _rc034_digest(v1)[:16],
+            "implementation-ir@1 changed in place",
+        )
+    if not v2:
+        report.fail(
+            "RC-040",
+            IMPL_IR_V2,
+            "file",
+            None,
+            "implementation-ir@2 missing or unparsable",
+        )
+        return
+    got = copy.deepcopy(v2)
+    got.pop("purpose", None)
+    witness = _mapping(got.pop("witness", None))
+    for key in ("representation_loss", "source", "item_shape"):
+        if not str(witness.get(key) or "").strip():
+            report.fail(
+                "RC-040",
+                IMPL_IR_V2,
+                f"witness.{key}",
+                None,
+                "representation-loss witness incomplete",
+            )
+    expected = _rc040_expected_v2(v1)
+    if _rc034_digest(got) != _rc034_digest(expected):
+        diff = sorted(
+            k for k in set(got) | set(expected) if got.get(k) != expected.get(k)
+        )
+        report.fail(
+            "RC-040",
+            IMPL_IR_V2,
+            "contract",
+            diff,
+            "v2 must be v1 plus only the witness-derived public_programmatic_surfaces and its preservation rule",
+        )
+    required = _list(
+        _mapping(_mapping(v2.get("properties")).get("interfaces")).get("required")
+    )
+    if "public_programmatic_surfaces" in required:
+        report.fail(
+            "RC-040",
+            IMPL_IR_V2,
+            "interfaces.required",
+            required,
+            "public_programmatic_surfaces is optional",
+        )
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    if listed.count("implementation_ir_v2.schema.yaml") != 1:
+        report.fail(
+            "RC-040", IMPL_IR_V2, "artifact_schemas", None, "not listed exactly once"
+        )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
+    rec = [e for e in irs if e.get("id") == "l9.implementation-ir/v2"]
+    if len(rec) != 1 or rec[0].get("semantic_class") != "implementation_ir":
+        report.fail(
+            "RC-040",
+            "semantics/ir_catalog.yaml",
+            "irs",
+            "l9.implementation-ir/v2",
+            "exactly one implementation_ir record required",
+        )
+    transitions = [_mapping(t) for t in _list(catalog.get("allowed_transitions"))]
+    for src, dst, ops, extra in IMPL_IR_V2_TRANSITIONS:
+        hits = [
+            t
+            for t in transitions
+            if t.get("from") == src
+            and t.get("to") == dst
+            and t.get("operations") == ops
+            and t.get("requires_additional_inputs") == extra
+        ]
+        if len(hits) != 1:
+            report.fail(
+                "RC-040",
+                "semantics/ir_catalog.yaml",
+                "allowed_transitions",
+                f"{src} -> {dst}",
+                "transition missing or not exact",
+            )
+    v2_edges = [
+        t
+        for t in transitions
+        if "l9.implementation-ir/v2" in (t.get("from"), t.get("to"))
+    ]
+    if len(v2_edges) != len(IMPL_IR_V2_TRANSITIONS):
+        report.fail(
+            "RC-040",
+            "semantics/ir_catalog.yaml",
+            "allowed_transitions",
+            len(v2_edges),
+            "unexpected implementation-ir/v2 transition",
+        )
+    bindings = [
+        _mapping(b)
+        for b in _list(
+            _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
+        )
+    ]
+    found = [b for b in bindings if b.get("id") == DEPENDENCY_BINDING]
+    path = "semantics/binding_catalog.yaml"
+    if len(found) != 1:
+        report.fail(
+            "RC-040",
+            path,
+            "bindings",
+            DEPENDENCY_BINDING,
+            "exactly one record required",
+        )
+        return
+    b = found[0]
+    kinds = _list(
+        _mapping(
+            _mapping(docs.get("semantics/product_kinds.yaml")).get("catalog_status")
+        ).get("admitted_kinds")
+    )
+    target = _mapping(b.get("target"))
+    maps = _mapping(b.get("maps"))
+    rules = [str(r) for r in _list(b.get("rules"))]
+    checks = [
+        (
+            b.get("class") == "target"
+            and b.get("source_ir") == "implementation_ir"
+            and b.get("target_ir") == "target_ir",
+            "class/source_ir/target_ir",
+        ),
+        (
+            b.get("applies_to") == {"product_kind": "dependency"},
+            "applies_to must be exactly product_kind dependency",
+        ),
+        ("dependency" in kinds, "dependency is not an admitted product kind"),
+        (
+            target.get("technology") == "python"
+            and "transport_technology" not in target,
+            "python target with no transport technology",
+        ),
+        (
+            rules[:1]
+            == [
+                "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate"
+            ],
+            "first rule must bind v2",
+        ),
+        (
+            maps.get("public_programmatic_surface") == "package_public_api_surface",
+            "public surface map",
+        ),
+        (
+            not {
+                "composition_root",
+                "inbound_interface_action",
+                "consequential_operation",
+            }
+            & set(maps),
+            "no Gate or composition-root map",
+        ),
+        (
+            any(x.get("id") == maps.get("installable_artifact") for x in bindings),
+            "installable_artifact names no binding",
+        ),
+        (
+            "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
+            in rules,
+            "Gate action refusal",
+        ),
+        (
+            "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity"
+            in rules,
+            "no Gate SDK emission",
+        ),
+        (
+            "unresolved_contract_port_adapter_or_implementation_ref_fails_closed"
+            in rules,
+            "fail-closed rule",
+        ),
+    ]
+    for ok, what in checks:
+        if not ok:
+            report.fail(
+                "RC-040",
+                path,
+                DEPENDENCY_BINDING,
+                what,
+                "dependency target binding contract violated",
+            )
+
+
+def check_rc040(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc040(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+
+    def pps(d):
+        return d[IMPL_IR_V2]["properties"]["interfaces"]["properties"][
+            "public_programmatic_surfaces"
+        ]["items"]
+
+    def binding(d):
+        return next(
+            b
+            for b in d["semantics/binding_catalog.yaml"]["bindings"]
+            if b.get("id") == DEPENDENCY_BINDING
+        )
+
+    cases = [
+        ("@1 edited in place", lambda d: d[IMPL_IR_V1]["semantic_rules"].append("x")),
+        (
+            "invented implementation_ref",
+            lambda d: pps(d)["properties"].update(
+                implementation_ref={"type": "string"}
+            ),
+        ),
+        ("item field dropped", lambda d: pps(d)["required"].remove("contract_ref")),
+        (
+            "made required",
+            lambda d: d[IMPL_IR_V2]["properties"]["interfaces"]["required"].append(
+                "public_programmatic_surfaces"
+            ),
+        ),
+        (
+            "preservation rule removed",
+            lambda d: d[IMPL_IR_V2]["semantic_rules"].remove(IMPL_IR_PRESERVATION_RULE),
+        ),
+        (
+            "v1 field changed in v2",
+            lambda d: d[IMPL_IR_V2]["required"].remove("adapters"),
+        ),
+        ("witness missing", lambda d: d[IMPL_IR_V2].pop("witness")),
+        (
+            "wrong const",
+            lambda d: d[IMPL_IR_V2]["properties"]["schema"].update(
+                const="l9.implementation-ir/v1"
+            ),
+        ),
+        (
+            "unlisted schema",
+            lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "artifact_schemas"
+            ].remove("implementation_ir_v2.schema.yaml"),
+        ),
+        (
+            "transition dropped",
+            lambda d: d["semantics/ir_catalog.yaml"]["allowed_transitions"].pop(),
+        ),
+        (
+            "binding applies to node",
+            lambda d: binding(d).update(applies_to={"product_kind": "node"}),
+        ),
+        (
+            "binding gains gate transport",
+            lambda d: binding(d)["target"].update(transport_technology="gate-sdk"),
+        ),
+        (
+            "binding composition root",
+            lambda d: binding(d)["maps"].update(composition_root="x"),
+        ),
+        ("binding consumes v1", lambda d: binding(d)["rules"].pop(0)),
+        (
+            "dependency kind unadmitted",
+            lambda d: d["semantics/product_kinds.yaml"]["catalog_status"][
+                "admitted_kinds"
+            ].remove("dependency"),
+        ),
+        (
+            "gate refusal dropped",
+            lambda d: binding(d)["rules"].remove(
+                "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc040(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-040",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-040",
+            "implementation-ir@2 is @1 (byte-pinned) plus the witness-derived optional "
+            "interfaces.public_programmatic_surfaces {id, capability_ref, contract_ref} and its exact-preservation "
+            f"rule; {DEPENDENCY_BINDING} consumes v2 for product kind dependency only and refuses Gate realization "
+            f"(phase 2; no realization claimed); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -20338,8 +20338,8 @@ def main(argv: list[str]) -> int:
     rc037_cases = check_rc037(docs, report)
     check_rc038(docs, report)
     check_rc039(docs, report)
-    check_rc040(docs, report)
     check_rc040_selection(root, docs, report)
+    check_rc040(docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
