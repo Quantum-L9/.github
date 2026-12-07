@@ -20429,6 +20429,45 @@ CANDIDATE_V2_DIALECT = "l9.schema-dialect/candidate-v2@1"
 AUDITOR_V1_SCHEMA_DIGEST = (
     "6cdefc71e5df66437f76585ec9d0ea4bee1a72f443c1796e7651a6cd9752010e"
 )
+# candidate-v2 needs a typed `fields` entry for every key of an object
+# (CAND-A3: object_fields_not_mapping; schema_candidate_v2.py:45-46, :251-253,
+# :266-272 @ compiler 40a60d0). @1 declares no type for its required keys, so a
+# type is taken only from an ADMITTED declaration of the SAME records: the
+# invariants and contracts source shapes of
+# domain_contracts_conformance_projection_v2.schema.yaml (ADR-032 precedent;
+# lines of each `type:` at origin/main aa10386 below). The validator reads the
+# type from that document, never from this table. A key with no admitted
+# same-record type (agent_authority.rules, human_authority.rules; a typed field
+# for escalation_rules and admission_rules) stays UNKNOWN and untyped here.
+RC043_TYPE_PRECEDENT = (
+    "semantics/domain_contracts_conformance_projection_v2.schema.yaml"
+)
+RC043_PRECEDENT_TYPED_KEYS = {
+    "invariants": {"id": 228, "owner": 230, "scope": 232, "statement": 236},
+    "contracts": {
+        "id": 274,
+        "purpose": 348,
+        "scope": 352,
+        "guarantees": 272,
+        "forbidden": 270,
+    },
+}
+
+
+def _rc043_precedent_type(docs: dict[str, dict], section: str, key: str):
+    """The type the admitted precedent declares for key of one record in section."""
+    for shape in _list(_mapping(docs.get(RC043_TYPE_PRECEDENT)).get("source_shapes")):
+        shape = _mapping(shape)
+        if shape.get("source_class") == section:
+            items = _mapping(
+                _mapping(
+                    _mapping(_mapping(shape.get("descriptor")).get("fields")).get(
+                        section
+                    )
+                ).get("items")
+            )
+            return _mapping(_mapping(items.get("fields")).get(key)).get("type")
+    return None
 
 
 def _rc043_descriptor(node: dict) -> dict:
@@ -20505,6 +20544,14 @@ def _rc043_expected(v1: dict, profile: dict, docs: dict[str, dict]) -> dict:
                 },
             }
         )
+        typed = RC043_PRECEDENT_TYPED_KEYS.get(source_class, {})
+        if typed:
+            items = shapes[-1]["descriptor"]["fields"][source_class]["items"]
+            items["fields"] = {
+                key: {"type": _rc043_precedent_type(docs, source_class, key)}
+                for key in items.get("required", [])
+                if key in typed
+            }
     return {
         "canonical": True,
         "schema": SOURCE_CLASS_PAYLOAD_SCHEMA,
@@ -20704,6 +20751,32 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
             lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
                 "artifact_schemas"
             ].remove("auditor_execution_projection_v2.schema.yaml"),
+        ),
+        *[
+            (
+                f"precedent type of {section}.{key} replaced",
+                lambda d, section=section, key=key, i=i: shape(d, i)["descriptor"][
+                    "fields"
+                ][section]["items"]["fields"][key].update(type="boolean"),
+            )
+            for i, section in enumerate(("invariants", "contracts"))
+            for key in RC043_PRECEDENT_TYPED_KEYS[section]
+        ],
+        (
+            "a type with no admitted same-record precedent (agent_authority.rules)",
+            lambda d: shape(d, 2)["descriptor"]["fields"]["agent_authority"].update(
+                fields={"rules": {"type": "string_list"}}
+            ),
+        ),
+        (
+            "the precedent's declared type differs",
+            lambda d: next(
+                x
+                for x in d[RC043_TYPE_PRECEDENT]["source_shapes"]
+                if x["source_class"] == "contracts"
+            )["descriptor"]["fields"]["contracts"]["items"]["fields"]["id"].update(
+                type="integer"
+            ),
         ),
         (
             "a second schema claims the output",

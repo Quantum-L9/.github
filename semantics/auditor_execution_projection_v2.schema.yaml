@@ -15,7 +15,9 @@ purpose: 'Define the payload of one source projection emitted under l9.projectio
   source-class dispatch, so the payload of each source class is validated by that class descriptor:
   invariants, contracts, or the four authority_model sections. Each descriptor carries exactly the constraints
   of l9.schema/auditor-execution-projection@1 for that section, no more; record collections require the identity
-  fields their canonical source declares, and every object stays explicitly open. This schema constrains shape
+  fields their canonical source declares, and every object stays explicitly open. Where candidate-v2 needs a type
+  @1 does not declare, the type is the one an admitted declaration of the same records declares
+  (domain_contracts_conformance_projection_v2.schema.yaml); keys with no such declaration stay untyped and UNKNOWN. This schema constrains shape
   and adds no meaning, obligation, or authority.'
 source_shapes:
 - source_class: invariants
@@ -34,6 +36,15 @@ source_shapes:
           - statement
           - scope
           - owner
+          fields:
+            id:
+              type: string
+            statement:
+              type: string
+            scope:
+              type: string
+            owner:
+              type: string
 - source_class: contracts
   source_ref: l9.source/contracts@1
   descriptor:
@@ -51,6 +62,17 @@ source_shapes:
           - scope
           - guarantees
           - forbidden
+          fields:
+            id:
+              type: string
+            purpose:
+              type: string
+            scope:
+              type: string
+            guarantees:
+              type: string_list
+            forbidden:
+              type: string_list
 - source_class: authority_model
   source_ref: l9.source/authority-model@1
   descriptor:
