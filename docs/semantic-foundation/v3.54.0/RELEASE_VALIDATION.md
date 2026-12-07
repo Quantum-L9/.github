@@ -1,12 +1,12 @@
 # Release Validation v3.54.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
-- **Subject** (against the v3.53.0 candidate tree): schemas `strategic_planner_value_projection_v2.schema.yaml` and `strategic_planner_value_composition_v2.schema.yaml` (new), the outputs of `l9.projection/strategic-planner-value@2` and `l9.compose/strategic-planner-value@2`.
-- **Validator**: every rule passes, including RC-038, RC-043 and RC-044 (19 negative cases: either @1 edited, the delta omitted or an extra id added in either document, a non-string or dropped id type, min_items raised, a type invented for `outcomes`, the legacy form, a v1 schema_id, the protocol dropped, `successor_of` on the dispatch document, classes reordered, a wrong source_ref, governed by @1, not in the manifest, a second schema claiming the output); SC-008 proves this release record.
-- The full `make test` suite is **NOT RUN** in-session (reserved to CI).
+- **Subject** (against the v3.53.0 candidate tree, `e36fa19`; first cut against v3.52.0 `a45724b`, renumbered from v3.53.0 per the Foundation CTO): schema `auditor_execution_projection_v2.schema.yaml` (new), the output schema of `l9.projection/auditor-execution@2`.
+- **Validator**: every rule passes, including RC-038 and RC-043 (27 negative cases, including dispatch resolution, `successor_of` on the dispatch document, profile succession dropped, each of the nine precedent-typed fields replaced, a type with no same-record precedent, and the precedent's own type changed); SC-008 proves this release record: **127** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- **Independent registration** (`.claude/skills/l9-projection-admission/scripts/check_admission_closure.py` `registration`, subject: profile `l9.projection/auditor-execution@2` and this schema): pass at this record; at the first cut (`f30e36a`) it reported that the profile declares source-class dispatch but its output schema is not an `l9.source-class-payload-schema/v1` registration.
+- `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
 ## Lifecycle phases
-- Phase 1: not applicable (no selection change; RC-038 owns the @2 selections).
-- Phase 2: the documents let the compiler resolve both outputs, except `contracts[].outcomes` (F-SPV-2, UNKNOWN). No candidate-only compiler run at this head: **NOT RUN**. The cross-check against the compiler's rendered pair is **NOT RUN**.
+- Phase 2: CAND-A3 (receipt a23b8305…) REFUSED `036c293`. This head removes `successor_of` from the dispatch document. The invariants and contracts record keys are typed from the admitted same-record precedent (README). The authority_model keys are **NOT CLOSED**: no admitted same-record type (UNKNOWN, escalated to the operator). No rerun at this head; phase 2 is not claimed.
 - Phases 3 and 4: not claimed.
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.

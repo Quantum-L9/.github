@@ -20691,11 +20691,11 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
 
     v2 = lambda d: d[AUDITOR_V2_SCHEMA_PATH]
     shape = lambda d, i: v2(d)["source_shapes"][i]
-    prof = lambda d: [
+    prof = lambda d: next(
         p
         for p in d[PROFILES_PATH]["projection_profiles"]
         if p.get("id") == AUDITOR_V2_PROFILE_ID
-    ][0]
+    )
     cases = [
         ("@1 edited in place", lambda d: d[AUDITOR_SCHEMA_PATH].update(purpose="x")),
         (
@@ -20810,6 +20810,160 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
             "shape per source class in order, each bound to its registered source, each descriptor exactly @1's "
             "constraints (pinned at its admitted digest) in candidate-v2; shape equal because @2's selection "
             f"equals @1's (RC-038); {rejected} negative cases rejected",
+        )
+
+
+# RC-045 (scu-2026-12; declared revision of two identity-assurance @1 payload
+# schemas; lifecycle phase 1, document-decidable). Both @1 schemas required every
+# surface's status to be the const `current` (identity_assurance_projection
+# .schema.yaml:695, identity_assurance_composition.schema.yaml:867 at aa10386), but
+# the surface registry records claude-code-desktop and claude-code-ide as retired
+# and claude-code-mobile as superseded (surface_registry.yaml:51-52, :60-61,
+# :68-69), so the projection of the admitted registry failed its own schema
+# (candidate-only compiler run CAND-C: `$.surfaces[1].status: expected const
+# 'current'`; bisect passes at b28d272d, fails at 08b2d072 / #275, v3.44.0). The
+# revision replaces that const with the status set the same schema already
+# declares as required surface_statuses keys, which equals the registry's own
+# surface_statuses. RC-045 pins: the status descriptor is exactly that set, the
+# set equals the registry's declared statuses, and every registered surface's
+# status is in it (positive witness); restoring the const, dropping or adding a
+# status, or an undeclared status in the registry is rejected.
+IA_V1_SURFACE_STATUS = (
+    (
+        "semantics/identity_assurance_projection.schema.yaml",
+        ("properties",),
+    ),
+    (
+        "semantics/identity_assurance_composition.schema.yaml",
+        ("properties", "surface_registry", "properties"),
+    ),
+)
+
+
+def _rc045_node(doc: dict, path: tuple[str, ...]) -> dict:
+    node = _mapping(doc)
+    for key in path:
+        node = _mapping(node.get(key))
+    return node
+
+
+def _evaluate_rc045(docs: dict[str, dict], report: Report) -> None:
+    registry = _mapping(docs.get(SURFACE_REGISTRY_PATH))
+    declared = list(_mapping(registry.get("surface_statuses")))
+    if not declared:
+        report.fail(
+            "RC-045",
+            SURFACE_REGISTRY_PATH,
+            "surface_statuses",
+            None,
+            "the surface registry declares no statuses",
+        )
+        return
+    for path, prefix in IA_V1_SURFACE_STATUS:
+        props = _rc045_node(docs.get(path), prefix)
+        schema_statuses = _list(_mapping(props.get("surface_statuses")).get("required"))
+        status = _mapping(
+            _mapping(
+                _mapping(_mapping(props.get("surfaces")).get("items")).get("properties")
+            ).get("status")
+        )
+        expected = {"type": "string", "enum": declared}
+        if status != expected:
+            report.fail(
+                "RC-045",
+                path,
+                "surfaces.items.properties.status",
+                status,
+                f"must be exactly {expected}, the registry's declared surface statuses",
+            )
+        if sorted(schema_statuses) != sorted(declared):
+            report.fail(
+                "RC-045",
+                path,
+                "surface_statuses.required",
+                schema_statuses,
+                "must equal the registry's declared surface statuses",
+            )
+        for surface in _list(registry.get("surfaces")):
+            value = _mapping(surface).get("status")
+            if "enum" in status and value not in _list(status.get("enum")):
+                report.fail(
+                    "RC-045",
+                    path,
+                    f"surface {_mapping(surface).get('id')}",
+                    value,
+                    "a registered surface's status fails the schema",
+                )
+            if "const" in status and value != status.get("const"):
+                report.fail(
+                    "RC-045",
+                    path,
+                    f"surface {_mapping(surface).get('id')}",
+                    value,
+                    "a registered surface's status fails the schema",
+                )
+
+
+def check_rc045(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc045(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def status(d: dict, i: int) -> dict:
+        path, prefix = IA_V1_SURFACE_STATUS[i]
+        return _rc045_node(d[path], prefix)["surfaces"]["items"]["properties"]["status"]
+
+    def restore_const(d: dict, i: int) -> None:
+        node = status(d, i)
+        node.pop("enum")
+        node["const"] = "current"
+
+    cases = [
+        ("projection: const current restored", lambda d: restore_const(d, 0)),
+        ("composition: const current restored", lambda d: restore_const(d, 1)),
+        (
+            "projection: retired dropped",
+            lambda d: status(d, 0)["enum"].remove("retired"),
+        ),
+        (
+            "composition: superseded dropped",
+            lambda d: status(d, 1)["enum"].remove("superseded"),
+        ),
+        (
+            "projection: an undeclared status added",
+            lambda d: status(d, 0)["enum"].append("deprecated"),
+        ),
+        (
+            "registry: a surface with an undeclared status",
+            lambda d: d[SURFACE_REGISTRY_PATH]["surfaces"][0].update(
+                status="deprecated"
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        mutated = copy.deepcopy(docs)
+        fn(mutated)
+        probe = Report()
+        _evaluate_rc045(mutated, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-045",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        count = len(_list(_mapping(docs.get(SURFACE_REGISTRY_PATH)).get("surfaces")))
+        report.ok(
+            "RC-045",
+            "identity-assurance@1 projection and composition schemas admit exactly the registry's declared "
+            f"surface statuses; all {count} registered surfaces (retired and superseded included) pass "
+            f"(positive witness); {rejected} negative cases rejected",
         )
 
 
@@ -21245,6 +21399,7 @@ def main(argv: list[str]) -> int:
     rc034_cases = check_rc034(docs, report)
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
+    check_rc045(docs, report)
     rc037_cases = check_rc037(docs, report)
     check_rc038(docs, report)
     check_rc039(docs, report)

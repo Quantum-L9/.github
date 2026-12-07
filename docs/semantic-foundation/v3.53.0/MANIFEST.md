@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
 ## Install surface
 
-The release contains **127** canonical semantic YAML files:
+The release contains **126** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -16,7 +16,6 @@ The release contains **127** canonical semantic YAML files:
 - `semantics/artifact_header_model.yaml`
 - `semantics/artifact_model.yaml`
 - `semantics/auditor_execution_projection.schema.yaml`
-- `semantics/auditor_execution_projection_v2.schema.yaml`
 - `semantics/authority_model.yaml`
 - `semantics/authority_resolution_composition.schema.yaml`
 - `semantics/authority_resolution_projection.schema.yaml`
@@ -94,8 +93,8 @@ The release contains **127** canonical semantic YAML files:
 - `semantics/projection_profiles.yaml`
 - `semantics/receipt_catalog.yaml`
 - `semantics/repository_classes.yaml`
-- `semantics/repository_spec.schema.yaml`
 - `semantics/repository_registry.yaml`
+- `semantics/repository_spec.schema.yaml`
 - `semantics/requirement_model.yaml`
 - `semantics/resolution_model.yaml`
 - `semantics/selector_model.yaml`
@@ -140,10 +139,9 @@ The release contains **44** accepted ADRs plus the ADR index under `docs/adr/`.
 v3.53.0 adds no ADR. The admission record is written only after the repository owner's explicit decision for the exact subject.
 
 ## Semantic changes
-Additive. Nothing is removed or renamed; no admitted schema changes in place.
-- `semantics/auditor_execution_projection_v2.schema.yaml` (new): `l9.schema/auditor-execution-projection@2`, an `l9.source-class-payload-schema/v1` document with `schema_id` `l9.projection.auditor-execution/v2`, resolved through source-class dispatch.
-- `semantics/generic_compiler_manifest.yaml`: lists it in `artifact_schemas` beside @1.
-- `scripts/validate-semantics.py`: RC-043.
+Nothing is added, removed or renamed. Two admitted payload schemas change in place under a declared revision:
+- `semantics/identity_assurance_projection.schema.yaml` (`l9.schema/identity-assurance-projection@1`) and `semantics/identity_assurance_composition.schema.yaml` (`l9.schema/identity-assurance-composition@1`): each surface's `status` is no longer the const `current`; it is one of `current`, `superseded`, `retired`, the status set the same schemas already require as `surface_statuses` keys. Declared revisions: `payload_schema:l9.schema/identity-assurance-projection@1`, `payload_schema:l9.schema/identity-assurance-composition@1`.
+- `scripts/validate-semantics.py`: RC-045.
 
 ## Lineage
 

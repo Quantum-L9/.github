@@ -1,12 +1,12 @@
 # Release Validation v3.53.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
-- **Subject** (against the v3.52.0 candidate tree, `a45724b`): schema `auditor_execution_projection_v2.schema.yaml` (new), the output schema of `l9.projection/auditor-execution@2`.
-- **Validator**: every rule passes, including RC-038 and RC-043 (27 negative cases, including dispatch resolution, `successor_of` on the dispatch document, profile succession dropped, each of the nine precedent-typed fields replaced, a type with no same-record precedent, and the precedent's own type changed); SC-008 proves this release record: **127** canonical sources, **44** ADRs, and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
-- **Independent registration** (`.claude/skills/l9-projection-admission/scripts/check_admission_closure.py` `registration`, subject: profile `l9.projection/auditor-execution@2` and this schema): pass at this record; at the first cut (`f30e36a`) it reported that the profile declares source-class dispatch but its output schema is not an `l9.source-class-payload-schema/v1` registration.
+- **Subject** (against the v3.52.0 candidate tree, `a45724b`): payload schemas `l9.schema/identity-assurance-projection@1` and `l9.schema/identity-assurance-composition@1`, each with a declared revision (`payload_schema:` kind).
+- **Validator**: every rule passes, including RC-045: the surface `status` descriptor of both schemas is exactly `{type: string, enum: <the registry's surface_statuses keys>}`, the schemas' own `surface_statuses.required` equals that set, and all 12 registered surfaces pass (positive witness, retired and superseded included). Six negative cases are rejected: the const restored in the projection and in the composition, `retired` dropped, `superseded` dropped, an undeclared status added, and a registry surface carrying an undeclared status. SC-008 proves this release record.
 - `make check` passes. The full `make test` suite is **NOT RUN** in-session (reserved to CI).
 ## Lifecycle phases
-- Phase 2: CAND-A3 (receipt a23b8305…) REFUSED `036c293`. This head removes `successor_of` from the dispatch document. The invariants and contracts record keys are typed from the admitted same-record precedent (README). The authority_model keys are **NOT CLOSED**: no admitted same-record type (UNKNOWN, escalated to the operator). No rerun at this head; phase 2 is not claimed.
+- Phase 1 (document-decidable): RC-045, above.
+- Phase 2: no candidate-only compiler run at this head: **NOT RUN**. CAND-C observed that removing the const makes both lists pass at `aa103864` and `95015fcb`; that is an observation on other inputs, not qualification.
 - Phases 3 and 4: not claimed.
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.

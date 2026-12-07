@@ -692,6 +692,9 @@ properties:
           - operator-shell
         status:
           type: string
-          const: current
+          enum:
+          - current
+          - superseded
+          - retired
         description:
           type: string
