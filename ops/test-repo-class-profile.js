@@ -1125,7 +1125,7 @@ try {
 	// refusal ("declares no parseable profile").
 	const parseClassMarkerAa10386 = (t) => {
 		if (typeof t !== "string" || !t.trim()) return null;
-		const m = t.match(/^profile:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/m);
+		const m = /^profile:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/m.exec(t);
 		return m ? m[1] : null;
 	};
 	const refusedAtAa10386 = {
@@ -1158,6 +1158,40 @@ try {
 	// yaml.safe_load the LAST, so one marker named two classes.
 	const dup = "profile: self_governed\nprofile: default\n";
 	assert.match(parseMarker(dup, contract).error, /profile more than once/);
+	// F05 (#319 audit): YAML reads `profile`, `"profile"`, `'profile'` and
+	// `profile ` as one key, so every spelling counts toward the duplicate.
+	const spellings = ["profile", '"profile"', "'profile'", "profile ", '"profile" '];
+	for (const a of spellings) {
+		for (const b of spellings) {
+			const t = `${a}: default\n${b}: non_constellation_python\n`;
+			const res = parseMarker(t, contract);
+			assert.strictEqual(res.profile, null, `refused: ${JSON.stringify(t)}`);
+			assert.match(res.error, /profile more than once/, JSON.stringify(t));
+			assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused");
+		}
+	}
+	for (const t of [
+		"schema: l9.org-birth-profile-marker/v1\n\"schema\": l9.org-birth-profile-marker/v1\nprofile: default\n",
+		"profile: default\nauthority : Quantum-L9/.github\n'authority': Quantum-L9/.github\n",
+	]) {
+		assert.match(parseMarker(t, contract).error, /more than once/, JSON.stringify(t));
+	}
+	// A quoted contract key is still checked against the contract.
+	assert.match(
+		parseMarker('profile: default\n"schema": x/v9\n', contract).error,
+		/declares schema x\/v9/,
+	);
+	// aa10386 read only the bare spelling: a profile declared only quoted or
+	// padded stays refused, never resolved.
+	for (const t of ['"profile": default\n', "'profile': default\n", "profile : default\n"]) {
+		assert.strictEqual(parseClassMarkerAa10386(t), null);
+		assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused", JSON.stringify(t));
+	}
+	// Nested keys are not marker keys in any spelling.
+	assert.strictEqual(
+		parseMarker('profile: default\nbirth:\n  "profile": self_governed\n', contract).profile,
+		"default",
+	);
 	assert.strictEqual(parseClassMarker(dup), null);
 	assert.match(
 		classForRepo(doc, "x", dup).error,

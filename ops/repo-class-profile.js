@@ -245,8 +245,29 @@ function markerValue(raw) {
  */
 function profileValue(raw) {
 	if (typeof raw !== "string") return null;
-	const m = raw.replace(/\r$/, "").match(/^[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/);
+	const m = /^[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/.exec(
+		raw.replace(/\r$/, ""),
+	);
 	return m ? m[1] : null;
+}
+
+/**
+ * The YAML key of a top-level marker line, as YAML reads it: `profile`,
+ * `"profile"`, `'profile'` and `profile ` (blanks before the colon) are one
+ * key. An indented line belongs to a nested mapping and is not a marker key.
+ * `bare` is true only for the unquoted, unpadded spelling.
+ *
+ * @param {string} raw text before the first `:`
+ * @returns {{name: string, bare: boolean}|null}
+ */
+function markerKey(raw) {
+	if (/^[ \t]/.test(raw)) return null;
+	let name = raw.replace(/[ \t]+$/, "");
+	const q = name[0];
+	if (name.length >= 2 && (q === '"' || q === "'") && name.at(-1) === q) {
+		name = name.slice(1, -1);
+	}
+	return { name, bare: name === raw };
 }
 
 /**
@@ -254,7 +275,7 @@ function profileValue(raw) {
  *
  * The marker is deliberately flat: top-level `key: value` lines. Only the
  * three contract keys are read; any other line is ignored. A contract key
- * declared twice refuses (Node would read the first and yaml.safe_load the
+ * declared twice, in any spelling YAML reads as the same key, refuses (Node would read the first and yaml.safe_load the
  * last, so the two sides of one policy would disagree). `schema` and
  * `authority`, when present, must equal the policy's marker contract.
  *
@@ -267,16 +288,20 @@ function parseMarker(markerText, contract = null) {
 		return { profile: null, error: "declares no parseable profile" };
 	}
 	const values = {};
+	let profileSpelledBare = false;
 	for (const line of markerText.split("\n")) {
 		const colon = line.indexOf(":");
-		const key = colon > 0 ? line.slice(0, colon) : "";
-		if (!MARKER_KEYS.includes(key)) continue;
-		if (Object.hasOwn(values, key)) {
-			return { profile: null, error: `declares ${key} more than once` };
+		const key = colon > 0 ? markerKey(line.slice(0, colon)) : null;
+		if (!key || !MARKER_KEYS.includes(key.name)) continue;
+		if (Object.hasOwn(values, key.name)) {
+			return { profile: null, error: `declares ${key.name} more than once` };
 		}
-		values[key] = line.slice(colon + 1);
+		values[key.name] = line.slice(colon + 1);
+		if (key.name === "profile") profileSpelledBare = key.bare;
 	}
-	const profile = profileValue(values.profile);
+	// aa10386 read only the bare `profile:` spelling; a profile declared only
+	// as `"profile":`, `'profile':` or `profile :` stays refused there and here.
+	const profile = profileSpelledBare ? profileValue(values.profile) : null;
 	if (!profile) {
 		return { profile: null, error: "declares no parseable profile" };
 	}
