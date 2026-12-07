@@ -45,6 +45,9 @@ This follows the selector-model precedent (F1-D1, `semantics/selector_model_v2.y
 | `requirement_identity`: identity is the exact requirement id. Origin is not identity. Different material content under one id is a conflict, reported and never resolved by order. | R6-4 (CTO constraint 6) |
 | `equivalence_declaration`: owner-declared, at least two members, a representation contract at an exact revision, a verification basis. The eight-dimension basis comes from operator U-06. | R6-1, R6-2 |
 | `canonical_requirement`: derived; `origin_refs` is the union of members' origins; dependencies and conflicts are unioned with lineage; idempotent and order-independent | R6-3 |
+| `acceptance_aggregation`, in phase 4. The outcome domain is `hard-constraint@1` (admissible / inadmissible / unresolved), and it is derived only from `contracts.yaml:347-352` and L9-UNKNOWN-001. | **R5-10** (UG-1, compiler-relayed) |
+| `requirement_entry_contract.optional.applicability_conditions` | R5-7 (UG-2, compiler-relayed) |
+| `evidence_obligation.verifier`: the admitted definition is any independent party that can verify from the basis. `declared_verifier_set: UNKNOWN`. | R5-4 (UG-3, compiler-relayed) |
 | Closure rules: no max-hardness merge; subsumption is not equivalence; shared evidence is not equivalence; closure never consumes satisfaction records | R6-5, R6-6, phase separation (CTO constraint 2) |
 
 **Composition (operator U-05).** A criterion is atomic. Its evidence obligations are all required. That restates `assurance-and-verification@1` `current_independently_verifiable_evidence_for_every_required_condition` (`contracts.yaml:276`), so it adds no operator. No counterexample in the census shows an irreducible need for `any_of`, negation or quantification, so none is proposed. An empty obligation list is invalid, so an empty expression cannot establish satisfaction.
@@ -66,7 +69,7 @@ Neither "proof gate too early" nor "declaration as proof" appears. No phase-2 ru
 
 ## D. Blast radius
 
-Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this head it reports `RESULT PASS`: 165 checks, 0 failing.
+Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this head it reports `RESULT PASS`: 172 checks, 0 failing.
 - **P5 promotion rehearsal.** In a temporary copy of the repository, the run adds the successor and its two lines, plus a rehearsal release record listing every canonical file with full hashes. `scripts/validate-semantics.py` then reports 0 FAIL, and RC-006 (registry equals `semantic_catalogs`) passes with @2 registered.
 - **P6.** The rehearsal changes exactly `canonical_sources.yaml` and `generic_compiler_manifest.yaml` and adds `requirement_model_v2.yaml`. Every other `semantics/*.yaml` is byte-identical, including the 20 current consumer files of @1 coordinates:
 
@@ -85,6 +88,12 @@ Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this he
 | Cog (W2 roots) | None until Cog binds its requirements to @2 criteria (witness X2). Cog W01-W14 are untouched. |
 
 ## Open items (owner named)
+
+0. The compiler-relayed CAND-B gaps are dispositioned in [`WITNESS_MATRIX.md`](WITNESS_MATRIX.md) §UG:
+   - UG-1 is the new R5-10.
+   - UG-2 folds into R5-7.
+   - UG-3 folds into R5-4, with the declared verifier set left as typed UNKNOWN. Its owner is the semantic authority; the operator table names none.
+   - UG-4 is excluded. It is evidence for U-07 and stays OPEN.
 
 1. R6-2 verification-basis class (declarative or executable). Owner: requirement semantic owner. It blocks positive E1 only.
 2. The executable behavioral witnesses in the matrix (satisfaction S1-S12, equivalence E2-E12, cross-consumer X6). Owners: independent conformance and the compiler CTO. Status: NOT RUN.

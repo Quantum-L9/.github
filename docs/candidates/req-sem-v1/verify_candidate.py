@@ -105,6 +105,7 @@ def main() -> int:
 
     # P3
     contracts = load(ROOT / "semantics/contracts.yaml")
+    resolution = load(ROOT / "semantics/resolution_model.yaml")
     outcomes = contract_outcomes(contracts)
     for cid in succ["governed_by"]["contracts"]:
         check(cid in outcomes, f"P3 governed_by {cid} defined")
@@ -126,6 +127,10 @@ def main() -> int:
             succ["evidence_obligation"]["obligation_outcome_source"],
             None,
         ),
+        "acceptance_aggregation.outcome_source": (
+            succ["acceptance_aggregation"]["outcome_source"],
+            None,
+        ),
         "satisfaction_evaluation_record.outcome_source": (
             succ["satisfaction_evaluation_record"]["outcome_source"],
             None,
@@ -133,13 +138,29 @@ def main() -> int:
     }
     for label, (coord, key) in srcs.items():
         check(resolve_outcome(coord, key), f"P3 {label} resolves", coord)
+    hard = next(
+        c for c in contracts["contracts"] if c["id"] == "l9.contract/hard-constraint@1"
+    )
+    for ref in succ["acceptance_aggregation"]["basis"]:
+        if "hard-constraint@1." in ref:
+            section, _, item = ref.split("@1.", 1)[1].partition(".")
+            check(item in hard[section], f"P3 aggregation basis {section}.{item}")
+    check(
+        set(outcomes["l9.contract/hard-constraint@1"])
+        == {"admissible", "inadmissible", "unresolved"},
+        "P3 aggregation domain is hard-constraint@1 admissible/inadmissible/unresolved",
+    )
+    check(
+        resolution["global_rules"].get("all_resolvers_share_one_result_algebra")
+        is True,
+        "P3 resolution_model all_resolvers_share_one_result_algebra",
+    )
     assurance = outcomes["l9.contract/assurance-and-verification@1"]
     check(
         set(assurance) == {"supported", "unsupported", "unverified"},
         "P3 assurance outcomes are the establish/refute/insufficient triple",
         str(sorted(assurance)),
     )
-    resolution = load(ROOT / "semantics/resolution_model.yaml")
     check(
         "conflict_refs" in resolution["resolution_record"]["optional"],
         "P3 resolution_record.conflict_refs exists",
