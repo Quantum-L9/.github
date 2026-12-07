@@ -338,6 +338,163 @@ function readMarkerKeys(markerText) {
 	return { values, profileSpelledBare, refusal: null };
 }
 
+const PLAIN_KEY = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+
+/**
+ * Whether `rest` (text after a complete scalar) is only blanks, or blanks
+ * then a `#` comment — the only tails YAML allows after a scalar.
+ * @param {string} rest
+ * @returns {boolean}
+ */
+function blankOrComment(rest) {
+	const t = rest.trimStart();
+	return t === "" || (t.startsWith("#") && rest.length > t.length);
+}
+
+/**
+ * Index of the quote closing the one-line quoted scalar that opens `text`,
+ * or -1. Double-quoted scalars with a `\` escape are not read (-1);
+ * single-quoted `''` is the escaped quote.
+ * @param {string} text starts with `'` or `"`
+ * @returns {number}
+ */
+function quotedEnd(text) {
+	if (text[0] === '"') return text.includes("\\") ? -1 : text.indexOf('"', 1);
+	let i = 1;
+	while (i < text.length) {
+		if (text[i] === "'" && text[i + 1] === "'") i += 2;
+		else if (text[i] === "'") return i;
+		else i++;
+	}
+	return -1;
+}
+
+/**
+ * Shape of a mapping value or sequence item: `empty` when nothing but a
+ * comment follows (YAML null, or a nested block on the next lines). Only a
+ * one-line plain or quoted scalar is read; flow collections, block scalars,
+ * anchors, aliases, tags, directives and a plain scalar holding `: ` are not.
+ * @param {string} v text after `: ` or `- `
+ * @returns {{ok: boolean, empty: boolean}}
+ */
+function valueShape(v) {
+	const t = v.trimStart();
+	if (blankOrComment(v)) return { ok: true, empty: true };
+	if (t.startsWith("'") || t.startsWith('"')) {
+		const e = quotedEnd(t);
+		return { ok: e > 0 && blankOrComment(t.slice(e + 1)), empty: false };
+	}
+	if (/^[[\]{}#&*!|>%@`,]/.test(t) || /^[-?:](?:\s|$)/.test(t)) {
+		return { ok: false, empty: false };
+	}
+	const c = t.search(/\s#/);
+	const body = (c === -1 ? t : t.slice(0, c)).trimEnd();
+	const ok = !body.includes(": ") && !body.includes(":\t") && !body.endsWith(":");
+	return { ok, empty: false };
+}
+
+/**
+ * Where the key of a `key: value` line ends, for a plain key or a one-line
+ * quoted key without escapes; -1 when the line has no such key.
+ * @param {string} content line without indentation
+ * @returns {number} index of the key's `:`
+ */
+function keyColon(content) {
+	let end = content.indexOf(":");
+	if (content.startsWith("'") || content.startsWith('"')) {
+		const q = quotedEnd(content);
+		if (q < 0) return -1;
+		end = content.indexOf(":", q + 1);
+		if (end < 0 || content.slice(q + 1, end).trim() !== "") return -1;
+		return end;
+	}
+	if (end <= 0 || !PLAIN_KEY.test(content.slice(0, end).trimEnd())) return -1;
+	return end;
+}
+
+/**
+ * Classify one non-blank, non-comment line (indentation removed).
+ * @param {string} content
+ * @returns {{kind: "entry"|"item"|null, opens: boolean, tabAfter: string|null}}
+ */
+function lineShape(content) {
+	if (content === "-" || content.startsWith("- ")) {
+		const v = valueShape(content.slice(1));
+		return { kind: v.ok ? "item" : null, opens: v.empty, tabAfter: null };
+	}
+	const colon = keyColon(content);
+	if (colon < 0) return { kind: null, opens: false, tabAfter: null };
+	const after = content.slice(colon + 1);
+	if (after.startsWith("\t")) {
+		const key = markerKey(content.slice(0, colon));
+		return { kind: null, opens: false, tabAfter: key ? key.name : null };
+	}
+	if (after !== "" && !after.startsWith(" ")) {
+		return { kind: null, opens: false, tabAfter: null };
+	}
+	const v = valueShape(after);
+	return { kind: v.ok ? "entry" : null, opens: v.empty, tabAfter: null };
+}
+
+/**
+ * Place a line of the given indentation on the block stack: a deeper line
+ * must follow an entry or item that opened a block; a shallower one must
+ * return to an enclosing block. Mutates `stack`.
+ * @param {{indent: number, kind: string|null}[]} stack
+ * @param {number} indent
+ * @param {boolean} open whether the previous line opened a block
+ * @returns {boolean} false when YAML would reject the indentation
+ */
+function placeIndent(stack, indent, open) {
+	if (open && indent > stack.at(-1).indent) {
+		stack.push({ indent, kind: null });
+		return true;
+	}
+	while (stack.length > 1 && indent < stack.at(-1).indent) stack.pop();
+	return indent === stack.at(-1).indent;
+}
+
+/**
+ * Why YAML would not read the marker as one block mapping whose lines this
+ * reader understands, or null. Every non-blank, non-comment line must be a
+ * `key: value` entry or a `- item` (nested only) with a one-line scalar or an
+ * empty value opening a deeper block, indented with spaces consistently; one
+ * leading `---` is allowed. A tab separating a contract key from its value
+ * is named as such; every other line is refused as not a mapping entry.
+ *
+ * @param {string} markerText
+ * @returns {string|null}
+ */
+function markerShapeError(markerText) {
+	const stack = [{ indent: 0, kind: "entry" }];
+	let open = false;
+	let started = false;
+	const lines = markerText.split("\n");
+	for (let n = 0; n < lines.length; n++) {
+		const line = lines[n].endsWith("\r") ? lines[n].slice(0, -1) : lines[n];
+		const content = line.trimStart();
+		if (content === "" || content.startsWith("#")) continue;
+		const indent = line.length - content.length;
+		const bad = `declares line ${n + 1}, which YAML would not read as a mapping entry`;
+		if (indent === 0 && content === "---" && !started) {
+			started = true;
+			continue;
+		}
+		if (line.slice(0, indent).includes("\t")) return bad;
+		if (!placeIndent(stack, indent, open)) return bad;
+		const shape = lineShape(content);
+		if (shape.tabAfter && indent === 0 && MARKER_KEYS.includes(shape.tabAfter)) {
+			return `declares ${shape.tabAfter} with a tab after the colon`;
+		}
+		const block = stack.at(-1);
+		if (!shape.kind || (block.kind && block.kind !== shape.kind)) return bad;
+		block.kind = shape.kind;
+		open = shape.opens;
+		started = true;
+	}
+	return null;
+}
+
 /**
  * Validate a repository's marker file against the policy's marker contract.
  *
@@ -345,7 +502,9 @@ function readMarkerKeys(markerText) {
  * three contract keys are read; any other line is ignored. A contract key
  * declared twice refuses, in any spelling the reader recognises (plain,
  * one pair of quotes without escapes, blanks before the colon); any key form
- * it cannot match to YAML's reading refuses (see unreadableKeyReason).
+ * it cannot match to YAML's reading refuses (see unreadableKeyReason), and
+ * so does any marker YAML would not read as one block mapping of lines this
+ * reader understands (see markerShapeError).
  * Otherwise Node would read the first and yaml.safe_load the last, and the
  * two sides of one policy would disagree. `schema` and
  * `authority`, when present, must equal the policy's marker contract.
@@ -360,6 +519,8 @@ function parseMarker(markerText, contract = null) {
 	}
 	const read = readMarkerKeys(markerText);
 	if (read.refusal) return { profile: null, error: read.refusal };
+	const shapeError = markerShapeError(markerText);
+	if (shapeError) return { profile: null, error: shapeError };
 	const { values, profileSpelledBare } = read;
 	// aa10386 read only the bare `profile:` spelling; a profile declared only
 	// as `"profile":`, `'profile':` or `profile :` stays refused there and here.

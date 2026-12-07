@@ -1146,7 +1146,7 @@ try {
 	// And every marker aa10386 resolved still resolves to the same class.
 	for (const text of [
 		"profile: self_governed\n",
-		"profile:\tself_governed \t\n",
+		"profile: self_governed \t\n",
 		"profile: 'self_governed'\n",
 		'profile: "self_governed"\n',
 		"profile: self_governed\r\n",
@@ -1211,9 +1211,48 @@ try {
 	// An escaped double-quoted key refuses even when it is not a contract key:
 	// the reader cannot tell what it decodes to.
 	assert.strictEqual(parseMarker('"x\\y": 1\nprofile: default\n', contract).profile, null);
-	// A blank (space, or tab as at aa10386) after the colon and CRLF still read.
-	for (const t of ["profile: default\n", "profile:\tdefault\n", "profile: default\r\n"]) {
+	// A space after the colon and CRLF still read.
+	for (const t of ["profile: default\n", "profile:  default  \n", "profile: default\r\n"]) {
 		assert.strictEqual(parseMarker(t, contract).profile, "default", JSON.stringify(t));
+	}
+	// DECLARED KIND 5 (#319 CTO ruling 06:16Z): a tab separating a contract key
+	// from its value. aa10386 resolved it; PyYAML rejects the document.
+	for (const t of ["profile:\tdefault\n", "profile:\tself_governed \t\n", "profile: default\nschema:\tl9.org-birth-profile-marker/v1\n"]) {
+		assert.match(parseMarker(t, contract).error, /with a tab after the colon/, JSON.stringify(t));
+		assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused");
+	}
+	assert.strictEqual(parseClassMarkerAa10386("profile:\tdefault\n"), "default");
+	// DECLARED KIND 6: any line YAML would not read as an entry of one block
+	// mapping (a non-contract key with no blank after its colon invalidates
+	// the whole document). aa10386 read `profile` past all of these.
+	const notAMapping = {
+		"non-contract key, no blank": "born_at:2026-08-27T01:24:34+00:00\nprofile: default\n",
+		"plain scalar line": "garbage\nprofile: default\n",
+		"value holding ': '": "note: a: b\nprofile: default\n",
+		"flow mapping value": "x: {a: 1}\nprofile: default\n",
+		"block scalar": "x: |\n  text\nprofile: default\n",
+		"top-level sequence item": "- a\nprofile: default\n",
+		"tab indentation": "birth:\n\tt: 1\nprofile: default\n",
+		"inconsistent indentation": "birth:\n  a: 1\n   b: 2\nprofile: default\n",
+		"indent without a parent": "profile: default\n  x: 1\n",
+		"unterminated quote": "profile: 'default\"\n",
+		"second document": "profile: default\n---\nx: 1\n",
+		"two leading document markers": "---\n---\nprofile: default\n",
+		"tab after non-contract key": "x:\t1\nprofile: default\n",
+	};
+	for (const [label, t] of Object.entries(notAMapping)) {
+		const res = parseMarker(t, contract);
+		assert.strictEqual(res.profile, null, `${label}: refused`);
+		assert.match(res.error, /would not read as a mapping entry/, label);
+	}
+	// Live org marker shapes (header comments, contract keys, a nested
+	// `birth:` block, timestamps and SHAs) still resolve.
+	for (const [t, want] of [
+		["# Organization birth profile marker.\n#\n# comment: with colon\nschema: l9.org-birth-profile-marker/v1\nprofile: non_constellation_python\nauthority: Quantum-L9/.github\nrepository: Quantum-L9/l9-observability-core\ntemplate_sha: 496fa88ef517eb73d096c02f81dde088a0442b59\norg_profile_sha: 01b8531f122fee6b39876a6752e3fe4ce6a61674\nborn_at: 2026-08-27T01:24:34+00:00\n", "non_constellation_python"],
+		["# header\nschema: l9.org-birth-profile-marker/v1\nprofile: org_seeded_self_governed\nauthority: Quantum-L9/.github\nrepository: Quantum-L9/l9-state\nbirth:\n  template_repository: Quantum-L9/l9-repo-template\n  template_sha: 923ae91457ea5fb1d0099bbf2a6b4128a7eb42bb\n  template_version: 2.3.0\n  org_policy_sha: 77587b7421b2e7cfad391e5036f531d8b5833e2b\n  born_at: 2026-11-15T16:14:16+00:00\n", "org_seeded_self_governed"],
+		["---\nprofile: default\nlist:\n  - a\n  - 'b'\n", "default"],
+	]) {
+		assert.strictEqual(parseMarker(t, contract).profile, want, JSON.stringify(t).slice(0, 60));
 	}
 	// Nested keys are not marker keys in any spelling.
 	assert.strictEqual(
