@@ -310,48 +310,68 @@ successor_document:
   acceptance_aggregation:
     # UG-1 (compiler-relayed, CAND-B): combine per-requirement satisfaction results into
     # one overall acceptance result. Phase 4 (acceptance); never a closure input.
-    # Exact split: a case with `decided_by` restates the admitted line that decides it;
-    # a case with result UNKNOWN is not decided by admitted law and names its owner, the
-    # reason it stays open, and the admitted line it is consistent with. No precedence
-    # is chosen. B07's interim precedence is not adopted.
+    # Each decided case restates its admitted line; undecided cases are UNKNOWN, naming
+    # their owner, the reason they stay open, and the admitted line they are consistent
+    # with. No precedence is chosen. B07's interim precedence is not adopted.
+    # Partition: every hard case states all five facts about the closure through
+    # `condition` (true / false; `any_of` = at least one of the listed facts is true;
+    # an absent fact is unconstrained). The facts are: an applicable hard requirement
+    # is unsupported, one is unverified, one has unresolved applicability, a
+    # same-identity conflict is present (R6-4; requirement-resolution `ambiguous`,
+    # R:29, contracts.yaml:714), and at least one hard requirement is applicable.
+    # verify_candidate.py P3 enumerates every combination and proves that exactly one
+    # hard case matches each.
     lifecycle_phase: acceptance
     subject: the_complete_resolved_requirement_closure_for_one_bound_subject
     outcome_source: l9.contract/hard-constraint@1#outcomes
     # Frame contracts.yaml@aa10386; I = invariants.yaml, R = resolution_model.yaml,
     # RM1 = requirement_model.yaml.
+    facts:
+      - unsupported
+      - unverified
+      - unresolved_applicability
+      - same_identity_conflict
+      - some_hard_requirement_applicable
     cases:
-      - case: every_hard_requirement_has_resolved_applicability_no_conflict_and_every_applicable_one_is_supported
+      - case: at_least_one_hard_requirement_applicable_every_applicable_one_supported_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: false, unverified: false, unresolved_applicability: false, same_identity_conflict: false, some_hard_requirement_applicable: true}
         result: admissible
         decided_by: [contracts.yaml:347, contracts.yaml:358]
-      - case: at_least_one_applicable_hard_requirement_unsupported_and_every_other_is_supported_or_not_applicable
+      - case: at_least_one_applicable_hard_requirement_unsupported_none_unverified_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: true, unverified: false, unresolved_applicability: false, same_identity_conflict: false}
         result: inadmissible
         decided_by: [contracts.yaml:351, contracts.yaml:359, RM1:19, I:93-99]
-      - case: no_applicable_hard_requirement_unsupported_at_least_one_unverified_and_every_hard_requirement_has_resolved_applicability_and_no_conflict
+      - case: none_unsupported_at_least_one_unverified_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: false, unverified: true, unresolved_applicability: false, same_identity_conflict: false}
         result: unresolved
         decided_by: [contracts.yaml:348, contracts.yaml:360, contracts.yaml:291, I:84-92]
         note: an_unverified_applicable_hard_requirement_is_one_that_cannot_be_resolved_per_contracts_360
-      - case: at_least_one_applicable_hard_requirement_unsupported_and_at_least_one_other_unverified_with_unresolved_applicability_or_in_conflict
+      - case: at_least_one_unsupported_and_also_unverified_or_unresolved_applicability_or_same_identity_conflict
+        condition: {unsupported: true, any_of: [unverified, unresolved_applicability, same_identity_conflict]}
         rule_ref: 2a
         result: UNKNOWN
         result_owner: requirement_semantic_authority_at_admission
-        undecided_because: contracts_359_inadmissible_and_contracts_360_unresolved_both_hold_and_no_admitted_line_orders_them
+        undecided_because: contracts_359_inadmissible_and_an_undecided_or_unresolved_condition_both_hold_and_no_admitted_line_orders_them
         conservative_reason: acceptance_is_blocked_whichever_label_is_chosen
         consistent_with: [contracts.yaml:351, I:84-92]
-      - case: a_hard_requirement_in_same_identity_conflict_and_no_applicable_hard_requirement_unsupported
+      - case: none_unsupported_and_a_same_identity_conflict_present
+        condition: {unsupported: false, same_identity_conflict: true}
         rule_ref: 2b
         result: UNKNOWN
         result_owner: requirement_semantic_authority_at_admission
-        undecided_because: a_same_identity_conflict_is_requirement_resolution_ambiguous_per_contracts_714_and_no_admitted_line_maps_ambiguous_into_a_hard_constraint_outcome
+        undecided_because: a_same_identity_conflict_is_requirement_resolution_ambiguous_per_R29_and_contracts_714_and_no_admitted_line_maps_ambiguous_into_a_hard_constraint_outcome
         conservative_reason: a_conflicted_requirement_has_no_single_material_meaning_so_it_is_never_counted_supported
-        consistent_with: [I:84-92, contracts.yaml:325]
-      - case: a_hard_requirement_with_unresolved_applicability_and_no_applicable_hard_requirement_unsupported
+        consistent_with: [R:29, I:84, I:84-92, contracts.yaml:325]
+      - case: none_unsupported_unresolved_applicability_present_and_no_same_identity_conflict
+        condition: {unsupported: false, unresolved_applicability: true, same_identity_conflict: false}
         rule_ref: 2c
         result: UNKNOWN
         result_owner: requirement_semantic_authority_at_admission
         undecided_because: contracts_360_covers_only_applicable_constraints_and_applicability_here_is_itself_unknown
         conservative_reason: unknown_applicability_is_never_coerced_to_not_applicable
         consistent_with: [I:84-88]
-      - case: closure_complete_and_no_hard_requirement_applicable
+      - case: closure_complete_no_hard_requirement_applicable_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: false, unverified: false, unresolved_applicability: false, same_identity_conflict: false, some_hard_requirement_applicable: false}
         rule_ref: 4
         result: UNKNOWN
         result_owner: requirement_semantic_authority_at_admission
@@ -369,6 +389,8 @@ successor_document:
         rule_ref: 7
         status: proposed
         source: operator_REQ_SEM_witness_input_permutation_preserves_semantic_result
+        follows_from: cases_quantify_over_the_unordered_closure
+        follows_from_valid_because: every_case_condition_is_a_fact_about_the_set_and_the_partition_is_disjoint_and_complete_per_verify_candidate_P3
         result_owner: requirement_semantic_authority_at_admission
         undecided_because: no_admitted_line_states_order_independence_and_compiler_contract_35_determinism_treats_order_as_pinned_input
     basis:

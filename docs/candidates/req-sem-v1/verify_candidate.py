@@ -28,6 +28,7 @@ Checks:
 from __future__ import annotations
 
 import hashlib
+import itertools
 import re
 import shutil
 import subprocess
@@ -237,6 +238,55 @@ def main() -> int:
                 f"P3 UNKNOWN case {case['case'][:40]} states a conservative reason "
                 "and the admitted line it is consistent with",
             )
+    facts = agg["facts"]
+    hard = [c for c in agg["cases"] if c["result"] != "does_not_change_the_hard_result"]
+
+    def matches(cond, world):
+        for fact, want in cond.items():
+            if fact == "any_of":
+                if not any(world[f] for f in want):
+                    return False
+            elif world[fact] is not want:
+                return False
+        return True
+
+    unknown_facts = {
+        f
+        for c in hard
+        for k, v in c.get("condition", {}).items()
+        for f in (v if k == "any_of" else [k])
+        if f not in facts
+    }
+    check(
+        all("condition" in c for c in hard) and not unknown_facts,
+        f"P3 every hard case states a condition over the declared facts {sorted(unknown_facts)}",
+    )
+    bad = []
+    for bits in itertools.product([False, True], repeat=len(facts)):
+        world = dict(zip(facts, bits, strict=True))
+        if not world["some_hard_requirement_applicable"] and (
+            world["unsupported"] or world["unverified"]
+        ):
+            continue  # unsupported/unverified are facts about applicable requirements
+        hits = [c["case"] for c in hard if matches(c.get("condition", {}), world)]
+        if len(hits) != 1:
+            bad.append((world, hits))
+    check(
+        not bad,
+        f"P3 hard aggregation cases partition every closure: exactly one case each {bad[:2]}",
+    )
+    check(
+        all(
+            "same_identity_conflict" in c["case"]
+            and (
+                "same_identity_conflict" in c["condition"]
+                or "same_identity_conflict" in c["condition"].get("any_of", [])
+            )
+            for c in hard
+            if "condition" in c
+        ),
+        "P3 every hard case names and conditions on same_identity_conflict (E1-1)",
+    )
     check(
         "admitted law only" not in CANDIDATE.read_text(encoding="utf-8").lower(),
         "P3 candidate makes no blanket derived-only claim",
