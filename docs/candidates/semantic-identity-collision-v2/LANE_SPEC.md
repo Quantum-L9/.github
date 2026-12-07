@@ -21,7 +21,8 @@ is the only id present in both selected sets:
 | Location | [semantics/technology_capabilities.yaml:86](../../../semantics/technology_capabilities.yaml) | [semantics/repository_registry.yaml:418](../../../semantics/repository_registry.yaml) |
 | Meaning | `class: transport` (Gate-routed transport) | coordinate `github/Quantum-L9/Gate_SDK` |
 | Introduced by | `5744287` (#147, v3.5.0) | `a545115` (#254, ADR-040) |
-| Referenced by | [semantics/binding_catalog.yaml:160](../../../semantics/binding_catalog.yaml) `transport_technology: gate-sdk`; ADR-026 (accepted) | memory namespace derivation (ADR-040 §5); `repository_id_is_immutable: true` ([semantics/repository_registry.yaml:31](../../../semantics/repository_registry.yaml)) |
+| Admitted by | ADR-041: `l9.source/technology-capabilities@1` as it stands in approved tree `c971aac` | ADR-041: `l9.source/repository-registry@1` as it stands in approved tree `c971aac` |
+| Referenced by | [semantics/binding_catalog.yaml:160](../../../semantics/binding_catalog.yaml) `transport_technology: gate-sdk`; ADR-026 (a candidate record for v3.29.0, not admitted) | memory namespace derivation (ADR-040 §5); `repository_id_is_immutable: true` ([semantics/repository_registry.yaml:31](../../../semantics/repository_registry.yaml)) |
 
 The consumer inventory in #288 (profiles that select either catalog, `git grep` hits in this
 repository and in Cursor-Governance) still applies and is not repeated here.
@@ -31,9 +32,11 @@ repository and in Cursor-Governance) still applies and is not repeated here.
 #288 concluded that "the only lawful resolution is to rename the technology id". That conclusion
 is withdrawn. A rename is one option, and not the least invasive one:
 
-- The technology id `gate-sdk` is admitted meaning, referenced since v3.5.0 (#147), by ADR-026
-  (accepted, immutable) and by `binding_catalog.yaml:160`. Renaming it is a redefinition, so it
-  needs a declared revision.
+- The technology id `gate-sdk` is admitted meaning: present since v3.5.0 (#147), referenced by
+  `binding_catalog.yaml:160`, and admitted with `l9.source/technology-capabilities@1` and
+  `l9.source/binding-catalog@1` by ADR-041 (approved tree `c971aac`). ADR-026, which also cites it,
+  is a candidate record for v3.29.0 that ADR-029 and ADR-030 state is not admitted; it is not the
+  admitting authority. Renaming the id is a redefinition, so it needs a declared revision.
 - It moves the digests of `l9.projection/stage-architecture@1` and
   `l9.projection/stage-provider-bindings@1`, which do not collide. That is a forced recompilation
   of unaffected consumers, which the campaign's scope rule forbids.
@@ -53,7 +56,7 @@ treats a bare string id as global, even though placement already keeps the two r
 |---|---|---|---|---|
 | A | Source-class-qualified identity, contract-wide | Amend `source_class_namespace` so identity is `(source_class, id)`, as a declared revision of the composition engine contract | every `source_class_namespace` composition (28 profile entries at `aa10386`); digests change only if receipts record the identity scope | contract only |
 | **B** | **Namespaced composition successor (recommended)** | Add a placement-strategy entry beside the existing one (for example `source_class_namespace_scoped_identity`, with `semantic_identity_scope: source_class`), and register `l9.compose/architecture-intelligence@2` (`successor_of` @1) that selects it | only consumers that adopt @2 (architecture-intelligence / l9-global-architect) | none: the existing strategy and @1 stay byte-identical |
-| C | Versioned successor of the technology record | Add `gate-sdk-transport` with `successor_of: gate-sdk`, retire the @1 record from current selection | `stage-architecture@1`, `stage-provider-bindings@1`, `binding_catalog`; ADR-026 is superseded | technology catalog and binding catalog |
+| C | Versioned successor of the technology record | Add `gate-sdk-transport` with `successor_of: gate-sdk`, retire the @1 record from current selection | `stage-architecture@1`, `stage-provider-bindings@1`, `binding_catalog`; ADR-026's candidate text would need amending before any admission of v3.29.0 | technology catalog and binding catalog |
 
 ## Recommendation: B
 
