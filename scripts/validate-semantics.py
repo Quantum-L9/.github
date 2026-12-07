@@ -20028,7 +20028,11 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
     path = root / RC040_W2
     if not path.is_file() or sha256_file(path) != RC040_W2_SHA256:
         report.fail(
-            "RC-040", RC040_W2, "sha256", None, "W2 witness relay missing or not byte-exact"
+            "RC-040",
+            RC040_W2,
+            "sha256",
+            None,
+            "W2 witness relay missing or not byte-exact",
         )
         return
     w2 = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -20037,9 +20041,7 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
             (
                 _mapping(b)
                 for b in _list(
-                    _mapping(docs.get("semantics/binding_catalog.yaml")).get(
-                        "bindings"
-                    )
+                    _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
                 )
                 if _mapping(b).get("id") == DEPENDENCY_BINDING
             ),
@@ -20047,11 +20049,15 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
         ).get("selection")
     )
     eco = _mapping(sel.get("python_ecosystem"))
-    for key, want in (
-        ("phase", "selection"),
-    ):
+    for key, want in (("phase", "selection"),):
         if sel.get(key) != want:
-            report.fail("RC-040", "semantics/binding_catalog.yaml", f"selection.{key}", sel.get(key), "selection must be phase 1")
+            report.fail(
+                "RC-040",
+                "semantics/binding_catalog.yaml",
+                f"selection.{key}",
+                sel.get(key),
+                "selection must be phase 1",
+            )
     if set(_list(eco.get("not_resolved_by"))) != {
         "deployment.artifact_forms",
         "deployment.deployment_unit",
@@ -20083,7 +20089,13 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
                 {},
             ).get("rules")
         ):
-            report.fail("RC-040", "semantics/binding_catalog.yaml", DEPENDENCY_BINDING, rule[:60], "rule missing")
+            report.fail(
+                "RC-040",
+                "semantics/binding_catalog.yaml",
+                DEPENDENCY_BINDING,
+                rule[:60],
+                "rule missing",
+            )
     if len(report.failures) != before:
         return
 
@@ -20133,9 +20145,7 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
         ),
         (
             "W2 + explicit target binding",
-            w(
-                lambda d: d["build"].update(target_binding_refs=[DEPENDENCY_BINDING])
-            ),
+            w(lambda d: d["build"].update(target_binding_refs=[DEPENDENCY_BINDING])),
             {"result": "selected", "unresolved": []},
         ),
         (
@@ -20209,7 +20219,12 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
         ),
         (
             "no public API declared",
-            w(both(lang(py), lambda d: d["interfaces"].pop("public_programmatic_surfaces"))),
+            w(
+                both(
+                    lang(py),
+                    lambda d: d["interfaces"].pop("public_programmatic_surfaces"),
+                )
+            ),
             {"result": "selected", "unresolved": ["public_programmatic_contract"]},
         ),
         (
@@ -20222,7 +20237,9 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
         got = _rc040_select(topo, docs)
         bad = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
         if bad:
-            report.fail("RC-040", RC040_W2, "selection witness", label, f"got/expected {bad}")
+            report.fail(
+                "RC-040", RC040_W2, "selection witness", label, f"got/expected {bad}"
+            )
     # the evaluator must not resolve the ecosystem from free strings: removing the
     # declaration-only predicate would select W2, which must stay unknown
     probe = copy.deepcopy(docs)
