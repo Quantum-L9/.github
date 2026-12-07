@@ -14,7 +14,7 @@ SPV2-DISPATCH-1 option (a), campaign scu-2026-12.
 - F-SPV-2: @1 declares `contracts[].outcomes` as an open object with no properties. D22W rules it a contract-local mapping from string keys to string values, never a global enum or shared key set.
   - candidate-v2 could not express that: `additional_properties` was an explicit boolean only, and `schema_candidate_v2.py:266-272` @ `40a60d0` refuses an open object without a typed field.
   - The compiler lane (D22W-MAP, at `271b8a23`) adds typed `additional_properties`: a type descriptor, validated recursively, that every key outside `fields` must satisfy. The boolean meaning is unchanged, and `true` with no fields stays refused.
-  - `semantics/vocabulary.yaml` `strict_descriptor_dialect` mirrors it (a declared revision of that term).
+  - `semantics/vocabulary.yaml` `strict_descriptor_dialect` mirrors compiler `271b8a23` `src/l9_semantic_compiler/passes/schema_candidate_v2.py` (sha256 `2bcd7877…`; keywords per type :258-267, object branch :269-294) (a declared revision of that term).
   - Both documents type `outcomes` as exactly `{type: object, fields: {}, additional_properties: {type: string}}`, with contract-local keys.
   - The D22W-MAP compiler change is merged (Quantum-L9/l9-semantic-compiler-engine#136, merge `ba84894f`, main `271b8a23`). A candidate-only compiler receipt at this head (CAND-A5) is still required: **NOT RUN** here.
 - F-SPV-4 (reuse gap): candidate-v2 has no keyword that references a shared declaration, so the D22W grammar cannot be declared once under the authority_model owner and referenced. It is held once in the validator (`D22W_FIELD_TYPES`) and repeated identically by each consumer, which RC-044 proves.

@@ -1353,12 +1353,18 @@ terms:
       legacy_marker_resolvable: false
   strict_descriptor_dialect:
     semantic_class: compiler_configuration
-    definition: The candidate descriptor dialect l9.schema-dialect/candidate-v2@1. Types object, array, string_list,
-      string, boolean, integer, number and null; keywords type, fields, required, additional_properties (an explicit
-      boolean, or a type descriptor validated recursively that every key outside fields must satisfy), items,
-      min_items, const and enum (scalars only). Unknown keywords and unrestricted open objects fail closed, so
-      additional_properties true with no fields stays refused. It remains a candidate document in each grammar pack
-      until separately admitted.
+    definition: The candidate descriptor dialect l9.schema-dialect/candidate-v2@1, as the compiler enforces it in
+      src/l9_semantic_compiler/passes/schema_candidate_v2.py (sha256 2bcd7877..., Quantum-L9/l9-semantic-compiler-engine
+      271b8a23, byte-identical at 081c9739). Types are object, array, string_list, string, boolean, integer, number
+      and null (:49-50). Keywords are per type (:258-265), and any other keyword is refused as
+      unsupported_descriptor_keyword (:266-267). An object takes type, fields, required and additional_properties, and
+      requires both a fields mapping, which may be empty (:269-271), and an explicit additional_properties. That is
+      either a boolean or a type descriptor (a mapping containing type, validated recursively as a full descriptor,
+      :273-278 and :293-294) that every key outside fields must satisfy. additional_properties true with empty fields
+      is refused (:279-280), and every required key needs a descriptor in fields (:281-290). An array takes type,
+      items (required) and min_items. A string_list takes type and min_items. A scalar takes type, const and enum, each
+      matching its type, with no duplicate enum value. It remains a candidate document in each grammar pack until
+      separately admitted.
     question: Which descriptor keywords are enforced, and how strictly?
     properties:
       candidate_only: true

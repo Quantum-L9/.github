@@ -146,7 +146,7 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 - `semantics/strategic_planner_value_projection_v2.schema.yaml` (new): `l9.schema/strategic-planner-value-projection@2`, an `l9.source-class-payload-schema/v1` document with `schema_id` `l9.projection.strategic-planner-value/v2`, resolved through source-class dispatch by `l9.projection/strategic-planner-value@2`.
 - `semantics/strategic_planner_value_composition_v2.schema.yaml` (new): `l9.schema/strategic-planner-value-composition@2`, `schema_id` `l9.composed-projection.strategic-planner-value/v2`, resolved through source-class dispatch by `l9.compose/strategic-planner-value@2`.
 - `semantics/generic_compiler_manifest.yaml`: lists both in `artifact_schemas`.
-- `semantics/vocabulary.yaml`: declared revision of term `strict_descriptor_dialect`. `additional_properties` may also be a type descriptor that every key outside `fields` must satisfy, mirroring the compiler lane D22W-MAP; `true` with no fields stays refused.
+- `semantics/vocabulary.yaml`: declared revision of term `strict_descriptor_dialect`. The record now states the dialect exactly as compiler `271b8a23` `schema_candidate_v2.py` enforces it (cited by line): keywords per type; an object requires `fields` (possibly empty) and an explicit `additional_properties`, which is a boolean or a recursively validated type descriptor (D22W-MAP); `true` with empty `fields` stays refused.
 - `scripts/validate-semantics.py`: RC-044.
 
 ## Lineage
