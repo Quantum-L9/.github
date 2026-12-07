@@ -20147,16 +20147,33 @@ def _rc042_walk(desc: dict, path: tuple, witnesses: list, fail) -> None:
     else:
         scope = [_rc042_values([w], path) for w in witnesses]
     seen = [v for vs in scope for v in vs if isinstance(v, dict)]
+    required = _list(desc.get("required"))
+
+    def carried(key) -> bool:
+        return all(
+            vs and all(isinstance(v, dict) and key in v for v in vs) for vs in scope
+        )
+
     for key in props:
         if not any(key in v for v in seen):
             fail(".".join(path + (key,)), "declared field occurs in no witness")
-    for key in _list(desc.get("required")):
+    # The converse: every field a witness carries is declared (group names other
+    # than product and repository are repository-chosen and stay undeclared), and
+    # below the top level, where validate_seed checks nothing, a field both
+    # witnesses carry is required. The top level is the validate_seed clause,
+    # checked exactly in _evaluate_rc042.
+    carried_keys = {k for v in seen for k in v}
+    if path == REPO_SPEC_OPEN:
+        carried_keys &= {"product", "repository"}
+    for key in sorted(carried_keys, key=str):
+        if key not in props:
+            fail(".".join(path + (str(key),)), "witness field not declared")
+        elif path and carried(key) and key not in required:
+            fail(".".join(path + (key,)), "both witnesses carry it but not required")
+    for key in required:
         if not path:
             continue
-        carried = all(
-            vs and all(isinstance(v, dict) and key in v for v in vs) for vs in scope
-        )
-        if not carried:
+        if not carried(key):
             fail(".".join(path + (key,)), "required but not carried by both witnesses")
     for key, child in props.items():
         child = _mapping(child)
@@ -20246,18 +20263,6 @@ def _evaluate_rc042(
             "must state " + REPO_SPEC_PRODUCT_REF_RULE + " exactly once",
             rules.count(REPO_SPEC_PRODUCT_REF_RULE),
         )
-    grounded = any(
-        REPO_SPEC_PRODUCT_REF_PRECEDENT in _list(_mapping(e).get("binding_requires"))
-        for e in _mapping(docs.get("semantics/product_kinds.yaml")).values()
-    )
-    if not grounded:
-        fail(
-            "semantic_rules",
-            "the product_ref rule has lost its admitted precedent "
-            + REPO_SPEC_PRODUCT_REF_PRECEDENT,
-            None,
-            "semantics/product_kinds.yaml",
-        )
     if REPO_SPEC_PRODUCT_REF_RULE not in str(
         _mapping(schema.get("enforcement")).get("semantic_rules") or ""
     ):
@@ -20305,6 +20310,23 @@ def _evaluate_rc042(
         fail("optional", "a seed without one-witness fields was rejected")
 
 
+def _evaluate_rc042_precedent(docs: dict[str, dict], report: Report) -> None:
+    """U-01: the product_ref rule keeps its one admitted precedent."""
+    grounded = any(
+        REPO_SPEC_PRODUCT_REF_PRECEDENT in _list(_mapping(e).get("binding_requires"))
+        for e in _mapping(docs.get("semantics/product_kinds.yaml")).values()
+    )
+    if not grounded:
+        report.fail(
+            "RC-042",
+            "semantics/product_kinds.yaml",
+            "binding_requires",
+            None,
+            "the product_ref rule has lost its admitted precedent "
+            + REPO_SPEC_PRODUCT_REF_PRECEDENT,
+        )
+
+
 def _rc042_shape(doc, schema: dict) -> list[str]:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
@@ -20323,6 +20345,7 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             pass
     before = len(report.failures)
     _evaluate_rc042(docs, raw, report)
+    _evaluate_rc042_precedent(docs, report)
     if len(report.failures) != before:
         return
 
@@ -20405,6 +20428,52 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             ),
         ),
         ("witness missing", lambda d, r: s(d).pop("witness")),
+        # converse direction: a requirement both witnesses carry is dropped
+        (
+            "both-carried repository.id optional",
+            lambda d, r: p(d)["repository"]["required"].remove("id"),
+        ),
+        (
+            "both-carried topology.digest optional",
+            lambda d, r: p(d)["product_binding"]["properties"]["topology"][
+                "required"
+            ].remove("digest"),
+        ),
+        (
+            "both-carried entry path optional",
+            lambda d, r: p(d)["source_surfaces"]["properties"]["authoritative"][
+                "properties"
+            ]["product"]["items"]["required"].remove("path"),
+        ),
+        (
+            "both-carried outputs[].mode optional",
+            lambda d, r: p(d)["projection_compilation"]["properties"]["outputs"][
+                "items"
+            ]["required"].remove("mode"),
+        ),
+        # converse direction: a field a witness carries is removed from the schema
+        ("witness field mission undeclared", lambda d, r: p(d).pop("mission")),
+        (
+            "witness field repository.visibility undeclared",
+            lambda d, r: p(d)["repository"]["properties"].pop("visibility"),
+        ),
+        (
+            "witness field staleness.policy undeclared",
+            lambda d, r: (
+                p(d)["projection_compilation"]["properties"]["staleness"][
+                    "properties"
+                ].pop("policy"),
+                p(d)["projection_compilation"]["properties"]["staleness"][
+                    "required"
+                ].remove("policy"),
+            ),
+        ),
+        (
+            "witness entry field coordinate undeclared",
+            lambda d, r: p(d)["source_surfaces"]["properties"]["authoritative"][
+                "properties"
+            ]["repository"]["items"]["properties"].pop("coordinate"),
+        ),
         (
             "product_ref rule dropped",
             lambda d, r: s(d)["semantic_rules"].remove(REPO_SPEC_PRODUCT_REF_RULE),
@@ -20421,6 +20490,14 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             ),
         ),
         (
+            "product_ref disposition unrecorded",
+            lambda d, r: s(d)["enforcement"].update(
+                semantic_rules="UNKNOWN. No admitted solver checks them."
+            ),
+        ),
+    ]
+    cases.append(
+        (
             "product_ref precedent removed",
             lambda d, r: [
                 e["binding_requires"].remove(REPO_SPEC_PRODUCT_REF_PRECEDENT)
@@ -20428,18 +20505,14 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
                 if isinstance(e, dict)
                 and REPO_SPEC_PRODUCT_REF_PRECEDENT in e.get("binding_requires", [])
             ],
-        ),
-        (
-            "product_ref disposition unrecorded",
-            lambda d, r: s(d)["enforcement"].update(
-                semantic_rules="UNKNOWN. No admitted solver checks them."
-            ),
-        ),
-    ]
+        )
+    )
     rejected = 0
     for label, fn in cases:
         probe = Report()
-        _evaluate_rc042(*m(fn), probe)
+        d, r = m(fn)
+        _evaluate_rc042(d, r, probe)
+        _evaluate_rc042_precedent(d, probe)
         if probe.failures:
             rejected += 1
         else:
@@ -20455,7 +20528,8 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             "RC-042",
             "repository-spec@1 (payload l9.repository-semantics/v1) is the exact field rule over the two "
             "byte-pinned engine witnesses: top level requires exactly the six keys validate_seed checks, every "
-            "declared field occurs in a witness, nested fields are required only when both witnesses carry them; "
+            "declared field occurs in a witness and every witness field is declared, a nested field is required "
+            "exactly when both witnesses carry it (authoritative entries pooled); "
             "both witnesses pass; its four semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
             "contract, no realization claimed); product_binding.product_ref names the bound topology's "
             "product.id (U-01, grounded in product_kinds.yaml subject_product_ref_equals_declared_product_id; "
