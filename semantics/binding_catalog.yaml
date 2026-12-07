@@ -215,10 +215,15 @@ bindings:
       protected_requirements_remain: Every product_kinds.yaml#kind_exception_model.protected_requirements entry the binding
         maps (installable_artifact, public_programmatic_contract) stays in force as an unresolved realization; not
         selecting this binding never discharges it.
-    gate_actions:
-      path: interfaces.actions
-      selected_when: absent_or_empty
-      otherwise: refused
+    gate_exposure:
+      grounded_in: product_kinds.yaml#kinds.dependency.forbidden
+      forbidden: implicit_gate_registration
+      selection_path: none
+      carried_as: unresolved_realization
+      protected_requirements_remain: No admitted ProductTopology path declares Gate registration (interfaces.actions is a
+        plain interface_entry_list), so Gate exposure is not a selection predicate. The dependency kind's forbidden
+        implicit_gate_registration stays in force on every outcome that is not refused, as an unresolved realization
+        requirement that only realization conformance discharges.
     python_ecosystem:
       resolved_when_any:
       - path: technology.language_constraints
@@ -256,7 +261,7 @@ bindings:
   - selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance
   - emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle
   - emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity
-  - a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered
+  - the_dependency_kinds_forbidden_implicit_gate_registration_stays_an_unresolved_realization_requirement_on_every_outcome_that_is_not_refused
   - port_and_adapter_implementations_are_bound_by_manifest_implementation_ref_and_verified_not_regenerated
   - behavior_code_is_emitted_only_where_an_admitted_behavior_contract_determines_it
   - unresolved_contract_port_adapter_or_implementation_ref_fails_closed
