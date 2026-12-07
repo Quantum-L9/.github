@@ -261,7 +261,7 @@ function profileValue(raw) {
  * @returns {{name: string, bare: boolean}|null}
  */
 function markerKey(raw) {
-	if (raw[0] === " " || raw[0] === "\t") return null;
+	if (raw.startsWith(" ") || raw.startsWith("\t")) return null;
 	let end = raw.length;
 	while (end > 0 && (raw[end - 1] === " " || raw[end - 1] === "\t")) end--;
 	let name = raw.slice(0, end);
