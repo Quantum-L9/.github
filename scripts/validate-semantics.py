@@ -20813,6 +20813,371 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-044 (scu-2026-12, SPV2-DISPATCH-1 option (a); lifecycle phase 2 input
+# contract). l9.projection/strategic-planner-value@2 and
+# l9.compose/strategic-planner-value@2 (v3.49.0, RC-038) declare outputs
+# .../strategic-planner-value/v2 and source-class dispatch, so each output
+# resolves through a registered l9.source-class-payload-schema/v1 document whose
+# top-level schema_id equals output.schema. Each document is the candidate-v2
+# translation of exactly its @1 schema (pinned at its admitted digest), one shape
+# per profile source class in order, each bound to its registered source:
+# - projection: a class descriptor holds @1's properties for the sections the
+#   class's selectors name; composition: @1's namespace object for the class;
+# - @1 `properties` (and @1's own `fields` under terms, finding F-SPV-1) become
+#   `fields`; every object is explicitly open; const, enum, min_items and
+#   required are copied; no field, bound or required key is added;
+# - Foundation CTO rulings: the one invariants[].id enum gains exactly RC-038's
+#   declared delta (L9-DERIVED-001; min_items stays); a const/enum node @1 leaves
+#   untyped takes the type its declared scalar values entail (F-SPV-3; compiler
+#   schema_candidate_v2.py:251-253 @ 40a60d0 requires a type);
+# - an open object @1 declares without properties (contracts[].outcomes) stays
+#   without fields: UNKNOWN, operator question open (F-SPV-2).
+# @1 stays pinned and keeps its own grammar.
+SPV_PROJECTION_V1_PATH = "semantics/strategic_planner_value_projection.schema.yaml"
+SPV_COMPOSITION_V1_PATH = "semantics/strategic_planner_value_composition.schema.yaml"
+# Canonical-JSON digests of the admitted @1 schemas (v3.47.0).
+SPV_V1_DIGESTS = {
+    SPV_PROJECTION_V1_PATH: "cdcebfe47926d04389f15f5b03a6381cbe3c3cb75fd4564177861737c51f3d31",
+    SPV_COMPOSITION_V1_PATH: "a29daade350debf2c60493cc75a68e3db880a4178e78c380e55578c5c6a9e676",
+}
+SPV_PROJECTION_PROFILE = "l9.projection/strategic-planner-value@2"
+SPV_COMPOSITION_PROFILE = "l9.compose/strategic-planner-value@2"
+# path -> (artifact_id, schema_id, document_kind, governed_by, @1 path)
+SPV_V2_DOCUMENTS = {
+    "semantics/strategic_planner_value_projection_v2.schema.yaml": (
+        "l9.schema/strategic-planner-value-projection@2",
+        "l9.projection.strategic-planner-value/v2",
+        "projection_payload_schema",
+        {"projection_profile_ref": SPV_PROJECTION_PROFILE},
+        SPV_PROJECTION_V1_PATH,
+    ),
+    "semantics/strategic_planner_value_composition_v2.schema.yaml": (
+        "l9.schema/strategic-planner-value-composition@2",
+        "l9.composed-projection.strategic-planner-value/v2",
+        "composition_payload_schema",
+        {"composition_profile_ref": SPV_COMPOSITION_PROFILE},
+        SPV_COMPOSITION_V1_PATH,
+    ),
+}
+
+
+def _rc044_scalar_type(values: list) -> str | None:
+    """The candidate-v2 type every declared scalar value entails, or None."""
+    kinds = set()
+    for v in values:
+        if isinstance(v, bool):
+            kinds.add("boolean")
+        elif isinstance(v, int):
+            kinds.add("integer")
+        elif isinstance(v, str):
+            kinds.add("string")
+        else:
+            return None
+    return kinds.pop() if len(kinds) == 1 else None
+
+
+def _rc044_descriptor(node: dict) -> dict:
+    """Translate one @1 node into candidate-v2, adding only an entailed scalar type."""
+    out: dict = {}
+    kind = node.get("type")
+    if kind is None and ("const" in node or "enum" in node):
+        kind = _rc044_scalar_type(
+            [node["const"]] if "const" in node else _list(node.get("enum"))
+        )
+    if kind is not None:
+        out["type"] = kind
+    for key in ("const", "enum", "min_items"):
+        if key in node:
+            out[key] = copy.deepcopy(node[key])
+    if kind == "object":
+        out["additional_properties"] = True
+        if "required" in node:
+            out["required"] = list(node["required"])
+        members = _mapping(node.get("properties")) or _mapping(node.get("fields"))
+        if members:
+            out["fields"] = {
+                k: _rc044_descriptor(_mapping(v)) for k, v in members.items()
+            }
+    if kind == "array" and "items" in node:
+        out["items"] = _rc044_descriptor(_mapping(node["items"]))
+    return out
+
+
+def _rc044_profile(docs: dict[str, dict], composition: bool) -> dict:
+    if composition:
+        entries = _list(_mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles"))
+        wanted = SPV_COMPOSITION_PROFILE
+    else:
+        entries = _list(_mapping(docs.get(PROFILES_PATH)).get("projection_profiles"))
+        wanted = SPV_PROJECTION_PROFILE
+    found = [_mapping(p) for p in entries if _mapping(p).get("id") == wanted]
+    return found[0] if len(found) == 1 else {}
+
+
+def _rc044_sections(selectors: list) -> list[str]:
+    out: list[str] = []
+    for sel in selectors:
+        match = re.match(r"\$\.([A-Za-z_][A-Za-z0-9_]*)", str(sel))
+        if match and match.group(1) not in out:
+            out.append(match.group(1))
+    return out
+
+
+def _rc044_apply_delta(descriptor: dict, section_path: list[str]) -> None:
+    node = descriptor
+    for key in section_path:
+        node = _mapping(_mapping(node.get("fields")).get(key))
+    ident = _mapping(_mapping(_mapping(node.get("items")).get("fields")).get("id"))
+    delta = sorted(REFERENCE_CLOSURE_SUCCESSORS[SPV_PROJECTION_PROFILE][2])
+    if isinstance(ident.get("enum"), list):
+        ident["enum"].extend(x for x in delta if x not in ident["enum"])
+
+
+def _rc044_expected(docs: dict[str, dict], path: str) -> dict:
+    artifact_id, schema_id, kind, governed_by, v1_path = SPV_V2_DOCUMENTS[path]
+    v1 = _mapping(_mapping(docs.get(v1_path)).get("properties"))
+    projection = _rc044_profile(docs, composition=False)
+    shapes = []
+    for source_class, spec in _mapping(projection.get("sources")).items():
+        refs = _rc043_registered_source(docs, source_class)
+        if kind == "projection_payload_schema":
+            descriptor = {
+                "type": "object",
+                "additional_properties": True,
+                "fields": {
+                    name: _rc044_descriptor(_mapping(v1.get(name)))
+                    for name in _rc044_sections(_list(_mapping(spec).get("selectors")))
+                },
+            }
+        else:
+            descriptor = _rc044_descriptor(_mapping(v1.get(source_class)))
+        if source_class == "invariants":
+            _rc044_apply_delta(descriptor, ["invariants"])
+        shapes.append(
+            {
+                "source_class": source_class,
+                "source_ref": refs[0] if len(refs) == 1 else None,
+                "descriptor": descriptor,
+            }
+        )
+    return {
+        "canonical": True,
+        "schema": SOURCE_CLASS_PAYLOAD_SCHEMA,
+        "artifact_id": artifact_id,
+        "authority": {"owner": "Quantum-L9/.github"},
+        "schema_id": schema_id,
+        "document_kind": kind,
+        "payload_validation": SOURCE_CLASS_DISPATCH_PROTOCOL,
+        "descriptor_dialect": CANDIDATE_V2_DIALECT,
+        "governed_by": governed_by,
+        "source_shapes": shapes,
+    }
+
+
+def _rc044_dispatch(docs: dict[str, dict], path: str) -> list[str]:
+    _, schema_id, kind, governed_by, _ = SPV_V2_DOCUMENTS[path]
+    composition = kind == "composition_payload_schema"
+    profile = _rc044_profile(docs, composition)
+    pid = SPV_COMPOSITION_PROFILE if composition else SPV_PROJECTION_PROFILE
+    gaps = []
+    if not profile:
+        return [f"{pid} not declared exactly once"]
+    if _mapping(profile.get("output")).get("schema") != schema_id:
+        gaps.append(f"{pid} must declare output {schema_id}")
+    if profile.get("payload_validation") != SOURCE_CLASS_DISPATCH_PROTOCOL:
+        gaps.append(f"{pid} must declare source-class dispatch")
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    name = path.removeprefix("semantics/")
+    if listed.count(name) != 1:
+        gaps.append(f"{name} not listed exactly once in requires.artifact_schemas")
+    resolving = [
+        f
+        for f in listed
+        if _mapping(docs.get(f"semantics/{f}")).get("schema")
+        == SOURCE_CLASS_PAYLOAD_SCHEMA
+        and _mapping(docs.get(f"semantics/{f}")).get("schema_id") == schema_id
+    ]
+    if resolving != [name]:
+        gaps.append(
+            f"{schema_id} resolves through dispatch to {resolving}, not [{name}]"
+        )
+    doc = _mapping(docs.get(path))
+    if _mapping(doc.get("governed_by")) != governed_by:
+        gaps.append(f"{name} is not governed by exactly {pid}")
+    return gaps
+
+
+def _evaluate_rc044(docs: dict[str, dict], report: Report) -> None:
+    for v1_path, digest in SPV_V1_DIGESTS.items():
+        if _rc034_digest(_mapping(docs.get(v1_path))) != digest:
+            report.fail("RC-044", v1_path, "digest", None, "@1 changed in place")
+    if not _rc044_profile(docs, composition=False):
+        report.fail(
+            "RC-044", PROFILES_PATH, SPV_PROJECTION_PROFILE, None, "not declared once"
+        )
+        return
+    for path in SPV_V2_DOCUMENTS:
+        doc = _mapping(docs.get(path))
+        if not doc:
+            report.fail("RC-044", path, "file", None, "missing or unparsable")
+            continue
+        got = copy.deepcopy(doc)
+        purpose = str(got.pop("purpose", "") or "")
+        if next(iter(SPV_V2_DOCUMENTS[path][3].values())) not in purpose:
+            report.fail(
+                "RC-044", path, "purpose", None, "must name the governing @2 profile"
+            )
+        exp = _rc044_expected(docs, path)
+        if _rc034_digest(got) != _rc034_digest(exp):
+            diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+            report.fail(
+                "RC-044",
+                path,
+                "contract",
+                diff,
+                "@2 must be the source-class dispatch translation of exactly @1 plus the rulings",
+            )
+        for gap in _rc044_dispatch(docs, path):
+            report.fail("RC-044", path, "dispatch", None, gap)
+
+
+def check_rc044(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc044(docs, report)
+    if len(report.failures) != before:
+        return
+    proj, comp = list(SPV_V2_DOCUMENTS)
+
+    def shape(d: dict, path: str, cls: str) -> dict:
+        return next(x for x in d[path]["source_shapes"] if x["source_class"] == cls)
+
+    def inv_id(d: dict, path: str) -> dict:
+        desc = shape(d, path, "invariants")["descriptor"]
+        return desc["fields"]["invariants"]["items"]["fields"]["id"]
+
+    def outcomes(d: dict, path: str) -> dict:
+        desc = shape(d, path, "contracts")["descriptor"]
+        return desc["fields"]["contracts"]["items"]["fields"]["outcomes"]
+
+    cases = [
+        (
+            "projection @1 edited",
+            lambda d: d[SPV_PROJECTION_V1_PATH].update(purpose="x"),
+        ),
+        (
+            "composition @1 edited",
+            lambda d: d[SPV_COMPOSITION_V1_PATH].update(purpose="x"),
+        ),
+        (
+            "projection: delta omitted",
+            lambda d: inv_id(d, proj)["enum"].remove("L9-DERIVED-001"),
+        ),
+        (
+            "composition: delta omitted",
+            lambda d: inv_id(d, comp)["enum"].remove("L9-DERIVED-001"),
+        ),
+        (
+            "projection: extra id added",
+            lambda d: inv_id(d, proj)["enum"].append("L9-SCOPE-001"),
+        ),
+        (
+            "composition: extra id added",
+            lambda d: inv_id(d, comp)["enum"].append("L9-SCOPE-001"),
+        ),
+        (
+            "projection: non-string id type",
+            lambda d: inv_id(d, proj).update(type="integer"),
+        ),
+        ("composition: id type dropped", lambda d: inv_id(d, comp).pop("type")),
+        (
+            "projection: min_items raised to 13",
+            lambda d: shape(d, proj, "invariants")["descriptor"]["fields"][
+                "invariants"
+            ].update(min_items=13),
+        ),
+        (
+            "projection: a type invented for outcomes (F-SPV-2)",
+            lambda d: outcomes(d, proj).update(fields={"x": {"type": "string"}}),
+        ),
+        (
+            "legacy schema-definition form",
+            lambda d: d[proj].update(schema="l9.schema-definition/v1"),
+        ),
+        (
+            "schema_id names v1",
+            lambda d: d[comp].update(
+                schema_id="l9.composed-projection.strategic-planner-value/v1"
+            ),
+        ),
+        ("protocol dropped", lambda d: d[proj].pop("payload_validation")),
+        (
+            "successor_of on the dispatch document",
+            lambda d: d[proj].update(
+                successor_of="l9.schema/strategic-planner-value-projection@1"
+            ),
+        ),
+        ("source classes reordered", lambda d: d[comp]["source_shapes"].reverse()),
+        (
+            "wrong source_ref",
+            lambda d: shape(d, proj, "contracts").update(
+                source_ref="l9.source/invariants@1"
+            ),
+        ),
+        (
+            "governed by @1",
+            lambda d: d[comp]["governed_by"].update(
+                composition_profile_ref="l9.compose/strategic-planner-value@1"
+            ),
+        ),
+        (
+            "not in the manifest",
+            lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "artifact_schemas"
+            ].remove(comp.removeprefix("semantics/")),
+        ),
+        (
+            "a second schema claims the output",
+            lambda d: (
+                d.__setitem__("semantics/zz_dup.schema.yaml", copy.deepcopy(d[proj])),
+                d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                    "artifact_schemas"
+                ].append("zz_dup.schema.yaml"),
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        mutated = copy.deepcopy(docs)
+        fn(mutated)
+        probe = Report()
+        _evaluate_rc044(mutated, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-044",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-044",
+            "strategic-planner-value projection@2 and composition@2 are l9.source-class-payload-schema/v1 "
+            "documents its @2 profiles resolve through source-class dispatch: each the candidate-v2 translation "
+            "of exactly its @1 (pinned), plus RC-038's declared delta in the one invariant id enum and the scalar "
+            f"type each untyped const/enum entails; contracts[].outcomes stays UNKNOWN; {rejected} negative cases "
+            "rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -20887,6 +21252,7 @@ def main(argv: list[str]) -> int:
     check_rc041(docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)
+    check_rc044(docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
