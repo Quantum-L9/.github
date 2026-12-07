@@ -145,6 +145,7 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 - `semantics/generic_compiler_manifest.yaml`: lists `repository_spec.schema.yaml` in `semantic_catalogs`.
 - `scripts/validate-semantics.py`: RC-042.
 - `ops/fixtures/repository-spec/witnesses/`: the two engine witnesses, byte-identical to `Quantum-L9/l9-semantic-compiler-engine@fea45a69`.
+- `ops/fixtures/repository-spec/specimens/`: `Quantum-L9/l9-state@354a177e` `repository-spec.yaml`, byte-identical (F03 counterexample).
 
 ## Lineage
 

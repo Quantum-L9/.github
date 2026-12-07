@@ -3,8 +3,9 @@ the owner-governed grammar of l9.repository-semantics/v1 and nothing else.
 
 That grammar is the compiler's validate_seed (validate.py:341-385 at
 Quantum-L9/l9-semantic-compiler-engine@fea45a69): the payload id plus six top-level
-keys, nothing below them. A requirement inferred from what the witnesses happen to
-carry is forbidden. Counterexample: Quantum-L9/l9-state@354a177e has a mission with
+keys, nothing below them. Ruling A: the schema declares exactly those seven, types each
+seed key only at the top level, and declares, types or requires nothing below them. A
+requirement or type inferred from what the witnesses happen to carry is forbidden. Counterexample: Quantum-L9/l9-state@354a177e has a mission with
 summary and repository_responsibility but no statement, and is a valid seed.
 
 Specimens replayed through the schema's own interpreter (fixture_conformance_ir._shape),
@@ -94,6 +95,19 @@ class F03RepositorySpecOwnerGrammar(unittest.TestCase):
     def test_no_nested_field_is_required(self):
         self.assertEqual(_nested_required(SCHEMA_DOC), [])
 
+    def test_declares_exactly_the_owner_grammar_and_nothing_below_it(self):
+        props = SCHEMA_DOC["properties"]
+        self.assertEqual(sorted(props), sorted(["schema", *SEED_KEYS]))
+        for key in SEED_KEYS:
+            with self.subTest(key=key):
+                self.assertEqual(set(props[key]), {"type"})
+
+    def test_nested_grammar_is_a_typed_open_item_with_an_owner(self):
+        item = SCHEMA_DOC["witness"]["nested_grammar"]
+        self.assertEqual(item["status"], "undeclared")
+        self.assertEqual(item["product_owned_extensions"], "open")
+        self.assertIn("l9-semantic-compiler-engine", item["owner"])
+
     def test_positive_every_specimen_is_accepted(self):
         for name, doc in SPECIMENS.items():
             with self.subTest(specimen=name):
@@ -108,6 +122,7 @@ class F03RepositorySpecOwnerGrammar(unittest.TestCase):
     def test_positive_product_owned_extensions_stay_open(self):
         self.assertIn("node_runtime", SPECIMENS["l9-state@354a177e"])
         self.assertNotIn("node_runtime", SCHEMA_DOC["properties"])
+        self.assertNotIn("mission", SCHEMA_DOC["properties"])
 
     def test_negative_dropping_a_validate_seed_key_is_rejected(self):
         for name, doc in SPECIMENS.items():
@@ -126,6 +141,7 @@ class F03RepositorySpecOwnerGrammar(unittest.TestCase):
 
     def test_negative_reinstating_the_occurrence_requirement_rejects_state(self):
         schema = copy.deepcopy(SCHEMA_DOC)
+        schema["properties"]["mission"] = {"type": "object"}
         schema["properties"]["mission"]["required"] = [
             "summary",
             "repository_responsibility",

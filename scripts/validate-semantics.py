@@ -20951,13 +20951,15 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
 
 # RC-042 (scu-2026-12, Quantum-L9/.github#307, decision OWN-1 #307 (a); lifecycle
 # phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
-# seed (payload id l9.repository-semantics/v1) from two vendored witnesses and the
-# compiler's validate_seed. Every declared field occurs in a witness; a field is
-# required only when validate_seed, the owner-governed grammar, checks it: the payload
-# id and six top-level keys. No nested field is required, because a requirement
-# inferred from witness occurrence is forbidden (operator audit
-# SF-PR-AUDIT-2026-12-06-R2 F03). The schema demands no realization evidence, and a
-# valid seed is never proof of realized projections.
+# seed (payload id l9.repository-semantics/v1) by the owner-governed grammar alone:
+# the compiler's validate_seed, which checks the payload id and six top-level keys and
+# nothing below them. The schema declares exactly those seven, all required, and
+# nothing nested: a requirement or type inferred from witness occurrence is forbidden
+# (operator audit SF-PR-AUDIT-2026-12-06-R2 F03, ruling A). The nested grammar is a
+# typed open item owned by the semantic owner. Two byte-pinned engine witnesses and
+# the vendored Quantum-L9/l9-state@354a177e specimen must be accepted. The schema
+# demands no realization evidence, and a valid seed is never proof of realized
+# projections.
 REPO_SPEC = "semantics/repository_spec.schema.yaml"
 REPO_SPEC_SOURCE = "l9.source/repository-spec-schema@1"
 REPO_SPEC_WITNESS_DIR = "ops/fixtures/repository-spec/witnesses"
@@ -20975,71 +20977,26 @@ REPO_SPEC_SEED_KEYS = [
     "repository_structure",
     "projection_compilation",
 ]
-# Group names inside source_surfaces.authoritative are repository-chosen.
-REPO_SPEC_OPEN = ("source_surfaces", "authoritative")
-
-
-def _rc042_values(docs: list, path: tuple) -> list:
-    """Every value found at path (lists are flattened at "[]") in the documents."""
-    found = list(docs)
-    for seg in path:
-        nxt = []
-        for v in found:
-            if seg == "[]":
-                nxt.extend(v if isinstance(v, list) else [])
-            elif seg == "*":
-                nxt.extend(v.values() if isinstance(v, dict) else [])
-            elif isinstance(v, dict) and seg in v:
-                nxt.append(v[seg])
-        found = nxt
-    return found
-
-
-def _rc042_walk(desc: dict, path: tuple, witnesses: list, fail) -> None:
-    props = _mapping(desc.get("properties"))
-    entry = path in {REPO_SPEC_OPEN + (g, "[]") for g in ("product", "repository")}
-    if entry:
-        # one entry shape across every authoritative group of every witness
-        scope = [_rc042_values([w], REPO_SPEC_OPEN + ("*", "[]")) for w in witnesses]
-    else:
-        scope = [_rc042_values([w], path) for w in witnesses]
-    seen = [v for vs in scope for v in vs if isinstance(v, dict)]
-    required = _list(desc.get("required"))
-
-    def carried(key) -> bool:
-        return all(
-            vs and all(isinstance(v, dict) and key in v for v in vs) for vs in scope
-        )
-
-    for key in props:
-        if not any(key in v for v in seen):
-            fail(".".join(path + (key,)), "declared field occurs in no witness")
-    # The converse: every field a witness carries is declared (group names other
-    # than product and repository are repository-chosen and stay undeclared). Below
-    # the top level validate_seed checks nothing, so nothing is required there:
-    # occurrence in the witnesses is not owner grammar (F03). The top level is the
-    # validate_seed clause, checked exactly in _evaluate_rc042.
-    carried_keys = {k for v in seen for k in v}
-    if path == REPO_SPEC_OPEN:
-        carried_keys &= {"product", "repository"}
-    for key in sorted(carried_keys, key=str):
-        if key not in props:
-            fail(".".join(path + (str(key),)), "witness field not declared")
-    if path and required:
-        fail(
-            ".".join(path) + ".required",
-            "a nested requirement has no owner grammar (validate_seed checks only "
-            "the top level); occurrence in the witnesses is not a requirement",
-        )
-    for key, child in props.items():
-        child = _mapping(child)
-        if child.get("type") == "object":
-            _rc042_walk(child, path + (key,), witnesses, fail)
-        elif (
-            child.get("type") == "array"
-            and _mapping(child.get("items")).get("type") == "object"
-        ):
-            _rc042_walk(_mapping(child["items"]), path + (key, "[]"), witnesses, fail)
+REPO_SPEC_SPECIMEN_DIR = "ops/fixtures/repository-spec/specimens"
+# Quantum-L9/l9-state@354a177e repository-spec.yaml, vendored byte-exact: the F03
+# counterexample (its mission carries no statement) and a product-owned extension.
+REPO_SPEC_SPECIMENS = {
+    "l9-state-354a177e.repository-spec.yaml": "fbadf64dd7f0d0377e94722944a426d40926a812150318f7374f42064e5bcc4d",
+}
+# The only top-level types: each seed key as every witness and specimen carries it.
+REPO_SPEC_SEED_TYPES = {
+    "repository": "object",
+    "product_binding": "object",
+    "ownership": "object",
+    "authority_order": "array",
+    "repository_structure": "object",
+    "projection_compilation": "object",
+}
+REPO_SPEC_NESTED_GRAMMAR = {
+    "status": "undeclared",
+    "code": "repository_semantics_nested_grammar_undeclared",
+    "product_owned_extensions": "open",
+}
 
 
 def _evaluate_rc042(
@@ -21112,52 +21069,79 @@ def _evaluate_rc042(
             "enforcement.semantic_rules",
             "no admitted solver: must stay an explicit UNKNOWN with an owner",
         )
-    witnesses = []
-    for name, digest in REPO_SPEC_WITNESSES.items():
-        path = f"{REPO_SPEC_WITNESS_DIR}/{name}"
-        data = raw.get(name)
-        if data is None or hashlib.sha256(data).hexdigest() != digest:
+    open_item = _mapping(witness.get("nested_grammar"))
+    for key, want in REPO_SPEC_NESTED_GRAMMAR.items():
+        if open_item.get(key) != want:
             fail(
-                "sha256", "witness bytes differ from the pinned engine blob", name, path
+                f"witness.nested_grammar.{key}",
+                "the nested grammar is a typed open item: undeclared, product-owned "
+                "extensions open",
+                open_item.get(key),
             )
-            continue
-        doc = yaml.safe_load(data.decode("utf-8"))
-        witnesses.append(doc)
-        for msg in _rc042_shape(doc, schema):
-            fail("structure", f"witness rejected: {msg}", name, path)
-    if len(witnesses) != len(REPO_SPEC_WITNESSES):
-        return
-    _rc042_walk(schema, (), witnesses, lambda field, why: fail(field, why))
-    # Behaviour: dropping any key validate_seed checks is rejected, a non-digest
-    # topology digest is rejected, and dropping a one-witness field is accepted.
-    base = witnesses[1]
-    for key in REPO_SPEC_SEED_KEYS:
-        probe = copy.deepcopy(base)
-        probe.pop(key)
-        if not _rc042_shape(probe, schema):
-            fail("required", f"a seed without {key} was accepted")
-    probe = copy.deepcopy(base)
-    probe["product_binding"]["topology"]["digest"] = "unknown"
-    if not _rc042_shape(probe, schema):
+    if "compiler-engine" not in str(open_item.get("owner") or ""):
         fail(
-            "product_binding.topology.digest",
-            "a non-sha256 topology digest was accepted",
+            "witness.nested_grammar.owner",
+            "the open item is owned by the l9.repository-semantics/v1 semantic owner "
+            "(Quantum-L9/l9-semantic-compiler-engine)",
+            open_item.get("owner"),
         )
-    probe = copy.deepcopy(base)
-    for key in ("packaging",):
-        probe.pop(key)
-    probe["repository"].pop("visibility")
-    probe["validation"].pop("birth")
-    if _rc042_shape(probe, schema):
-        fail("optional", "a seed without one-witness fields was rejected")
-    # F03 counterexample (Quantum-L9/l9-state@354a177e): a mission carrying summary
-    # and repository_responsibility but no statement is a valid seed.
-    probe = copy.deepcopy(base)
+    props = _mapping(schema.get("properties"))
+    if sorted(props) != sorted(["schema", *REPO_SPEC_SEED_KEYS]):
+        fail(
+            "properties",
+            "declares exactly schema plus the six keys validate_seed checks; any other "
+            "field has no owner grammar and stays open",
+            sorted(props),
+        )
+    for key, want in REPO_SPEC_SEED_TYPES.items():
+        desc = _mapping(props.get(key))
+        if desc != {"type": want}:
+            fail(
+                f"properties.{key}",
+                f"exactly {{type: {want}}}: nothing below a seed key is declared, "
+                "typed or required (validate_seed checks nothing nested; F03)",
+                desc,
+            )
+    specimens = []
+    for root_dir, pinned in (
+        (REPO_SPEC_WITNESS_DIR, REPO_SPEC_WITNESSES),
+        (REPO_SPEC_SPECIMEN_DIR, REPO_SPEC_SPECIMENS),
+    ):
+        for name, digest in pinned.items():
+            path = f"{root_dir}/{name}"
+            data = raw.get(name)
+            if data is None or hashlib.sha256(data).hexdigest() != digest:
+                fail("sha256", "specimen bytes differ from the pinned blob", name, path)
+                continue
+            doc = yaml.safe_load(data.decode("utf-8"))
+            specimens.append(doc)
+            for msg in _rc042_shape(doc, schema):
+                fail("structure", f"specimen rejected: {msg}", name, path)
+    if len(specimens) != len(REPO_SPEC_WITNESSES) + len(REPO_SPEC_SPECIMENS):
+        return
+    # Behaviour: dropping any key validate_seed checks is rejected in every specimen;
+    # a mission without statement (l9-state@354a177e) and an undeclared extension are
+    # accepted.
+    for doc in specimens:
+        for key in REPO_SPEC_SEED_KEYS:
+            probe = copy.deepcopy(doc)
+            probe.pop(key)
+            if not _rc042_shape(probe, schema):
+                fail("required", f"a seed without {key} was accepted")
+    state = specimens[-1]
+    if "statement" in _mapping(state.get("mission")):
+        fail(
+            "mission.statement",
+            "the l9-state specimen is the F03 counterexample: its mission carries no "
+            "statement",
+        )
+    probe = copy.deepcopy(specimens[1])
+    probe["node_runtime"] = {"engine": "any"}
     probe.setdefault("mission", {}).pop("statement", None)
     if _rc042_shape(probe, schema):
         fail(
-            "mission.statement",
-            "a seed whose mission has no statement was rejected (F03)",
+            "open",
+            "an undeclared extension or a mission without statement was rejected",
         )
 
 
@@ -21172,11 +21156,15 @@ def _rc042_shape(doc, schema: dict) -> list[str]:
 
 def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
     raw = {}
-    for name in REPO_SPEC_WITNESSES:
-        try:
-            raw[name] = (root / REPO_SPEC_WITNESS_DIR / name).read_bytes()
-        except OSError:
-            pass
+    for root_dir, pinned in (
+        (REPO_SPEC_WITNESS_DIR, REPO_SPEC_WITNESSES),
+        (REPO_SPEC_SPECIMEN_DIR, REPO_SPEC_SPECIMENS),
+    ):
+        for name in pinned:
+            try:
+                raw[name] = (root / root_dir / name).read_bytes()
+            except OSError:
+                pass
     before = len(report.failures)
     _evaluate_rc042(docs, raw, report)
     if len(report.failures) != before:
@@ -21205,38 +21193,53 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             lambda d, r: p(d).__setitem__("deployment", {"type": "object"}),
         ),
         (
-            "invented nested field",
-            lambda d, r: p(d)["repository"]["properties"].__setitem__(
-                "owner_team", {"type": "string"}
+            "F03: mission declared at the top level",
+            lambda d, r: p(d).__setitem__("mission", {"type": "object"}),
+        ),
+        (
+            "F03: a nested field declared",
+            lambda d, r: p(d)["repository"].__setitem__(
+                "properties", {"id": {"type": "string"}}
             ),
         ),
         (
-            "one-witness field required",
-            lambda d, r: p(d)["validation"].setdefault("required", []).append("birth"),
-        ),
-        (
-            "one-witness subfield required",
-            lambda d, r: (
-                p(d)["repository"].setdefault("required", []).append("visibility")
+            "F03: a nested field typed",
+            lambda d, r: p(d)["product_binding"].__setitem__(
+                "properties", {"topology": {"type": "object"}}
             ),
         ),
         (
-            "entry authority_source required",
-            lambda d, r: (
-                p(d)["source_surfaces"]["properties"]["authoritative"]["properties"][
-                    "product"
-                ]["items"]
-                .setdefault("required", [])
-                .append("authority_source")
-            ),
-        ),
-        (
-            "F03: mission.statement required (l9-state@354a177e omits it)",
-            lambda d, r: p(d)["mission"].setdefault("required", []).append("statement"),
-        ),
-        (
-            "F03: a field both witnesses carry made required",
+            "F03: repository.id required (both witnesses carry it)",
             lambda d, r: p(d)["repository"].setdefault("required", []).append("id"),
+        ),
+        (
+            "F03: a nested items shape declared",
+            lambda d, r: p(d)["authority_order"].__setitem__(
+                "items", {"type": "string"}
+            ),
+        ),
+        (
+            "a seed key undeclared",
+            lambda d, r: p(d).pop("ownership"),
+        ),
+        (
+            "authority_order typed object",
+            lambda d, r: p(d)["authority_order"].update(type="object"),
+        ),
+        (
+            "nested grammar claimed declared",
+            lambda d, r: s(d)["witness"]["nested_grammar"].update(status="declared"),
+        ),
+        (
+            "nested grammar ownerless",
+            lambda d, r: s(d)["witness"]["nested_grammar"].pop("owner"),
+        ),
+        (
+            "state specimen bytes altered",
+            lambda d, r: r.__setitem__(
+                next(iter(REPO_SPEC_SPECIMENS)),
+                r[next(iter(REPO_SPEC_SPECIMENS))] + b"\n",
+            ),
         ),
         (
             "witness bytes altered",
@@ -21247,9 +21250,7 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         ),
         (
             "witness rejected by schema",
-            lambda d, r: p(d)["product_binding"]["properties"]["topology"][
-                "properties"
-            ]["digest"].update(type="boolean"),
+            lambda d, r: p(d)["repository"].update(type="array"),
         ),
         (
             "source unregistered",
@@ -21275,24 +21276,6 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             ),
         ),
         ("witness missing", lambda d, r: s(d).pop("witness")),
-        # converse direction: a field a witness carries is removed from the schema
-        ("witness field mission undeclared", lambda d, r: p(d).pop("mission")),
-        (
-            "witness field repository.visibility undeclared",
-            lambda d, r: p(d)["repository"]["properties"].pop("visibility"),
-        ),
-        (
-            "witness field staleness.policy undeclared",
-            lambda d, r: p(d)["projection_compilation"]["properties"]["staleness"][
-                "properties"
-            ].pop("policy"),
-        ),
-        (
-            "witness entry field coordinate undeclared",
-            lambda d, r: p(d)["source_surfaces"]["properties"]["authoritative"][
-                "properties"
-            ]["repository"]["items"]["properties"].pop("coordinate"),
-        ),
     ]
     rejected = 0
     for label, fn in cases:
@@ -21311,12 +21294,12 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
     if len(report.failures) == before:
         report.ok(
             "RC-042",
-            "repository-spec@1 (payload l9.repository-semantics/v1) is the exact field rule over the two "
-            "byte-pinned engine witnesses: top level requires exactly the six keys validate_seed checks, every "
-            "declared field occurs in a witness and every witness field is declared, no nested field is required "
-            "(validate_seed checks none; occurrence is not owner grammar, F03), a mission without statement is "
-            "accepted; "
-            "both witnesses pass; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
+            "repository-spec@1 (payload l9.repository-semantics/v1) is the owner grammar and nothing else: "
+            "exactly schema plus the six top-level keys validate_seed checks, all required, each typed only at "
+            "the top level, nothing below them declared, typed or required (F03, ruling A); the nested grammar is "
+            "a typed open item owned by the compiler engine; both byte-pinned engine witnesses and the "
+            "l9-state@354a177e specimen (mission without statement) are accepted and reject the loss of any seed "
+            "key; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
             f"contract, no realization claimed); {rejected} negative cases rejected",
         )
 

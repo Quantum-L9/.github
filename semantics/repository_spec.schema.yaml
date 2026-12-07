@@ -33,18 +33,24 @@ witness:
     96173b3b52235a808d48bbc6a2e7af3c1229c35e80b4fe7ba21a63bb790eae83), validate_seed. Both witness files are vendored
     byte-identical under ops/fixtures/repository-spec/witnesses/.
   field_rule: The owner-governed grammar of l9.repository-semantics/v1 is the compiler's validate_seed
-    (validate.py:341-385 at fea45a69), which checks the payload id and the six top-level keys repository,
-    product_binding, ownership, authority_order, repository_structure and projection_compilation, and nothing below
-    them. Exactly those seven are required. No nested field is required, because no owner grammar requires one; a
-    requirement inferred from witness occurrence is forbidden (operator audit SF-PR-AUDIT-2026-12-06-R2 F03,
-    counterexample Quantum-L9/l9-state@354a177e mission without statement). The six keys are the global fields; every
-    other declared field is a repository-owned extension, declared optional as both witnesses spell it, and its
-    declaration grants it no owner grammar. Fields neither witness carries are not declared and stay open. The
-    payload id stays l9.repository-semantics/v1, the id both witnesses and the compiler use.
-  open_shapes: Authoritative source-surface group names other than product and repository are chosen by the
-    repository (the witnesses use compiler_domain and workflow) and are not constrained here. Every authoritative
-    entry in every group of both witnesses carries path and semantic_role; authority_source and coordinate are
-    optional, and coordinate is the field product_topology.schema.yaml#product_file_resolution resolves.
+    (validate.py:341-385 at fea45a69), which checks the payload id and the presence of the six top-level keys
+    repository, product_binding, ownership, authority_order, repository_structure and projection_compilation, and
+    nothing below them. This schema declares exactly those seven, all required, and types each of the six only at
+    the top level (authority_order is a list in every witness and specimen, the other five are mappings). Nothing
+    below the six is declared, typed or required, because no owner grammar says anything there; a requirement or
+    type inferred from witness occurrence is forbidden (operator audit SF-PR-AUDIT-2026-12-06-R2 F03, ruling A;
+    counterexample Quantum-L9/l9-state@354a177e, a mission without statement). Every other top-level field a
+    repository writes is an undeclared extension and stays open. The payload id stays l9.repository-semantics/v1,
+    the id both witnesses and the compiler use.
+  open_shapes: Everything below the six top-level keys, and every top-level field other than them, is open. Its
+    grammar is the typed open item nested_grammar below, not a constraint here.
+  nested_grammar:
+    status: undeclared
+    code: repository_semantics_nested_grammar_undeclared
+    owner: the l9.repository-semantics/v1 semantic owner, Quantum-L9/l9-semantic-compiler-engine (validate_seed)
+    product_owned_extensions: open
+    rule: Declared here only when the owner writes it, at an exact coordinate. Two witnesses carrying a field is
+      occurrence and never a source; this schema does not invent a seventh field or a nested one.
   phases: Phase 2 input contract. The compiler checks the structure when it consumes the seed. This schema demands no
     realization evidence (no proof gate too early), and a structurally valid RepositorySpec is never proof that its
     projections were realized or verified (no declaration as proof); that proof is phase 3, by a party other than the
@@ -63,357 +69,23 @@ properties:
     const: l9.repository-semantics/v1
   repository:
     type: object
-    properties:
-      id:
-        type: string
-      name:
-        type: string
-      canonical_repository:
-        type: string
-      status:
-        type: string
-      visibility:
-        type: string
-  identity:
-    type: object
-    properties:
-      repo:
-        type: string
-      class:
-        type: string
-      semantic_owner:
-        type: string
   product_binding:
     type: object
-    properties:
-      product_ref:
-        type: string
-      topology:
-        type: object
-        properties:
-          schema_ref:
-            type: string
-          source_path:
-            type: string
-          revision_ref:
-            type: string
-          digest:
-            type: semantic_digest
-      exact_binding_required:
-        type: boolean
-      stale_topology_binding_policy:
-        type: string
-      inherit:
-        type: array
-        items:
-          type: string
-      rules:
-        type: array
-        items:
-          type: string
-  mission:
-    type: object
-    properties:
-      summary:
-        type: string
-      repository_responsibility:
-        type: string
-      statement:
-        type: string
   ownership:
     type: object
-    properties:
-      owns:
-        type: array
-        items:
-          type: string
-      does_not_own:
-        type: array
-        items:
-          type: string
   authority_order:
     type: array
-    items:
-      type: string
-  authority_rules:
-    type: object
-    properties:
-      scoped_authority_required:
-        type: boolean
-      product_semantics_resolve_from:
-        type: string
-      repository_semantics_resolve_from:
-        type: string
-      compiler_domain_semantics_resolve_from:
-        type: string
-      derived_projection_authority:
-        type: string
-      conflicts:
-        type: object
-        properties:
-          product_topology_vs_repository_spec:
-            type: string
-          repository_spec_vs_generated_projection:
-            type: string
-          canonical_source_vs_generated_projection:
-            type: string
-          unresolved_cross_scope_conflict:
-            type: string
-  source_surfaces:
-    type: object
-    properties:
-      authoritative:
-        type: object
-        properties:
-          product:
-            type: array
-            items:
-              type: object
-              properties:
-                path:
-                  type: string
-                semantic_role:
-                  type: string
-                authority_source:
-                  type: string
-                coordinate:
-                  type: string
-          repository:
-            type: array
-            items:
-              type: object
-              properties:
-                path:
-                  type: string
-                semantic_role:
-                  type: string
-                authority_source:
-                  type: string
-                coordinate:
-                  type: string
-      derived:
-        type: array
-        items:
-          type: string
-      rules:
-        type: array
-        items:
-          type: string
   repository_structure:
     type: object
-    properties:
-      semantic_roots:
-        type: array
-        items:
-          type: string
-      implementation_roots:
-        type: array
-        items:
-          type: string
-      validation_roots:
-        type: array
-        items:
-          type: string
-      fixture_roots:
-        type: array
-      documentation_roots:
-        type: array
-      generated_roots:
-        type: array
-        items:
-          type: string
-      rules:
-        type: array
-        items:
-          type: string
-      compiler_domain_ledgers:
-        type: object
-        properties:
-          root:
-            type: string
-          stage_ledger_root:
-            type: string
-          stage_objects:
-            type: string
-          attempt_journal:
-            type: string
-          receipt_ledger:
-            type: string
-          observation_ledger:
-            type: string
-  capabilities:
-    type: object
-    properties:
-      source:
-        type: string
-      independently_declared_here:
-        type: boolean
-      expected_product_capability_refs:
-        type: array
-        items:
-          type: string
-      rules:
-        type: array
-        items:
-          type: string
-  invariants:
-    type: array
-    items:
-      type: object
-      properties:
-        id:
-          type: string
-        statement:
-          type: string
-  forbidden:
-    type: array
-    items:
-      type: string
-  commands:
-    type: object
-    properties:
-      validate:
-        type: string
-      rules:
-        type: array
-        items:
-          type: string
   projection_compilation:
     type: object
-    properties:
-      calculus_ref:
-        type: string
-      semantic_inputs:
-        type: object
-        properties:
-          required:
-            type: array
-            items:
-              type: string
-          exact_revision_binding_required:
-            type: boolean
-          exact_digest_binding_required:
-            type: boolean
-      outputs:
-        type: array
-        items:
-          type: object
-          properties:
-            id:
-              type: string
-            target:
-              type: string
-            mode:
-              type: string
-            compiler_owned_regions:
-              type: array
-              items:
-                type: string
-            preserve_unowned_content:
-              type: boolean
-      target_bindings:
-        type: array
-        items:
-          type: string
-      metadata_required_on_every_output:
-        type: array
-        items:
-          type: string
-      staleness:
-        type: object
-        properties:
-          rule:
-            type: string
-          policy:
-            type: string
-      incremental_compilation:
-        type: object
-        properties:
-          enabled:
-            type: boolean
-          prior_receipt_may_accelerate:
-            type: boolean
-          prior_receipt_is_authority:
-            type: boolean
-          requirements:
-            type: array
-            items:
-              type: string
-  validation:
-    type: object
-    properties:
-      repository_projection:
-        type: object
-        properties:
-          required:
-            type: boolean
-          acceptance:
-            type: array
-            items:
-              type: string
-      birth:
-        type: object
-        properties:
-          required:
-            type: boolean
-          acceptance:
-            type: array
-            items:
-              type: string
-  provenance:
-    type: object
-    properties:
-      semantic_owner:
-        type: string
-      repository:
-        type: string
-      source_repository:
-        type: string
-      source_revision:
-        type: string
-      current_revision:
-        type: string
-      source_blob:
-        type: string
-      normalization:
-        type: array
-        items:
-          type: string
-  unknowns:
-    type: object
-    properties:
-      material:
-        type: array
-        items:
-          type: string
-      non_material:
-        type: array
-        items:
-          type: string
-      policy:
-        type: object
-        properties:
-          material_unknowns_block_admission:
-            type: boolean
-          unknowns_must_not_be_inferred:
-            type: boolean
-  packaging:
-    type: object
-    properties:
-      distribution_name:
-        type: string
-      import_package:
-        type: string
-      requires_python:
-        type: string
-      build_system:
-        type: string
 semantic_rules:
 - product_semantics_resolve_only_from_the_exactly_bound_product_topology_and_a_stale_or_mismatched_topology_binding_fails_closed
 - a_repository_spec_never_restates_or_reinterprets_product_semantics_as_independent_authority
 - derived_surfaces_are_never_semantic_authority_and_the_authoritative_source_wins_any_conflict_with_them
 enforcement:
   structural: This schema, through the l9.schema-definition/v1 interpreter. Like the compiler's validate_seed, it
-    requires only the payload id and the six top-level keys; RC-042 checks that no nested field is required.
+    requires only the payload id and the six top-level keys and declares nothing below them; RC-042 checks that
+    no nested field is declared, typed or required.
   semantic_rules: UNKNOWN. No admitted solver checks them. Owner of their realization check is
     Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state all three.
