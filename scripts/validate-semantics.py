@@ -21246,6 +21246,23 @@ def _rc044_apply_delta(descriptor: dict, section_path: list[str]) -> None:
         ident["enum"].extend(x for x in delta if x not in ident["enum"])
 
 
+# F-SPV-2 / D22W: contracts[].outcomes is a contract-local mapping from string keys
+# to string values, never a global enum or shared key set. Typed additional_properties
+# (a descriptor every key outside fields must satisfy) expresses exactly that.
+SPV_OUTCOMES_VALUES = {"type": "string"}
+
+
+def _rc044_apply_outcomes(descriptor: dict) -> None:
+    node = descriptor
+    if "contracts" in _mapping(node.get("fields")):
+        node = _mapping(node["fields"]["contracts"])
+    outcomes = _mapping(
+        _mapping(_mapping(node.get("items")).get("fields")).get("outcomes")
+    )
+    if outcomes.get("type") == "object" and not outcomes.get("fields"):
+        outcomes["additional_properties"] = dict(SPV_OUTCOMES_VALUES)
+
+
 def _rc044_apply_d22w(descriptor: dict) -> None:
     """Add the D22W-typed keys @1 leaves untyped; keep @1's own nodes (consts, cardinality)."""
     for name, node in _mapping(descriptor.get("fields")).items():
@@ -21302,6 +21319,8 @@ def _rc044_expected(docs: dict[str, dict], path: str) -> dict:
             _rc044_apply_delta(descriptor, ["invariants"])
         if source_class == "authority_model":
             _rc044_apply_d22w(descriptor)
+        if source_class == "contracts":
+            _rc044_apply_outcomes(descriptor)
         shapes.append(
             {
                 "source_class": source_class,
@@ -21511,6 +21530,16 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
         (
             "projection: a type invented for outcomes (F-SPV-2)",
             lambda d: outcomes(d, proj).update(fields={"x": {"type": "string"}}),
+        ),
+        (
+            "outcomes left an untyped open object",
+            lambda d: outcomes(d, proj).update(additional_properties=True),
+        ),
+        (
+            "outcomes values typed boolean",
+            lambda d: outcomes(d, proj).update(
+                additional_properties={"type": "boolean"}
+            ),
         ),
         (
             "legacy schema-definition form",

@@ -1354,9 +1354,11 @@ terms:
   strict_descriptor_dialect:
     semantic_class: compiler_configuration
     definition: The candidate descriptor dialect l9.schema-dialect/candidate-v2@1. Types object, array, string_list,
-      string, boolean, integer, number and null; keywords type, fields, required, additional_properties (explicit
-      boolean), items, min_items, const and enum (scalars only). Unknown keywords and unrestricted open objects fail
-      closed. It remains a candidate document in each grammar pack until separately admitted.
+      string, boolean, integer, number and null; keywords type, fields, required, additional_properties (an explicit
+      boolean, or a type descriptor validated recursively that every key outside fields must satisfy), items,
+      min_items, const and enum (scalars only). Unknown keywords and unrestricted open objects fail closed, so
+      additional_properties true with no fields stays refused. It remains a candidate document in each grammar pack
+      until separately admitted.
     question: Which descriptor keywords are enforced, and how strictly?
     properties:
       candidate_only: true
