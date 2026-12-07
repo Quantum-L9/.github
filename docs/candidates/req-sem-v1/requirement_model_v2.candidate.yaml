@@ -231,7 +231,7 @@ successor_document:
       admitted_definition: any_independent_party_able_to_verify_from_the_verification_basis
       producer_identity_confers_verifier_authority: false
       declared_verifier_set: UNKNOWN
-      declared_verifier_set_owner: semantic_authority
+      declared_verifier_set_owner: unassigned_ownership_table_names_none_compiler_excluded
       declared_verifier_set_note: >-
         Whether an obligation may restrict verification to a declared, trusted verifier
         set (evidence authenticity) is missing meaning. The operator table assigns it to
@@ -314,14 +314,36 @@ successor_document:
     lifecycle_phase: acceptance
     subject: the_complete_resolved_requirement_closure_for_one_bound_subject
     outcome_source: l9.contract/hard-constraint@1#outcomes
+    # Each case is a restatement of the admitted line that decides it (frame
+    # contracts.yaml@aa10386; I = invariants.yaml, R = resolution_model.yaml,
+    # RM1 = requirement_model.yaml). A case the admitted text does not decide is
+    # UNKNOWN with an owner; no precedence is chosen.
+    cases:
+      - case: every_applicable_hard_requirement_supported_and_applicability_of_every_hard_requirement_resolved
+        result: admissible
+        decided_by: [contracts.yaml:347, contracts.yaml:358]
+      - case: at_least_one_applicable_hard_requirement_unsupported_and_no_hard_requirement_unverified_or_unresolved
+        result: inadmissible
+        decided_by: [contracts.yaml:351, contracts.yaml:359, RM1:19, I:93-99]
+      - case: no_applicable_hard_requirement_unsupported_and_at_least_one_unverified_or_with_unresolved_applicability_or_in_same_identity_conflict
+        result: unresolved
+        decided_by: [contracts.yaml:348, contracts.yaml:360, I:84-92, R:26]
+        derivation: admissible_is_excluded_by_contracts_347_358_and_I_84_92_inadmissible_requires_a_failure_by_contracts_359_so_only_unresolved_remains
+      - case: at_least_one_applicable_hard_requirement_unsupported_and_at_least_one_other_unverified_or_unresolved
+        result: UNKNOWN
+        result_owner: semantic_authority
+        undecided_because: contracts_359_inadmissible_and_contracts_360_unresolved_both_hold_and_no_admitted_line_orders_them
+        decided_regardless: [acceptance_is_blocked_by_contracts_351, every_failed_and_unresolved_ref_remains_explicit_by_I_84_92]
+      - case: closure_complete_and_no_hard_requirement_applicable
+        result: UNKNOWN
+        result_owner: semantic_authority
+        undecided_because: contracts_358_admissible_over_an_empty_applicable_set_is_vacuous_and_no_admitted_line_decides_whether_vacuous_satisfaction_counts
+      - case: any_soft_requirement_outcome
+        result: does_not_change_the_hard_result
+        decided_by: [contracts.yaml:350, contracts.yaml:352, contracts.yaml:354-356, RM1:20]
     rules:
-      - inadmissible_when_any_applicable_hard_requirement_is_unsupported
-      - otherwise_unresolved_when_any_hard_requirement_has_unresolved_applicability_or_an_unverified_outcome_or_a_same_identity_conflict
-      - otherwise_admissible_when_every_applicable_hard_requirement_is_supported
-      - an_empty_applicable_hard_set_is_admissible_only_when_the_closure_is_complete_and_every_hard_requirement_resolved_not_applicable
-      - soft_requirements_never_change_the_aggregate_and_are_evaluated_only_within_the_admissible_region
-      - every_per_requirement_outcome_unresolved_ref_and_conflict_ref_is_preserved_whatever_the_aggregate
-      - the_aggregate_is_independent_of_requirement_order
+      - every_per_requirement_outcome_unresolved_ref_and_conflict_ref_is_preserved_whatever_the_result
+      - the_result_is_independent_of_requirement_order
     basis:
       - contracts.yaml#l9.contract/hard-constraint@1.requires.acceptance_requires_all_applicable_hard_constraints_to_be_satisfied
       - contracts.yaml#l9.contract/hard-constraint@1.guarantees.failed_hard_constraints_block_acceptance

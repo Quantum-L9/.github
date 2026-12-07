@@ -17,9 +17,10 @@ Checks:
   P5  promotion rehearsal: the successor plus its two registration lines, in a
       temporary copy with a rehearsal release record, passes
       scripts/validate-semantics.py with zero FAIL lines.
-  P6  blast radius: the rehearsal changes exactly the declared files, and every
-      current consumer of requirement_model@1, resolution_model@1 and
-      requirement-resolution@1 is byte-identical.
+  P6  blast radius: the rehearsal changes exactly the declared files; every other
+      semantics file, after the rehearsal, equals its admitted blob at
+      authority_revision (not the rehearsal's own copy); and this branch changes
+      nothing under semantics/, scripts/, generated/ or workflows.
 
     python3 docs/candidates/req-sem-v1/verify_candidate.py
 """
@@ -100,6 +101,31 @@ def main() -> int:
         == set(succ["requirement_entry_contract"]["hardness_domain"]),
         "P2 hardness domain unchanged",
     )
+
+    def roles(contract: dict) -> dict[str, str]:
+        out = {k: "required" for k in contract.get("required", [])}
+        out.update({k: "optional" for k in contract.get("optional", [])})
+        return out
+
+    before_roles = roles(v1["requirement_entry_contract"])
+    after_roles = roles(succ["requirement_entry_contract"])
+    delta = {
+        k: (before_roles.get(k, "absent"), after_roles.get(k, "dropped"))
+        for k in sorted(set(before_roles) | set(after_roles))
+        if before_roles.get(k) != after_roles.get(k)
+    }
+    stated = {
+        "satisfaction_semantics": ("required", "dropped"),
+        "satisfaction_criterion_binding": ("absent", "required"),
+        "evidence_requirement": ("optional", "dropped"),
+        "owner": ("optional", "required"),
+        "applicability_conditions": ("absent", "optional"),
+    }
+    check(
+        delta == stated,
+        "P2 entry-contract delta is exactly the stated delta",
+        str(delta),
+    )
     check(succ["successor_of"] == v1["artifact_id"], "P2 successor_of names @1")
     check(succ["artifact_id"] == "l9.requirement-model/global@2", "P2 artifact id")
 
@@ -145,6 +171,41 @@ def main() -> int:
         if "hard-constraint@1." in ref:
             section, _, item = ref.split("@1.", 1)[1].partition(".")
             check(item in hard[section], f"P3 aggregation basis {section}.{item}")
+    clines = (
+        (ROOT / "semantics/contracts.yaml").read_text(encoding="utf-8").splitlines()
+    )
+    hc_start = clines.index("- id: l9.contract/hard-constraint@1") + 1
+    hc_end = next(
+        i for i in range(hc_start, len(clines)) if clines[i].startswith("- id: ")
+    )
+    agg = succ["acceptance_aggregation"]
+    for case in agg["cases"]:
+        refs = [
+            r for r in case.get("decided_by", []) if r.startswith("contracts.yaml:")
+        ]
+        for ref in refs:
+            lo, _, hi = ref.split(":", 1)[1].partition("-")
+            for n in range(int(lo), int(hi or lo) + 1):
+                check(
+                    hc_start <= n <= hc_end,
+                    f"P3 aggregation case {case['case'][:40]} cites hard-constraint@1 line {n}",
+                )
+        if case["result"] == "UNKNOWN":
+            check(
+                bool(case.get("result_owner")) and bool(case.get("undecided_because")),
+                f"P3 UNKNOWN aggregation case {case['case'][:40]} names owner and reason",
+            )
+        else:
+            check(
+                bool(case.get("decided_by")),
+                f"P3 decided aggregation case {case['case'][:40]} cites its basis",
+            )
+    check(
+        {c["result"] for c in agg["cases"]}
+        - {"UNKNOWN", "does_not_change_the_hard_result"}
+        == set(outcomes["l9.contract/hard-constraint@1"]),
+        "P3 aggregation results are exactly hard-constraint@1 outcomes",
+    )
     check(
         set(outcomes["l9.contract/hard-constraint@1"])
         == {"admissible", "inadmissible", "unresolved"},
@@ -296,10 +357,37 @@ def main() -> int:
         print(
             f"INFO P6 consumers of @1 coordinates: {len(consumers)}: {', '.join(consumers)}"
         )
+        # Independent of the copy: compare against the admitted blobs at the
+        # authority revision, so the check is not true by construction.
+        for n in untouched:
+            admitted = git_show(rev, f"semantics/{n}")
+            check(
+                after[n] == admitted,
+                f"P6 consumer {n} byte-identical to authority_revision after rehearsal",
+            )
+        tracked = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(ROOT),
+                "diff",
+                "--name-only",
+                rev,
+                "HEAD",
+                "--",
+                "semantics",
+                "scripts",
+                "generated",
+                ".github/workflows",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split()
         check(
-            all(before[n] == after[n] for n in untouched),
-            "P6 every other consumer byte-identical",
-            f"{len(untouched)} files",
+            not tracked,
+            "P6 this branch changes nothing under semantics/scripts/generated/workflows",
+            str(tracked),
         )
 
     print(f"RESULT {'PASS' if not failures else 'FAIL'} ({len(failures)} failing)")

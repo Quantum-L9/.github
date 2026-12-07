@@ -32,6 +32,17 @@ This follows the selector-model precedent (F1-D1, `semantics/selector_model_v2.y
 - A same-identity conflict uses `requirement-resolution@1#outcomes.ambiguous` (`:714`) and `resolution_record.conflict_refs` (`resolution_model.yaml:43`).
 - Evidence obligations name receipt families already registered in `receipt_catalog.yaml`.
 
+**What @2 changes in `requirement_entry_contract`** (a material change to what every requirement must carry; frame `semantics/requirement_model.yaml@aa10386`):
+
+| @1 | @2 | Why |
+|---|---|---|
+| `requirement_entry_contract` required `satisfaction_semantics` (`:60`) | `requirement_entry_contract` drops `satisfaction_semantics`; required `satisfaction_criterion_binding` replaces it | R5-1: the untyped key cannot name a criterion, revision or owner |
+| `requirement_entry_contract` optional `evidence_requirement` (`:66`) | `requirement_entry_contract` drops `evidence_requirement`; evidence obligations move to the bound criterion's `evidence_obligations` | R5-4 / UG-3: obligations are the criterion owner's, typed per `evidence_obligation` |
+| `requirement_entry_contract` optional `owner` (`:62`) | `requirement_entry_contract` makes `owner` required | R5-2 / R6-4: the criterion-owner check and same-identity conflict need the requirement owner |
+| — | `requirement_entry_contract` adds optional `applicability_conditions` | R5-7 / UG-2 |
+
+`id`, `class`, `source_ref` and `hardness` stay required, and `scope`, `depends_on`, `conflicts_with` and `priority` stay optional. `verify_candidate.py` P2 checks this exact delta.
+
 **What @2 adds, and the census residual that requires each addition:**
 
 | Addition | Residual |
@@ -45,8 +56,8 @@ This follows the selector-model precedent (F1-D1, `semantics/selector_model_v2.y
 | `requirement_identity`: identity is the exact requirement id. Origin is not identity. Different material content under one id is a conflict, reported and never resolved by order. | R6-4 (CTO constraint 6) |
 | `equivalence_declaration`: owner-declared, at least two members, a representation contract at an exact revision, a verification basis. The eight-dimension basis comes from operator U-06. | R6-1, R6-2 |
 | `canonical_requirement`: derived; `origin_refs` is the union of members' origins; dependencies and conflicts are unioned with lineage; idempotent and order-independent | R6-3 |
-| `acceptance_aggregation`, in phase 4. The outcome domain is `hard-constraint@1` (admissible / inadmissible / unresolved), and it is derived only from `contracts.yaml:347-352` and L9-UNKNOWN-001. | **R5-10** (UG-1, compiler-relayed) |
-| `requirement_entry_contract.optional.applicability_conditions` | R5-7 (UG-2, compiler-relayed) |
+| `acceptance_aggregation`, in phase 4. The outcome domain is `hard-constraint@1` (admissible / inadmissible / unresolved). Each case restates the admitted line that decides it (`contracts.yaml:346-360`, RM1:19-20, I:84-99, R:26). Two cases are **UNKNOWN**, owned by the semantic authority: a failure together with an unresolved requirement, and an empty applicable hard set. See witness AG1. | **R5-10** (UG-1, compiler-relayed) |
+| Requirement applicability: a requirement applies **through its bound criterion**. Its applicability is that of `satisfaction_criterion_binding` → the criterion's `applicability_conditions`, joined with the optional requirement-level `requirement_entry_contract.optional.applicability_conditions`. It is applicable only when both resolve `applicable`. This covers the conditional applicability the Cog WorkflowSpec needs (`workflow-spec.yaml:76-78`, compiler-relayed, not re-read here). | R5-7 (UG-2, compiler-relayed) |
 | `evidence_obligation.verifier`: the admitted definition is any independent party that can verify from the basis. `declared_verifier_set: UNKNOWN`. | R5-4 (UG-3, compiler-relayed) |
 | Closure rules: no max-hardness merge; subsumption is not equivalence; shared evidence is not equivalence; closure never consumes satisfaction records | R6-5, R6-6, phase separation (CTO constraint 2) |
 
@@ -69,9 +80,9 @@ Neither "proof gate too early" nor "declaration as proof" appears. No phase-2 ru
 
 ## D. Blast radius
 
-Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this head it reports `RESULT PASS`: 172 checks, 0 failing.
+Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this head it reports `RESULT PASS`: 209 checks, 0 failing.
 - **P5 promotion rehearsal.** In a temporary copy of the repository, the run adds the successor and its two lines, plus a rehearsal release record listing every canonical file with full hashes. `scripts/validate-semantics.py` then reports 0 FAIL, and RC-006 (registry equals `semantic_catalogs`) passes with @2 registered.
-- **P6.** The rehearsal changes exactly `canonical_sources.yaml` and `generic_compiler_manifest.yaml` and adds `requirement_model_v2.yaml`. Every other `semantics/*.yaml` is byte-identical, including the 20 current consumer files of @1 coordinates:
+- **P6.** The rehearsal changes exactly `canonical_sources.yaml` and `generic_compiler_manifest.yaml` and adds `requirement_model_v2.yaml`. Every other `semantics/*.yaml` is compared after the rehearsal against its admitted blob at the authority revision (`git show aa10386:…`), not against the rehearsal's own copy, and is byte-identical. P6 also checks with `git diff aa10386 HEAD` that this branch changes nothing under `semantics/`, `scripts/`, `generated/` or workflows. Byte-identical files, including the 20 current consumer files of @1 coordinates:
 
 `architecture_break_test_{composition,projection}.schema.yaml`, `architecture_intelligence_{composition,projection}.schema.yaml`, `capabilities.yaml`, `compilation_profiles.yaml`, `contracts.yaml`, `domain_contracts_conformance_{composition,composition_v2,projection,projection_v2}.schema.yaml`, `hard_constraint_context_{composition,projection}.schema.yaml`, `projection_profiles.yaml`, `requirement_model.yaml`, `resolution_model.yaml`, `semantic_dependency_model.yaml`, `vocabulary.yaml`. The two registries are also consumers; they gain one line each.
 - **P4.** No profile, source class, composition, schema or binding names @2, so no consumer migrates and there is no implicit latest.
@@ -92,7 +103,7 @@ Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this he
 0. The compiler-relayed CAND-B gaps are dispositioned in [`WITNESS_MATRIX.md`](WITNESS_MATRIX.md) §UG:
    - UG-1 is the new R5-10.
    - UG-2 folds into R5-7.
-   - UG-3 folds into R5-4, with the declared verifier set left as typed UNKNOWN. Its owner is the semantic authority; the operator table names none.
+   - UG-3 folds into R5-4. `declared_verifier_set` is typed UNKNOWN: **owner unassigned (ownership table names none; compiler excluded)**. Not blocking. It becomes an escalation only if a consumer actually needs a restricted verifier set.
    - UG-4 is excluded. It is evidence for U-07 and stays OPEN.
 
 1. R6-2 verification-basis class (declarative or executable). Owner: requirement semantic owner. It blocks positive E1 only.
@@ -102,4 +113,4 @@ Executable: `python3 docs/candidates/req-sem-v1/verify_candidate.py`. At this he
 5. Registry-digest invalidation scope (D). Owner: compiler CTO.
 6. Independent semantic review (A3). Owner: Auditor.
 7. Release version at promotion. The highest directory on main is v3.49.0, and v3.50.0 to v3.58.0 are claimed by open stacked candidates (#316 to #329). The promotion PR takes the next free version above the base it lands on. This is decided at promotion, not in the candidate.
-8. Citation correction to CENSUS.md: `revision-and-supersession@1` is `contracts.yaml:428-457`, with `in_place_rewrite_of_admitted_semantic_content` at `:451`. The census range `:443-453` covers its `requires`/`guarantees`/`forbidden` lines, not the record header.
+8. CENSUS.md citation for `revision-and-supersession@1`: corrected in CENSUS.md on this PR (`contracts.yaml:428-457`, `in_place_rewrite_of_admitted_semantic_content` at `:451`).
