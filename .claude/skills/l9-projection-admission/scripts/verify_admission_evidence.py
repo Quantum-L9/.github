@@ -9,8 +9,12 @@ Two independent verifications, both read-only and fail-closed:
      - an ADR accepting exactly that version already existed, is listed in the ADR index,
        is hashed by the release at its bytes, and is unedited since on main;
      - the ADR's subject table binds the approved `semantics/` tree, and that tree is the
-       admission commit's `semantics/` tree; it names the release and the target class
-       (canonical global semantics); it carries a decision reference;
+       admission commit's `semantics/` tree, or else the tree of the newest candidate commit
+       the ADR names that carries it and precedes the admission commit; then the release
+       inventory is verified against that candidate's `semantics/`, every later `semantics/`
+       change is hashed by an unadmitted successor release, and nothing the subject covers
+       changed; it names the release and the target class (canonical global semantics); it
+       carries a decision reference;
      - every identity that release introduced (absent or different at the prior admitted
        release) and that the subject contains is named in the ADR.
    Parsing a record cannot prove that its author held authority. The evidence binds the
@@ -119,6 +123,124 @@ def _later_commits(repo: Path, commit: str, main: str, path: str) -> list[str]:
 # --------------------------------------------------------------------------- admission
 
 
+class _SubjectTree(cac.Tree):
+    """The admission commit, with `semantics/` read from the candidate carrying the subject.
+
+    When a successor candidate landed on main before the admission did, the admission commit's
+    `semantics/` holds that successor's unadmitted meaning too. The release record admitted is
+    still the one at the admission commit; the semantics it inventories are the approved tree.
+    """
+
+    def __init__(self, repo: Path, commit: str, subject_commit: str) -> None:
+        super().__init__(repo, commit)
+        self.subject = cac.Tree(repo, subject_commit)
+
+    def read(self, rel: str) -> bytes | None:
+        if rel.startswith("semantics/"):
+            return self.subject.read(rel)
+        return super().read(rel)
+
+    def listdir(self, rel: str) -> list[str]:
+        if rel == "semantics" or rel.startswith("semantics/"):
+            return self.subject.listdir(rel)
+        return super().listdir(rel)
+
+
+def _is_ancestor(repo: Path, older: str, newer: str) -> bool:
+    return (
+        cac.run_git(repo, "merge-base", "--is-ancestor", older, newer).returncode == 0
+    )
+
+
+def _newest(repo: Path, commits: list[str]) -> str | None:
+    """The named candidate every other one precedes; None when there is none or no order."""
+    for candidate in commits:
+        if all(_is_ancestor(repo, other, candidate) for other in commits):
+            return candidate
+    return None
+
+
+def _changed_semantics(repo: Path, older: str, newer: str) -> list[tuple[str, str]]:
+    out = cac.git_out(
+        repo, "diff", "--name-status", "--no-renames", older, newer, "--", "semantics"
+    )
+    return [
+        (line.split("\t", 1)[0], line.split("\t", 1)[1])
+        for line in out.splitlines()
+        if "\t" in line
+    ]
+
+
+def _successor_accounted(
+    repo: Path, at: cac.Tree, version: str, subject_commit: str
+) -> list[str]:
+    """Every semantics/ change after the candidate belongs to an unadmitted successor.
+
+    A change is accounted for only when a release above `version`, recorded at the admission
+    commit and not ADMITTED there, hashes the changed file at its admission-commit bytes. A
+    deleted file is never accounted for: no successor record can hash an absence.
+    """
+    successors = [
+        v
+        for v in cac.release_versions(at)
+        if cac.version_key(v) > cac.version_key(version)
+        and cac.release_status(at, v) != "ADMITTED"
+    ]
+    recorded = {
+        v: cac._hash_lines(at.read(f"{cac.RELEASES}/{v}/HASHES.sha256") or b"", v)[0]
+        for v in successors
+    }
+    gaps = []
+    for status, path in _changed_semantics(repo, subject_commit, at.ref or "HEAD"):
+        data = at.read(path)
+        if status == "D" or data is None:
+            gaps.append(
+                f"{path} was removed after candidate {subject_commit[:12]}; no "
+                "unadmitted successor release can account for it"
+            )
+            continue
+        value = cac.sha_bytes(data)
+        if not any(recorded[v].get(f"./{path}") == value for v in successors):
+            gaps.append(
+                f"{path} changed after candidate {subject_commit[:12]} and no unadmitted "
+                f"successor release above {version} hashes it at the admission commit"
+            )
+    return gaps
+
+
+def subject_untouched(
+    repo: Path, proof: dict[str, Any], subject: dict[str, list[str]]
+) -> list[str]:
+    """Nothing the subject covers changed between its candidate and the admission commit."""
+    subject_commit = proof.get("subject_commit")
+    commit = proof.get("admission_commit")
+    if not subject_commit or not commit or subject_commit == commit:
+        return []
+    before = cac.Tree(repo, subject_commit)
+    after = cac.Tree(repo, commit)
+    files = set(cac.subject_files(before, subject)) | set(
+        cac.subject_files(after, subject)
+    )
+    shared = {f"semantics/{ledger}" for ledger in cac.KIND_LEDGER.values()}
+    changed = {path for _, path in _changed_semantics(repo, subject_commit, commit)}
+    gaps = [
+        f"{path}: a file the subject covers changed after candidate {subject_commit[:12]}"
+        for path in sorted((files - shared) & changed)
+    ]
+    reg_before = cac.registration(before, subject)
+    reg_after = cac.registration(after, subject)
+    if reg_before["status"] != "pass":
+        gaps.append(f"the subject is not registered at candidate {subject_commit[:12]}")
+    elif reg_after["status"] != "pass":
+        gaps.append(f"the subject is not registered at admission commit {commit[:12]}")
+    else:
+        gaps += [
+            f"{key}: subject record changed after candidate {subject_commit[:12]}"
+            for key in cac._drift(reg_before["records"], reg_after["records"])
+        ]
+    return gaps
+
+
 def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
     """Subject-independent admission evidence for one release on main."""
     gaps: list[str] = []
@@ -147,11 +269,11 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
     if later:
         gaps.append(f"{version}: release record edited after admission: {later}")
     at = cac.Tree(repo, commit)
-    inventory = cac.release_inventory(at, version)
-    if inventory["status"] != "pass":
-        gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
     adr = cac.accepted_adr(at, version)
     if adr is None:
+        inventory = cac.release_inventory(at, version)
+        if inventory["status"] != "pass":
+            gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
         gaps.append(
             f"{version}: no ADR accepting exactly this version existed at the admission "
             f"commit {commit[:12]}"
@@ -175,17 +297,14 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
         gaps.append(f"{adr}: not listed in docs/adr/README.md at the admission commit")
     tree_cell = _cell(text, r"Approved semantic tree")
     actual_tree = cac.git_out(repo, "rev-parse", f"{commit}:semantics")
+    subject_commit: str | None = commit
     if tree_cell is None or not SHA40.search(tree_cell):
         gaps.append(f"{adr}: the subject table binds no approved semantics/ tree")
     else:
         hashes_named = SHA40.findall(tree_cell)
         approved = hashes_named[0]
         proof["admitted_semantics_tree"] = approved
-        if approved != actual_tree:
-            gaps.append(
-                f"{adr}: approved semantics/ tree {approved[:12]} is not the admission "
-                f"commit's tree {actual_tree[:12]}"
-            )
+        carriers: list[str] = []
         for named in hashes_named[1:]:
             if (
                 cac.run_git(repo, "cat-file", "-e", f"{named}^{{commit}}").returncode
@@ -194,14 +313,46 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
                 proof["candidate_revision"].append({"commit": named, "resolved": False})
                 continue
             carries = cac.git_out(repo, "rev-parse", f"{named}:semantics") == approved
+            ancestor = _is_ancestor(repo, named, commit)
             proof["candidate_revision"].append(
-                {"commit": named, "resolved": True, "carries_approved_tree": carries}
+                {
+                    "commit": named,
+                    "resolved": True,
+                    "carries_approved_tree": carries,
+                    "ancestor_of_admission_commit": ancestor,
+                }
             )
             if not carries:
                 gaps.append(
                     f"{adr}: names candidate {named[:12]}, which does not carry the "
                     "approved semantics/ tree"
                 )
+            elif ancestor:
+                carriers.append(named)
+        if approved != actual_tree:
+            subject_commit = _newest(repo, carriers)
+            if subject_commit is None:
+                gaps.append(
+                    f"{adr}: approved semantics/ tree {approved[:12]} is not the admission "
+                    f"commit's tree {actual_tree[:12]}, and no named candidate that is an "
+                    "ancestor of the admission commit carries it"
+                )
+            else:
+                gaps += [
+                    f"{adr}: {g}"
+                    for g in _successor_accounted(repo, at, version, subject_commit)
+                ]
+    proof["subject_commit"] = subject_commit
+    if subject_commit is None or subject_commit == commit:
+        inventory = cac.release_inventory(at, version)
+        where = "at admission commit"
+    else:
+        inventory = cac.release_inventory(
+            _SubjectTree(repo, commit, subject_commit), version
+        )
+        where = f"at admission commit with semantics/ of {subject_commit[:12]}"
+    if inventory["status"] != "pass":
+        gaps += [f"{where}: {g}" for g in inventory["gaps"][:10]]
     release_cell = _cell(text, r"Release")
     if release_cell is None or not _names(release_cell, version):
         gaps.append(f"{adr}: the subject table does not name release {version}")
@@ -1198,6 +1349,7 @@ def main(argv: list[str] | None = None) -> int:
                     "the subject is not registered at the admission commit"
                 )
             else:
+                proof["gaps"] += subject_untouched(repo, proof, subject)
                 scope = decision_scope(
                     repo, main_tree, args.release, proof, subject, reg["records"]
                 )
