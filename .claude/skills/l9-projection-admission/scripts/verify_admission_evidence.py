@@ -248,6 +248,30 @@ def _changed_semantics(repo: Path, older: str, newer: str) -> list[tuple[str, st
     ]
 
 
+def _chain_break(
+    repo: Path, at: cac.Tree, path: str, value: str, named: dict[str, str]
+) -> str | None:
+    """Why successors hashing `path` at different bytes are not an ordered chain."""
+    order = sorted(named, key=cac.version_key)
+    if named[order[-1]] != value:
+        return f"the highest, {order[-1]}, does not hash its current bytes"
+    for v in order[:-1]:
+        own = cac.git_out(
+            repo,
+            "log",
+            "-1",
+            "--format=%H",
+            at.ref or "HEAD",
+            "--",
+            f"{cac.RELEASES}/{v}/HASHES.sha256",
+        )
+        data = cac.Tree(repo, own).read(path) if own else None
+        if data is None or cac.sha_bytes(data) != named[v]:
+            where = own[:12] if own else "none"
+            return f"{v} does not hash the bytes at its own candidate commit {where}"
+    return None
+
+
 def _successor_accounted(
     repo: Path, at: cac.Tree, version: str, subject_commit: str
 ) -> list[str]:
@@ -259,7 +283,11 @@ def _successor_accounted(
       - a successor whose status is not CANDIDATE (missing README, not admitted, or any
         other form) accounts for nothing;
       - a successor whose HASHES.sha256 is missing or malformed accounts for nothing;
-      - a change hashed by more than one successor at different bytes is ambiguous;
+      - a change hashed by more than one successor at different bytes is accounted for
+        only as an ordered chain (F-AUD-01d): the highest-versioned of them hashes the
+        current bytes, and each lower one hashes the bytes at its own candidate commit
+        (the last commit up to the admission commit writing its HASHES.sha256);
+        otherwise it is ambiguous;
       - a deleted file, or a change that is not an addition or modification (type change,
         unmerged), is never accounted for: no successor record can hash it.
     """
@@ -321,11 +349,14 @@ def _successor_accounted(
             if f"./{path}" in recorded[v]
         }
         if len(set(named.values())) > 1:
-            gaps.append(
-                f"{path} changed after candidate {subject_commit[:12]} and successor "
-                f"releases {sorted(named)} hash it at different bytes; the accounting is "
-                "ambiguous"
-            )
+            broken = _chain_break(repo, at, path, value, named)
+            if broken:
+                gaps.append(
+                    f"{path} changed after candidate {subject_commit[:12]} and successor "
+                    f"releases {sorted(named, key=cac.version_key)} hash it at different "
+                    f"bytes without forming an ordered chain ({broken}); the accounting "
+                    "is ambiguous"
+                )
         elif value not in named.values():
             gaps.append(
                 f"{path} changed after candidate {subject_commit[:12]} and no unadmitted "
