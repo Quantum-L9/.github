@@ -11,9 +11,11 @@ reports the highest rung every lower rung supports:
   REGISTERED          registered at HEAD, but a qualification gate fails or is unresolved:
                       targeted local validation (the native validator, `make validate`,
                       `make check`); the full suite (`make test`), which this script never
-                      runs and accepts only as CI evidence bound to HEAD's commit and tree,
-                      the required workflow path and blob, the required job and step, and
-                      one run id and attempt (`ci_verification`); the highest release record
+                      runs and accepts only as CI evidence bound to HEAD's commit and tree
+                      (for a pull-request run, a merge of exactly current main and HEAD), the
+                      required workflow path at a commit on its main, the required job, step
+                      and full test scope, and one run id and attempt (`ci_verification`);
+                      the highest release record
                       (subject coverage and the complete SC-008 inventory); the release
                       sequence; or the subject's closure against the admitted base (an omitted
                       affected identity, an undeclared revision, an unadmitted dependency)
@@ -32,7 +34,9 @@ reports the highest rung every lower rung supports:
                       with negative controls rejected
 
 UNRESOLVED (exit 2) means an input, a git read, the compiler's output or a required tool could
-not be read or was malformed; it is never reported as a rung.
+not be read or was malformed; it is never reported as a rung. Exit 2 is also returned, with
+the full report, when the --require rung was not reached and an obligation is unresolved
+(`unresolved_obligations`, e.g. CI evidence that is missing, incomplete, expired or running).
 
 The gate is evidence. It never admits anything and never writes canonical files.
 
@@ -44,7 +48,8 @@ Usage:
       [--ci-evidence CI.json --ci-workflow-blob SHA [--ci-workflow-repository O/R]
        [--ci-workflow-path P] [--ci-job NAME] [--ci-step NAME]]
 
-Exit codes: 0 the verdict reached --require, 1 it did not, 2 UNRESOLVED.
+Exit codes: 0 the verdict reached --require, 1 it did not, 2 UNRESOLVED (including a rung
+not reached while an obligation is unresolved).
 """
 
 from __future__ import annotations
@@ -136,17 +141,28 @@ MAKE_GATES = ("validate", "check")
 CI_SUITE_TARGET = "test"
 CI_EVIDENCE_SCHEMA = "l9.projection-admission-ci-evidence/v1"
 # The required full-suite run on this repository's pull requests: the organization ruleset
-# requires the check `Analyze (central Core)`, from Core's org-ci.yml, whose step `Run
-# repository verification contract` runs `make setup validate check test`. The workflow
-# blob has no default: Core's workflow moves, and the operator names the exact definition.
-CI_DEFAULT_REQUIREMENT = {
+# (21895545) requires the check `Analyze (central Core)` from Core's org-ci.yml at
+# refs/heads/main, whose step `Run repository verification contract` runs `make setup
+# validate check test` and logs the coordinates it ran at (CORE_SHA, REVISION) and the phases
+# it passed. A workflow blob, when the operator names one, must match too.
+CI_DEFAULT_REQUIREMENT: dict[str, Any] = {
     "workflow_repository": "Quantum-L9/l9-ci-core",
     "workflow_path": ".github/workflows/org-ci.yml",
     "workflow_blob": None,
     "job": "Analyze (central Core)",
     "step": "Run repository verification contract",
+    "log_scope": "core-repository-verification",
 }
+# The phases the full suite must have passed, read from the Core verification line.
+CI_REQUIRED_PHASES = ("setup", "validate", "check", "test")
 CI_FAILED = frozenset({"failure", "timed_out", "startup_failure"})
+CI_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
+CI_RECEIPT_TYPE = "l9.receipt/validation@1"
+# A GitHub job log line is "<RFC 3339 timestamp>Z <text>".
+LOG_LINE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?(?P<text>.*)$")
+CORE_PASS = re.compile(
+    r"^repository verification: PASS \((?P<mode>[a-z]+); (?P<contract>v\d+); (?P<phases>[^)]*)\)$"
+)
 SHA1 = re.compile(r"^[0-9a-f]{40}$")
 # Words that turn an "Accepted for vX" status line into something other than acceptance.
 NOT_ACCEPTED = re.compile(
@@ -1994,13 +2010,20 @@ def run_make_gates(repo: Path) -> dict[str, Any]:
 def load_ci_evidence(path: Path) -> dict[str, Any]:
     """Read a CI evidence file: GitHub's own records of one workflow run attempt.
 
-    The envelope only groups three GitHub REST bodies, field for field as GitHub returns them:
+    The envelope (CI_EVIDENCE_SCHEMA) only groups GitHub REST bodies as GitHub returns them:
       run                  GET /repos/{o}/{r}/actions/runs/{id}/attempts/{attempt}
       jobs                 GET /repos/{o}/{r}/actions/runs/{id}/attempts/{attempt}/jobs
-      workflow_definition  {"repository": "owner/name", "ref": <commit>,
-                            "content": GET /repos/{o}/{r}/contents/{path}?ref=<commit>}
-    An unreadable or non-object file is UNRESOLVED (InputError); a readable file whose records
-    are incomplete is judged by ci_verification, where it stays unresolved.
+      job_log              {"job_id": id, "text": GET /repos/{o}/{r}/actions/jobs/{id}/logs};
+                           absent when GitHub no longer serves the log (expired)
+      workflow_definition  {"repository": "owner/name", "ref": <workflow commit sha>,
+                            "content": GET /repos/{o}/{r}/contents/{path}?ref=<that sha>}
+      workflow_ancestry    GET /repos/{workflow repo}/compare/{workflow sha}...main
+                           (only for a workflow outside this repository)
+      tested_revision      GET /repos/{o}/{r}/git/commits/{revision the run tested}
+                           (only for a pull_request or merge_group run)
+    `recorded` labels data captured earlier rather than fetched for this evaluation.
+    An unreadable or non-envelope file is UNRESOLVED (InputError). A readable file whose
+    records are incomplete is judged by ci_verification, where it stays unresolved.
     """
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -2019,23 +2042,76 @@ def _ci_field(doc: Any, *keys: str) -> Any:
     return doc
 
 
+def _log_lines(text: str) -> list[str]:
+    """The text of each GitHub job-log line, without its timestamp."""
+    out = []
+    for raw in text.splitlines():
+        match = LOG_LINE.match(raw)
+        out.append((match.group("text") if match else raw).rstrip())
+    return out
+
+
+def _log_values(lines: list[str], name: str) -> set[str]:
+    """Every value of an `  NAME: value` environment line the runner echoed."""
+    prefix = f"{name}: "
+    return {
+        ln.strip()[len(prefix) :].strip()
+        for ln in lines
+        if ln.strip().startswith(prefix)
+    }
+
+
+def _core_scope(lines: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
+    """The scope Core's verification step reports it ran, and why it is narrower if it is."""
+    passes = [m for m in (CORE_PASS.match(ln.strip()) for ln in lines) if m]
+    if len(passes) != 1:
+        return None, [f"{len(passes)} Core verification PASS lines in the job log"]
+    found = passes[0]
+    phases = [p.strip() for p in found.group("phases").split("+") if p.strip()]
+    scope = {
+        "mode": found.group("mode"),
+        "contract": found.group("contract"),
+        "phases": phases,
+    }
+    narrower = []
+    if scope["mode"] != "required":
+        narrower.append(f"verification mode is {scope['mode']}, not required")
+    missing = [p for p in CI_REQUIRED_PHASES if p not in phases]
+    if missing:
+        narrower.append("phases not run: " + ", ".join(missing))
+    for ln in lines:
+        text = ln.strip()
+        if text.startswith("pr-test-scope:") and "full test phase" not in text:
+            narrower.append(f"the test phase was scoped ({text})")
+        if text.startswith("phase test skipped"):
+            narrower.append(f"the test phase was skipped ({text})")
+    return scope, narrower
+
+
 def ci_verification(
     repo: Path,
     evidence: dict[str, Any] | None,
     requirement: dict[str, Any] | None = None,
+    main_revision: str | None = None,
 ) -> dict[str, Any]:
     """The full-suite obligation: CI evidence bound to the exact candidate.
 
     Observational only: it reads the supplied records and local git, and runs no test.
     Satisfied only when one completed run attempt binds all four coordinates:
-      subject      run.head_sha is HEAD and run.head_commit.tree_id is HEAD's tree;
-      workflow     run.path, the definition's repository, path and blob are the required
-                   ones (and, for a workflow in this repository, the blob is HEAD's own);
-      scope        exactly one job of the required name, completed, whose required step ran
-                   (a missing job or step, or a skipped step, is a partial scope);
-      coordinates  every job carries the run's id, attempt and head SHA.
-    Outcomes: satisfied; not_satisfied (another revision or another workflow); failed (the
-    run, job or step failed); unresolved (missing, incomplete, partial or still running).
+      subject      run.head_sha is HEAD and head_commit.tree_id is HEAD's tree; a push run
+                   tested HEAD; a pull_request or merge_group run tested a merge whose parents
+                   are exactly [current main, HEAD] and whose tree is git's merge of the two;
+      workflow     run.path and the definition's repository and path are the required ones,
+                   at a 40-hex workflow commit (the run's own CORE_SHA for a Core workflow)
+                   that is on the workflow repository's main, or HEAD for a workflow in this
+                   repository; a named blob must match, and an in-repository blob is HEAD's;
+      scope        exactly one required job, completed, whose required step ran and, for
+                   Core's step, whose log reports PASS in required mode for setup, validate,
+                   check and test with no scoped or skipped test phase;
+      coordinates  every job and the log carry the run's id, attempt and head SHA.
+    Outcomes: satisfied; not_satisfied (another or superseded revision, a stale base,
+    another workflow, a workflow commit off main, a narrower scope); failed (the run, job or
+    step failed); unresolved (missing, incomplete, expired log, running, cancelled, partial).
     Pre-merge readiness needs only the candidate's own run: no post-merge run is asked for.
     """
     req = dict(CI_DEFAULT_REQUIREMENT)
@@ -2045,7 +2121,8 @@ def ci_verification(
     result: dict[str, Any] = {
         "obligation": f"make {CI_SUITE_TARGET} (full suite) in CI",
         "requirement": req,
-        "subject": {"commit": head, "tree": tree},
+        "subject": {"commit": head, "tree": tree, "main_revision": main_revision},
+        "recorded": bool(_ci_field(evidence, "recorded")),
         "binding": None,
         "reasons": [],
     }
@@ -2053,15 +2130,11 @@ def ci_verification(
     def outcome(status: str, *reasons: str) -> dict[str, Any]:
         result["status"] = status
         result["reasons"].extend(reasons)
+        result["receipt"] = _ci_receipt(result)
         return result
 
     if evidence is None:
         return outcome("unresolved", "no CI evidence was supplied (--ci-evidence)")
-    if not req.get("workflow_blob"):
-        return outcome(
-            "unresolved",
-            "the required workflow definition has no blob SHA (--ci-workflow-blob)",
-        )
     run = evidence.get("run")
     jobs_doc = evidence.get("jobs")
     definition = evidence.get("workflow_definition")
@@ -2072,6 +2145,7 @@ def ci_verification(
             ("run.id", _ci_field(run, "id")),
             ("run.run_attempt", _ci_field(run, "run_attempt")),
             ("run.head_sha", _ci_field(run, "head_sha")),
+            ("run.event", _ci_field(run, "event")),
             ("run.path", _ci_field(run, "path")),
             ("run.status", _ci_field(run, "status")),
             ("run.repository.full_name", _ci_field(run, "repository", "full_name")),
@@ -2079,6 +2153,7 @@ def ci_verification(
             ("jobs.jobs", _ci_field(jobs_doc, "jobs")),
             ("jobs.total_count", _ci_field(jobs_doc, "total_count")),
             ("workflow_definition.repository", _ci_field(definition, "repository")),
+            ("workflow_definition.ref", _ci_field(definition, "ref")),
             ("workflow_definition.content.path", _ci_field(content, "path")),
             ("workflow_definition.content.sha", _ci_field(content, "sha")),
         )
@@ -2098,22 +2173,25 @@ def ci_verification(
         or attempt < 1
         or not isinstance(run["head_sha"], str)
         or not SHA1.match(run["head_sha"])
+        or not isinstance(definition["ref"], str)
+        or not SHA1.match(definition["ref"])
         or not isinstance(jobs, list)
         or not all(isinstance(job, dict) for job in jobs)
         or _ci_field(content, "type") not in (None, "file")
     ):
         return outcome("unresolved", "the CI evidence is malformed")
-    result["binding"] = {
+    binding: dict[str, Any] = {
         "run_id": run_id,
         "run_attempt": attempt,
         "head_sha": run["head_sha"],
         "tree": run["head_commit"]["tree_id"],
-        "event": run.get("event"),
+        "event": run["event"],
         "workflow_repository": definition["repository"],
         "workflow_path": content["path"],
+        "workflow_sha": definition["ref"],
         "workflow_blob": content["sha"],
-        "workflow_ref": definition.get("ref"),
     }
+    result["binding"] = binding
     if jobs_doc["total_count"] != len(jobs):
         return outcome(
             "unresolved",
@@ -2150,6 +2228,7 @@ def ci_verification(
             "not_satisfied",
             f"the run's tree {run['head_commit']['tree_id']} is not the candidate tree {tree}",
         )
+    in_repo = req["workflow_repository"] == REPOSITORY
     wrong = [
         f"{what} {got!r}, required {want!r}"
         for what, got, want in (
@@ -2160,23 +2239,51 @@ def ci_verification(
                 definition["repository"],
                 req["workflow_repository"],
             ),
-            ("definition blob", content["sha"], req["workflow_blob"]),
         )
         if got != want
     ]
-    if not wrong and req["workflow_repository"] == REPOSITORY:
-        # A workflow in this repository is checked against the candidate's own bytes.
+    if req.get("workflow_blob") and content["sha"] != req["workflow_blob"]:
+        wrong.append(
+            f"definition blob {content['sha']!r}, required {req['workflow_blob']!r}"
+        )
+    if not wrong and in_repo:
+        # A workflow in this repository is the candidate's own bytes.
+        if definition["ref"] != head:
+            wrong.append(
+                f"definition ref {definition['ref']!r} is not the candidate {head}"
+            )
         local = run_git(repo, "rev-parse", f"HEAD:{req['workflow_path']}")
         local_blob = local.stdout.strip() if local.returncode == 0 else None
-        if local_blob != req["workflow_blob"]:
+        if local_blob != content["sha"]:
             wrong.append(
                 f"candidate blob of {req['workflow_path']} {local_blob!r}, "
-                f"required {req['workflow_blob']!r}"
+                f"definition blob {content['sha']!r}"
             )
     if wrong:
         return outcome(
             "not_satisfied", "the run is from a different workflow: " + "; ".join(wrong)
         )
+    if not in_repo:
+        ancestry = evidence.get("workflow_ancestry")
+        base = _ci_field(ancestry, "base_commit", "sha")
+        state = _ci_field(ancestry, "status")
+        if base is None or state is None:
+            return outcome(
+                "unresolved",
+                f"no record that workflow commit {definition['ref']} is on "
+                f"{req['workflow_repository']} main (workflow_ancestry)",
+            )
+        if base != definition["ref"]:
+            return outcome(
+                "unresolved",
+                f"the workflow_ancestry record compares {base}, not {definition['ref']}",
+            )
+        if state not in ("ahead", "identical"):
+            return outcome(
+                "not_satisfied",
+                f"workflow commit {definition['ref']} is not on "
+                f"{req['workflow_repository']} main (compare status {state})",
+            )
     if run["status"] != "completed":
         return outcome("unresolved", f"run {run_id} is {run['status']}, not completed")
     named = [job for job in jobs if job.get("name") == req["job"]]
@@ -2187,6 +2294,7 @@ def ci_verification(
             "the required test scope is not covered exactly once",
         )
     job = named[0]
+    binding["job_id"] = job.get("id")
     if job.get("status") != "completed":
         return outcome("unresolved", f"job {req['job']!r} is {job.get('status')}")
     steps = [
@@ -2206,13 +2314,11 @@ def ci_verification(
         "job": job.get("conclusion"),
         "step": step.get("conclusion"),
     }
-    result["binding"]["job_id"] = job.get("id")
-    result["binding"]["conclusions"] = conclusions
+    binding["conclusions"] = conclusions
     failed = [k for k, v in conclusions.items() if v in CI_FAILED]
     if failed:
         return outcome(
-            "failed",
-            "; ".join(f"{k} concluded {conclusions[k]}" for k in failed),
+            "failed", "; ".join(f"{k} concluded {conclusions[k]}" for k in failed)
         )
     if conclusions["step"] == "skipped":
         return outcome(
@@ -2224,10 +2330,161 @@ def ci_verification(
     pending = [k for k, v in conclusions.items() if v != "success"]
     if pending:
         return outcome(
-            "unresolved",
-            "; ".join(f"{k} concluded {conclusions[k]}" for k in pending),
+            "unresolved", "; ".join(f"{k} concluded {conclusions[k]}" for k in pending)
         )
+    log = evidence.get("job_log")
+    text = _ci_field(log, "text")
+    if not isinstance(text, str) or not text.strip():
+        return outcome(
+            "unresolved",
+            f"the log of job {job.get('id')} is not in the evidence (expired or unavailable); "
+            "its coordinates and scope cannot be read",
+        )
+    if _ci_field(log, "job_id") != job.get("id"):
+        return outcome(
+            "unresolved",
+            f"the log is for job {_ci_field(log, 'job_id')}, not job {job.get('id')}",
+        )
+    binding["log_sha256"] = "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+    lines = _log_lines(text)
+    if not in_repo:
+        core = _log_values(lines, "CORE_SHA")
+        if core != {definition["ref"]}:
+            return outcome(
+                "unresolved" if not core else "not_satisfied",
+                f"the job log names workflow commit(s) {sorted(core)}, "
+                f"the definition names {definition['ref']}",
+            )
+    revisions = _log_values(lines, "REVISION")
+    if len(revisions) > 1:
+        return outcome(
+            "unresolved", f"the job log names {len(revisions)} tested revisions"
+        )
+    if run["event"] in CI_MERGE_EVENTS:
+        tested = evidence.get("tested_revision")
+        tested_sha = _ci_field(tested, "sha")
+        parents = [_ci_field(p, "sha") for p in _ci_field(tested, "parents") or []]
+        tested_tree = _ci_field(tested, "tree", "sha")
+        if tested_sha is None or tested_tree is None or not parents:
+            return outcome(
+                "unresolved",
+                f"a {run['event']} run tests a merge; its commit record (tested_revision) "
+                "is incomplete",
+            )
+        if revisions and revisions != {tested_sha}:
+            return outcome(
+                "unresolved",
+                f"the job log tested {sorted(revisions)}, the record names {tested_sha}",
+            )
+        if main_revision is None:
+            return outcome("unresolved", "the current main revision is unknown")
+        if parents != [main_revision, head]:
+            return outcome(
+                "not_satisfied",
+                f"the run tested {tested_sha} with parents {parents}, not "
+                f"[current main {main_revision}, candidate {head}]: a stale or unrelated base",
+            )
+        merged = run_git(repo, "merge-tree", "--write-tree", main_revision, head)
+        merged_tree = (
+            merged.stdout.split("\n", 1)[0].strip() if merged.returncode == 0 else None
+        )
+        if merged_tree != tested_tree:
+            return outcome(
+                "not_satisfied" if merged_tree else "unresolved",
+                f"the tested tree {tested_tree} is not the merge of main and the candidate "
+                f"({merged_tree})",
+            )
+        binding["tested_revision"] = tested_sha
+        binding["tested_tree"] = tested_tree
+        binding["base_revision"] = main_revision
+    else:
+        if revisions and revisions != {head}:
+            return outcome(
+                "not_satisfied",
+                f"the {run['event']} run tested {sorted(revisions)}, not the candidate {head}",
+            )
+        binding["tested_revision"] = head
+        binding["tested_tree"] = tree
+    if req.get("log_scope") == "core-repository-verification":
+        scope, narrower = _core_scope(lines)
+        binding["test_scope"] = scope
+        if scope is None:
+            return outcome("unresolved", *narrower)
+        if narrower:
+            return outcome(
+                "not_satisfied", "the test scope is narrower: " + "; ".join(narrower)
+            )
+    else:
+        binding["test_scope"] = {"job": req["job"], "step": req["step"]}
+    binding["test_scope_digest"] = digest(
+        {
+            "requirement": {
+                k: req[k] for k in ("job", "step", "log_scope") if k in req
+            },
+            "observed": binding["test_scope"],
+        }
+    )
     return outcome("satisfied")
+
+
+def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
+    """The outcome in the l9.receipt/validation@1 shape (semantics/receipt_catalog.yaml).
+
+    Evidence only: it grants no authority, and a verifier re-derives it from the records.
+    """
+    binding = result.get("binding") or {}
+    status = result["status"]
+    req = result["requirement"]
+    receipt: dict[str, Any] = {
+        "receipt_type": CI_RECEIPT_TYPE,
+        "receipt_identity": (
+            f"ci:{REPOSITORY}/run/{binding['run_id']}/attempt/{binding['run_attempt']}"
+            f"/job/{binding.get('job_id')}"
+            if binding
+            else None
+        ),
+        "exact_subject_ref": {
+            "candidate_commit": result["subject"]["commit"],
+            "candidate_tree": result["subject"]["tree"],
+            "tested_revision": binding.get("tested_revision"),
+            "tested_tree": binding.get("tested_tree"),
+            "base_revision": binding.get("base_revision"),
+            "event": binding.get("event"),
+        },
+        "claim": f"make {CI_SUITE_TARGET} passed in CI for the exact candidate",
+        "governing_coordinates": {
+            "workflow_repository": binding.get("workflow_repository"),
+            "workflow_path": binding.get("workflow_path"),
+            "workflow_sha": binding.get("workflow_sha"),
+            "workflow_blob": binding.get("workflow_blob"),
+            "required_job": req["job"],
+            "required_step": req["step"],
+            "test_scope": binding.get("test_scope"),
+            "test_scope_digest": binding.get("test_scope_digest"),
+        },
+        "observation_or_outcome": {"obligation": status, "reasons": result["reasons"]},
+        "verification_basis": {
+            "run_id": binding.get("run_id"),
+            "run_attempt": binding.get("run_attempt"),
+            "job_id": binding.get("job_id"),
+            "conclusions": binding.get("conclusions"),
+            "log_sha256": binding.get("log_sha256"),
+            "recorded": result["recorded"],
+        },
+        "producer_identity": "check_admission_closure.py ci_verification",
+        "candidate_ref": result["subject"]["commit"],
+        "candidate_digest": result["subject"]["tree"],
+        "validator_or_solver_ref": binding.get("workflow_path"),
+        "validator_or_solver_version": binding.get("workflow_sha"),
+        "validation_profile_or_ruleset_digest": digest(req),
+        "applicable_constraint_refs": [f"make {CI_SUITE_TARGET}"],
+        # error_taxonomy.result_domains.validation; evidence for another subject or workflow
+        # is no evaluation of this candidate, so it stays UNKNOWN.
+        "result": {"satisfied": "PASS", "failed": "FAIL"}.get(status, "UNKNOWN"),
+        "evidence": result["reasons"],
+    }
+    receipt["receipt_digest"] = digest(receipt)
+    return receipt
 
 
 def version_integrity(
@@ -2316,7 +2573,9 @@ def evaluate(
             else "fail",
             "gates": ["validate-semantics.py", *(f"make {t}" for t in MAKE_GATES)],
         }
-        report["ci_verification"] = ci_verification(repo, ci_evidence, ci_requirement)
+        report["ci_verification"] = ci_verification(
+            repo, ci_evidence, ci_requirement, main_revision
+        )
         versions = release_versions(head)
         if not versions:
             raise InputError(f"no release directory under {RELEASES}")
@@ -2339,6 +2598,11 @@ def evaluate(
             and report["ci_verification"]["status"] == "satisfied"
             and report["release"]["status"] == "pass"
         )
+        report["unresolved_obligations"] = [
+            name
+            for name in ("ci_verification",)
+            if report[name]["status"] == "unresolved"
+        ]
         report["admission"] = admission(repo, main_ref, subject, reg["records"])
         if qualified and report["admission"]["status"] == "pass":
             verdict = "ADMITTED"
@@ -2441,7 +2705,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
     reached = LADDER.index(report["verdict"]) >= LADDER.index(REQUIRE[args.require])
-    return 0 if reached else 1
+    if reached:
+        return 0
+    # The rung was not reached because an obligation is unknown, not because it failed:
+    # that is UNRESOLVED (exit 2), never a definite "not reached" and never a pass.
+    return 2 if report.get("unresolved_obligations") else 1
 
 
 if __name__ == "__main__":

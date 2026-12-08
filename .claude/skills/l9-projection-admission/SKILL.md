@@ -70,7 +70,7 @@ S=.claude/skills/l9-projection-admission/scripts
 python3 $S/discover_admission_subject.py --checkout . --write-subject subject.json   # 1
 python3 $S/discover_admission_subject.py --checkout . --declared subject.json        # 2
 python3 $S/check_admission_closure.py --checkout . --subject subject.json --require released \
-  --ci-evidence ci.json --ci-workflow-blob <org-ci.yml blob>                                   # 3-5
+  --ci-evidence ci.json                                                                        # 3-5
 python3 $S/verify_admission_evidence.py --checkout . --subject subject.json --release vX.Y.Z    # 7
 python3 $S/check_admission_closure.py --checkout . --subject subject.json --require downstream \
   --compiler-src ../l9-semantic-compiler-engine --output-root "$SCRATCH/out"                   # 8
@@ -88,22 +88,31 @@ python3 $S/check_admission_closure.py --checkout . --subject subject.json --requ
 | `ADMITTED` | Admission evidence verifies, the decision covers what the release introduced, and the records are unchanged at admission, on main and at HEAD. | `admission.evidence`, `admission.decision_scope` |
 | `DOWNSTREAM_USABLE` | Admitted, HEAD is main, and the real compiler at an exact clean revision produces PASS with empty unresolved criteria, twice, byte-identical. Every artifact and receipt verifies independently, and every negative control is rejected. | `downstream.verification`, `downstream.deterministic_replay` |
 
-Exit codes: 0 means the `--require` rung was reached. 1 means it was not. 2 means UNRESOLVED: an unreadable input or ref, a missing compiler, `make`, Makefile or receipt interpreter, or malformed producer output. Never report exit 2 as a pass. A subject with no profile reports `downstream.status: not_applicable` and stays at `ADMITTED`.
+Exit codes: 0 means the `--require` rung was reached. 1 means it was not. 2 means UNRESOLVED: an unreadable input or ref, a rung not reached while an obligation is unresolved (`unresolved_obligations`), a missing compiler, `make`, Makefile or receipt interpreter, or malformed producer output. Never report exit 2 as a pass. A subject with no profile reports `downstream.status: not_applicable` and stays at `ADMITTED`.
 
 ## CI evidence (the full-suite obligation)
 
-`check_admission_closure.py` never runs `make test` or any test runner. It reads GitHub's own records of one run attempt, given with `--ci-evidence FILE` (`l9.projection-admission-ci-evidence/v1`). The envelope groups three REST bodies as GitHub returns them: `run` (`GET /repos/{o}/{r}/actions/runs/{id}/attempts/{n}`), `jobs` (its `/jobs`) and `workflow_definition` (`repository`, `ref`, and `content` from `GET /repos/{o}/{r}/contents/{path}?ref=<commit>`).
+`check_admission_closure.py` never runs `make test` or any test runner. It reads GitHub's own records of one run attempt, given with `--ci-evidence FILE` (`l9.projection-admission-ci-evidence/v1`). The envelope only groups REST bodies as GitHub returns them:
 
-The required run is named by `--ci-workflow-blob SHA` and, if not the defaults, by `--ci-workflow-repository`, `--ci-workflow-path`, `--ci-job` and `--ci-step`. The defaults are `Quantum-L9/l9-ci-core`, `.github/workflows/org-ci.yml`, `Analyze (central Core)` and `Run repository verification contract`. The blob has no default.
+- `run`: `GET /repos/{o}/{r}/actions/runs/{id}/attempts/{n}`.
+- `jobs`: its `/jobs`.
+- `job_log`: `{job_id, text}` from `GET /repos/{o}/{r}/actions/jobs/{id}/logs`. Absent when GitHub has expired the log.
+- `workflow_definition`: `repository`, `ref` (the workflow commit) and `content`, from `GET /repos/{o}/{r}/contents/{path}?ref=<ref>`.
+- `workflow_ancestry`: `GET /repos/{workflow repo}/compare/{ref}...main`, for a workflow outside this repository.
+- `tested_revision`: `GET /repos/{o}/{r}/git/commits/{sha}`, for a `pull_request` or `merge_group` run.
+
+Set `recorded: true` on data captured earlier.
+
+The required run defaults to Core's `.github/workflows/org-ci.yml`, job `Analyze (central Core)`, step `Run repository verification contract`. These are the ruleset's required check. Override them with `--ci-workflow-repository`, `--ci-workflow-path`, `--ci-job` and `--ci-step`. `--ci-workflow-blob` additionally pins the definition blob.
 
 | `ci_verification.status` | When |
 | --- | --- |
-| `satisfied` | The run's `head_sha` and `head_commit.tree_id` are HEAD's commit and tree. The run path and the definition's repository, path and blob are the required ones; for a workflow in this repository the blob is also HEAD's own. Exactly one required job completed, and its required step ran. Every job carries the run's id, attempt and head SHA. The run, the job and the step all concluded `success`. |
-| `not_satisfied` | The run is for another or superseded revision, another tree, another repository, or another workflow path, repository or blob. |
+| `satisfied` | **Subject.** `run.head_sha` and `head_commit.tree_id` are HEAD's commit and tree. A push run tested HEAD. A pull-request run tested a merge whose parents are exactly `[current main, HEAD]` and whose tree is git's merge of the two. **Workflow.** The run path and the definition's repository and path are the required ones. The workflow commit is the log's `CORE_SHA` and is on its repository's main; for a workflow in this repository it is HEAD, and the blob is HEAD's own. **Scope.** Exactly one required job completed. Its required step ran. Core's log reports `PASS (required; …; setup + validate + check + test)`, with no scoped or skipped test phase. **Coordinates.** Every job and the log carry the run's id, attempt and head. The run, the job and the step all concluded `success`. |
+| `not_satisfied` | Another, unrelated or superseded revision or tree, a stale merge base, another repository or workflow (path, blob or commit), a workflow commit off main, or a narrower test scope. |
 | `failed` | The run, the job or the step concluded `failure`, `timed_out` or `startup_failure`. |
-| `unresolved` | No evidence, no required blob, an incomplete or incoherent record (jobs from another run or attempt, a truncated jobs list), a run or job still in progress, a missing job or step, a skipped step (partial scope), or any other non-success conclusion, such as `cancelled`. |
+| `unresolved` | No evidence, incomplete or incoherent records, an expired log, a run or job still in progress, a cancelled run, a missing job or step, a skipped step (partial scope), or a missing ancestry or merge record. |
 
-Anything but `satisfied` keeps the verdict at `REGISTERED`. Pre-merge readiness needs only the candidate head's own run; no post-merge run is required. An unreadable evidence file is UNRESOLVED (exit 2).
+Anything but `satisfied` keeps the verdict at `REGISTERED`. When the `--require` rung is not reached and the obligation is `unresolved`, the exit code is 2 and `unresolved_obligations` names it. Pre-merge readiness needs only the candidate head's own pull-request run; no post-merge run is required. The outcome is also emitted as an `l9.receipt/validation@1` record (`ci_verification.receipt`). An unreadable evidence file is UNRESOLVED (exit 2).
 
 ## Judgment rules
 

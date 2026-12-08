@@ -2,9 +2,11 @@
 
 check_admission_closure.py runs the native validator, `make validate` and `make check` itself
 (targeted local validation). It never runs `make test`, the full suite: that obligation is met
-only by GitHub's records of a CI run bound to the exact candidate commit and tree, the required
-workflow path and blob, the required job and step, and one run id and attempt. Each test moves
-one fact of that evidence and names the outcome it must produce.
+only by GitHub's records of a CI run bound to the exact candidate (commit and tree, or for a
+pull-request run a merge of exactly current main and the candidate), the workflow definition
+(path at a workflow commit on its repository's main), the full test scope, and one run id and
+attempt. Each test moves one fact of that evidence and names the outcome it must produce. All
+evidence is injected; nothing here reaches the network.
 """
 
 import copy
@@ -16,13 +18,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import check_admission_closure as cac
+
 from test_check_admission_closure import (
     CANDIDATE,
     CI_BLOB,
+    CI_CORE_SHA,
+    CI_PASS_LINE,
     CI_REQUIREMENT,
     FIRST_ADMISSION,
+    REAL_CI_EVIDENCE,
     _Fixture,
     ci_evidence,
+    ci_log,
 )
 
 STEP = cac.CI_DEFAULT_REQUIREMENT["step"]
@@ -33,16 +40,40 @@ def _step(evidence, name=STEP):
     return next(s for s in evidence["jobs"]["jobs"][0]["steps"] if s["name"] == name)
 
 
+def _relog(evidence, **kwargs):
+    kwargs.setdefault("revision", evidence["run"]["head_sha"])
+    evidence["job_log"]["text"] = ci_log(**kwargs)
+    return evidence
+
+
 class _CI(_Fixture):
     def ci(self, evidence, requirement=CI_REQUIREMENT):
-        return cac.ci_verification(self.repo.root, evidence, requirement)
+        return cac.ci_verification(self.repo.root, evidence, requirement, self.main())
 
     def head(self):
         return self.repo.git("rev-parse", "HEAD")
 
+    def main(self):
+        return self.repo.git("rev-parse", "origin/main")
+
+    def assert_outcome(self, evidence, status, needle=None):
+        result = self.ci(evidence)
+        self.assertEqual(result["status"], status, result["reasons"])
+        if needle:
+            self.assertIn(needle, " ".join(result["reasons"]))
+        self.assertEqual(
+            result["receipt"]["result"],
+            {"satisfied": "PASS", "failed": "FAIL"}.get(status, "UNKNOWN"),
+        )
+        report = self.verdict(ci_evidence=evidence)
+        self.assertEqual(report["ci_verification"]["status"], status)
+        if status != "satisfied":
+            self.assertEqual(report["verdict"], "REGISTERED")
+        return result
+
 
 class SeparateObligations(_CI):
-    """(a) Each obligation is reported on its own; neither stands in for the other."""
+    """(a) Each obligation is reported on its own; they compose, neither substitutes."""
 
     def test_both_obligations_are_reported_separately(self):
         report = self.verdict()
@@ -53,19 +84,27 @@ class SeparateObligations(_CI):
         )
         self.assertEqual(report["ci_verification"]["status"], "satisfied")
         self.assertIn("make test", report["ci_verification"]["obligation"])
+        self.assertEqual(report["unresolved_obligations"], [])
         self.assertEqual(report["verdict"], "ADMITTED")
 
-    def test_local_failure_does_not_touch_the_ci_obligation(self):
+    def test_local_failure_is_not_covered_by_green_ci(self):
         self.repo.write("scripts/make_check", "1")
         report = self.verdict()
         self.assertEqual(report["local_validation"]["status"], "fail")
         self.assertEqual(report["ci_verification"]["status"], "satisfied")
         self.assertEqual(report["verdict"], "REGISTERED")
 
+    def test_validator_failure_is_not_covered_by_green_ci(self):
+        self.repo.write("scripts/exit_code", "1")
+        report = self.verdict()
+        self.assertEqual(report["local_validation"]["status"], "fail")
+        self.assertEqual(report["verdict"], "REGISTERED")
+
     def test_green_local_validation_does_not_satisfy_the_full_suite(self):
         report = self.verdict(ci_evidence=None)
         self.assertEqual(report["local_validation"]["status"], "pass")
         self.assertEqual(report["ci_verification"]["status"], "unresolved")
+        self.assertEqual(report["unresolved_obligations"], ["ci_verification"])
         self.assertEqual(report["verdict"], "REGISTERED")
 
 
@@ -77,49 +116,75 @@ class Binding(_CI):
         result = self.ci(evidence)
         self.assertEqual(result["status"], "satisfied", result["reasons"])
         tree = self.repo.git("rev-parse", "HEAD^{tree}")
-        self.assertEqual(result["subject"], {"commit": self.head(), "tree": tree})
+        self.assertEqual(result["subject"]["commit"], self.head())
+        self.assertEqual(result["subject"]["tree"], tree)
         binding = result["binding"]
         self.assertEqual(binding["head_sha"], self.head())
         self.assertEqual(binding["tree"], tree)
+        self.assertEqual(binding["tested_revision"], self.head())
+        self.assertEqual(binding["tested_tree"], tree)
         self.assertEqual(binding["run_id"], evidence["run"]["id"])
         self.assertEqual(binding["run_attempt"], 1)
+        self.assertEqual(binding["job_id"], evidence["jobs"]["jobs"][0]["id"])
         self.assertEqual(binding["workflow_repository"], "Quantum-L9/l9-ci-core")
         self.assertEqual(binding["workflow_path"], ".github/workflows/org-ci.yml")
+        self.assertEqual(binding["workflow_sha"], CI_CORE_SHA)
         self.assertEqual(binding["workflow_blob"], CI_BLOB)
-        self.assertEqual(binding["job_id"], evidence["jobs"]["jobs"][0]["id"])
-        self.assertEqual(result["requirement"]["job"], JOB)
-        self.assertEqual(result["requirement"]["step"], STEP)
+        self.assertEqual(
+            binding["test_scope"],
+            {
+                "mode": "required",
+                "contract": "v2",
+                "phases": ["setup", "validate", "check", "test"],
+            },
+        )
+        self.assertTrue(binding["test_scope_digest"].startswith("sha256:"))
+        self.assertTrue(binding["log_sha256"].startswith("sha256:"))
         self.assertEqual(
             binding["conclusions"],
             {"run": "success", "job": "success", "step": "success"},
         )
 
+    def test_receipt_is_a_validation_receipt_bound_to_the_candidate(self):
+        result = self.ci(ci_evidence(self.repo.root))
+        receipt = result["receipt"]
+        self.assertEqual(receipt["receipt_type"], "l9.receipt/validation@1")
+        self.assertEqual(receipt["result"], "PASS")
+        self.assertEqual(receipt["candidate_ref"], self.head())
+        self.assertEqual(receipt["exact_subject_ref"]["candidate_commit"], self.head())
+        self.assertEqual(receipt["governing_coordinates"]["workflow_sha"], CI_CORE_SHA)
+        self.assertEqual(
+            receipt["receipt_identity"],
+            f"ci:{cac.REPOSITORY}/run/47720747346/attempt/1/job/146307590193",
+        )
+        self.assertEqual(
+            receipt["receipt_digest"],
+            cac.digest({k: v for k, v in receipt.items() if k != "receipt_digest"}),
+        )
+
     def test_tree_mismatch_is_not_satisfied(self):
         evidence = ci_evidence(self.repo.root)
         evidence["run"]["head_commit"]["tree_id"] = "0" * 40
-        self.assertEqual(self.ci(evidence)["status"], "not_satisfied")
+        self.assert_outcome(evidence, "not_satisfied", "not the candidate tree")
 
     def test_other_repository_is_not_satisfied(self):
         evidence = ci_evidence(self.repo.root)
         evidence["run"]["repository"]["full_name"] = "Quantum-L9/other"
-        self.assertEqual(self.ci(evidence)["status"], "not_satisfied")
+        self.assert_outcome(evidence, "not_satisfied")
 
     def test_jobs_from_another_attempt_are_unresolved(self):
         evidence = ci_evidence(self.repo.root)
         evidence["jobs"]["jobs"][0]["run_attempt"] = 2
-        result = self.ci(evidence)
-        self.assertEqual(result["status"], "unresolved")
-        self.assertIn("not bound to run", result["reasons"][0])
+        self.assert_outcome(evidence, "unresolved", "not bound to run")
 
     def test_jobs_from_another_run_are_unresolved(self):
         evidence = ci_evidence(self.repo.root)
         evidence["jobs"]["jobs"][0]["run_id"] += 1
-        self.assertEqual(self.ci(evidence)["status"], "unresolved")
+        self.assert_outcome(evidence, "unresolved", "not bound to run")
 
-    def test_no_declared_workflow_blob_is_unresolved(self):
-        result = self.ci(ci_evidence(self.repo.root), requirement={})
-        self.assertEqual(result["status"], "unresolved")
-        self.assertIn("--ci-workflow-blob", result["reasons"][0])
+    def test_push_run_that_tested_another_revision_is_not_satisfied(self):
+        evidence = _relog(ci_evidence(self.repo.root), revision="3" * 40)
+        self.assert_outcome(evidence, "not_satisfied", "not the candidate")
 
     def test_workflow_in_this_repository_is_checked_against_the_candidate_blob(self):
         self.repo.write(".github/workflows/suite.yml", "name: suite\n")
@@ -128,7 +193,7 @@ class Binding(_CI):
         requirement = {
             "workflow_repository": cac.REPOSITORY,
             "workflow_path": ".github/workflows/suite.yml",
-            "workflow_blob": blob,
+            "log_scope": "",
         }
         evidence = ci_evidence(self.repo.root, path=".github/workflows/suite.yml")
         evidence["workflow_definition"] = {
@@ -140,12 +205,13 @@ class Binding(_CI):
                 "sha": blob,
             },
         }
-        self.assertEqual(self.ci(evidence, requirement)["status"], "satisfied")
-        # A required blob the candidate does not carry is another workflow, whatever the
-        # evidence says.
-        stale = "1" * 40
-        evidence["workflow_definition"]["content"]["sha"] = stale
-        result = self.ci(evidence, dict(requirement, workflow_blob=stale))
+        del evidence["workflow_ancestry"]
+        _relog(evidence, core="", pass_line="ok")
+        result = self.ci(evidence, requirement)
+        self.assertEqual(result["status"], "satisfied", result["reasons"])
+        # A blob the candidate does not carry is another workflow, whatever the evidence says.
+        evidence["workflow_definition"]["content"]["sha"] = "1" * 40
+        result = self.ci(evidence, requirement)
         self.assertEqual(result["status"], "not_satisfied")
         self.assertIn("candidate blob", result["reasons"][0])
 
@@ -153,16 +219,7 @@ class Binding(_CI):
 class NegativeWitnesses(_CI):
     """(c) Every insufficient run keeps the full-suite obligation open."""
 
-    def assert_outcome(self, evidence, status, needle=None):
-        result = self.ci(evidence)
-        self.assertEqual(result["status"], status, result["reasons"])
-        if needle:
-            self.assertIn(needle, " ".join(result["reasons"]))
-        report = self.verdict(ci_evidence=evidence)
-        self.assertEqual(report["ci_verification"]["status"], status)
-        self.assertEqual(report["verdict"], "REGISTERED")
-        return result
-
+    # --- revision
     def test_green_run_for_a_superseded_head_is_not_satisfied(self):
         evidence = ci_evidence(self.repo.root)
         self.repo.write("notes.txt", "a later commit\n")
@@ -171,6 +228,16 @@ class NegativeWitnesses(_CI):
             evidence, "not_satisfied", "superseded or unrelated revision"
         )
 
+    def test_green_run_at_an_unrelated_sha_is_not_satisfied(self):
+        evidence = ci_evidence(self.repo.root)
+        other = "5" * 40
+        evidence["run"]["head_sha"] = other
+        evidence["jobs"]["jobs"][0]["head_sha"] = other
+        self.assert_outcome(
+            evidence, "not_satisfied", "superseded or unrelated revision"
+        )
+
+    # --- workflow
     def test_green_run_from_a_different_workflow_path_is_not_satisfied(self):
         evidence = ci_evidence(self.repo.root, path=".github/workflows/other.yml")
         self.assert_outcome(evidence, "not_satisfied", "different workflow")
@@ -184,6 +251,60 @@ class NegativeWitnesses(_CI):
         evidence = ci_evidence(self.repo.root)
         evidence["workflow_definition"]["repository"] = "someone/else"
         self.assert_outcome(evidence, "not_satisfied", "definition repository")
+
+    def test_workflow_sha_not_on_core_main_is_not_satisfied(self):
+        for state in ("diverged", "behind"):
+            evidence = ci_evidence(self.repo.root)
+            evidence["workflow_ancestry"]["status"] = state
+            self.assert_outcome(evidence, "not_satisfied", "is not on")
+
+    def test_missing_ancestry_record_is_unresolved(self):
+        evidence = ci_evidence(self.repo.root)
+        del evidence["workflow_ancestry"]
+        self.assert_outcome(evidence, "unresolved", "workflow_ancestry")
+
+    def test_ancestry_record_for_another_commit_is_unresolved(self):
+        evidence = ci_evidence(self.repo.root)
+        evidence["workflow_ancestry"]["base_commit"]["sha"] = "6" * 40
+        self.assert_outcome(evidence, "unresolved", "compares")
+
+    def test_log_reporting_another_workflow_commit_is_not_satisfied(self):
+        evidence = _relog(ci_evidence(self.repo.root), core="7" * 40)
+        self.assert_outcome(evidence, "not_satisfied", "workflow commit")
+
+    def test_log_without_workflow_commit_is_unresolved(self):
+        evidence = _relog(ci_evidence(self.repo.root), core="")
+        self.assert_outcome(evidence, "unresolved", "workflow commit")
+
+    # --- scope
+    def test_narrower_phases_are_not_satisfied(self):
+        line = "repository verification: PASS (required; v2; setup + validate + check)"
+        evidence = _relog(ci_evidence(self.repo.root), pass_line=line)
+        self.assert_outcome(evidence, "not_satisfied", "phases not run: test")
+
+    def test_non_required_mode_is_not_satisfied(self):
+        line = CI_PASS_LINE.replace("required", "migration")
+        evidence = _relog(ci_evidence(self.repo.root), pass_line=line)
+        self.assert_outcome(evidence, "not_satisfied", "not required")
+
+    def test_scoped_test_phase_is_not_satisfied(self):
+        extra = ["pr-test-scope: run 3 affected test files"]
+        evidence = _relog(ci_evidence(self.repo.root), extra=extra)
+        self.assert_outcome(evidence, "not_satisfied", "scoped")
+
+    def test_skipped_test_phase_is_not_satisfied(self):
+        extra = ["phase test skipped: scope: no affected tests"]
+        evidence = _relog(ci_evidence(self.repo.root), extra=extra)
+        self.assert_outcome(evidence, "not_satisfied", "skipped")
+
+    def test_full_test_phase_scope_line_is_accepted(self):
+        extra = ["pr-test-scope: full test phase (no scope applies)"]
+        evidence = _relog(ci_evidence(self.repo.root), extra=extra)
+        self.assert_outcome(evidence, "satisfied")
+
+    def test_log_without_a_pass_line_is_unresolved(self):
+        evidence = _relog(ci_evidence(self.repo.root), pass_line="something else")
+        self.assert_outcome(evidence, "unresolved", "PASS lines")
 
     def test_skipped_suite_step_is_a_partial_scope_and_unresolved(self):
         evidence = ci_evidence(self.repo.root)
@@ -206,14 +327,27 @@ class NegativeWitnesses(_CI):
         evidence["jobs"]["total_count"] = 3
         self.assert_outcome(evidence, "unresolved", "incomplete")
 
+    # --- missing, expired
     def test_missing_run_is_unresolved(self):
         result = self.ci(None)
         self.assertEqual(result["status"], "unresolved")
         self.assertIn("no CI evidence", result["reasons"][0])
+        self.assertEqual(result["receipt"]["result"], "UNKNOWN")
         evidence = ci_evidence(self.repo.root)
         del evidence["run"]
         self.assert_outcome(evidence, "unresolved", "incomplete")
 
+    def test_expired_log_is_unresolved(self):
+        evidence = ci_evidence(self.repo.root)
+        del evidence["job_log"]
+        self.assert_outcome(evidence, "unresolved", "expired or unavailable")
+
+    def test_log_of_another_job_is_unresolved(self):
+        evidence = ci_evidence(self.repo.root)
+        evidence["job_log"]["job_id"] = 1
+        self.assert_outcome(evidence, "unresolved", "not job")
+
+    # --- conclusions
     def test_failed_run_is_failed(self):
         evidence = ci_evidence(self.repo.root, conclusion="failure")
         evidence["jobs"]["jobs"][0]["conclusion"] = "failure"
@@ -247,59 +381,99 @@ class NegativeWitnesses(_CI):
         job["status"], job["conclusion"] = "in_progress", None
         self.assert_outcome(evidence, "unresolved", "in_progress")
 
-    def test_cli_without_ci_evidence_reports_unresolved_obligation(self):
-        out = subprocess.run(
+    # --- command line
+    def run_cli(self, *extra):
+        return subprocess.run(
             [sys.executable, cac.__file__, "--checkout", str(self.repo.root),
-             "--subject", str(self._subject()), "--require", "admitted"],
+             "--subject", str(self._subject()), *extra],
             capture_output=True, text=True, check=False,
         )  # fmt: skip
-        self.assertEqual(out.returncode, 1, out.stderr)
+
+    def test_cli_without_ci_evidence_is_unresolved_exit_two(self):
+        out = self.run_cli("--require", "admitted")
+        self.assertEqual(out.returncode, 2, out.stderr)
         report = json.loads(out.stdout)
         self.assertEqual(report["verdict"], "REGISTERED")
         self.assertEqual(report["ci_verification"]["status"], "unresolved")
+        self.assertEqual(report["unresolved_obligations"], ["ci_verification"])
+
+    def test_cli_with_failed_ci_evidence_is_exit_one(self):
+        evidence = ci_evidence(self.repo.root, conclusion="failure")
+        out = self.run_cli("--require", "admitted", *self.ci_args(evidence))
+        self.assertEqual(out.returncode, 1, out.stderr)
+        self.assertEqual(json.loads(out.stdout)["ci_verification"]["status"], "failed")
+
+    def test_cli_registered_does_not_need_ci_evidence(self):
+        self.assertEqual(self.run_cli("--require", "registered").returncode, 0)
 
     def test_unreadable_ci_evidence_file_is_unresolved_exit_two(self):
         bad = self.tmp / "bad.json"
         bad.write_text("{not json")
-        code = cac.main(
-            ["--checkout", str(self.repo.root), "--subject", str(self._subject()),
-             "--ci-evidence", str(bad), "--ci-workflow-blob", CI_BLOB]
-        )  # fmt: skip
-        self.assertEqual(code, 2)
+        self.assertEqual(self.run_cli("--ci-evidence", str(bad)).returncode, 2)
         other = self.tmp / "other.json"
         other.write_text(json.dumps({"schema": "something/else"}))
-        code = cac.main(
-            ["--checkout", str(self.repo.root), "--subject", str(self._subject()),
-             "--ci-evidence", str(other), "--ci-workflow-blob", CI_BLOB]
-        )  # fmt: skip
-        self.assertEqual(code, 2)
+        self.assertEqual(self.run_cli("--ci-evidence", str(other)).returncode, 2)
 
 
 class PreMerge(_CI):
     """(d) Pre-merge readiness needs only the candidate's own run, never a post-merge one."""
 
-    def test_released_candidate_ahead_of_main_needs_no_main_evidence(self):
+    def pull_request_head(self):
         self.rebuild(status=CANDIDATE)
-        main = self.head()
+        main = self.main()
         self.repo.write("notes.txt", "pull request commit\n")
         self.repo.git("add", "notes.txt")
         self.repo.git("commit", "-q", "-m", "pull request head, not on main")
-        head = self.head()
-        self.assertNotEqual(head, main)
-        evidence = ci_evidence(self.repo.root, event="pull_request")
+        self.assertNotEqual(self.head(), main)
+        return main
+
+    def test_released_candidate_ahead_of_main_needs_no_main_evidence(self):
+        main = self.pull_request_head()
+        evidence = ci_evidence(self.repo.root, merge_of=main)
         report = self.verdict(
             cac.load_subject(self._subject(FIRST_ADMISSION)), ci_evidence=evidence
         )
         self.assertEqual(
             report["verdict"], "RELEASED_CANDIDATE", json.dumps(report, indent=1)
         )
-        self.assertEqual(report["main_revision"], main)
-        self.assertEqual(report["ci_verification"]["binding"]["head_sha"], head)
-        self.assertEqual(report["ci_verification"]["binding"]["event"], "pull_request")
+        binding = report["ci_verification"]["binding"]
+        self.assertEqual(binding["head_sha"], self.head())
+        self.assertEqual(binding["event"], "pull_request")
+        self.assertEqual(binding["base_revision"], main)
+        self.assertEqual(binding["tested_revision"], evidence["tested_revision"]["sha"])
+        # Nothing in the evidence is a run on main, or after the merge.
+        self.assertNotEqual(evidence["run"]["head_sha"], main)
+
+    def test_merge_on_a_stale_base_is_not_satisfied(self):
+        main = self.pull_request_head()
+        evidence = ci_evidence(self.repo.root, merge_of=main)
+        # main moves on after the run: the tested merge no longer has the current base.
+        self.repo.git("update-ref", "refs/remotes/origin/main", self.head())
+        result = self.ci(evidence)
+        self.assertEqual(result["status"], "not_satisfied", result["reasons"])
+        self.assertIn("stale or unrelated base", result["reasons"][0])
+
+    def test_tested_tree_that_is_not_the_merge_is_not_satisfied(self):
+        main = self.pull_request_head()
+        evidence = ci_evidence(self.repo.root, merge_of=main)
+        evidence["tested_revision"]["tree"]["sha"] = "8" * 40
+        result = self.ci(evidence)
+        self.assertEqual(result["status"], "not_satisfied", result["reasons"])
+
+    def test_missing_merge_record_is_unresolved(self):
+        main = self.pull_request_head()
+        evidence = ci_evidence(self.repo.root, merge_of=main)
+        del evidence["tested_revision"]
+        self.assertEqual(self.ci(evidence)["status"], "unresolved")
+
+    def test_log_naming_another_merge_is_unresolved(self):
+        main = self.pull_request_head()
+        evidence = _relog(ci_evidence(self.repo.root, merge_of=main), revision="9" * 40)
+        self.assertEqual(self.ci(evidence)["status"], "unresolved")
 
 
 class NeverRunsTheFullSuite(_CI):
-    """(e) The script runs no `make test` and no test runner, by any route."""
+    """(e) The script spawns no `make test`, test runner or full suite, by any route."""
 
     def setUp(self):
         super().setUp()
@@ -318,11 +492,11 @@ class NeverRunsTheFullSuite(_CI):
         for argv in self.calls:
             joined = " ".join(argv)
             self.assertFalse(
-                argv[0] == "make" and cac.CI_SUITE_TARGET in argv[1:], joined
+                Path(argv[0]).name == "make" and cac.CI_SUITE_TARGET in argv[1:], joined
             )
-            self.assertNotIn("pytest", joined)
-            self.assertNotIn("validate-starters", joined)
-        makes = [a[-1] for a in self.calls if a[0] == "make"]
+            for forbidden in ("pytest", "validate-starters", "pr-full", "unittest"):
+                self.assertNotIn(forbidden, joined)
+        makes = [a[-1] for a in self.calls if Path(a[0]).name == "make"]
         self.assertEqual(makes, list(cac.MAKE_GATES))
 
     def test_evaluate_runs_no_full_suite(self):
@@ -365,8 +539,9 @@ class ExistingCallers(_CI):
         for key in ("validator", "make", "release", "admission", "registration"):
             self.assertIn(key, report)
         self.assertEqual(report["make"]["status"], "pass")
-        self.assertEqual(sorted(k for k in report["make"] if k != "status"),
-                         sorted(cac.MAKE_GATES))  # fmt: skip
+        self.assertEqual(
+            sorted(k for k in report["make"] if k != "status"), sorted(cac.MAKE_GATES)
+        )
 
     def test_importers_share_the_module(self):
         import discover_admission_subject as discover
@@ -380,6 +555,25 @@ class ExistingCallers(_CI):
         before = copy.deepcopy(evidence)
         self.ci(evidence)
         self.assertEqual(evidence, before)
+
+
+class RecordedFixture(_CI):
+    """The 9488d8f evidence is recorded data, labeled so, and never passes anything else."""
+
+    def test_recorded_fixture_is_labeled(self):
+        self.assertTrue(REAL_CI_EVIDENCE.name.startswith("recorded_"))
+        doc = cac.load_ci_evidence(REAL_CI_EVIDENCE)
+        self.assertIs(doc["recorded"], True)
+        self.assertIn("RECORDED DATA", doc["_label"])
+        self.assertEqual(
+            doc["run"]["head_sha"], "9488d8f31a5ddbde8f1d3c3aaf57d17f21f62b88"
+        )
+
+    def test_recorded_fixture_does_not_satisfy_another_candidate(self):
+        doc = cac.load_ci_evidence(REAL_CI_EVIDENCE)
+        result = self.ci(doc, {})
+        self.assertEqual(result["status"], "not_satisfied")
+        self.assertTrue(result["recorded"])
 
 
 if __name__ == "__main__":

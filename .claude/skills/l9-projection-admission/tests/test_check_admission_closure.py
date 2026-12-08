@@ -505,30 +505,62 @@ def build(root: Path, *, status=None, adr_version="v1.0.0"):
 
 # The required workflow for the synthetic repository: Core's org-ci.yml at a fixed blob.
 CI_BLOB = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+# The Core commit the synthetic run reports (CORE_SHA) and its definition is read at.
+CI_CORE_SHA = "186a2f95e13fb92535b8285621fea77e13af54cc"
 CI_REQUIREMENT = {"workflow_blob": CI_BLOB}
+CI_PASS_LINE = (
+    "repository verification: PASS (required; v2; setup + validate + check + test)"
+)
 
 
-def ci_evidence(root, **run_overrides):
+def ci_log(core=CI_CORE_SHA, revision="", extra=(), pass_line=CI_PASS_LINE):
+    """A job log in GitHub's line shape, carrying the lines Core's verification step echoes."""
+    body = [
+        "Complete job name: Analyze (central Core)",
+        f"  CORE_SHA: {core}" if core else "",
+        f"  REVISION: {revision}" if revision else "",
+        "+ make test",
+        *extra,
+        pass_line,
+        "  REPOSITORY_VERIFY_MODE: required",
+    ]
+    return "".join(
+        f"2026-12-07T00:12:{i:02d}.0000000Z {text}\n"
+        for i, text in enumerate(body)
+        if text
+    )
+
+
+def ci_evidence(root, merge_of=None, **run_overrides):
     """GitHub's records of one completed, green full-suite run attempt for HEAD of `root`.
 
-    Field names and shapes follow GitHub's REST bodies (actions run attempt, its jobs, and the
-    contents record of the workflow file). `run_overrides` replaces run fields.
+    Field names and shapes follow GitHub's REST bodies (actions run attempt, its jobs, its job
+    log, the contents record of the workflow file, a compare record, and a git commit record).
+    Default: a push run that tested HEAD. With `merge_of=<main sha>`: a pull_request run that
+    tested a real merge commit of that main and HEAD, created here with git commit-tree.
+    `run_overrides` replaces run fields.
     """
 
-    def rev(spec):
+    def git(*args):
         return subprocess.run(
-            ["git", "-C", str(root), "rev-parse", spec],
-            capture_output=True,
-            text=True,
-            check=True,
+            ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
         ).stdout.strip()
 
-    head, tree = rev("HEAD"), rev("HEAD^{tree}")
+    head, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+    tested, tested_record = head, None
+    if merge_of:
+        merged = git("merge-tree", "--write-tree", merge_of, head).splitlines()[0]
+        tested = git("commit-tree", merged, "-p", merge_of, "-p", head, "-m", "merge")
+        tested_record = {
+            "sha": tested,
+            "tree": {"sha": merged},
+            "parents": [{"sha": merge_of}, {"sha": head}],
+        }
     run = {
         "id": 47720747346,
         "run_attempt": 1,
         "name": "Organization CI (Core)",
-        "event": "pull_request",
+        "event": "pull_request" if merge_of else "push",
         "head_sha": head,
         "head_commit": {"id": head, "tree_id": tree},
         "path": cac.CI_DEFAULT_REQUIREMENT["workflow_path"],
@@ -557,20 +589,29 @@ def ci_evidence(root, **run_overrides):
             for i, n in enumerate(step_names, 1)
         ],
     }
-    return {
+    evidence = {
         "schema": cac.CI_EVIDENCE_SCHEMA,
         "run": run,
         "jobs": {"total_count": 1, "jobs": [job]},
+        "job_log": {"job_id": job["id"], "text": ci_log(revision=tested)},
         "workflow_definition": {
             "repository": cac.CI_DEFAULT_REQUIREMENT["workflow_repository"],
-            "ref": "6209f251d49b607f11ed08983f1ea17503274772",
+            "ref": CI_CORE_SHA,
             "content": {
                 "type": "file",
                 "path": cac.CI_DEFAULT_REQUIREMENT["workflow_path"],
                 "sha": CI_BLOB,
             },
         },
+        "workflow_ancestry": {
+            "status": "ahead",
+            "base_commit": {"sha": CI_CORE_SHA},
+            "merge_base_commit": {"sha": CI_CORE_SHA},
+        },
     }
+    if tested_record:
+        evidence["tested_revision"] = tested_record
+    return evidence
 
 
 class _Fixture(unittest.TestCase):
@@ -1465,13 +1506,15 @@ class IRSchemaRegistration(_Fixture):
         self.assertIn("names governing profile field(s)", "\n".join(self.ir_gaps(text)))
 
 
-REAL_CI_EVIDENCE = Path(__file__).with_name("ci_evidence_9488d8f.json")
+REAL_CI_EVIDENCE = Path(__file__).with_name("recorded_ci_evidence_9488d8f.json")
 REAL_CI_REQUIREMENT = {
     "workflow_repository": cac.REPOSITORY,
     "workflow_path": ".github/workflows/validate-starters.yml",
     "workflow_blob": "47ac5a4c35e99cbfee054b92865b17db02b72b3e",
     "job": "validate-starters.sh",
     "step": "Run ops/validate-starters.sh",
+    # The scope is the step itself: this workflow runs `make test`'s recipe as one step.
+    "log_scope": "",
 }
 
 
@@ -1525,6 +1568,8 @@ class RealRepository(unittest.TestCase):
             ci_evidence=cac.load_ci_evidence(REAL_CI_EVIDENCE),
             ci_requirement=REAL_CI_REQUIREMENT,
         )
+        # Recorded data, labeled as such; without it the obligation would stay unresolved.
+        self.assertTrue(report["ci_verification"]["recorded"])
         self.assertEqual(report["ci_verification"]["status"], "satisfied")
         self.assertEqual(
             report["verdict"], "DOWNSTREAM_USABLE", json.dumps(report, indent=1)[:4000]
