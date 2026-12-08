@@ -1,6 +1,8 @@
 # Syncs the org-standard label taxonomy to all active repos.
 # Runs weekly (after governance-report) and on manual dispatch.
 # Creates or updates labels; never deletes (additive only).
+# Scheduled writes are on HOLD (FND-D1920): a scheduled run is a dry run;
+# only a workflow_dispatch with dry_run=false applies labels.
 #
 # This is the org-wide sweep. A newly born repository does not wait for it:
 # repo-birth-bootstrap.yml applies the same taxonomy, through the same parser
@@ -44,7 +46,7 @@ jobs:
 
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         env:
-          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'false' || 'true' }}
           FILTER: ${{ inputs.repo_filter || '' }}
         with:
           github-token: ${{ steps.token.outputs.token }}
