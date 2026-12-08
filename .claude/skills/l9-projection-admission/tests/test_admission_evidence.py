@@ -1253,6 +1253,34 @@ class RealHistoryDecisionLayouts(unittest.TestCase):
         self.assertEqual(sorted(set(terms) & set(_unnamed(scope))), [])
 
 
+class RealHistoryCriterionIII(unittest.TestCase):
+    """F-AUD-01c on real history: what a new admission must name, measured at v3.47.0.
+
+    `architecture_patterns` was introduced unnamed at v3.32.0 (F-HIST-01, identity 8);
+    `L9-AUTH-001` already existed at the v3.27.0 baseline; `L9-GT-001` was introduced by
+    v3.33.0, whose ADR-030 names it in Decision G1. Reads the repository's own history.
+    """
+
+    SUBJECT: ClassVar[dict] = {
+        "canonical_sources": ["l9.source/architecture-patterns@1"],
+        "invariants": ["L9-AUTH-001", "L9-GT-001"],
+    }
+
+    def test_only_the_never_admitted_identity_is_reclassified(self):
+        # Fails closed: missing history is an error, not a skip.
+        main = cac.Tree(REPO_ROOT, "origin/main")
+        self.assertIn("v3.47.0", cac.release_versions(main))
+        tree, _, refusal, _ = vae._predecessor_subject(REPO_ROOT, main, "v3.47.0")
+        self.assertIsNone(refusal)
+        subject = {k: self.SUBJECT.get(k, []) for k in (*cac.ITEM_KINDS, "revisions")}
+        records = cac.registration(tree, subject)["records"]
+        found, gaps = vae._unadmitted_in_predecessor(
+            REPO_ROOT, main, "v99.0.0", subject, records, []
+        )
+        self.assertEqual(gaps, [])
+        self.assertEqual(found, ["source_file:l9.source/architecture-patterns@1"])
+
+
 class ProducerChecks(unittest.TestCase):
     def test_strict_const_distinguishes_booleans_from_numbers(self):
         schema = {
