@@ -1,3 +1,5 @@
+> **Status: historical, non-authoritative.** An analysis supplied on 2026-12-05 and kept verbatim as a record of the discussion. It is not an execution directive, a policy or admitted semantics, and nothing in it binds any agent or repository. Binding authority stays with `semantics/`, the admitted releases and the governance law that cites them.
+
 Yes. I would make these six concerns the center of the next Foundation–Compiler–CTO campaign.
 
 They all address the same fundamental problem: L9 is still spending too much intelligence and coordination effort interpreting, distributing and implementing decisions it has already made.

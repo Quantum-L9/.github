@@ -1,3 +1,5 @@
+> **Status: historical, non-authoritative.** An analysis supplied on 2026-12-05 and kept verbatim as a record of the discussion. It is not an execution directive, a policy or admitted semantics, and nothing in it binds any agent or repository. Binding authority stays with `semantics/`, the admitted releases and the governance law that cites them.
+
 I think there is another substantial multiplier hiding here.
 
 So far, we've mainly discussed projections as mechanisms for delivering applicable semantic knowledge. But I would broaden their **utilization**, without broadening their semantic authority.

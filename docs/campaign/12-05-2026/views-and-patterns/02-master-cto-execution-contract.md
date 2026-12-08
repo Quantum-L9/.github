@@ -1,3 +1,5 @@
+> **Status: historical, non-authoritative.** An analysis supplied on 2026-12-05 and kept verbatim as a record of the discussion. It is not an execution directive, a policy or admitted semantics, and nothing in it binds any agent or repository. Binding authority stays with `semantics/`, the admitted releases and the governance law that cites them.
+
 I would hand the master CTO **an execution contract, not another architectural document.**
 
 The preceding campaign brief and the additional views/profiles analysis establish what you want. What's missing is the discipline for converting those recommendations into independently qualified, coordinated changes across repositories without unnecessary expansion.

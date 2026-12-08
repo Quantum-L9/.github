@@ -1,3 +1,5 @@
+> **Status: historical, non-authoritative.** An analysis supplied on 2026-12-05 and kept verbatim as a record of the discussion. It is not an execution directive, a policy or admitted semantics, and nothing in it binds any agent or repository. Binding authority stays with `semantics/`, the admitted releases and the governance law that cites them.
+
 Old chum, having started at the upstream authority rather than the compiler or its consumers, I think we need to change the emphasis of the next L9 campaign.
 
 The Semantic Foundation already expresses much of the architecture we have been discussing. The opportunity now is to activate the consequences of that meaning across the constellation.
