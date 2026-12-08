@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[4]
 GRAMMAR = "domain_governance_projection.schema.yaml"
 RECORDS = (
     ROOT / "scripts/validate-semantics.py",
-    ROOT / "docs/semantic-foundation/v3.55.0/README.md",
+    ROOT / "docs/semantic-foundation/v3.54.0/README.md",
 )
 
 
