@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
 ## Install surface
 
-The release contains **126** canonical semantic YAML files:
+The release contains **127** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -16,6 +16,7 @@ The release contains **126** canonical semantic YAML files:
 - `semantics/artifact_header_model.yaml`
 - `semantics/artifact_model.yaml`
 - `semantics/auditor_execution_projection.schema.yaml`
+- `semantics/auditor_execution_projection_v2.schema.yaml`
 - `semantics/authority_model.yaml`
 - `semantics/authority_resolution_composition.schema.yaml`
 - `semantics/authority_resolution_projection.schema.yaml`
@@ -93,8 +94,8 @@ The release contains **126** canonical semantic YAML files:
 - `semantics/projection_profiles.yaml`
 - `semantics/receipt_catalog.yaml`
 - `semantics/repository_classes.yaml`
-- `semantics/repository_registry.yaml`
 - `semantics/repository_spec.schema.yaml`
+- `semantics/repository_registry.yaml`
 - `semantics/requirement_model.yaml`
 - `semantics/resolution_model.yaml`
 - `semantics/selector_model.yaml`
@@ -139,15 +140,15 @@ The release contains **45** accepted ADRs plus the ADR index under `docs/adr/`.
 v3.53.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up from Quantum-L9/.github#325) and is counted and hashed here because v3.53.0 is the highest release in this branch. The admission record is written only after the repository owner's explicit decision for the exact subject.
 
 ## Semantic changes
-Nothing under `semantics/` changes. The surface-status lifecycle of identity-assurance is carried by the admitted successor pair, not by a revision of an approved predecessor:
-- `semantics/identity_assurance_projection.schema.yaml` (`l9.schema/identity-assurance-projection@1`) and `semantics/identity_assurance_composition.schema.yaml` (`l9.schema/identity-assurance-composition@1`) are subject items of the admitted v3.48.0 release (ADR-045, semantic tree `13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3`) and keep their approved bytes (sha256 `103c66ae…0aa8` and `6f884174…f530`).
-- Consumer binding: `l9-identity-assurance` resolves to `l9.projection/identity-assurance@2` (ADR-032, `successor_of` `l9.projection/identity-assurance@1`), composed by `l9.compose/identity-assurance@2`. Their registered schemas, `identity_assurance_projection_v2.schema.yaml` and `identity_assurance_composition_v2.schema.yaml`, unchanged, type `surfaces[].status` as a string, so every status the registry declares is admitted. Presence and the value set of a surface status are held at the canonical source by RC-014.
-- `scripts/validate-semantics.py`: RC-045 pins the approved @1 bytes, the successor pair, the consumer resolution and the RC-014 source constraint.
+Additive. Nothing is removed or renamed; no admitted schema changes in place.
+- `semantics/auditor_execution_projection_v2.schema.yaml` (new): `l9.schema/auditor-execution-projection@2`, an `l9.source-class-payload-schema/v1` document with `schema_id` `l9.projection.auditor-execution/v2`, resolved through source-class dispatch.
+- `semantics/generic_compiler_manifest.yaml`: lists it in `artifact_schemas` beside @1.
+- `scripts/validate-semantics.py`: RC-043.
 
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged.
-- Immediate predecessor: `docs/semantic-foundation/v3.52.0/` (open candidate, Quantum-L9/.github#320, stacked on v3.51.0, #317, and v3.50.0, #316), preserved unchanged. Cannot be admitted before v3.52.0.
+- Immediate predecessor: `docs/semantic-foundation/v3.52.0/` (open candidate, Quantum-L9/.github#320), with the validation-only RC-045 of Quantum-L9/.github#324 merged up (no release number; the retired v3.53.0 record of that change is `docs/candidates/scu-2026-12/rc045/README.md`), preserved unchanged. Cannot be admitted before v3.52.0.
 
 ## Replacement basis
 
