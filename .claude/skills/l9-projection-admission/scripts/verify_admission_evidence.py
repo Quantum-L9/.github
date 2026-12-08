@@ -176,31 +176,80 @@ def _successor_accounted(
 ) -> list[str]:
     """Every semantics/ change after the candidate belongs to an unadmitted successor.
 
-    A change is accounted for only when a release above `version`, recorded at the admission
-    commit and not ADMITTED there, hashes the changed file at its admission-commit bytes. A
-    deleted file is never accounted for: no successor record can hash an absence.
+    A change is accounted for only when a successor candidate above `version`, recorded at
+    the admission commit, hashes the changed file at its admission-commit bytes. Anything
+    the verifier cannot read unambiguously is a gap, never an accounting:
+      - a successor whose status is not CANDIDATE (missing README, not admitted, or any
+        other form) accounts for nothing;
+      - a successor whose HASHES.sha256 is missing or malformed accounts for nothing;
+      - a change hashed by more than one successor at different bytes is ambiguous;
+      - a deleted file, or a change that is not an addition or modification (type change,
+        unmerged), is never accounted for: no successor record can hash it.
     """
-    successors = [
-        v
-        for v in cac.release_versions(at)
-        if cac.version_key(v) > cac.version_key(version)
-        and cac.release_status(at, v) != "ADMITTED"
-    ]
-    recorded = {
-        v: cac._hash_lines(at.read(f"{cac.RELEASES}/{v}/HASHES.sha256") or b"", v)[0]
-        for v in successors
-    }
-    gaps = []
-    for status, path in _changed_semantics(repo, subject_commit, at.ref or "HEAD"):
-        data = at.read(path)
-        if status == "D" or data is None:
+    successors: list[str] = []
+    recorded: dict[str, dict[str, str]] = {}
+    refused: list[str] = []
+    for v in cac.release_versions(at):
+        if cac.version_key(v) <= cac.version_key(version):
+            continue
+        status = cac.release_status(at, v)
+        if status == "ADMITTED":
+            continue
+        if status != "CANDIDATE":
+            refused.append(
+                f"successor release {v} is {status} at the admission commit, not a "
+                "candidate; it accounts for no change"
+            )
+            continue
+        raw = at.read(f"{cac.RELEASES}/{v}/HASHES.sha256")
+        if raw is None:
+            refused.append(
+                f"successor release {v} has no HASHES.sha256 at the admission commit; "
+                "it accounts for no change"
+            )
+            continue
+        hashes, malformed = cac._hash_lines(raw, v)
+        if malformed:
+            refused.append(
+                f"successor release {v} has an unreadable HASHES.sha256 ({malformed[0]}); "
+                "it accounts for no change"
+            )
+            continue
+        successors.append(v)
+        recorded[v] = hashes
+    changes = _changed_semantics(repo, subject_commit, at.ref or "HEAD")
+    if not changes:
+        return []
+    # A successor that cannot be read is never silently dropped: it might have been the
+    # record that hashed a change, or one that contradicts the record that did.
+    gaps: list[str] = list(refused)
+    for status, path in changes:
+        if status == "D":
             gaps.append(
                 f"{path} was removed after candidate {subject_commit[:12]}; no "
                 "unadmitted successor release can account for it"
             )
             continue
+        data = at.read(path)
+        if status not in {"A", "M"} or data is None:
+            gaps.append(
+                f"{path} changed after candidate {subject_commit[:12]} in an unsupported "
+                f"way ({status}); no unadmitted successor release can account for it"
+            )
+            continue
         value = cac.sha_bytes(data)
-        if not any(recorded[v].get(f"./{path}") == value for v in successors):
+        named = {
+            v: recorded[v][f"./{path}"]
+            for v in successors
+            if f"./{path}" in recorded[v]
+        }
+        if len(set(named.values())) > 1:
+            gaps.append(
+                f"{path} changed after candidate {subject_commit[:12]} and successor "
+                f"releases {sorted(named)} hash it at different bytes; the accounting is "
+                "ambiguous"
+            )
+        elif value not in named.values():
             gaps.append(
                 f"{path} changed after candidate {subject_commit[:12]} and no unadmitted "
                 f"successor release above {version} hashes it at the admission commit"
@@ -373,15 +422,85 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
     return done()
 
 
+def _predecessor_subject(
+    repo: Path, main: cac.Tree, prior: str
+) -> tuple[cac.Tree | None, str | None, str | None]:
+    """The verified approved semantic subject of an admitted predecessor.
+
+    Returns (tree, admission commit, refusal). The tree reads `semantics/` from the
+    predecessor's approved subject commit and everything else from its admission commit.
+    The physical admission commit's `semantics/` is never the subject when a successor
+    candidate landed before the predecessor was admitted: it would carry that successor's
+    unadmitted meaning as if the predecessor had admitted it.
+
+    The subject is verified when the predecessor's ADR binds an approved `semantics/` tree,
+    exactly one commit carrying that tree resolves (the admission commit, or the newest
+    named candidate preceding it), and, when that is a candidate, every later `semantics/`
+    change at the admission commit is accounted for by a successor candidate.
+    """
+    proof = release_admission(repo, main, prior)
+    commit = proof.get("admission_commit")
+    approved = proof.get("admitted_semantics_tree")
+    subject_commit = proof.get("subject_commit")
+    if not commit:
+        return None, None, f"predecessor {prior} has no admission commit on main"
+    if not approved:
+        return (
+            None,
+            commit,
+            f"predecessor {prior}: its decision record binds no approved semantics/ tree",
+        )
+    if not subject_commit:
+        return (
+            None,
+            commit,
+            (
+                f"predecessor {prior}: no commit carrying its approved semantics/ tree "
+                f"{approved[:12]} resolves"
+            ),
+        )
+    carried = cac.run_git(repo, "rev-parse", f"{subject_commit}:semantics")
+    if carried.returncode != 0 or carried.stdout.strip() != approved:
+        return (
+            None,
+            commit,
+            (
+                f"predecessor {prior}: subject commit {subject_commit[:12]} does not carry "
+                f"its approved semantics/ tree {approved[:12]}"
+            ),
+        )
+    if subject_commit == commit:
+        return cac.Tree(repo, commit), commit, None
+    unaccounted = _successor_accounted(
+        repo, cac.Tree(repo, commit), prior, subject_commit
+    )
+    if unaccounted:
+        return (
+            None,
+            commit,
+            (
+                f"predecessor {prior}: its approved subject is not separable from its "
+                f"admission commit: {unaccounted[0]}"
+            ),
+        )
+    return _SubjectTree(repo, commit, subject_commit), commit, None
+
+
 def _predecessor_state(
     repo: Path, main: cac.Tree, version: str, commit: str
-) -> tuple[str | None, str | None]:
-    """The state this release's delta is measured from, and the release that recorded it.
+) -> tuple[str | None, str | None, cac.Tree | None, str | None]:
+    """The state this release's delta is measured from.
 
-    It is the admission commit of the highest *admitted* release below `version`, so an
-    unadmitted candidate in between can never stand in for admitted law. Only when no lower
-    release was admitted (the first admission under this record shape, v3.28.0 here) is it
-    the last commit, up to `commit`, that recorded the release directly below.
+    Returns (predecessor release, its admission commit, the state tree, refusal). The state
+    is the verified approved semantic subject of the highest *admitted* release below
+    `version` (`_predecessor_subject`), so neither an unadmitted candidate in between nor a
+    successor that landed before the predecessor was admitted can stand in for admitted
+    law. The admission commit is kept for decision metadata, ancestry and provenance only.
+    A predecessor whose subject cannot be resolved yields a refusal, never a fallback.
+
+    Only when no lower release was admitted (the first admission under this record shape,
+    v3.28.0 here) is it the last commit, up to `commit`, that recorded the release directly
+    below: there is no admitted subject to measure from.
     """
     older = [
         v
@@ -390,14 +509,15 @@ def _predecessor_state(
     ]
     for prior in reversed(older):
         if cac.release_status(main, prior) == "ADMITTED":
-            return prior, cac.admission_commit(repo, main.ref, prior)
+            tree, prior_commit, refusal = _predecessor_subject(repo, main, prior)
+            return prior, prior_commit, tree, refusal
     if not older:
-        return None, None
+        return None, None, None, None
     prior = older[-1]
     last = cac.git_out(
         repo, "log", "-1", "--format=%H", commit, "--", f"{cac.RELEASES}/{prior}"
     )
-    return prior, last or None
+    return prior, last or None, cac.Tree(repo, last) if last else None, None
 
 
 def _introduced(
@@ -493,8 +613,24 @@ def decision_scope(
     at = cac.Tree(repo, commit)
     text = (at.read(f"docs/adr/{proof['adr']}") or b"").decode("utf-8", "replace")
     block = _admitted_block(text)
-    prior, prior_commit = _predecessor_state(repo, main, version, commit)
-    prior_tree = cac.Tree(repo, prior_commit) if prior_commit else None
+    prior, prior_commit, prior_tree, refusal = _predecessor_state(
+        repo, main, version, commit
+    )
+    if refusal is not None:
+        return {
+            "status": "fail",
+            "gaps": [
+                (
+                    f"{version}: refused: {refusal}; what this release introduced "
+                    "cannot be measured"
+                )
+            ],
+            "introduced": [],
+            "predecessor_release": prior,
+            "predecessor_admission_commit": prior_commit,
+            "decision_scope": [],
+            "subject_digest": cac.digest(records),
+        }
     introduced = _introduced(prior_tree, subject, records)
     gaps = [
         f"{proof['adr']}: its admitted definitions do not name {key}, which {version} "
@@ -509,6 +645,7 @@ def decision_scope(
         "gaps": gaps,
         "introduced": introduced,
         "predecessor_release": prior,
+        "predecessor_admission_commit": prior_commit,
         "decision_scope": sorted({k.partition(":")[2] for k in introduced}),
         "subject_digest": cac.digest(records),
     }
