@@ -1,0 +1,115 @@
+document_kind: source_field_grammar_bindings_candidate
+artifact_id: l9.candidate.schema-synthesis/contracts-conformance-v2/bindings@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+bindings:
+- source_class: conformance_model
+  source_ref: l9.source/conformance-model@1
+  source_path: semantics/conformance_model.yaml
+  source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
+  source_digest: sha256:e777a3cb7b8d94e044934d4778045d697bcdd85ecb2ebe241e95fe60bd7141c5
+  grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/conformance-model@1
+  grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/conformance_model.yaml
+  grammar_revision: 483e7f619ca157eb2bc10f335b2ac6c4e53e276b
+  grammar_digest: sha256:6c6c983bcbae1a61e7d915a6c7b3f5547bfaacda77f12c9d1380210cbbeb5a1f
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.ownership_boundary
+  - $.global_rules
+  - $.requirement_derivation_inputs
+  - $.conformance_requirement_shape
+  - $.output
+  approval_status: candidate
+- source_class: requirement_model
+  source_ref: l9.source/requirement-model@1
+  source_path: semantics/requirement_model.yaml
+  source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
+  source_digest: sha256:7865723e78b7f02817db9d5f54aedb1350cb08b45d42759c8bdafeba1320c7c2
+  grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/requirement-model@1
+  grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/requirement_model.yaml
+  grammar_revision: 483e7f619ca157eb2bc10f335b2ac6c4e53e276b
+  grammar_digest: sha256:8802728ea300f192f918727f5289d2f4290f50d410ae10759fa4082e579d1250
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.global_rules
+  - $.requirement_classes
+  - $.requirement_entry_contract
+  - $.closure_rules
+  approval_status: candidate
+- source_class: resolution_model
+  source_ref: l9.source/resolution-model@1
+  source_path: semantics/resolution_model.yaml
+  source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
+  source_digest: sha256:3c0636b0eaca00789d6ced5425fb1c3a314319dd00525dd5f811f38f81c365fc
+  grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/resolution-model@1
+  grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/resolution_model.yaml
+  grammar_revision: 483e7f619ca157eb2bc10f335b2ac6c4e53e276b
+  grammar_digest: sha256:4875278121d595a860576e646d927f860a14e7b55d049dcc40bdd3860edbf97e
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.global_rules
+  - $.result_domain
+  - $.resolution_record
+  - $.selection_rules
+  approval_status: candidate
+- source_class: invariants
+  source_ref: l9.source/invariants@1
+  source_path: semantics/invariants.yaml
+  source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
+  source_digest: sha256:a2d454c13e0eada529490f2c1584f79e4d90da4a30155b2ee35cc28e388274e4
+  grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/invariants@1
+  grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/invariants.yaml
+  grammar_revision: 483e7f619ca157eb2bc10f335b2ac6c4e53e276b
+  grammar_digest: sha256:fe003ac99fc26595558d996eb2476ca4a0a06bd38659852a06574ae1319a39e9
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.invariants[?(@.id=="L9-AUTH-001")]
+  - $.invariants[?(@.id=="L9-AUTH-002")]
+  - $.invariants[?(@.id=="L9-OWNER-001")]
+  - $.invariants[?(@.id=="L9-SEM-001")]
+  - $.invariants[?(@.id=="L9-SCOPE-001")]
+  - $.invariants[?(@.id=="L9-MONOTONIC-001")]
+  - $.invariants[?(@.id=="L9-PROMOTION-001")]
+  - $.invariants[?(@.id=="L9-DERIVED-001")]
+  - $.invariants[?(@.id=="L9-EVIDENCE-001")]
+  - $.invariants[?(@.id=="L9-ASSURANCE-001")]
+  - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+  - $.invariants[?(@.id=="L9-HARD-001")]
+  - $.invariants[?(@.id=="L9-DEGRADE-001")]
+  - $.invariants[?(@.id=="L9-PROV-001")]
+  - $.invariants[?(@.id=="L9-COORD-001")]
+  - $.invariants[?(@.id=="L9-IDENTITY-001")]
+  - $.invariants[?(@.id=="L9-COMPAT-001")]
+  - $.invariants[?(@.id=="L9-REVISION-001")]
+  - $.invariants[?(@.id=="L9-ADMISSION-001")]
+  - $.invariants[?(@.id=="L9-PROJECTION-001")]
+  - $.invariants[?(@.id=="L9-VALIDATION-001")]
+  - $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+  - $.invariants[?(@.id=="L9-CAPABILITY-001")]
+  - $.invariants[?(@.id=="L9-GLOBALIZATION-001")]
+  - $.invariants[?(@.id=="L9-IDENTITY-002")]
+  - $.invariants[?(@.id=="L9-IDENTITY-003")]
+  - $.invariants[?(@.id=="L9-IDENTITY-004")]
+  - $.invariants[?(@.id=="L9-IDENTITY-005")]
+  - $.invariants[?(@.id=="L9-IDENTITY-006")]
+  - $.invariants[?(@.id=="L9-STRATEGY-001")]
+  - $.invariants[?(@.id=="L9-SV-001")]
+  - $.invariants[?(@.id=="L9-SV-002")]
+  - $.invariants[?(@.id=="L9-GT-001")]
+  - $.invariants[?(@.id=="L9-AUDIT-001")]
+  approval_status: candidate
+- source_class: contracts
+  source_ref: l9.source/contracts@1
+  source_path: semantics/contracts.yaml
+  source_revision: 68a0686b39b39a4a63a6c19af33efd4afa296912
+  source_digest: sha256:6c3b72233ff41e9919bb186d2f1bd3efdabdb81cabd638956452b623bec8c700
+  grammar_ref: l9.candidate.schema-synthesis/contracts-conformance-v2/grammar/contracts@1
+  grammar_path: docs/candidates/auditor-execution-v1/schema-grammar-domain-contracts-conformance-v2/grammars/contracts.yaml
+  grammar_revision: 483e7f619ca157eb2bc10f335b2ac6c4e53e276b
+  grammar_digest: sha256:18273c291a6fdb4eb57d23199fb4e942725173e5b138ffc6cf2b00583986982b
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.contracts
+  approval_status: candidate
