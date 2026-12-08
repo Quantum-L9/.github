@@ -188,10 +188,13 @@ _SCHEMA_MENTION = re.compile(
     r"(?P<before>(?:[\w-]+\s+){0,4})payload schema(?P<plural>s)?\b", re.IGNORECASE
 )
 _NEGATION = re.compile(
-    r"\b(?:no|not|neither|nor|none|except|excluding|without)\b|n't\b", re.IGNORECASE
+    r"\b(?:no|not|neither|nor|none|except|exclude[sd]?|excluding|without)\b|n't\b",
+    re.IGNORECASE,
 )
-# The members of _NEGATION that exclude rather than negate (F-336-Q3-2a).
-_EXCLUSION = frozenset({"except", "excluding", "without"})
+# The members of _NEGATION that exclude rather than negate (F-336-Q3-2a, A56a).
+_EXCLUSION = frozenset(
+    {"except", "exclude", "excludes", "excluded", "excluding", "without"}
+)
 _ADMITTING = re.compile(r"\badmit(?:s|ted|ting)?\b", re.IGNORECASE)
 # A sentence ends at . ! ? ; (optionally closing a **bold** span) before whitespace, or
 # at a line break: "**G1 — `X` (KEEP).** No admitted ..." is two sentences.
