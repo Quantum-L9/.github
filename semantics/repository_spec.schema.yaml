@@ -63,8 +63,8 @@ witness:
     owner: Quantum-L9/l9-semantic-compiler-engine
     rule: U-01, Foundation CTO ruling A38 Q1 (b) under F-AUD-03 ruling A. product_binding.product_ref becomes a
       constraint only with an admitted citation for that rule. The one candidate, product_kinds.yaml:163
-      subject_product_ref_equals_declared_product_id, is a binding_requires of the hosted Memory Dependency
-      kind exception and binds that exception's exact subject only, so no semantic rule is stated here.
+      subject_product_ref_equals_declared_product_id, is the kind_exception_model binding_requires entry,
+      admitted with v3.21.0 (acceb274), which is exception-scoped and not admitting, so no semantic rule is stated here.
   phases: Phase 2 input contract. The compiler checks the structure when it consumes the seed. This schema demands no
     realization evidence (no proof gate too early), and a structurally valid RepositorySpec is never proof that its
     projections were realized or verified (no declaration as proof); that proof is phase 3, by a party other than the
