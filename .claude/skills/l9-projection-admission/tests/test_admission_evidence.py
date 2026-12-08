@@ -1071,6 +1071,16 @@ def _unnamed(scope):
     )
 
 
+def _unresolved(scope):
+    """Introduced keys the decision_scope gaps report as unresolved (ambiguous naming)."""
+    return sorted(
+        m.group(1)
+        for g in scope["gaps"]
+        for m in [re.search(r": (\S+?), which \S+ introduced, is unresolved: ", g)]
+        if m
+    )
+
+
 def _g_bullets(text):
     """The text of each numbered Decision bullet labelled **G<n> — …**, read verbatim."""
     bullets, current = [], None
@@ -1109,10 +1119,12 @@ class DecisionLayouts(_Fixture):
         repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
         repo.commit("admit v1.1.0")
 
-    def scope(self, subject):
+    def scope(self, subject, verified=True):
         main = cac.Tree(self.repo.root, "origin/main")
         proof = vae.release_admission(self.repo.root, main, "v1.1.0")
         self.assertEqual(proof["status"], "pass", proof["gaps"])
+        if not verified:
+            proof = dict(proof, subject_commit=None)
         loaded = cac.load_subject(
             self._subject({"schema": cac.SUBJECT_SCHEMA, **subject})
         )
@@ -1171,13 +1183,132 @@ class DecisionLayouts(_Fixture):
         scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
         self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
 
-    def test_a_count_outside_the_admitted_definitions_covers_none(self):
+    # Q3 (operator, 13:50Z): a decision whose verified approved tree and text determine
+    # the subject unambiguously names it, by count or by description. Ambiguity is
+    # unresolved, never covered.
+
+    G_TWO_TERMS = "## Decision\n\n1. **G1 — subject.** Two vocabulary terms.\n"
+
+    def test_a_g_bullet_count_covers_the_terms_when_the_tree_is_verified(self):
+        self.admit_v11(self.G_TWO_TERMS, terms=("t_one", "t_two"))
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_g_bullet_count_differing_from_the_tree_delta_is_unresolved(self):
+        # Negative 1: the count does not match the identities in the approved tree delta.
         self.admit_v11(
-            "## Decision\n\n1. **G1 — subject.** Two vocabulary terms.\n",
+            "## Decision\n\n1. **G1 — subject.** Three vocabulary terms.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), ["term:t_one", "term:t_two"])
+        self.assertEqual(_unnamed(scope), [])
+
+    def test_two_count_statements_are_unresolved(self):
+        self.admit_v11(
+            "Admitted definitions:\n\n- Two vocabulary terms in "
+            "`semantics/vocabulary.yaml`.\n\n" + self.G_TWO_TERMS,
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(_unresolved(scope), ["term:t_one", "term:t_two"])
+
+    def test_a_count_outside_the_decision_section_covers_none(self):
+        self.admit_v11(
+            "## Options considered\n\n1. **G1 — subject.** Two vocabulary terms.\n",
             terms=("t_one", "t_two"),
         )
         scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
         self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
+
+    def test_a_g_bullet_count_without_a_verified_tree_covers_none(self):
+        self.admit_v11(self.G_TWO_TERMS, terms=("t_one", "t_two"))
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]}, verified=False)
+        self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
+
+    SCHEMAS = ["x_projection.schema.yaml", "x_composition.schema.yaml"]
+
+    def revise_schemas(self, *names):
+        for name in names:
+            self.repo.write(f"semantics/{name}", LEDGERS[name] + "# revised\n")
+
+    def test_a_plural_schema_description_covers_every_changed_schema(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The native payload schemas "
+            "are the admitted descriptors.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_singular_schema_description_covers_the_one_changed_schema(self):
+        self.revise_schemas("x_projection.schema.yaml")
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schema.** The native payload schema "
+            "is the admitted descriptor.\n"
+        )
+        scope = self.scope({"schemas": ["x_projection.schema.yaml"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_singular_schema_description_matching_two_schemas_is_unresolved(self):
+        # Negative 2: the description matches more than one candidate.
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schema.** The native payload schema "
+            "is the admitted descriptor.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(
+            _unresolved(scope),
+            ["schema:x_composition.schema.yaml", "schema:x_projection.schema.yaml"],
+        )
+
+    def test_a_schema_description_without_a_verified_tree_covers_none(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The native payload schemas "
+            "are the admitted descriptors.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS}, verified=False)
+        self.assertEqual(
+            _unnamed(scope),
+            ["schema:x_composition.schema.yaml", "schema:x_projection.schema.yaml"],
+        )
+
+    CONTRACTS_SUBJECT: ClassVar[dict] = {
+        "canonical_sources": ["l9.source/contracts@1"],
+        "contracts": ["l9.contract/y@1"],
+    }
+
+    def test_a_ledger_file_whose_every_change_is_named_is_covered(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope(self.CONTRACTS_SUBJECT)
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_ledger_file_with_an_unnamed_change_is_not_covered(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT
+            + (
+                "- id: l9.contract/z@1\n  purpose: z\n  scope: global\n"
+                "  owner: Quantum-L9/.github\n  source_invariants: [L9-X-001]\n"
+            ),
+        )
+        scope = self.scope(self.CONTRACTS_SUBJECT)
+        self.assertEqual(_unnamed(scope), ["source_file:l9.source/contracts@1"])
+
+    def test_a_ledger_file_without_a_verified_tree_is_not_covered(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope(self.CONTRACTS_SUBJECT, verified=False)
+        self.assertEqual(_unnamed(scope), ["source_file:l9.source/contracts@1"])
 
 
 class RealHistoryDecisionLayouts(unittest.TestCase):
