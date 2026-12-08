@@ -1625,9 +1625,20 @@ def admission(
             entry["registered_at_admission"] = False
             entry["reason"] = "subject not registered at the admission commit"
             continue
-        coverage = release_coverage(
-            at_release, version, subject_files(at_release, subject)
+        untouched = evidence.subject_untouched(repo, proof, subject)
+        if untouched:
+            entry["reason"] = "; ".join(untouched)
+            continue
+        # The release record hashes the approved tree. When a successor candidate landed
+        # first, the admission commit's semantics/ carries it too, so coverage is judged on
+        # the subject tree (semantics/ of the subject commit, the rest at admission).
+        subject_commit = proof.get("subject_commit")
+        covered = (
+            evidence._SubjectTree(repo, commit, subject_commit)
+            if subject_commit and subject_commit != commit
+            else at_release
         )
+        coverage = release_coverage(covered, version, subject_files(covered, subject))
         entry["release_coverage"] = coverage
         if coverage["status"] != "pass":
             entry["reason"] = "the admitted release did not cover the subject"
