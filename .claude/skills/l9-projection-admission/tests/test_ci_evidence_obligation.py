@@ -864,16 +864,52 @@ def zipped(files):
     return buffer.getvalue()
 
 
+def patched_zip(patch):
+    """The passing report's archive, rewritten by `patch(local, central)`: offsets of its
+    one member's local file header and central directory header."""
+    data = bytearray(zipped(passing_files()))
+    patch(data, data.index(b"PK\x03\x04"), data.index(b"PK\x01\x02"))
+    return bytes(data)
+
+
+def corrupt_deflate(data, local, central):
+    # Deflate the member, then make its first block an invalid block type (BTYPE=11).
+    del central
+    start = local + 30 + int.from_bytes(data[local + 26 : local + 28], "little")
+    start += int.from_bytes(data[local + 28 : local + 30], "little")
+    data[start] = 0xFF
+
+
+def encrypted_flag(data, local, central):
+    data[local + 6] |= 0x01
+    data[central + 8] |= 0x01
+
+
+def unsupported_method(data, local, central):
+    data[local + 8 : local + 10] = (99).to_bytes(2, "little")
+    data[central + 10 : central + 12] = (99).to_bytes(2, "little")
+
+
+def deflated(files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    return buffer.getvalue()
+
+
 REPOSITORY_ID = 1037352066
 
 
 def with_artifact(evidence, files, **meta):
-    """Add one Actions artifact of the bound run: REST record plus its archive bytes."""
+    """Add one Actions artifact of the bound run: REST record plus its archive bytes.
+
+    `files` maps member names to text, or is the archive's raw bytes."""
     run = evidence["run"]
     run.setdefault("run_started_at", ATTEMPT_START)
     run.setdefault("updated_at", ATTEMPT_END)
     run.setdefault("repository", {}).setdefault("id", REPOSITORY_ID)
-    data = zipped(files)
+    data = files if isinstance(files, bytes) else zipped(files)
     record = {
         "id": 15754014322,
         "name": "admission-suite-report",
@@ -1046,7 +1082,7 @@ class SuiteArtifactEvidence(_CI):
         doc = json.loads(pytest_json())
         doc["summary"]["deselected"] = 1
         files = {"report.json": json.dumps(doc)}
-        self.assert_status(files, "unresolved", "the run was filtered")
+        self.assert_status(files, "unresolved", "summary.deselected 1 disagrees")
 
     def test_n2_deselected_collected_item(self):
         hidden = f"{EXAMPLE}::test_y"
@@ -1200,6 +1236,67 @@ class SuiteArtifactEvidence(_CI):
             "report.xml": junit([("test_example.py", "passed")], declared={"tests": 5})
         }
         self.assert_status(files, "unresolved", "incomplete or contradictory")
+
+    # ---- N4 / F-D7-05: every declared count equals the count its testcases show.
+
+    def test_d1_junit_declared_failures_without_a_failure_element(self):
+        files = {
+            "report.xml": junit(
+                [("test_example.py", "passed")], declared={"failures": 2}
+            )
+        }
+        self.assert_status(files, "not_satisfied", "declares 2 failure(s)")
+
+    def test_d2_junit_declared_errors_without_an_error_element(self):
+        files = {
+            "report.xml": junit([("test_example.py", "passed")], declared={"errors": 1})
+        }
+        self.assert_status(files, "not_satisfied", "declares 1 failure(s) or error(s)")
+
+    def test_d3_pytest_json_summary_failed_while_every_test_passed(self):
+        files = {"report.json": pytest_json(failed=1)}
+        self.assert_status(files, "not_satisfied", "declares 1 failure(s) or error(s)")
+
+    def test_d3_pytest_json_summary_error_while_every_test_passed(self):
+        files = {"report.json": pytest_json(error=1)}
+        self.assert_status(files, "not_satisfied", "declares 1 failure(s) or error(s)")
+
+    def test_junit_declared_skips_without_a_skipped_element(self):
+        files = {
+            "report.xml": junit(
+                [("test_example.py", "passed")], declared={"skipped": 1}
+            )
+        }
+        self.assert_status(files, "unresolved", "contradictory")
+
+    # ---- O-333-1: an unreadable archive member is an unresolved obligation.
+
+    def test_c3_corrupt_deflate_member(self):
+        data = bytearray(deflated(passing_files()))
+        corrupt_deflate(data, data.index(b"PK\x03\x04"), data.index(b"PK\x01\x02"))
+        self.assert_status(bytes(data), "unresolved", "is corrupt")
+
+    def test_c4_encrypted_member(self):
+        self.assert_status(patched_zip(encrypted_flag), "unresolved", "unreadable")
+
+    def test_c5_unsupported_compression_method(self):
+        self.assert_status(patched_zip(unsupported_method), "unresolved", "unsupported")
+
+    def test_unreadable_archives_exit_unresolved_from_the_cli(self):
+        self.wire()
+        data = bytearray(deflated(passing_files()))
+        corrupt_deflate(data, data.index(b"PK\x03\x04"), data.index(b"PK\x01\x02"))
+        archives = {
+            "C3": bytes(data),
+            "C4": patched_zip(encrypted_flag),
+            "C5": patched_zip(unsupported_method),
+        }
+        for name, archive in archives.items():
+            with self.subTest(name):
+                evidence = with_artifact(ci_evidence(self.repo.root), archive)
+                argv = ["--checkout", str(self.repo.root)]
+                argv += ["--subject", str(self._subject()), "--require", "admitted"]
+                self.assertEqual(cac.main([*argv, *self.ci_args(evidence)]), 2)
 
     # ---- N5 zero-test, empty, truncated or unverifiable reports (A20, confirmed).
 

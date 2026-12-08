@@ -67,6 +67,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -203,6 +204,8 @@ PYTEST_JSON_OUTCOME = {
 }
 # A structured result artifact: its digest (sha256 of the zip GitHub serves), the totals a
 # complete JUnit <testsuite> declares, and a bound on what one archive may unpack to.
+# pytest-json summary keys that count failed or errored tests.
+PYTEST_JSON_FAILED = ("failed", "error", "errors")
 ARTIFACT_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 JUNIT_TOTALS = ("tests", "failures", "errors", "skipped")
 ARTIFACT_MAX_BYTES = 64 * 1024 * 1024
@@ -2651,9 +2654,16 @@ def _parse_junit(text: str) -> dict[str, Any]:
 
     Every <testsuite> must declare tests, failures, errors and skipped as counts that equal
     what its <testcase> children show (a report written to the end, consistent with
-    itself). JUnit carries no collection record, so it cannot prove completeness.
+    itself). `declared_failed` sums the failures and errors the report declares, kept
+    even when the report is rejected: a declared failure is a failure. JUnit carries no
+    collection record, so it cannot prove completeness.
     """
-    report: dict[str, Any] = {"kind": "junit", "cases": {}, "collected": None}
+    report: dict[str, Any] = {
+        "kind": "junit",
+        "cases": {},
+        "collected": None,
+        "declared_failed": 0,
+    }
     try:
         root = ElementTree.fromstring(text)
     except ElementTree.ParseError as exc:
@@ -2671,6 +2681,7 @@ def _parse_junit(text: str) -> dict[str, Any]:
                 report["problem"] = f"a <testsuite> does not declare {key} as a count"
                 return report
             declared[key] = int(raw)
+        report["declared_failed"] += declared["failures"] + declared["errors"]
         counted = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
         for case in suite.findall("testcase"):
             counted["tests"] += 1
@@ -2702,8 +2713,16 @@ def _parse_pytest_json(text: str) -> dict[str, Any]:
     `summary.total` must equal its tests and each outcome count must equal the tests that
     have it. `collectors` is the collection record (the collected items, deselected ones
     marked); `collected` is None when the report has no collectors (`--json-report-summary`).
+    Every declared count must equal its derived count: `summary.total` and each outcome
+    count against the tests, `summary.deselected` against the deselected collected items.
+    `declared_failed` is the failed and error counts the summary declares.
     """
-    report: dict[str, Any] = {"kind": "pytest-json", "cases": {}, "collected": None}
+    report: dict[str, Any] = {
+        "kind": "pytest-json",
+        "cases": {},
+        "collected": None,
+        "declared_failed": 0,
+    }
     try:
         doc = json.loads(text)
     except ValueError as exc:
@@ -2716,6 +2735,9 @@ def _parse_pytest_json(text: str) -> dict[str, Any]:
         return report
     report["exitcode"] = doc.get("exitcode")
     report["deselected"] = summary.get("deselected", 0)
+    report["declared_failed"] = sum(
+        v for k, v in summary.items() if k in PYTEST_JSON_FAILED and isinstance(v, int)
+    )
     counts: dict[str, int] = {}
     for test in tests:
         if not isinstance(test, dict) or not isinstance(test.get("nodeid"), str):
@@ -2755,6 +2777,13 @@ def _parse_pytest_json(text: str) -> dict[str, Any]:
                 nodeid = node.get("nodeid") if isinstance(node, dict) else None
                 if isinstance(nodeid, str) and nodeid not in ids:
                     items[nodeid.removeprefix("./")] = bool(node.get("deselected"))
+        marked = sum(items.values())
+        if report["deselected"] != marked:
+            report["problem"] = (
+                f"summary.deselected {report['deselected']!r} disagrees with its "
+                f"{marked} deselected collected items (contradictory)"
+            )
+            return report
         report["collected"] = items
         report["collector_modules"] = sorted(
             n.removeprefix("./")
@@ -2847,6 +2876,15 @@ def _artifact_reports(
                     )
     except zipfile.BadZipFile:
         return info, [], f"the archive of artifact {info['id']} is not a zip"
+    except (zlib.error, EOFError) as exc:
+        # A corrupt or cut-off compressed member.
+        return info, [], f"the archive of artifact {info['id']} is corrupt ({exc})"
+    except NotImplementedError as exc:
+        # Before RuntimeError, its base class. An unsupported compression method or strong encryption.
+        return info, [], f"the archive of artifact {info['id']} is unsupported ({exc})"
+    except RuntimeError as exc:
+        # zipfile raises this for an encrypted member read without a password.
+        return info, [], f"the archive of artifact {info['id']} is unreadable ({exc})"
     info["files"] = [name for name, _ in files]
     return info, files, None
 
@@ -2858,11 +2896,14 @@ def suite_artifact_evidence(
 
     `reports` holds each report that parsed and has testcases under the suite, reduced to
     the suite: its cases, its collected items (None for JUnit, or pytest-json without
-    collectors) and its exit code and deselected count.
+    collectors) and its exit code and deselected count. `declared_failures` names each
+    report with cases under the suite that declares a failure or error, whether or not its
+    testcases show one.
     """
     run = _ci_field(evidence, "run") or {}
     artifacts: list[dict[str, Any]] = []
     reports: list[dict[str, Any]] = []
+    declared_failures: list[str] = []
     for record in _ci_field(evidence, "test_artifacts") or []:
         info, files, problem = _artifact_reports(record, run)
         info["rejected"] = problem
@@ -2882,6 +2923,11 @@ def suite_artifact_evidence(
                 "cases_under_suite": len(cases),
             }
             info["reports"].append(row)
+            if cases and report["declared_failed"]:
+                declared_failures.append(
+                    f"artifact {info['id']}:{name} declares "
+                    f"{report['declared_failed']} failure(s) or error(s)"
+                )
             if report.get("problem") or not (cases or collected):
                 continue
             reports.append(
@@ -2906,7 +2952,11 @@ def suite_artifact_evidence(
                     "deselected": report.get("deselected", 0),
                 }
             )
-    return {"artifacts": artifacts, "reports": reports}
+    return {
+        "artifacts": artifacts,
+        "reports": reports,
+        "declared_failures": declared_failures,
+    }
 
 
 def _suite_files(repo: Path, head: str, path: str) -> list[str] | None:
@@ -2957,6 +3007,7 @@ def _suite_verdict(
     log_failed = sorted(
         n for n, o in (log or {}).get("nodes", {}).items() if o in ("failed", "error")
     )
+    failed += found.get("declared_failures", [])
     if (
         failed
         or broken
