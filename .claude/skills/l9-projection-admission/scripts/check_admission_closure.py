@@ -169,8 +169,30 @@ CI_SUITES: dict[str, str] = {
 CI_NOT_EXECUTED = "not executed in any CI"
 # A repository script named in a recipe or a run step (one level is read).
 CI_SCRIPT = re.compile(r"(?:[\w.-]+/)+[\w.-]+\.(?:sh|py|js|mjs)")
-# Commands that only print their arguments: a suite path among them is a mention.
-CI_NON_EXECUTING = frozenset({"echo", "printf", ":", "true", "false", "cat"})
+# pytest's own result lines, as a CI job log carries them (timestamps already stripped).
+PYTEST_OUTCOMES = "PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS"
+PYTEST_VERBOSE = re.compile(
+    rf"^(?P<node>\S+)\s+(?P<outcome>{PYTEST_OUTCOMES})(?:\s+\[\s*\d+%\])?$"
+)
+PYTEST_SHORT = re.compile(
+    rf"^(?P<outcome>{PYTEST_OUTCOMES})\s+(?P<node>\S+)(?:\s+-\s.*)?$"
+)
+PYTEST_PROGRESS = re.compile(
+    r"^(?P<node>\S+\.py)\s+(?P<chars>[.FEsxX]+)(?:\s+\[\s*\d+%\])?$"
+)
+PYTEST_PROGRESS_CHAR = {
+    ".": "PASSED",
+    "F": "FAILED",
+    "E": "ERROR",
+    "s": "SKIPPED",
+    "x": "XFAIL",
+    "X": "XPASS",
+}
+PYTEST_FAILED = ("FAILED", "ERROR")
+PYTEST_SUMMARY = re.compile(
+    r"^=*\s*(?P<body>\d+ (?:passed|failed|errors?|skipped|deselected|xfailed|xpassed"
+    r"|warnings?|subtests? passed)(?:, \d+ [a-z ]+?)*) in [\d.]+s(?: \([^)]*\))?\s*=*$"
+)
 # A GitHub job log line is "<RFC 3339 timestamp>Z <text>".
 LOG_LINE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?(?P<text>.*)$")
 CORE_PASS = re.compile(
@@ -2547,64 +2569,98 @@ def executed_scope(
     return {"source": source, "commands": commands, "argv": argv, "scripts": scripts}
 
 
-def _executed_words(
-    repo: Path, head: str, scope: dict[str, Any]
-) -> list[list[str]] | None:
-    """The words of every executing command in the scope and in the scripts it invokes.
+def _suite_node(node: str, path: str) -> bool:
+    """A pytest node id or file (`a/b.py::T::t`, `./a/b.py`) under the suite path."""
+    file = node.split("::", 1)[0].removeprefix("./")
+    return file.startswith(f"{path}/")
 
-    Comments are stripped, and a line that only prints (echo, printf, ...) is not
-    execution. None when the scope itself is unknown.
+
+def suite_run_evidence(lines: list[str], path: str) -> dict[str, Any]:
+    """The test runner's own result lines for one suite, read from the bound job log.
+
+    Counts pytest's per-test lines (`<node> PASSED`, `-v`), its short-summary lines
+    (`FAILED <node> - ...`) and its progress lines (`<file> ..F. [ 40%]`, `-q`), for nodes
+    under `path`, and the final summary lines (`N passed, M failed in 1.2s`) that follow
+    them. Nothing here reads shell text: only what the runner printed in that job.
     """
-    if scope.get("commands") is None:
-        return None
-    argvs = [list(a) for a in scope.get("argv") or []]
-    for script in scope.get("scripts") or []:
-        shown = run_git(repo, "show", f"{head}:{script}")
-        if shown.returncode == 0:
-            argvs.extend(_argv(line) or [] for line in _logical_lines(shown.stdout))
-    return [a for a in argvs if a and a[0] not in CI_NON_EXECUTING]
+    outcomes: dict[str, int] = {}
+    last_result = -1
+    summaries: list[str] = []
+    for index, text in enumerate(lines):
+        text = text.strip()
+        match = PYTEST_SUMMARY.match(text)
+        if match:
+            if last_result >= 0:
+                summaries.append(match.group("body"))
+            continue
+        hits: list[str] = []
+        for pattern in (PYTEST_VERBOSE, PYTEST_SHORT):
+            found = pattern.match(text)
+            if found and _suite_node(found.group("node"), path):
+                hits.append(found.group("outcome"))
+                break
+        else:
+            found = PYTEST_PROGRESS.match(text)
+            if found and _suite_node(found.group("node"), path):
+                hits.extend(PYTEST_PROGRESS_CHAR[c] for c in found.group("chars"))
+        for outcome in hits:
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
+            last_result = index
+    return {"results": outcomes, "summaries": summaries}
 
 
-def _names_suite(words: list[list[str]], path: str) -> bool:
-    """A suite is executed when an executing command passes it (or a test in it)."""
-    return any(
-        w == path or w.startswith((f"{path}/", f"{path}::"))
-        for argv in words
-        for w in map(_repo_path, argv[1:])
-    )
-
-
-def ci_suite_obligations(repo: Path, ci: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def ci_suite_obligations(
+    repo: Path, ci: dict[str, Any], evidence: dict[str, Any] | None = None
+) -> dict[str, dict[str, Any]]:
     """One obligation per suite in CI_SUITES that exists in the candidate.
 
-    Satisfied only when the CI obligation is satisfied and the run's executed scope (its
-    commands, or a script they invoke) passes the suite as an argument of an executing
-    command; a comment or a printed mention is not execution. A satisfied run whose scope does
-    not reach the suite never satisfies it: that suite was not executed in any CI.
+    Only positive evidence from the bound job log counts: the log of the same job, attempt
+    and REVISION that `ci` verified must show the runner's result lines naming tests under
+    the suite, followed by a final summary line. A failure or error under the suite is
+    not_satisfied. No such lines is unresolved: not executed in any CI. The static
+    `executed_scope` only describes what the recipe runs; it never satisfies a suite.
     """
     head = ci["subject"]["commit"]
     scope = (ci.get("binding") or {}).get("executed_scope")
-    words = (
-        _executed_words(repo, head, scope)
-        if ci["status"] == "satisfied" and scope
-        else None
-    )
+    lines: list[str] | None = None
+    if ci["status"] == "satisfied":
+        text = _ci_field(evidence, "job_log", "text")
+        lines = _log_lines(text) if isinstance(text, str) else None
     out: dict[str, dict[str, Any]] = {}
     for name, path in CI_SUITES.items():
         if run_git(repo, "cat-file", "-e", f"{head}:{path}").returncode != 0:
             continue
+        run_evidence: dict[str, Any] | None = None
         if ci["status"] != "satisfied":
             status, reason = "unresolved", f"the CI obligation is {ci['status']}"
-        elif words is None:
-            status, reason = "unresolved", "the CI run's executed scope cannot be read"
-        elif _names_suite(words, path):
-            status, reason = "satisfied", f"executed by {scope['source']}"
+        elif lines is None:
+            status, reason = "unresolved", "the bound job log is not in the evidence"
         else:
-            status, reason = "unresolved", CI_NOT_EXECUTED
+            run_evidence = suite_run_evidence(lines, path)
+            results = run_evidence["results"]
+            failed = sum(results.get(o, 0) for o in PYTEST_FAILED)
+            if not results:
+                status, reason = "unresolved", CI_NOT_EXECUTED
+            elif failed:
+                status = "not_satisfied"
+                reason = f"{failed} test result(s) under {path} failed or errored in CI"
+            elif not run_evidence["summaries"]:
+                status = "unresolved"
+                reason = f"no final test summary follows the results under {path}"
+            elif not results.get("PASSED"):
+                status = "unresolved"
+                reason = f"no test under {path} passed in CI ({results})"
+            else:
+                status = "satisfied"
+                reason = (
+                    f"the bound job log shows {results.get('PASSED')} passing result(s) "
+                    f"under {path}, then {run_evidence['summaries'][-1]!r}"
+                )
         out[name] = {
             "suite": path,
             "status": status,
             "reasons": [reason],
+            "run_evidence": run_evidence,
             "executed_scope": scope,
         }
     return out
@@ -2781,7 +2837,7 @@ def evaluate(
             "sequence": {k: v for k, v in sequence.items() if k != "gaps"},
         }
         report["ci_suite_obligations"] = ci_suite_obligations(
-            repo, report["ci_verification"]
+            repo, report["ci_verification"], ci_evidence
         )
         qualified = (
             report["local_validation"]["status"] == "pass"

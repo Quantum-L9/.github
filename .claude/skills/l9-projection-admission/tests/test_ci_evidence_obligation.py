@@ -690,9 +690,15 @@ class ExecutedScope(_CI):
         )
         self.assertEqual(code, 2)
 
-    def test_suite_named_by_the_executed_scope_is_satisfied(self):
+    def test_a_runner_in_the_recipe_alone_is_not_execution(self):
+        # A17: static shell text never satisfies a suite; only the bound log can.
         self.wire(f"#!/bin/bash\npython3 -m pytest {self.SUITE}\n")
         report = self.verdict()
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+        log = _relog(ci_evidence(self.repo.root), extra=SuiteRunEvidence.passing())
+        report = self.verdict(ci_evidence=log)
         suite = report["ci_suite_obligations"]["l9-projection-admission"]
         self.assertEqual(suite["status"], "satisfied", suite["reasons"])
         self.assertEqual(report["unresolved_obligations"], [])
@@ -722,10 +728,12 @@ class ExecutedScope(_CI):
         self.assertEqual(suite["status"], "unresolved")
         self.assertEqual(suite["reasons"], ["not executed in any CI"])
 
-    def test_a_suite_test_path_argument_is_execution(self):
+    def test_a_suite_test_path_argument_alone_is_not_execution(self):
+        # A17: a runner argument is still shell text; without runner output it is
+        # unresolved.
         self.wire(f"#!/bin/bash\npython3 -m pytest -q ./{self.SUITE}/test_example.py\n")
         suite = self.verdict()["ci_suite_obligations"]["l9-projection-admission"]
-        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
 
     def test_unreadable_scope_never_satisfies_the_suite(self):
         self.wire()
@@ -748,6 +756,140 @@ class ExecutedScope(_CI):
     def test_candidate_without_the_suite_has_no_suite_obligation(self):
         report = self.verdict()
         self.assertEqual(report["ci_suite_obligations"], {})
+
+
+SUITE = cac.CI_SUITES["l9-projection-admission"]
+# The audit's ten non-executing forms that the A12 printer denylist counted as execution.
+BYPASS_FORMS = {
+    "ls": f"ls {SUITE}",
+    "subshell cd": f"(cd {SUITE} && true)",
+    "test -d": f"test -d {SUITE}",
+    "bracket test": f"[ -d {SUITE} ] || exit 1",
+    "command echo": f"command echo {SUITE}",
+    "here-doc body": f"cat <<'EOF'\nsee {SUITE}\nEOF",
+    "wc": f"wc -l {SUITE}/test_example.py",
+    "grep or true": f"grep -rq zzz {SUITE} || true",
+    "after exit 0": f"exit 0\npython3 -m pytest {SUITE}",
+    "uncalled function": f"never() {{ python3 -m pytest {SUITE}; }}",
+}
+
+
+class SuiteRunEvidence(_CI):
+    """A17: a suite is executed in CI only when the bound job log (same job, attempt and
+    REVISION the CI obligation verified) carries the runner's own result lines for tests
+    under the suite, followed by a final summary. Shell text never satisfies it."""
+
+    SUITE = SUITE
+    wire = ExecutedScope.wire
+
+    @staticmethod
+    def passing(path=SUITE, summary="3 passed in 0.42s"):
+        return [
+            f"{path}/test_example.py::Test::test_one PASSED [ 33%]",
+            f"{path}/test_example.py::Test::test_two PASSED [ 66%]",
+            f"{path}/test_example.py::test_three PASSED [100%]",
+            f"============================== {summary} ===============================",
+        ]
+
+    def suite(self, extra, **kwargs):
+        evidence = _relog(ci_evidence(self.repo.root), extra=extra, **kwargs)
+        report = self.verdict(ci_evidence=evidence)
+        self.assertEqual(report["ci_verification"]["status"], "satisfied")
+        return report, report["ci_suite_obligations"]["l9-projection-admission"]
+
+    def test_bypass_forms_without_runner_lines_are_unresolved(self):
+        for name, form in BYPASS_FORMS.items():
+            with self.subTest(name):
+                self.wire(f"#!/bin/bash\n{form}\n")
+                _, suite = self.suite([])
+                self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+                self.assertEqual(suite["reasons"], ["not executed in any CI"])
+
+    def test_pytest_lines_for_the_suite_and_passed_summary_are_satisfied(self):
+        self.wire()
+        report, suite = self.suite(self.passing())
+        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
+        self.assertEqual(suite["run_evidence"]["results"], {"PASSED": 3})
+        self.assertEqual(suite["run_evidence"]["summaries"], ["3 passed"])
+        self.assertNotIn(
+            "ci_suite:l9-projection-admission", report["unresolved_obligations"]
+        )
+
+    def test_quiet_progress_lines_count(self):
+        self.wire()
+        extra = [f"{SUITE}/test_example.py ..s.  [100%]", "3 passed, 1 skipped in 0.2s"]
+        _, suite = self.suite(extra)
+        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
+        self.assertEqual(suite["run_evidence"]["results"], {"PASSED": 3, "SKIPPED": 1})
+
+    def test_one_failed_is_not_satisfied(self):
+        self.wire()
+        extra = [
+            f"{SUITE}/test_example.py::Test::test_one PASSED [ 50%]",
+            f"{SUITE}/test_example.py::Test::test_two FAILED [100%]",
+            f"FAILED {SUITE}/test_example.py::Test::test_two - AssertionError",
+            "========================= 1 failed, 1 passed in 0.31s =========================",
+        ]
+        report, suite = self.suite(extra)
+        self.assertEqual(suite["status"], "not_satisfied", suite["reasons"])
+        self.assertIn("failed or errored", suite["reasons"][0])
+        self.assertEqual(report["verdict"], "REGISTERED")
+
+    def test_error_under_the_suite_is_not_satisfied(self):
+        self.wire()
+        extra = [
+            f"ERROR {SUITE}/test_example.py - ImportError: no module",
+            "1 error in 0.1s",
+        ]
+        _, suite = self.suite(extra)
+        self.assertEqual(suite["status"], "not_satisfied", suite["reasons"])
+
+    def test_pytest_lines_for_a_different_path_are_unresolved(self):
+        self.wire()
+        _, suite = self.suite(self.passing(path="ops/tests"))
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+
+    def test_summary_without_node_ids_under_the_suite_is_unresolved(self):
+        self.wire()
+        _, suite = self.suite(["========== 3 passed in 0.42s =========="])
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+
+    def test_results_without_a_final_summary_are_unresolved(self):
+        self.wire()
+        _, suite = self.suite(self.passing()[:-1])
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertIn("no final test summary", suite["reasons"][0])
+
+    def test_only_skipped_results_are_unresolved(self):
+        self.wire()
+        extra = [
+            f"{SUITE}/test_example.py::test_one SKIPPED [100%]",
+            "1 skipped in 0.1s",
+        ]
+        _, suite = self.suite(extra)
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+
+    def test_runner_lines_in_an_unsatisfied_run_never_count(self):
+        self.wire()
+        evidence = _relog(ci_evidence(self.repo.root), extra=self.passing())
+        evidence["run"]["head_sha"] = "0" * 40
+        report = self.verdict(ci_evidence=evidence)
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+
+    def test_recorded_starters_only_log_is_unresolved(self):
+        # The RECORDED excerpt of a real Core run (starter suite only) names no test of
+        # the admission suite: unchanged, unresolved.
+        main = PreMerge.pull_request_head(self)  # rebuilds the repository
+        self.wire()
+        evidence = RecordedCoreLogShape.recorded(self, main)
+        report = self.verdict(ci_evidence=evidence)
+        self.assertEqual(report["ci_verification"]["status"], "satisfied")
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"], ["not executed in any CI"])
 
 
 class NeverRunsTheFullSuite(_CI):
