@@ -1,6 +1,6 @@
 # F-HIST-01: identities introduced unnamed and never admitted
 
-Status: **CANDIDATE**, all ten. No retroactive admission is recorded or implied here.
+Status: **CANDIDATE**, all ten. No retroactive admission of these ten is recorded or implied here.
 
 This ledger records a historical finding. It does not change a release record, an
 ADR, a `semantics/` byte or any release's admission status. Admissions recorded on
@@ -66,37 +66,44 @@ Source: AUD-322W witness A19, `Quantum-L9/.github` comment 7504893918 (basis `.g
 A forward admission naming these ten is the remedy. Until it is admitted, each one
 and every consumer that relies on it as admitted stays CANDIDATE.
 
-## Pending Q3-a / Q3-b (census 7505169416)
+## Operator Q3: the twenty v3.33.0/v3.34.0 identities (census 7505169416)
 
-The twenty v3.33.0 and v3.34.0 identities below are listed here, and are neither
-included in F-HIST-01 nor excluded from it, until the operator answers Q3-a and Q3-b
-from census comment 7505169416. Each was introduced in its own admission commit,
-inside the exact `semantics/` tree its ADR approves, and is unchanged to `main`.
+Operator decision Q3 (13:50Z, 2026-12-08), relayed by the Foundation CTO in A44: "Recognize the historical v3.33/v3.34 decisions where the exact approved tree and decision text unambiguously determine the admitted subject, including count-based and descriptive naming. Record the five exact-ID cases as verifier defects, not historical admission gaps. This is not blanket retroactive admission. Preserve F-HIST-01's ten candidate identities and continue their forward admission."
 
-| Release | Key | How the ADR names it | Verifier after F-AUD-01e |
+Each of the twenty was introduced in its own admission commit, within the exact `semantics/` tree its ADR approves, and is unchanged on `main`. None of them is in F-HIST-01, and none is added to the F-HIST-01 forward subject.
+
+### Verifier defects: the five exact-id cases
+
+The decision named these by exact id. The verifier that missed them, at `main` `0203266`, read names only from an "Admitted definitions" block. ADR-030 and ADR-031 have no such block. Each owner decision there is a numbered `**G<n> — …**` bullet under `## Decision`, and the old verifier did not read those bullets. The fix is `3c4f3fa1b9d07f5fae182434487ee4ae657c0cbe` (F-AUD-01e, `_decision_g_bullets`).
+
+| Release | Identity | ADR | Where the decision names it |
 |---|---|---|---|
-| v3.33.0 | `invariant:L9-GT-001` | exact id, ADR-030 Decision G1 | named |
-| v3.33.0 | `contract:l9.contract/strategic-interaction-assessment@1` | exact id, G2 | named |
-| v3.33.0 | `projection profile:l9.projection/strategic-planner-interaction@1` | exact id, G2 | named |
-| v3.33.0 | `composition profile:l9.compose/strategic-planner-interaction@1` | exact id, G2 | named |
-| v3.33.0 | `schema:strategic_interaction_composition.schema.yaml` | description, G3 | named through its profile (G2) |
-| v3.33.0 | `schema:strategic_interaction_projection.schema.yaml` | description, G3 | named through its profile (G2) |
-| v3.33.0 | `source_file:l9.source/projection-profiles@1` | not named | unnamed |
-| v3.33.0 | `term:actor_response_model` | count, G2 "12 vocabulary terms" | unnamed (count outside an admitted-definitions block) |
-| v3.33.0 | `term:conditional_best_response` | count | unnamed |
-| v3.33.0 | `term:deviation_gain` | count | unnamed |
-| v3.33.0 | `term:equilibrium_assessment` | count | unnamed |
-| v3.33.0 | `term:incentive_bearing_commitment` | count | unnamed |
-| v3.33.0 | `term:incentive_compatibility` | count | unnamed |
-| v3.33.0 | `term:information_disclosure_decision` | count | unnamed |
-| v3.33.0 | `term:policy_exploitability` | count | unnamed |
-| v3.33.0 | `term:strategic_game_model` | count | unnamed |
-| v3.33.0 | `term:strategic_interaction` | count | unnamed |
-| v3.33.0 | `term:strategic_interaction_assessment` | count | unnamed |
-| v3.33.0 | `term:strategy_profile` | count | unnamed |
-| v3.34.0 | `contract:l9.contract/strategic-value-interaction-composition@1` | exact id, ADR-031 Decision G4 | named |
+| v3.33.0 | `invariant:L9-GT-001` | ADR-030 | G1, by exact id |
+| v3.33.0 | `contract:l9.contract/strategic-interaction-assessment@1` | ADR-030 | G2, by exact id |
+| v3.33.0 | `projection profile:l9.projection/strategic-planner-interaction@1` | ADR-030 | G2, by exact id |
+| v3.33.0 | `composition profile:l9.compose/strategic-planner-interaction@1` | ADR-030 | G2, by exact id |
+| v3.34.0 | `contract:l9.contract/strategic-value-interaction-composition@1` | ADR-031 | G4, by exact id |
 
-The "verifier" column is evidence for Q3-b, not a decision. It reports which of the
-twenty the verifier reads as named once it recognises the G<n> decision layout. It
-deliberately does not recognise a count stated outside an "Admitted definitions"
-block, so that it does not decide Q3-a.
+### Recognised by count, description or full naming (Q3)
+
+The remaining fifteen are recognised by `f5be519ad5033a595f5a7b368f08ab58149d5bbc` (`_decision_coverage`). Recognition applies only when the approved `semantics/` tree is verified, and only from G<n> decision bullets. An ambiguous reading is unresolved, never covered.
+
+| Release | Identity | How ADR-030 determines it |
+|---|---|---|
+| v3.33.0 | 12 `term:` keys: `actor_response_model`, `conditional_best_response`, `deviation_gain`, `equilibrium_assessment`, `incentive_bearing_commitment`, `incentive_compatibility`, `information_disclosure_decision`, `policy_exploitability`, `strategic_game_model`, `strategic_interaction`, `strategic_interaction_assessment`, `strategy_profile` | G2 says "12 vocabulary terms". The approved tree's vocabulary delta is exactly these twelve. |
+| v3.33.0 | `schema:strategic_interaction_projection.schema.yaml`, `schema:strategic_interaction_composition.schema.yaml` | G3 names "the native YAML payload schemas". Both are also covered through their profiles, which G2 names. |
+| v3.33.0 | `source_file:l9.source/projection-profiles@1` | The file has exactly two changed entries in the approved tree delta. Both are named in G2: `l9.projection/strategic-planner-interaction@1` and `sv_semantic_records_excluded_from_gt_projection`. |
+
+### Measured at `f5be519ad5033a595f5a7b368f08ab58149d5bbc`
+
+Measured against `main` `0203266`, with the scripts of this branch:
+
+- **Per release.** Each admitted release's complete delta, measured from its predecessor state and run through `decision_scope`:
+  - All 13 subject digests equal those at `0203266` and at `3584c76`.
+  - v3.33.0 goes from 13 unnamed to 0: the 12 terms and `source_file:l9.source/projection-profiles@1`.
+  - v3.34.0 stays at 0.
+  - v3.28.0 and v3.32.0 still report the F-HIST-01 identities: 14 and 6 unnamed, unchanged.
+- **Criterion (iii) at the v3.47.0 approved subject (589 identities).** It flags exactly the 19 F-HIST-01 keys and nothing else, with no attribution gaps. Before Q3 it also flagged the 12 v3.33.0 terms.
+- **v3.48.0 on #335's landing model.** This is a local squash of #335 onto `main`, `cef640fc15aef025bc396f47329f2d273d246b4f`, with no ref. Status is `pass`, criterion (iii) is `applied` with nothing unadmitted, and the subject digest is unchanged.
+
+Future decisions should bind a structured subject list instead of prose. See `docs/candidates/structured-admission-subject/README.md` (CANDIDATE).
