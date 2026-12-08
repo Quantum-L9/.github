@@ -1297,7 +1297,7 @@ class DecisionLayouts(_Fixture):
     def test_payload_schemas_with_an_exception_is_unresolved(self):
         self.assert_schemas_unresolved(
             "1. **G3 — payload schemas.** All payload schemas are admitted except "
-            "`x_composition.schema.yaml`.\n"
+            "the composition descriptor.\n"
         )
 
     def test_payload_schemas_excluding_some_is_unresolved(self):

@@ -177,8 +177,57 @@ _COUNTED_TERMS = re.compile(
 _G_COUNTED_TERMS = re.compile(
     r"(?<![\w-])(?P<count>\w+)\s+vocabulary terms\b", re.IGNORECASE
 )
-_SCHEMAS_PLURAL = re.compile(r"\bpayload schemas\b", re.IGNORECASE)
-_SCHEMA_SINGULAR = re.compile(r"\bpayload schema\b(?!s)", re.IGNORECASE)
+_SCHEMA_MENTION = re.compile(
+    r"(?P<before>(?:[\w-]+\s+){0,4})payload schema(?P<plural>s)?\b", re.IGNORECASE
+)
+_NEGATION = re.compile(
+    r"\b(?:no|not|neither|nor|none|except|excluding|without)\b|n't\b", re.IGNORECASE
+)
+_ADMITTING = re.compile(r"\badmit(?:s|ted|ting)?\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"(?<=[.!?;])\s+|\n")
+
+
+def _schema_description(g_bullets: str, changed: int) -> tuple[str | None, str]:
+    """How the G<n> bullets describe payload schemas: ("cover", ""), ("unresolved",
+    reason) or (None, "") when no sentence admits payload schemas by description.
+
+    Read sentence by sentence (F-336-Q3-1). A description covers only on an affirmative
+    admitting statement ("... payload schemas ... are the admitted descriptors"). Any
+    sentence that mentions payload schemas together with a negation or exclusion (no,
+    not, neither, nor, none, except, excluding, without) makes it unresolved. A stated
+    number of schemas must equal the changed-schema delta; the singular states one.
+    """
+    reasons: list[str] = []
+    admitting = False
+    for sentence in _SENTENCE_END.split(g_bullets):
+        mentions = list(_SCHEMA_MENTION.finditer(sentence))
+        if not mentions:
+            continue
+        text = " ".join(sentence.split())
+        if _NEGATION.search(sentence):
+            reasons.append(
+                f"the decision negates or excludes payload schemas: {text!r}"
+            )
+            continue
+        if not _ADMITTING.search(sentence):
+            continue
+        admitting = True
+        for mention in mentions:
+            stated = 1 if not mention.group("plural") else None
+            for word in mention.group("before").split():
+                value = _count_value(word)
+                if value is not None:
+                    stated = value
+            if stated is not None and stated != changed:
+                reasons.append(
+                    f"the decision describes {stated} payload schema(s), but the "
+                    f"approved tree changes {changed}"
+                )
+    if reasons:
+        return "unresolved", "; ".join(reasons)
+    return ("cover", "") if admitting else (None, "")
+
+
 _IDENTIFIER_KEY = re.compile(r"[_\-/.@]")
 
 
@@ -269,9 +318,10 @@ def _decision_coverage(
       delta when N equals their number. The admitted-definitions count (ADR-029) is
       read as before, without the gate. More than one count statement, or a count
       that differs from the delta, leaves the uncovered terms unresolved;
-    - a description: "payload schemas" covers every payload schema changed in the
-      delta; "payload schema" covers the one changed schema, and is unresolved when
-      the delta holds more than one;
+    - a description (`_schema_description`): an affirmative admitting sentence about
+      "payload schemas" covers every payload schema changed in the delta; the
+      singular covers the one changed schema. A negation or exclusion, or a stated
+      number that differs from the delta, is unresolved;
     - a ledger file: its `source_file:` key is covered when every entry the delta adds
       or changes in it is named; a removal or unattributable change covers nothing.
 
@@ -316,19 +366,18 @@ def _decision_coverage(
     if verified:
         schemas = [k for k in pending if k.startswith("schema:")]
         changed_schemas = _changed_schemas(prior, at) if schemas else set()
-        plural = _SCHEMAS_PLURAL.search(g_bullets) is not None
-        singular = _SCHEMA_SINGULAR.search(g_bullets) is not None
+        verdict, reason = (
+            _schema_description(g_bullets, len(changed_schemas))
+            if schemas
+            else (None, "")
+        )
         for key in schemas:
-            name = key.partition(":")[2]
-            if name not in changed_schemas:
+            if key.partition(":")[2] not in changed_schemas:
                 continue
-            if plural or (singular and len(changed_schemas) == 1):
+            if verdict == "cover":
                 covered.add(key)
-            elif singular:
-                unresolved[key] = (
-                    "the decision describes one payload schema, but the approved tree "
-                    f"changes {len(changed_schemas)}"
-                )
+            elif verdict == "unresolved":
+                unresolved[key] = reason
 
         reg = cac.Registration(at, subject)
         for key in pending:
