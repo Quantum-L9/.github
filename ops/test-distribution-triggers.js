@@ -587,9 +587,69 @@ function checkCallerPin(caller, recordText) {
 // fails closed: read its action.yml and record it before using it.
 const APP_TOKEN_PINS = {
 	"64ab729a6294000f5aa4a4bc0b73d1f32bc45510": { version: "v3.3.0", clientId: true },
+	// #282's pin. action.yml declares client-id and marks app-id deprecated; main.js
+	// reads `getInput("client-id") || getInput("app-id")`, so both carry the same value.
+	"f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc": { version: "v3.4.0", clientId: true },
 };
 const APP_TOKEN_ENV = "governance-distribution";
-const APP_CREDENTIAL = /\b(?:vars\.GOVERNANCE_APP_ID|secrets\.GOVERNANCE_APP_PRIVATE_KEY)\b/;
+// Either credential, read in property (vars.X) or index (vars['X']) form. Matched
+// against the step's code only (see stripYamlComments): a name in a comment is no read.
+const APP_CREDENTIAL = /\b(?:vars|secrets)(?:\.|\[\s*["'])GOVERNANCE_APP_(?:ID|PRIVATE_KEY)\b/;
+
+// The last non-whitespace character before a scalar can start ("" is line start).
+const SCALAR_START = new Set(["", ":", "-", "[", "{", ",", "?"]);
+
+/**
+ * One YAML line with its comment removed. A # starts a comment only outside
+ * quotes and at line start or after whitespace; inside '...' or "..." it is content.
+ * A quote opens a quoted scalar only where a scalar starts (line start, or after
+ * one of : - [ { , ? and whitespace); elsewhere, as in Owner's, it is plain content.
+ */
+function stripYamlComment(line) {
+	let quote = null;
+	let prev = ""; // last non-whitespace character outside quotes
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i];
+		if ((quote === '"' && ch === "\\") || (quote === "'" && ch === "'" && line[i + 1] === "'")) {
+			i++; // a \ escape in "...", or '' (an escaped apostrophe) in '...'
+		} else if (quote) {
+			if (ch === quote) {
+				quote = null;
+				prev = ch;
+			}
+		} else if ((ch === '"' || ch === "'") && SCALAR_START.has(prev)) {
+			quote = ch;
+		} else if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]))) {
+			return line.slice(0, i);
+		} else if (!/\s/.test(ch)) {
+			prev = ch;
+		}
+	}
+	return line;
+}
+
+/** YAML text with every comment removed (quote-aware, line by line). */
+const stripYamlComments = (text) => text.split("\n").map(stripYamlComment).join("\n");
+
+/** A YAML plain or quoted scalar as written after a key, trailing comment removed. */
+function yamlScalar(raw) {
+	let value = stripYamlComment(raw.trim()).trim();
+	if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) {
+		value = value.slice(1, -1);
+	}
+	return value;
+}
+
+/** A job header under jobs: ("  name:" with an optional trailing comment), else null. */
+function jobHeader(line) {
+	if (!line.startsWith("  ") || line[2] === " " || line[2] === "#") return null;
+	const colon = line.indexOf(":");
+	if (colon === -1) return null;
+	const name = line.slice(2, colon);
+	const rest = line.slice(colon + 1).trim();
+	if (!/^[A-Za-z0-9_-]+$/.test(name) || (rest !== "" && !rest.startsWith("#"))) return null;
+	return name;
+}
 
 /**
  * Every create-github-app-token step in one workflow text: its job, the job's
@@ -603,8 +663,8 @@ function appTokenSteps(text) {
 	if (jobsAt === -1) return steps;
 	const jobStarts = [];
 	for (let i = jobsAt + 1; i < lines.length; i++) {
-		const m = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(lines[i]);
-		if (m) jobStarts.push({ name: m[1], at: i });
+		const name = jobHeader(lines[i]);
+		if (name) jobStarts.push({ name, at: i });
 	}
 	jobStarts.forEach((job, k) => {
 		const end = k + 1 < jobStarts.length ? jobStarts[k + 1].at : lines.length;
@@ -612,12 +672,17 @@ function appTokenSteps(text) {
 		const envLine = body.findIndex((line) => /^ {4}environment:/.test(line));
 		let environment = null;
 		if (envLine !== -1) {
-			const inline = /^ {4}environment:\s*(\S.*?)\s*$/.exec(body[envLine]);
-			const named = inline ? null : /^\s+name:\s*(\S+)\s*$/.exec(body[envLine + 1] || "");
-			environment = inline ? inline[1] : named ? named[1] : null;
+			const inline = yamlScalar(body[envLine].slice(body[envLine].indexOf(":") + 1));
+			if (inline) {
+				environment = inline;
+			} else {
+				const next = (body[envLine + 1] || "").trim();
+				if (next.startsWith("name:")) environment = yamlScalar(next.slice("name:".length)) || null;
+			}
 		}
 		body.forEach((line, i) => {
-			const use = /uses:\s*actions\/create-github-app-token@([0-9a-f]{40}|\S+)/.exec(line);
+			// The complete reference: a recorded sha with a suffix must not match by prefix.
+			const use = /uses:\s*actions\/create-github-app-token@(\S+)/.exec(line);
 			if (!use) return;
 			let start = i;
 			while (start > 0 && !/^\s*- /.test(body[start])) start--;
@@ -642,13 +707,16 @@ function appTokenViolations(workflows) {
 	for (const [file, text] of Object.entries(workflows)) {
 		for (const step of appTokenSteps(text)) {
 			const where = `${file}:${step.line} (job ${step.job})`;
-			if (APP_CREDENTIAL.test(step.text) && step.environment !== APP_TOKEN_ENV) {
+			if (APP_CREDENTIAL.test(stripYamlComments(step.text)) && step.environment !== APP_TOKEN_ENV) {
 				out.push(`${where} reads the governance App credentials without environment: ${APP_TOKEN_ENV}`);
 			}
 			const pin = APP_TOKEN_PINS[step.sha];
 			if (!pin) {
 				out.push(`${where} pins create-github-app-token@${step.sha}, which is not recorded in APP_TOKEN_PINS`);
-			} else if (pin.clientId && /^\s*app-id:/m.test(step.text)) {
+			} else if (
+				pin.clientId &&
+				step.text.split("\n").some((line) => line.trimStart().startsWith("app-id:"))
+			) {
 				out.push(`${where} uses the deprecated app-id input; ${pin.version} accepts client-id`);
 			}
 		}
@@ -675,6 +743,43 @@ function appTokenViolations(workflows) {
 	console.log(
 		`ok: ${found.length} create-github-app-token steps run in ${APP_TOKEN_ENV} and use client-id`,
 	);
+}
+
+// ── HOLD: no scheduled org-wide mutation (FND-D1920) ─────────────────────────
+// Binding the App token (D19) is what lets these two workflows reach every
+// repository. Until the operator lifts the hold, a scheduled run must be a dry
+// run: DRY_RUN is 'true' for every event except an explicit workflow_dispatch
+// with dry_run=false, and the script treats only the string 'true' as dry. A
+// workflow with no schedule trigger is dormant by trigger and passes as such.
+{
+	const HOLD_DRY_RUN =
+		"DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'false' || 'true' }}";
+	for (const rel of [
+		".github/workflows/sync-labels-all.yml",
+		".github/workflows/enforce-policies.yml",
+	]) {
+		const text = read(rel);
+		const scheduled = onBlock(text).some((l) => /^\s+schedule:\s*$/.test(l));
+		if (!scheduled) {
+			console.log(`ok: ${rel} — HOLD: no schedule trigger`);
+			continue;
+		}
+		const bindings = text
+			.split("\n")
+			.filter((l) => /^\s*DRY_RUN:/.test(l))
+			.map((l) => l.trim());
+		assert.deepStrictEqual(
+			bindings,
+			[HOLD_DRY_RUN],
+			`${rel}: a scheduled run must resolve DRY_RUN to 'true' (HOLD)`,
+		);
+		assert.match(
+			text,
+			/const DRY = process\.env\.DRY_RUN === 'true';/,
+			`${rel}: the script must read DRY_RUN === 'true' as the dry run`,
+		);
+		console.log(`ok: ${rel} — HOLD: a scheduled run is a dry run; only an explicit dispatch applies`);
+	}
 }
 
 // Controls: the failing shape is caught; the fixed shape passes.
@@ -705,7 +810,65 @@ function appTokenViolations(workflows) {
 		appTokenViolations({ "fixture.yml": job(APP_TOKEN_ENV, "client-id").replace(pin, "f".repeat(40)) })[0],
 		/not recorded in APP_TOKEN_PINS/,
 	);
-	console.log("ok: App token controls — missing environment, app-id and an unrecorded pin are caught; the fixed shape passes");
+	// Index-style credential access without the environment is caught.
+	const indexed = job(null, "client-id").replace("vars.GOVERNANCE_APP_ID", "vars['GOVERNANCE_APP_ID']").replace("secrets.GOVERNANCE_APP_PRIVATE_KEY", 'secrets["GOVERNANCE_APP_PRIVATE_KEY"]');
+	assert.match(appTokenViolations({ "fixture.yml": indexed })[0], /without environment/);
+	// A suffix on the recorded sha is an unrecorded pin; the exact sha passes (above).
+	assert.match(
+		appTokenViolations({ "fixture.yml": job(APP_TOKEN_ENV, "client-id").replace(pin, `${pin}-patched`) })[0],
+		/not recorded in APP_TOKEN_PINS/,
+	);
+	// Quoted and commented environment values are the same name; another name is not.
+	for (const written of [`"${APP_TOKEN_ENV}"`, `'${APP_TOKEN_ENV}'`, `${APP_TOKEN_ENV} # credentials`]) {
+		assert.deepStrictEqual(appTokenViolations({ "fixture.yml": job(written, "client-id") }), [], written);
+	}
+	assert.match(appTokenViolations({ "fixture.yml": job('"governance-other"', "client-id") })[0], /without environment/);
+	const named = job(APP_TOKEN_ENV, "client-id").replace(`    environment: ${APP_TOKEN_ENV}`, `    environment:\n      name: "${APP_TOKEN_ENV}" # credentials`);
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": named }), []);
+	// A comment after environment: leaves the name: line as the value.
+	const commentedHeader = job(APP_TOKEN_ENV, "client-id").replace(`    environment: ${APP_TOKEN_ENV}`, `    environment: # credentials\n      name: ${APP_TOKEN_ENV}`);
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": commentedHeader }), []);
+	// A credential named only in a comment is no read; a real read still needs the environment.
+	const otherCreds = job(null, "client-id")
+		.replace("vars.GOVERNANCE_APP_ID", "vars.OTHER_APP_ID")
+		.replace("secrets.GOVERNANCE_APP_PRIVATE_KEY", "secrets.OTHER_APP_KEY")
+		.replace("        with:", "        # Do not use GOVERNANCE_APP_ID here\n        with:");
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": otherCreds }), []);
+	// A # inside a quoted value is content: this step still reads the credential.
+	const quotedHash = otherCreds.replace("      - id: app-token", '      - id: app-token\n        name: "Token #1 for ${{ vars.GOVERNANCE_APP_ID }}"');
+	assert.notStrictEqual(quotedHash, otherCreds, "control did not change its fixture");
+	assert.match(appTokenViolations({ "fixture.yml": quotedHash })[0], /without environment/);
+	// An apostrophe inside a plain value opens no quote: the # after it still starts a comment.
+	const apostrophe = otherCreds.replace("      - id: app-token", "      - id: app-token\n        name: Owner's token # do not use vars.GOVERNANCE_APP_ID");
+	assert.notStrictEqual(apostrophe, otherCreds, "control did not change its fixture");
+	assert.deepStrictEqual(appTokenViolations({ "fixture.yml": apostrophe }), []);
+	// '' inside a single-quoted value is an escaped apostrophe: the quote, and the read, continue.
+	const doubled = otherCreds.replace("      - id: app-token", "      - id: app-token\n        name: 'Owner''s token # ${{ vars.GOVERNANCE_APP_ID }}'");
+	assert.notStrictEqual(doubled, otherCreds, "control did not change its fixture");
+	assert.match(appTokenViolations({ "fixture.yml": doubled })[0], /without environment/);
+	// A commented job header starts a new job: it cannot inherit the previous job's environment.
+	const twoJobs = [
+		"on:",
+		"  workflow_dispatch:",
+		"jobs:",
+		"  first:",
+		"    runs-on: ubuntu-latest",
+		`    environment: ${APP_TOKEN_ENV}`,
+		"    steps:",
+		"      - run: echo first",
+		"  sync: # scheduled",
+		"    runs-on: ubuntu-latest",
+		"    steps:",
+		`      - uses: actions/create-github-app-token@${pin}  # v3.3.0`,
+		"        with:",
+		"          client-id: ${{ vars.GOVERNANCE_APP_ID }}",
+		"          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}",
+		"",
+	].join("\n");
+	const twoJobViolations = appTokenViolations({ "fixture.yml": twoJobs });
+	assert.strictEqual(twoJobViolations.length, 1, twoJobViolations.join("; "));
+	assert.match(twoJobViolations[0], /\(job sync\) reads the governance App credentials without environment/);
+	console.log("ok: App token controls — missing environment (property or index access), app-id, an unrecorded or suffixed pin and a commented job header are caught; quoted or commented environment values pass");
 }
 
 console.log("\nall distribution trigger scenarios passed");
