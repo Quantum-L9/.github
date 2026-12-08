@@ -9,10 +9,14 @@ attempt. Each test moves one fact of that evidence and names the outcome it must
 evidence is injected; nothing here reaches the network.
 """
 
+import base64
 import copy
+import hashlib
+import io
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -691,14 +695,15 @@ class ExecutedScope(_CI):
         self.assertEqual(code, 2)
 
     def test_a_runner_in_the_recipe_alone_is_not_execution(self):
-        # A17: static shell text never satisfies a suite; only the bound log can.
+        # A17/A20: static shell text never satisfies a suite; only a result artifact of
+        # the bound run can.
         self.wire(f"#!/bin/bash\npython3 -m pytest {self.SUITE}\n")
         report = self.verdict()
         suite = report["ci_suite_obligations"]["l9-projection-admission"]
         self.assertEqual(suite["status"], "unresolved", suite["reasons"])
         self.assertEqual(suite["reasons"], ["not executed in any CI"])
-        log = _relog(ci_evidence(self.repo.root), extra=SuiteRunEvidence.passing())
-        report = self.verdict(ci_evidence=log)
+        evidence = with_artifact(ci_evidence(self.repo.root), passing_files())
+        report = self.verdict(ci_evidence=evidence)
         suite = report["ci_suite_obligations"]["l9-projection-admission"]
         self.assertEqual(suite["status"], "satisfied", suite["reasons"])
         self.assertEqual(report["unresolved_obligations"], [])
@@ -772,124 +777,227 @@ BYPASS_FORMS = {
     "after exit 0": f"exit 0\npython3 -m pytest {SUITE}",
     "uncalled function": f"never() {{ python3 -m pytest {SUITE}; }}",
 }
+# pytest result lines an `echo` can print as well as pytest can: log text is forgeable.
+FORGED_LINES = [
+    f"{SUITE}/test_example.py::Test::test_one PASSED [ 50%]",
+    f"{SUITE}/test_example.py::Test::test_two PASSED [100%]",
+    "============================== 2 passed in 0.42s ===============================",
+]
+ATTEMPT_START, ATTEMPT_END = "2026-12-08T02:57:33Z", "2026-12-08T02:58:43Z"
 
 
-class SuiteRunEvidence(_CI):
-    """A17: a suite is executed in CI only when the bound job log (same job, attempt and
-    REVISION the CI obligation verified) carries the runner's own result lines for tests
-    under the suite, followed by a final summary. Shell text never satisfies it."""
+def junit(cases, declared=None, path=SUITE):
+    """A JUnit-XML report as pytest writes it. `cases`: (test file name, outcome)."""
+    body = []
+    counts = {"failures": 0, "errors": 0, "skipped": 0}
+    for i, (name, outcome) in enumerate(cases):
+        tag = {"failed": "failure", "error": "error", "skipped": "skipped"}.get(outcome)
+        if tag:
+            counts[{"failure": "failures", "error": "errors"}.get(tag, tag)] += 1
+        inner = f'<{tag} message="x"/>' if tag else ""
+        body.append(
+            f'<testcase classname="t" name="test_{i}" file="{path}/{name}">{inner}</testcase>'
+        )
+    totals = {"tests": len(cases), **counts, **(declared or {})}
+    attrs = " ".join(f'{k}="{v}"' for k, v in totals.items())
+    return (
+        '<?xml version="1.0" encoding="utf-8"?><testsuites>'
+        f'<testsuite name="pytest" {attrs}>{"".join(body)}</testsuite></testsuites>'
+    )
+
+
+def zipped(files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    return buffer.getvalue()
+
+
+def with_artifact(evidence, files, **meta):
+    """Add one Actions artifact of the bound run: REST record plus its archive bytes."""
+    run = evidence["run"]
+    run.setdefault("run_started_at", ATTEMPT_START)
+    run.setdefault("updated_at", ATTEMPT_END)
+    data = zipped(files)
+    record = {
+        "id": 15754014322,
+        "name": "admission-suite-junit",
+        "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+        "expired": False,
+        "created_at": "2026-12-08T02:58:10Z",
+        "workflow_run": {"id": run["id"], "head_sha": run["head_sha"]},
+    }
+    record.update(meta)
+    evidence.setdefault("test_artifacts", []).append(
+        {"artifact": record, "archive_base64": base64.b64encode(data).decode()}
+    )
+    return evidence
+
+
+def passing_files():
+    return {"report.xml": junit([("test_a.py", "passed"), ("test_b.py", "passed")])}
+
+
+class SuiteArtifactEvidence(_CI):
+    """A20: a suite ran and completed in CI only when a structured result artifact of the
+    bound run (same run id and attempt, archive matching its digest) carries a complete
+    JUnit-XML or pytest-json report with testcases under the suite. Shell text and log
+    text never satisfy it."""
 
     SUITE = SUITE
     wire = ExecutedScope.wire
 
-    @staticmethod
-    def passing(path=SUITE, summary="3 passed in 0.42s"):
-        return [
-            f"{path}/test_example.py::Test::test_one PASSED [ 33%]",
-            f"{path}/test_example.py::Test::test_two PASSED [ 66%]",
-            f"{path}/test_example.py::test_three PASSED [100%]",
-            f"============================== {summary} ===============================",
-        ]
-
-    def suite(self, extra, **kwargs):
-        evidence = _relog(ci_evidence(self.repo.root), extra=extra, **kwargs)
-        report = self.verdict(ci_evidence=evidence)
+    def suite(self, evidence=None, **kwargs):
+        report = self.verdict(
+            ci_evidence=evidence or ci_evidence(self.repo.root), **kwargs
+        )
         self.assertEqual(report["ci_verification"]["status"], "satisfied")
         return report, report["ci_suite_obligations"]["l9-projection-admission"]
 
-    def test_bypass_forms_without_runner_lines_are_unresolved(self):
+    def assert_unresolved(self, evidence=None, needle=None):
+        _, suite = self.suite(evidence)
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"][0], "not executed in any CI")
+        if needle:
+            self.assertIn(needle, " ".join(suite["reasons"]))
+        return suite
+
+    def test_bypass_forms_without_an_artifact_are_unresolved(self):
         for name, form in BYPASS_FORMS.items():
             with self.subTest(name):
                 self.wire(f"#!/bin/bash\n{form}\n")
-                _, suite = self.suite([])
-                self.assertEqual(suite["status"], "unresolved", suite["reasons"])
-                self.assertEqual(suite["reasons"], ["not executed in any CI"])
+                self.assertEqual(
+                    self.assert_unresolved()["reasons"], ["not executed in any CI"]
+                )
 
-    def test_pytest_lines_for_the_suite_and_passed_summary_are_satisfied(self):
+    def test_echo_forged_passed_lines_without_an_artifact_are_unresolved(self):
+        self.wire("#!/bin/bash\n" + "".join(f"echo '{x}'\n" for x in FORGED_LINES))
+        evidence = _relog(ci_evidence(self.repo.root), extra=FORGED_LINES)
+        suite = self.assert_unresolved(evidence)
+        self.assertEqual(suite["log_evidence"]["results"], {"PASSED": 2})
+
+    def test_passing_artifact_under_the_suite_is_satisfied(self):
         self.wire()
-        report, suite = self.suite(self.passing())
-        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
-        self.assertEqual(suite["run_evidence"]["results"], {"PASSED": 3})
-        self.assertEqual(suite["run_evidence"]["summaries"], ["3 passed"])
-        self.assertNotIn(
-            "ci_suite:l9-projection-admission", report["unresolved_obligations"]
+        report, suite = self.suite(
+            with_artifact(ci_evidence(self.repo.root), passing_files())
         )
-
-    def test_quiet_progress_lines_count(self):
-        self.wire()
-        extra = [f"{SUITE}/test_example.py ..s.  [100%]", "3 passed, 1 skipped in 0.2s"]
-        _, suite = self.suite(extra)
         self.assertEqual(suite["status"], "satisfied", suite["reasons"])
-        self.assertEqual(suite["run_evidence"]["results"], {"PASSED": 3, "SKIPPED": 1})
+        self.assertEqual(
+            suite["artifact_evidence"]["totals"],
+            {"tests": 2, "failures": 0, "errors": 0, "skipped": 0},
+        )
+        art = suite["artifact_evidence"]["artifacts"][0]
+        self.assertEqual((art["id"], art["files"]), (15754014322, ["report.xml"]))
+        self.assertTrue(art["digest"].startswith("sha256:"))
+        self.assertEqual(report["unresolved_obligations"], [])
 
-    def test_one_failed_is_not_satisfied(self):
+    def test_pytest_json_report_is_satisfied(self):
         self.wire()
-        extra = [
-            f"{SUITE}/test_example.py::Test::test_one PASSED [ 50%]",
-            f"{SUITE}/test_example.py::Test::test_two FAILED [100%]",
-            f"FAILED {SUITE}/test_example.py::Test::test_two - AssertionError",
-            "========================= 1 failed, 1 passed in 0.31s =========================",
-        ]
-        report, suite = self.suite(extra)
+        doc = {
+            "summary": {"passed": 1, "total": 1},
+            "tests": [{"nodeid": f"{SUITE}/test_a.py::test_x", "outcome": "passed"}],
+        }
+        evidence = with_artifact(
+            ci_evidence(self.repo.root), {"r.json": json.dumps(doc)}
+        )
+        self.assertEqual(self.suite(evidence)[1]["status"], "satisfied")
+
+    def test_one_failure_is_not_satisfied(self):
+        self.wire()
+        files = {
+            "report.xml": junit([("test_a.py", "passed"), ("test_b.py", "failed")])
+        }
+        report, suite = self.suite(with_artifact(ci_evidence(self.repo.root), files))
         self.assertEqual(suite["status"], "not_satisfied", suite["reasons"])
-        self.assertIn("failed or errored", suite["reasons"][0])
+        self.assertIn("1 failure(s)", suite["reasons"][0])
         self.assertEqual(report["verdict"], "REGISTERED")
 
-    def test_error_under_the_suite_is_not_satisfied(self):
+    def test_error_is_not_satisfied(self):
         self.wire()
-        extra = [
-            f"ERROR {SUITE}/test_example.py - ImportError: no module",
-            "1 error in 0.1s",
-        ]
-        _, suite = self.suite(extra)
+        files = {"report.xml": junit([("test_a.py", "error")])}
+        _, suite = self.suite(with_artifact(ci_evidence(self.repo.root), files))
         self.assertEqual(suite["status"], "not_satisfied", suite["reasons"])
 
-    def test_pytest_lines_for_a_different_path_are_unresolved(self):
+    def test_artifact_of_another_run_is_unresolved(self):
         self.wire()
-        _, suite = self.suite(self.passing(path="ops/tests"))
-        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
-        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+        evidence = ci_evidence(self.repo.root)
+        other = {
+            "id": evidence["run"]["id"] + 1,
+            "head_sha": evidence["run"]["head_sha"],
+        }
+        self.assert_unresolved(
+            with_artifact(evidence, passing_files(), workflow_run=other),
+            "not the bound run",
+        )
 
-    def test_summary_without_node_ids_under_the_suite_is_unresolved(self):
+    def test_artifact_of_another_attempt_is_unresolved(self):
         self.wire()
-        _, suite = self.suite(["========== 3 passed in 0.42s =========="])
-        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
-        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+        evidence = with_artifact(
+            ci_evidence(self.repo.root),
+            passing_files(),
+            created_at="2026-12-08T03:20:00Z",
+        )
+        self.assert_unresolved(evidence, "outside attempt")
 
-    def test_results_without_a_final_summary_are_unresolved(self):
+    def test_testcases_outside_the_suite_are_unresolved(self):
         self.wire()
-        _, suite = self.suite(self.passing()[:-1])
-        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
-        self.assertIn("no final test summary", suite["reasons"][0])
+        files = {"report.xml": junit([("test_a.py", "passed")], path="ops/tests")}
+        self.assert_unresolved(with_artifact(ci_evidence(self.repo.root), files))
 
-    def test_only_skipped_results_are_unresolved(self):
+    def test_zero_tests_is_unresolved(self):
+        self.wire()
+        files = {"report.xml": junit([])}
+        self.assert_unresolved(with_artifact(ci_evidence(self.repo.root), files))
+
+    def test_digest_mismatch_is_unresolved(self):
+        self.wire()
+        evidence = with_artifact(
+            ci_evidence(self.repo.root), passing_files(), digest="sha256:" + "0" * 64
+        )
+        self.assert_unresolved(evidence, "hashes to")
+
+    def test_incomplete_report_is_unresolved(self):
+        self.wire()
+        files = {"report.xml": junit([("test_a.py", "passed")], declared={"tests": 5})}
+        self.assert_unresolved(
+            with_artifact(ci_evidence(self.repo.root), files), "incomplete"
+        )
+
+    def test_expired_artifact_is_unresolved(self):
+        self.wire()
+        evidence = with_artifact(
+            ci_evidence(self.repo.root), passing_files(), expired=True
+        )
+        self.assert_unresolved(evidence, "expired")
+
+    def test_log_failure_narrows_a_passing_artifact(self):
         self.wire()
         extra = [
-            f"{SUITE}/test_example.py::test_one SKIPPED [100%]",
-            "1 skipped in 0.1s",
+            f"FAILED {SUITE}/test_b.py::test_1 - AssertionError",
+            "1 failed in 0.1s",
         ]
-        _, suite = self.suite(extra)
-        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        evidence = with_artifact(
+            _relog(ci_evidence(self.repo.root), extra=extra), passing_files()
+        )
+        _, suite = self.suite(evidence)
+        self.assertEqual(suite["status"], "not_satisfied", suite["reasons"])
 
-    def test_runner_lines_in_an_unsatisfied_run_never_count(self):
+    def test_artifact_in_an_unsatisfied_run_never_counts(self):
         self.wire()
-        evidence = _relog(ci_evidence(self.repo.root), extra=self.passing())
+        evidence = with_artifact(ci_evidence(self.repo.root), passing_files())
         evidence["run"]["head_sha"] = "0" * 40
         report = self.verdict(ci_evidence=evidence)
         suite = report["ci_suite_obligations"]["l9-projection-admission"]
         self.assertEqual(suite["status"], "unresolved", suite["reasons"])
 
-    def test_recorded_starters_only_log_is_unresolved(self):
-        # The RECORDED excerpt of a real Core run (starter suite only) names no test of
-        # the admission suite: unchanged, unresolved.
+    def test_recorded_starters_only_core_log_is_unresolved(self):
+        # The RECORDED excerpt of a real Core run uploads no result artifact (run
+        # 47974974115 has none either): unresolved, not executed in any CI.
         main = PreMerge.pull_request_head(self)  # rebuilds the repository
         self.wire()
-        evidence = RecordedCoreLogShape.recorded(self, main)
-        report = self.verdict(ci_evidence=evidence)
-        self.assertEqual(report["ci_verification"]["status"], "satisfied")
-        suite = report["ci_suite_obligations"]["l9-projection-admission"]
-        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
-        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+        suite = self.assert_unresolved(RecordedCoreLogShape.recorded(self, main))
+        self.assertEqual(suite["artifact_evidence"]["artifacts"], [])
 
 
 class NeverRunsTheFullSuite(_CI):

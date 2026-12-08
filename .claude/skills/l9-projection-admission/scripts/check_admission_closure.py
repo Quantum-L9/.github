@@ -55,8 +55,10 @@ not reached while an obligation is unresolved).
 from __future__ import annotations
 
 import argparse
+import base64
 import copy
 import hashlib
+import io
 import json
 import os
 import re
@@ -64,8 +66,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import yaml
 
@@ -189,6 +193,11 @@ PYTEST_PROGRESS_CHAR = {
     "X": "XPASS",
 }
 PYTEST_FAILED = ("FAILED", "ERROR")
+# A structured result artifact: its digest (sha256 of the zip GitHub serves), the totals a
+# complete JUnit <testsuite> declares, and a bound on what one archive may unpack to.
+ARTIFACT_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+JUNIT_TOTALS = ("tests", "failures", "errors", "skipped")
+ARTIFACT_MAX_BYTES = 64 * 1024 * 1024
 PYTEST_SUMMARY = re.compile(
     r"^=*\s*(?P<body>\d+ (?:passed|failed|errors?|skipped|deselected|xfailed|xpassed"
     r"|warnings?|subtests? passed)(?:, \d+ [a-z ]+?)*) in [\d.]+s(?: \([^)]*\))?\s*=*$"
@@ -2609,16 +2618,214 @@ def suite_run_evidence(lines: list[str], path: str) -> dict[str, Any]:
     return {"results": outcomes, "summaries": summaries}
 
 
+def _report_cases_junit(text: str) -> tuple[list[dict[str, Any]], str | None]:
+    """Testcases of a JUnit-XML report, or a reason it is not a complete report.
+
+    Every <testsuite> must declare tests, failures, errors and skipped as integers, and
+    `tests` must equal its number of <testcase> children (a report written to the end).
+    """
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError as exc:
+        return [], f"not well-formed XML ({exc})"
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    if root.tag not in ("testsuite", "testsuites") or not suites:
+        return [], "not a JUnit report (no <testsuite>)"
+    cases: list[dict[str, Any]] = []
+    for suite in suites:
+        totals = {}
+        for key in JUNIT_TOTALS:
+            raw = suite.get(key)
+            if raw is None or not raw.isdigit():
+                return [], f"a <testsuite> does not declare {key} as a count"
+            totals[key] = int(raw)
+        members = suite.findall("testcase")
+        if totals["tests"] != len(members):
+            return [], (
+                f"a <testsuite> declares tests={totals['tests']} but has "
+                f"{len(members)} testcases (incomplete)"
+            )
+        for case in members:
+            if case.find("failure") is not None:
+                outcome = "failed"
+            elif case.find("error") is not None:
+                outcome = "error"
+            elif case.find("skipped") is not None:
+                outcome = "skipped"
+            else:
+                outcome = "passed"
+            cases.append(
+                {
+                    "file": case.get("file"),
+                    "classname": case.get("classname") or "",
+                    "name": case.get("name") or "",
+                    "outcome": outcome,
+                }
+            )
+    return cases, None
+
+
+def _report_cases_json(text: str) -> tuple[list[dict[str, Any]], str | None]:
+    """Testcases of a pytest-json-report document, or a reason it is not complete."""
+    try:
+        doc = json.loads(text)
+    except ValueError as exc:
+        return [], f"not JSON ({exc})"
+    summary = doc.get("summary") if isinstance(doc, dict) else None
+    tests = doc.get("tests") if isinstance(doc, dict) else None
+    if not isinstance(summary, dict) or not isinstance(tests, list):
+        return [], "not a pytest-json report (no summary and tests)"
+    total = summary.get("total")
+    if not isinstance(total, int) or total != len(tests):
+        return (
+            [],
+            f"summary.total {total!r} does not equal {len(tests)} tests (incomplete)",
+        )
+    cases = []
+    for test in tests:
+        if not isinstance(test, dict) or not isinstance(test.get("nodeid"), str):
+            return [], "a test entry has no nodeid"
+        cases.append(
+            {
+                "file": test["nodeid"].split("::", 1)[0],
+                "classname": "",
+                "name": test["nodeid"],
+                "outcome": str(test.get("outcome")),
+            }
+        )
+    return cases, None
+
+
+def _case_under(case: dict[str, Any], path: str) -> bool:
+    file = case.get("file")
+    if isinstance(file, str) and file:
+        return file.removeprefix("./").startswith(f"{path}/")
+    dotted = path.replace("/", ".")
+    return case["classname"].startswith(f"{dotted}.")
+
+
+def _artifact_reports(
+    record: Any, run: dict[str, Any]
+) -> tuple[dict[str, Any], list[tuple[str, str]], str | None]:
+    """Verify one Actions artifact against the bound run and return its report files.
+
+    The artifact must be of the bound run (`workflow_run.id` and `head_sha`), created inside
+    the attempt's window (`run_started_at` .. `updated_at`, which binds the attempt), not
+    expired, and its archive bytes must hash to the artifact's own `digest`.
+    """
+    meta = _ci_field(record, "artifact")
+    info: dict[str, Any] = {
+        "id": _ci_field(meta, "id"),
+        "name": _ci_field(meta, "name"),
+        "digest": _ci_field(meta, "digest"),
+    }
+    if not isinstance(meta, dict):
+        return info, [], "the artifact record is missing"
+    wrun = meta.get("workflow_run") or {}
+    if wrun.get("id") != run.get("id") or wrun.get("head_sha") != run.get("head_sha"):
+        return (
+            info,
+            [],
+            (
+                f"artifact {info['id']} belongs to run {wrun.get('id')} at "
+                f"{wrun.get('head_sha')}, not the bound run {run.get('id')}"
+            ),
+        )
+    started, ended, created = (
+        run.get("run_started_at"),
+        run.get("updated_at"),
+        meta.get("created_at"),
+    )
+    if not all(isinstance(t, str) for t in (started, ended, created)):
+        return info, [], "the attempt window or the artifact's creation time is unknown"
+    if not started <= created <= ended:
+        return (
+            info,
+            [],
+            (
+                f"artifact {info['id']} was created at {created}, outside attempt "
+                f"{run.get('run_attempt')} ({started} .. {ended})"
+            ),
+        )
+    if meta.get("expired") is not False:
+        return info, [], f"artifact {info['id']} is expired or its state is unknown"
+    digest = meta.get("digest")
+    if not isinstance(digest, str) or not ARTIFACT_DIGEST.match(digest):
+        return info, [], f"artifact {info['id']} has no sha256 digest"
+    encoded = _ci_field(record, "archive_base64")
+    try:
+        archive = base64.b64decode(encoded, validate=True)
+    except (TypeError, ValueError):
+        return info, [], f"the archive of artifact {info['id']} is not in the evidence"
+    actual = "sha256:" + hashlib.sha256(archive).hexdigest()
+    if actual != digest:
+        return info, [], f"the archive hashes to {actual}, the artifact names {digest}"
+    files: list[tuple[str, str]] = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            members = [m for m in zipped.infolist() if not m.is_dir()]
+            if sum(m.file_size for m in members) > ARTIFACT_MAX_BYTES:
+                return info, [], f"artifact {info['id']} unpacks beyond the size bound"
+            for member in members:
+                if member.filename.endswith((".xml", ".json")):
+                    files.append(
+                        (
+                            member.filename,
+                            zipped.read(member).decode("utf-8", "replace"),
+                        )
+                    )
+    except zipfile.BadZipFile:
+        return info, [], f"the archive of artifact {info['id']} is not a zip"
+    info["files"] = [name for name, _ in files]
+    return info, files, None
+
+
+def suite_artifact_evidence(
+    evidence: dict[str, Any] | None, path: str
+) -> dict[str, Any]:
+    """Structured test results for one suite, from artifacts of the bound run only."""
+    run = _ci_field(evidence, "run") or {}
+    artifacts: list[dict[str, Any]] = []
+    totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+    for record in _ci_field(evidence, "test_artifacts") or []:
+        info, files, problem = _artifact_reports(record, run)
+        info["rejected"] = problem
+        info["reports"] = []
+        artifacts.append(info)
+        if problem:
+            continue
+        for name, text in files:
+            parse = _report_cases_junit if name.endswith(".xml") else _report_cases_json
+            cases, why = parse(text)
+            under = [c for c in cases if _case_under(c, path)]
+            info["reports"].append(
+                {"file": name, "rejected": why, "cases_under_suite": len(under)}
+            )
+            if why:
+                continue
+            for case in under:
+                totals["tests"] += 1
+                if case["outcome"] in ("failed", "failure"):
+                    totals["failures"] += 1
+                elif case["outcome"] in ("error", "errored"):
+                    totals["errors"] += 1
+                elif case["outcome"] == "skipped":
+                    totals["skipped"] += 1
+    return {"artifacts": artifacts, "totals": totals}
+
+
 def ci_suite_obligations(
     repo: Path, ci: dict[str, Any], evidence: dict[str, Any] | None = None
 ) -> dict[str, dict[str, Any]]:
     """One obligation per suite in CI_SUITES that exists in the candidate.
 
-    Only positive evidence from the bound job log counts: the log of the same job, attempt
-    and REVISION that `ci` verified must show the runner's result lines naming tests under
-    the suite, followed by a final summary line. A failure or error under the suite is
-    not_satisfied. No such lines is unresolved: not executed in any CI. The static
-    `executed_scope` only describes what the recipe runs; it never satisfies a suite.
+    A suite ran and completed only when a structured result artifact of the bound run
+    proves it: a GitHub Actions artifact of the same run id and attempt that `ci`
+    verified, its archive matching its digest, holding a complete JUnit-XML or
+    pytest-json report with testcases under the suite. Failures or errors under the suite
+    are not_satisfied; no such artifact is unresolved, not executed in any CI. Log text
+    (`log_evidence`) and the static `executed_scope` only describe the run or narrow the
+    result (a failure the log shows under the suite); they never satisfy it.
     """
     head = ci["subject"]["commit"]
     scope = (ci.get("binding") or {}).get("executed_scope")
@@ -2630,37 +2837,67 @@ def ci_suite_obligations(
     for name, path in CI_SUITES.items():
         if run_git(repo, "cat-file", "-e", f"{head}:{path}").returncode != 0:
             continue
-        run_evidence: dict[str, Any] | None = None
+        artifact_evidence: dict[str, Any] | None = None
+        log_evidence: dict[str, Any] | None = None
         if ci["status"] != "satisfied":
-            status, reason = "unresolved", f"the CI obligation is {ci['status']}"
-        elif lines is None:
-            status, reason = "unresolved", "the bound job log is not in the evidence"
+            status, reasons = "unresolved", [f"the CI obligation is {ci['status']}"]
         else:
-            run_evidence = suite_run_evidence(lines, path)
-            results = run_evidence["results"]
-            failed = sum(results.get(o, 0) for o in PYTEST_FAILED)
-            if not results:
-                status, reason = "unresolved", CI_NOT_EXECUTED
-            elif failed:
+            artifact_evidence = suite_artifact_evidence(evidence, path)
+            log_evidence = suite_run_evidence(lines, path) if lines else None
+            totals = artifact_evidence["totals"]
+            log_failed = sum(
+                (log_evidence or {"results": {}})["results"].get(o, 0)
+                for o in PYTEST_FAILED
+            )
+            passed = (
+                totals["tests"]
+                - totals["failures"]
+                - totals["errors"]
+                - totals["skipped"]
+            )
+            rejected = [
+                a["rejected"] for a in artifact_evidence["artifacts"] if a["rejected"]
+            ] + [
+                f"{r['file']}: {r['rejected']}"
+                for a in artifact_evidence["artifacts"]
+                for r in a["reports"]
+                if r["rejected"]
+            ]
+            if totals["failures"] or totals["errors"]:
                 status = "not_satisfied"
-                reason = f"{failed} test result(s) under {path} failed or errored in CI"
-            elif not run_evidence["summaries"]:
+                reasons = [
+                    (
+                        f"the result artifact reports {totals['failures']} failure(s) "
+                        f"and {totals['errors']} error(s) under {path}"
+                    )
+                ]
+            elif totals["tests"] == 0:
+                status, reasons = "unresolved", [CI_NOT_EXECUTED, *rejected]
+            elif log_failed:
+                status = "not_satisfied"
+                reasons = [
+                    f"the bound job log shows {log_failed} failure(s) under {path}"
+                ]
+            elif passed <= 0:
                 status = "unresolved"
-                reason = f"no final test summary follows the results under {path}"
-            elif not results.get("PASSED"):
-                status = "unresolved"
-                reason = f"no test under {path} passed in CI ({results})"
+                reasons = [
+                    f"no test under {path} passed in the result artifact ({totals})"
+                ]
             else:
                 status = "satisfied"
-                reason = (
-                    f"the bound job log shows {results.get('PASSED')} passing result(s) "
-                    f"under {path}, then {run_evidence['summaries'][-1]!r}"
-                )
+                reasons = [
+                    (
+                        f"result artifact(s) of run {_ci_field(evidence, 'run', 'id')} "
+                        f"report tests={totals['tests']}, failures=0, errors=0, "
+                        f"skipped={totals['skipped']} under {path}"
+                    )
+                ]
         out[name] = {
             "suite": path,
             "status": status,
-            "reasons": [reason],
-            "run_evidence": run_evidence,
+            "reasons": reasons,
+            "artifact_evidence": artifact_evidence,
+            "log_evidence": log_evidence,
             "executed_scope": scope,
         }
     return out
