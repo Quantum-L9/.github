@@ -465,8 +465,8 @@ MANIFEST_WITH_X = (
 )
 
 
-class PredecessorApprovedSubject(_Fixture):
-    """F-AUD-01: a release's delta is measured from its predecessor's approved subject.
+class _PredecessorChain(_Fixture):
+    """Fixture chain for predecessor measurement (F-AUD-01, F-AUD-01b, F-AUD-01c).
 
     Three sequential admissions with an intervening candidate:
       v1.0.0 admitted; v1.1.0 cut, excluding X (`l9.source/y-successor@1`); the v1.2.0
@@ -485,8 +485,21 @@ class PredecessorApprovedSubject(_Fixture):
         "canonical_sources": [X_SOURCE],
     }
 
-    def admit_v11(self, *, tree_cell=None, name_candidate=True, before_admission=None):
-        """v1.1.0 admitted after the v1.2.0 candidate carrying X landed first."""
+    def admit_v11(
+        self,
+        *,
+        tree_cell=None,
+        name_candidate=True,
+        before_admission=None,
+        binds_physical=False,
+        inventoried=False,
+    ):
+        """v1.1.0 admitted after the v1.2.0 candidate carrying X landed first.
+
+        `binds_physical`: ADR-002 binds the physical admission tree, which carries X,
+        instead of the approved candidate tree. `inventoried`: the v1.1.0 record is also
+        re-cut over that physical tree, so its inventory verifies there.
+        """
         repo = self.repo
         repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
         repo.release("v1.1.0", CANDIDATE)
@@ -499,6 +512,8 @@ class PredecessorApprovedSubject(_Fixture):
         repo.write("semantics/generic_compiler_manifest.yaml", MANIFEST_WITH_X)
         repo.release("v1.2.0", CANDIDATE)
         repo.commit("candidate v1.2.0 introduces X and lands first")
+        if binds_physical:
+            tree_cell = repo.git("rev-parse", "HEAD:semantics")
         repo.adr(
             2,
             "v1.1.0",
@@ -508,6 +523,12 @@ class PredecessorApprovedSubject(_Fixture):
                 f"{approved}` (candidate `{candidate}`)" if name_candidate else approved
             ),
         )
+        if inventoried:
+            repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+            self.v11_admission = repo.commit("admit v1.1.0 over the physical tree")
+            self.v11_candidate = candidate
+            self.v11_approved = approved
+            return
         later = {
             p.name: p.read_bytes() for p in (repo.root / "semantics").glob("*.yaml")
         }
@@ -565,6 +586,10 @@ class PredecessorApprovedSubject(_Fixture):
             "ls-tree", "--name-only", f"{self.v11_admission}:semantics"
         ).split()
         return "y_successor.yaml" in listing
+
+
+class PredecessorApprovedSubject(_PredecessorChain):
+    """F-AUD-01: a release's delta is measured from its predecessor's approved subject."""
 
     def test_w1_predecessor_admission_with_successor_landed_first_succeeds(self):
         self.admit_v11()
@@ -649,6 +674,73 @@ class PredecessorApprovedSubject(_Fixture):
 
         self.admit_v11(before_admission=stray)
         self.assert_refused("not separable from its admission commit")
+
+
+class PredecessorRefusalRule(_PredecessorChain):
+    """F-AUD-01b: which predecessor failures refuse a successor's measurement.
+
+    Refused only when (i) the predecessor's approved subject does not resolve to one
+    commit and tree, or (ii) its release inventory fails at that subject tree. Any other
+    failure of the predecessor's own evidence is reported, never refused.
+    """
+
+    def test_b_binds_physical_is_refused_via_inventory(self):
+        # ADR-002 binds the physical tree carrying X; its record hashes the candidate
+        # tree, so the inventory fails at the subject tree (ii).
+        self.admit_v11(binds_physical=True)
+        own = vae.release_admission(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(own["subject_commit"], self.v11_admission)
+        self.admit_v12([X_SOURCE])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "fail")
+        gaps = "\n".join(scope["gaps"])
+        self.assertIn("v1.2.0: refused: predecessor v1.1.0", gaps)
+        self.assertIn("inventory", gaps)
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (1, "fail"))
+
+    def chain(self, **adr):
+        """v1.0.0, then v1.1.0 admitted in place (shaped by `adr`), then v1.2.0 adding X."""
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.admit("v1.1.0", 2, ["l9.source/x-model@1"], **adr)
+        repo.commit("admit v1.1.0")
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        repo.write(
+            "semantics/canonical_sources.yaml", canonical_sources(SOURCES_WITH_X)
+        )
+        repo.write("semantics/generic_compiler_manifest.yaml", MANIFEST_WITH_X)
+        self.admit_v12([X_SOURCE])
+
+    def assert_reported(self, text):
+        own = vae.release_admission(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(own["status"], "fail")
+        self.assertIn(text, "\n".join(own["gaps"]))
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        self.assertIn(text, "\n".join(scope["predecessor_findings"]))
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["gaps"])
+
+    def test_b_named_candidate_provenance_mismatch_is_reported_not_refused(self):
+        # The v3.39.0 / ADR-036 shape: the approved tree equals the admission tree, and
+        # the ADR also names a candidate commit that does not carry it.
+        self.repo.write(
+            "semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n"
+        )
+        approved = self.repo.semantics_tree()
+        stray = self.repo.git("rev-parse", "HEAD")  # v1.0.0: another tree
+        self.chain(tree=f"{approved}` (candidate `{stray}`)")
+        self.assert_reported("which does not carry the approved semantics/ tree")
+
+    def test_b_missing_decision_reference_is_reported_not_refused(self):
+        self.chain(decision_ref=False)
+        self.assert_reported("carries no decision reference")
+
+    def test_b_missing_target_class_is_reported_not_refused(self):
+        self.chain(target_row=False)
+        self.assert_reported("does not name the target authority class")
 
 
 class SuccessorAccountingRefusals(_Fixture):
