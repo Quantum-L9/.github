@@ -1267,6 +1267,68 @@ class DecisionLayouts(_Fixture):
             ["schema:x_composition.schema.yaml", "schema:x_projection.schema.yaml"],
         )
 
+    # F-336-Q3-1 (AUD-322W, comment 7521157678): a description covers only on an
+    # affirmative admitting statement. Negation or exclusion is unresolved.
+
+    BOTH_UNRESOLVED: ClassVar[list] = [
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+    ]
+
+    def assert_schemas_unresolved(self, bullet):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11("## Decision\n\n" + bullet)
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), self.BOTH_UNRESOLVED, scope["gaps"])
+
+    def test_witness_1_no_payload_schemas_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — no payload schemas.** No payload schemas are admitted in this "
+            "release.\n"
+        )
+
+    def test_witness_2_neither_any_payload_schemas_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — scope.** The contract is not admitted, and neither are any "
+            "payload schemas.\n"
+        )
+
+    def test_payload_schemas_with_an_exception_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — payload schemas.** All payload schemas are admitted except "
+            "`x_composition.schema.yaml`.\n"
+        )
+
+    def test_payload_schemas_excluding_some_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — payload schemas.** The payload schemas are admitted, excluding "
+            "the composition descriptor.\n"
+        )
+
+    def test_a_schema_count_differing_from_the_delta_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — payload schemas.** Three native payload schemas are admitted.\n"
+        )
+
+    def test_a_schema_count_equal_to_the_delta_covers(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The two native payload "
+            "schemas are the admitted descriptors.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_description_without_an_admitting_statement_covers_none(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The payload schemas were "
+            "reviewed.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(_unnamed(scope), self.BOTH_UNRESOLVED)
+
     def test_a_schema_description_without_a_verified_tree_covers_none(self):
         self.revise_schemas(*self.SCHEMAS)
         self.admit_v11(
