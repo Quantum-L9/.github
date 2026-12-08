@@ -1,17 +1,26 @@
-"""Auditor check (Quantum-L9/.github#324, identity-assurance@1 surface-status revision, RC-045).
+"""Auditor check (Quantum-L9/.github#324, identity-assurance surface-status lifecycle, RC-045).
 
-RC-045 pins the surfaces[].status descriptor to exactly {type: string, enum: <the
-registry's surface_statuses>} in both @1 payload schemas, so the revision widens nothing
-beyond the registry's own set. But the l9.schema-definition/v1 interpreter is open: a
-property that is not required may simply be absent. Dropping "status" from
-surfaces.items.required lets a surface carry no status at all, a widening of the same
-constraint, and RC-045 still passes. RC-045 must pin presence as well as the value set.
-The positive is checked with the repository's own interpreter, not a hand-rolled one.
+The two identity-assurance @1 payload schemas are subject items of the admitted v3.48.0
+release (ADR-045, semantic tree 13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3), so the
+surface-status lifecycle may not be expressed by revising them in place (Foundation audit
+F-AUD-02). It is carried by the admitted successor pair identity-assurance@2 (ADR-032),
+whose schemas type surfaces[].status as a string; presence and the value set of a status
+stay owned by the canonical source (RC-014). This test pins three things with the
+repository's own validator, not a hand-rolled one:
+
+1. both @1 schemas hash to their approved bytes, read from the git object store when the
+   approved subject tree is present;
+2. the consumer resolves to @2 and every registered surface passes the @2 descriptor;
+3. dropping a surface status at the source is still rejected, so the successor's open
+   string does not make a status optional.
+
 Fails closed: the validator missing is an error, not a skip.
 """
 
 import copy
+import hashlib
 import importlib.util
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -19,6 +28,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
+APPROVED_TREE = "13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3"
 
 
 def _load(name, path):
@@ -36,38 +46,59 @@ def _docs():
     }
 
 
-def _items(vs, docs, i):
-    path, prefix = vs.IA_V1_SURFACE_STATUS[i]
-    return vs._rc045_node(docs[path], prefix)["surfaces"]["items"]
+def _v1_sha256(vs):
+    return {path: vs.sha256_file(ROOT / path) for path in vs.IA_V1_APPROVED_SHA256}
 
 
-class SurfaceStatusStaysRequired(unittest.TestCase):
-    def test_every_registered_surface_passes_the_real_interpreter(self):
-        vs = _load("validate_semantics_i1", "scripts/validate-semantics.py")
-        fci = _load("fixture_conformance_ir_i1", "scripts/fixture_conformance_ir.py")
-        docs = _docs()
-        surfaces = docs["semantics/surface_registry.yaml"]["surfaces"]
-        for i, (path, _) in enumerate(vs.IA_V1_SURFACE_STATUS):
-            items = _items(vs, docs, i)
-            for surface in surfaces:
-                with self.subTest(schema=path, surface=surface.get("id")):
-                    self.assertEqual(fci.schema_violations(surface, items), [])
+class IdentityAssuranceLifecycleUsesTheSuccessor(unittest.TestCase):
+    def test_predecessor_bytes_are_the_approved_bytes(self):
+        vs = _load("validate_semantics_i1a", "scripts/validate-semantics.py")
+        self.assertEqual(_v1_sha256(vs), vs.IA_V1_APPROVED_SHA256)
+        for path, pinned in vs.IA_V1_APPROVED_SHA256.items():
+            name = path.split("/", 1)[1]
+            blob = subprocess.run(
+                ["git", "-C", str(ROOT), "cat-file", "blob", f"{APPROVED_TREE}:{name}"],
+                capture_output=True,
+                check=False,
+            )
+            if blob.returncode != 0:
+                # A shallow clone without the approved tree cannot cross-check the pin;
+                # the pin itself is still enforced above.
+                continue
+            with self.subTest(path=path):
+                self.assertEqual(hashlib.sha256(blob.stdout).hexdigest(), pinned)
 
-    def test_rc045_rejects_status_made_optional(self):
+    def test_rc045_baseline_passes_and_binds_the_successor(self):
         vs = _load("validate_semantics_i1b", "scripts/validate-semantics.py")
         docs = _docs()
-        base = vs.Report()
-        vs._evaluate_rc045(copy.deepcopy(docs), base)
-        self.assertEqual(base.failures, [], "RC-045 baseline must pass")
-        for i, (path, _) in enumerate(vs.IA_V1_SURFACE_STATUS):
-            with self.subTest(schema=path):
-                d = copy.deepcopy(docs)
-                _items(vs, d, i)["required"].remove("status")
+        report = vs.Report()
+        vs._evaluate_rc045(copy.deepcopy(docs), _v1_sha256(vs), report)
+        self.assertEqual(report.failures, [], "RC-045 baseline must pass")
+        surfaces = docs[vs.SURFACE_REGISTRY_PATH]["surfaces"]
+        self.assertTrue(
+            {"retired", "superseded"} <= {s.get("status") for s in surfaces},
+            "the positive witness must include retired and superseded surfaces",
+        )
+
+    def test_rc045_rejects_a_surface_without_status(self):
+        vs = _load("validate_semantics_i1c", "scripts/validate-semantics.py")
+        docs = _docs()
+        d = copy.deepcopy(docs)
+        d[vs.SURFACE_REGISTRY_PATH]["surfaces"][0].pop("status")
+        probe = vs.Report()
+        vs._evaluate_rc045(d, _v1_sha256(vs), probe)
+        self.assertTrue(probe.failures, "RC-045 accepted a surface with no status")
+
+    def test_rc045_rejects_an_in_place_predecessor_revision(self):
+        vs = _load("validate_semantics_i1d", "scripts/validate-semantics.py")
+        docs = _docs()
+        for path in vs.IA_V1_APPROVED_SHA256:
+            with self.subTest(path=path):
                 probe = vs.Report()
-                vs._evaluate_rc045(d, probe)
-                self.assertTrue(
-                    probe.failures, f"RC-045 accepted optional status: {path}"
+                vs._evaluate_rc045(
+                    copy.deepcopy(docs), {**_v1_sha256(vs), path: "0" * 64}, probe
                 )
+                self.assertTrue(probe.failures, f"RC-045 accepted a revised {path}")
 
 
 if __name__ == "__main__":
