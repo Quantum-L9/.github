@@ -148,7 +148,7 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged.
-- Immediate predecessor: `docs/semantic-foundation/v3.53.0/` (open candidate: the identity-assurance@1 surface-status revision, stacked on v3.52.0, #320), preserved unchanged. Cannot be admitted before v3.53.0.
+- Immediate predecessor: `docs/semantic-foundation/v3.53.0/` (open candidate: the identity-assurance surface-status lifecycle, carried by the admitted @2 successor pair with both @1 schemas at their approved v3.48.0 bytes, Quantum-L9/.github#324 at `c741773`), preserved unchanged. Cannot be admitted before v3.53.0.
 
 ## Replacement basis
 
