@@ -147,3 +147,23 @@ Non-goals: no workflow is dispatched; `registry-completeness.yml` and every othe
 - L-3 `continuous-sync.yml:75` renamed in this lane (CTO answer on #294): the same concern, required by L5's test.
 - L-4 `has_vulnerability_alerts` not fixed here (CTO answer on #294): a separate lane, and a merge-sequencing dependency of this PR.
 - L-2 The environment protection rules are recorded as UNKNOWN with the operator's path (§2), not inferred from the indirect evidence.
+
+## Amendment (2026-12-08): #282's pins and the scheduled-mutation HOLD
+
+From the Foundation CTO's instructions (FND-D1920):
+
+- **Pins.** The four workflows in this PR now pin `create-github-app-token@f418cff3…`
+  (v3.4.0). Their lines are byte-identical to #282's, so #282 and this PR merge cleanly
+  in either order. #282 still merges first; it alone carries the `actions/attest` v3.2.0
+  pin (`e59cbc1a…`), in `policy-provenance.yml`. `APP_TOKEN_PINS` now records v3.4.0.
+  Its `action.yml` declares `client-id` and deprecates `app-id`, and its `main.js` reads
+  `client-id || app-id`.
+- **HOLD.** Binding the token makes `sync-labels-all.yml` and `enforce-policies.yml` able
+  to reach every repository. In both, `DRY_RUN` is now `'true'` for every event except a
+  `workflow_dispatch` with `dry_run=false`. A scheduled run therefore reports and never
+  writes. The `enforce-policies.yml` lines are identical to #295's. L5's test (#293) pins
+  this as the HOLD block in `ops/test-distribution-triggers.js`. Lifting the hold is a
+  separate operator decision.
+- **Dry-run evidence** for `enforce-policies.yml`, generated offline from the real script
+  with injected REST responses, is in #295:
+  `docs/candidates/enforce-vulnerability-alerts-v1/DRY_RUN_EVIDENCE.md`.
