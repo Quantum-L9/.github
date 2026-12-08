@@ -292,4 +292,113 @@ for (const fixture of [
 	);
 }
 
+// The judged test phase reaches no network (central-core-analyze-v1, X0
+// design step 2): repo-test has no prerequisite, so `make test` cannot pull
+// repo-setup — and with it ops/fetch-composer.sh — back into the tree Core's
+// budgeted expense judge reads. Shape V1 (`repo-test: repo-setup`) is the one
+// Core proved fails. Prerequisites include order-only ones (after `|`); the
+// `## help` comment is not a prerequisite.
+/** The prerequisites of one target in a makefile, from its rule line. */
+function prerequisitesOf(text, target) {
+	const rules = text
+		.split("\n")
+		.filter((line) => line.startsWith(`${target}:`) && !line.startsWith(`${target}:=`));
+	assert.strictEqual(rules.length, 1, `expected exactly one ${target} rule line`);
+	const afterColon = rules[0].slice(target.length + 1);
+	const hash = afterColon.indexOf("#");
+	return (hash === -1 ? afterColon : afterColon.slice(0, hash))
+		.split(/[\s|]+/)
+		.filter(Boolean);
+}
+
+function assertTestPhaseHasNoPrerequisite(text) {
+	assert.deepStrictEqual(
+		prerequisitesOf(text, "repo-test"),
+		[],
+		"repo-test must have no prerequisite: `make setup` provides the composer and interpreter, the test phase never fetches",
+	);
+}
+
+assertTestPhaseHasNoPrerequisite(mk);
+console.log("ok: repo-test has no prerequisite, so the judged test phase cannot reach repo-setup's fetch");
+
+// Negative controls: the V1 shape and an order-only prerequisite must fail.
+for (const [label, fixture] of [
+	["repo-test: repo-setup", mk.replace(/^repo-test: ##/m, "repo-test: repo-setup ##")],
+	["repo-test: | repo-setup", mk.replace(/^repo-test: ##/m, "repo-test: | repo-setup ##")],
+]) {
+	assert.notStrictEqual(fixture, mk, `negative control did not change its fixture: ${label}`);
+	assert.throws(
+		() => assertTestPhaseHasNoPrerequisite(fixture),
+		assert.AssertionError,
+		`${label} is not caught`,
+	);
+}
+
+// A "no network" claim about the test phase must be true. Repo.mk and
+// ops/validate-starters.sh describe the required test phase as reaching no
+// network; if either says so, no suite that phase runs may spawn curl or wget,
+// open a node network module or call fetch(). (l9-pr-audit of #285@89cd2e5:
+// ops/test-render-coderabbit.js still downloaded the CodeRabbit schema.)
+/** The ops/test-*.js suites ops/validate-starters.sh runs, in its loop. */
+function suitesRun(startersText) {
+	return [...new Set(startersText.match(/ops\/test-[\w-]+\.js/g) || [])].filter(
+		(rel) => fs.existsSync(path.join(root, rel)),
+	);
+}
+
+/** Code lines of a JavaScript file: comment lines and audit-guard blocks dropped. */
+const codeLines = (text) =>
+	text
+		.replace(/\/\/ audit-guard:start[\s\S]*?\/\/ audit-guard:end/g, "")
+		.split("\n")
+		.filter((line) => !/^\s*(\/\/|\*|\/\*\*)/.test(line))
+		.join("\n");
+
+const NETWORK_USES = [
+	["a curl or wget spawn", /\b(?:spawn|spawnSync|execFile|execFileSync|tool)\(\s*["'`](?:curl|wget)["'`]/],
+	["a node network module", /require\(\s*["'`](node:)?(https?|http2|net|tls|dgram)["'`]\s*\)/],
+	["a fetch() call", /(?<![\w.])fetch\s*\(/],
+];
+
+function assertNoNetworkClaimHolds(claims, suites) {
+	const claimed = Object.entries(claims).filter(([, text]) =>
+		/\bno network\b/i.test(text),
+	);
+	if (claimed.length === 0) return;
+	for (const [rel, text] of Object.entries(suites)) {
+		for (const [label, pattern] of NETWORK_USES) {
+			assert.doesNotMatch(
+				codeLines(text),
+				pattern,
+				`${claimed.map(([p]) => p).join(" and ")} say the test phase reaches no network, but ${rel} (run by ops/validate-starters.sh) holds ${label}`,
+			);
+		}
+	}
+}
+
+const suiteTexts = Object.fromEntries(
+	suitesRun(starters)
+		.filter((rel) => rel !== "ops/test-phase-partition.js")
+		.map((rel) => [rel, read(rel)]),
+);
+assertNoNetworkClaimHolds({ "Repo.mk": mk, "ops/validate-starters.sh": starters }, suiteTexts);
+console.log("ok: the test phase's no-network claim holds for every suite it runs");
+
+// Negative and positive controls: a claim with a downloading suite fails; the
+// same suite without the claim, or the claim with clean suites, passes.
+const downloading = {
+	"fixture.js": 'const r = spawnSync("curl", ["-sSL", url]);\n',
+};
+assert.throws(
+	() => assertNoNetworkClaimHolds({ "Repo.mk": "# the test phase reaches no network\n" }, downloading),
+	assert.AssertionError,
+	"a no-network claim beside a downloading suite is not caught",
+);
+assertNoNetworkClaimHolds({ "Repo.mk": "# the test phase fetches nothing\n" }, downloading);
+assertNoNetworkClaimHolds(
+	{ "Repo.mk": "# the test phase reaches no network\n" },
+	{ "fixture.js": "const x = readFileSync(p);\n" },
+);
+
 console.log("\nall phase partition scenarios passed");

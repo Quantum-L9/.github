@@ -20,6 +20,7 @@ inputs:
   catalogs:
   - compiler_passes.yaml
   - selector_model.yaml
+  - selector_model_v2.yaml
 operations: &id001
 - projection
 - derivation

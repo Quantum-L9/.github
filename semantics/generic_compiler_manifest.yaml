@@ -61,6 +61,7 @@ requires:
   - derivation_profiles.yaml
   - composition_profiles.yaml
   - selector_model.yaml
+  - selector_model_v2.yaml
   contracts:
   - compiler_contract.yaml
   - projection_engine_contract.yaml
@@ -72,6 +73,7 @@ requires:
   - architecture_intelligence_projection.schema.yaml
   - architecture_intelligence_composition.schema.yaml
   - coding_agent_execution_projection.schema.yaml
+  - auditor_execution_projection.schema.yaml
   - cursor_governance_operating_plane_v2_projection.schema.yaml
   - pr_audit_projection.schema.yaml
   - pr_audit_composition.schema.yaml
@@ -101,6 +103,7 @@ requires:
   - fixture_ir.schema.yaml
   - conformance_ir.schema.yaml
   - harness_surface.schema.yaml
+  - port_obligation_ir.schema.yaml
   - strategic_interaction_projection.schema.yaml
   - strategic_interaction_composition.schema.yaml
   - identity_assurance_composition_v2.schema.yaml
@@ -109,6 +112,8 @@ requires:
   - strategic_metacognition_projection_v2.schema.yaml
   - strategic_planning_context_composition_v2.schema.yaml
   - strategic_planning_context_projection_v2.schema.yaml
+  - domain_contracts_conformance_projection_v2.schema.yaml
+  - domain_contracts_conformance_composition_v2.schema.yaml
   - technical_coordination_projection.schema.yaml
   - technical_coordination_composition.schema.yaml
   - domain_architecture_projection.schema.yaml
@@ -127,6 +132,7 @@ requires:
   - domain_capabilities_dependencies_composition.schema.yaml
   - domain_identity_attribution_projection.schema.yaml
   - domain_identity_attribution_composition.schema.yaml
+  - stage_provider_bindings_projection_v2.schema.yaml
 capabilities:
 - canonical_source_resolution
 - profile_resolution
