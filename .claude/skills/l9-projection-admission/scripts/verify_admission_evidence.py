@@ -195,7 +195,16 @@ _NEGATION = re.compile(
 _EXCLUSION = frozenset(
     {"except", "exclude", "excludes", "excluded", "excluding", "without"}
 )
+# The forms of "exclude", which refuse an identity wherever they stand in its clause
+# (F-336-Q3-2b).
+_EXCLUDE_FORMS = frozenset({"exclude", "excludes", "excluded"})
 _ADMITTING = re.compile(r"\badmit(?:s|ted|ting)?\b", re.IGNORECASE)
+# The admission family a negation refuses with in the Admitted-definitions block
+# (F-336-Q3-2b): an admitting verb, admission, release, include and part of.
+_ADMISSION_FAMILY = re.compile(
+    rf"{_ADMITTING.pattern}|\badmission\b|\brelease\b|\binclud(?:e|es|ed)\b|\bpart of\b",
+    re.IGNORECASE,
+)
 # A sentence ends at . ! ? ; (optionally closing a **bold** span) before whitespace, or
 # at a line break: "**G1 — `X` (KEEP).** No admitted ..." is two sentences.
 _SENTENCE_END = re.compile(r"(?<=[.!?;])(?:\*\*)?\s+|\n")
@@ -219,10 +228,12 @@ def _refuses(clause: str, at: int, explicit: bool) -> bool:
 
     explicit=False (a G<n> bullet, which must itself admit): any negation or exclusion
     in the clause refuses. explicit=True (the Admitted-definitions block, admitting by
-    its heading): only an explicit refusal does: a negation together with an admission
-    verb ("`X` is not admitted"), or an exclusion word before the identity ("All
-    admitted except `X`"). A negation about another property of the change ("retired
-    with no successor") refuses nothing (F-336-Q3-2a).
+    its heading): only an explicit refusal does: an exclusion word before the identity
+    ("All admitted except `X`"); a form of "exclude" anywhere after it ("`X` (excluded)");
+    or a negation together with a word of the admission family ("`X` is not admitted",
+    "`X` is not part of this release"). A negation about another property of the change
+    ("retired with no successor") or "without" after the identity refuses nothing
+    (F-336-Q3-2a, F-336-Q3-2b).
 
     Code spans are names, not prose: `l9.no-op/none@1` negates nothing.
     """
@@ -231,10 +242,11 @@ def _refuses(clause: str, at: int, explicit: bool) -> bool:
     if not explicit:
         return bool(words)
     for word in words:
-        if word.group().lower() in _EXCLUSION:
-            if word.start() < at:
+        token = word.group().lower()
+        if token in _EXCLUSION:
+            if word.start() < at or token in _EXCLUDE_FORMS:
                 return True
-        elif _ADMITTING.search(prose):
+        elif _ADMISSION_FAMILY.search(prose):
             return True
     return False
 
