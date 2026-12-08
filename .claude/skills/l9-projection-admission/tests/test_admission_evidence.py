@@ -1435,6 +1435,34 @@ class DecisionLayouts(_Fixture):
             "`l9.contract/y@1`.\n"
         )
 
+    # F-336-Q3-2b (CTO A58, AUD-322W Y5-Y8): in the Admitted-definitions block an
+    # exclude-form after the identity refuses it, and a negation refuses with any word of
+    # the admission family (admit*, admission, release, include*, part of).
+
+    def test_admitted_definitions_excluded_from_this_admission_leaves_x_unresolved(
+        self,
+    ):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is excluded from this admission.\n"
+        )
+
+    def test_admitted_definitions_excluded_from_what_this_release_admitted_leaves_x_unresolved(
+        self,
+    ):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is excluded from what this release admitted.\n"
+        )
+
+    def test_admitted_definitions_parenthesised_excluded_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` (excluded).\n"
+        )
+
+    def test_admitted_definitions_not_part_of_this_release_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is not part of this release.\n"
+        )
+
     def test_a_negating_word_inside_an_identifier_is_not_a_negation(self):
         # `no-op` inside a code span is part of a name, not a negation of the sentence.
         scope = self.exact_scope(
