@@ -544,7 +544,7 @@ properties:
         type: string
   actors:
     type: array
-    min_items: 6
+    min_items: 7
     items:
       type: object
       required:
@@ -561,6 +561,7 @@ properties:
           - codex
           - gemini
           - manus
+          - chatgpt
           - human
         kind:
           type: string
@@ -666,7 +667,7 @@ properties:
         type: string
   surfaces:
     type: array
-    min_items: 11
+    min_items: 12
     items:
       type: object
       required:
@@ -687,6 +688,7 @@ properties:
           - codex-cli
           - gemini-cli
           - manus-cloud
+          - chatgpt-web
           - operator-shell
         status:
           type: string

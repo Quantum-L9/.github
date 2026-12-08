@@ -1030,6 +1030,47 @@ projection_profiles:
       - $.irs[?(@.id=="l9.provider-binding-ir/v1")]
   output:
     schema: l9.projection.stage.provider-bindings/v1
+- id: l9.projection/stage-provider-bindings@2
+  successor_of: l9.projection/stage-provider-bindings@1
+  class: stage
+  consumer: semantic_build_stage.provider_bindings
+  purpose: Supply Bag 8 with everything @1 supplies plus the admitted provider-neutral capability token definitions
+    and aliases, the global technology capability rules, and the provider compatibility rules and tiers, so a
+    compiler can evaluate RequiredCapabilities against vendor-cited provider facts from this projection alone.
+  sources:
+    vocabulary:
+      selectors:
+      - $.terms.provider
+      - $.terms.provider_binding
+      - $.terms.binding
+      - $.terms.provider_substitution
+      - $.terms.semantic_owner
+    technology_capabilities:
+      selectors:
+      - $.global_rules
+      - $.technologies
+      - $.binding_rules.provider_compatibility
+      - $.binding_rules.unknown_capability
+      - $.binding_rules.missing_technology
+      - $.binding_rules.unregistered_technology
+      - $.binding_rules.provider_compatibility_tiers
+      - $.capability_definitions
+    binding_catalog:
+      selectors:
+      - $.bindings[?(@.class=="provider")]
+    solver_catalog:
+      selectors:
+      - $.solvers[?(@.handles contains "provider_binding_ir")]
+    architecture_patterns:
+      selectors:
+      - $.patterns[*].id
+      - $.patterns[*].architecture_obligations
+      - $.patterns[*].forbidden
+    ir_catalog:
+      selectors:
+      - $.irs[?(@.id=="l9.provider-binding-ir/v1")]
+  output:
+    schema: l9.projection.stage.provider-bindings/v2
 - id: l9.projection/stage-implementation@1
   class: stage
   consumer: semantic_build_stage.implementation
@@ -1504,6 +1545,77 @@ projection_profiles:
       - $.admission_rules
   output:
     schema: l9.projection.coding-agent-execution/v1
+  forbidden:
+  - obligation_not_admitted_in_a_selected_source
+  - skill_command_or_routing_semantics
+  - adapter_host_or_surface_specific_semantics
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+
+- id: l9.projection/auditor-execution@1
+  class: runtime
+  consumer: Cursor-Governance
+  purpose: >-
+    Supply the auditor execution surfaces that the Cursor-Governance operating plane binds with the
+    admitted global invariants, contracts, and authority rules that govern the independent audit of a
+    candidate change: audit by a party that did not produce the change, against correctness criteria
+    independent of the candidate, bound to the exact subject and revision; findings expressed as
+    executable correctness criteria contributed to verification criteria and never to product
+    implementation; verdicts as current, subject-bound evidence that precludes integration when
+    missing, stale, or unresolved; explicit Unknown, hard constraints, and accountable integration;
+    and no self-authorized admission, publication, or merge. The profile selects admitted records by
+    exact id. It adds no obligation, names no skill, command, adapter, or host, and grants no
+    execution, publication, or merge authority; those stay with their owners.
+  sources:
+    invariants:
+      selectors:
+      - '$.invariants[?(@.id=="L9-AUTH-001")]'
+      - '$.invariants[?(@.id=="L9-AUTH-002")]'
+      - '$.invariants[?(@.id=="L9-OWNER-001")]'
+      - '$.invariants[?(@.id=="L9-MONOTONIC-001")]'
+      - '$.invariants[?(@.id=="L9-PROMOTION-001")]'
+      - '$.invariants[?(@.id=="L9-DERIVED-001")]'
+      - '$.invariants[?(@.id=="L9-EVIDENCE-001")]'
+      - '$.invariants[?(@.id=="L9-ASSURANCE-001")]'
+      - '$.invariants[?(@.id=="L9-UNKNOWN-001")]'
+      - '$.invariants[?(@.id=="L9-DEGRADE-001")]'
+      - '$.invariants[?(@.id=="L9-PROV-001")]'
+      - '$.invariants[?(@.id=="L9-COORD-001")]'
+      - '$.invariants[?(@.id=="L9-COMPAT-001")]'
+      - '$.invariants[?(@.id=="L9-REVISION-001")]'
+      - '$.invariants[?(@.id=="L9-ADMISSION-001")]'
+      - '$.invariants[?(@.id=="L9-PROJECTION-001")]'
+      - '$.invariants[?(@.id=="L9-VALIDATION-001")]'
+      - '$.invariants[?(@.id=="L9-CORRECTNESS-001")]'
+      - '$.invariants[?(@.id=="L9-GLOBALIZATION-001")]'
+      - '$.invariants[?(@.id=="L9-AUDIT-001")]'
+      - '$.invariants[?(@.id=="L9-INTEGRATION-001")]'
+      - '$.invariants[?(@.id=="L9-HARD-001")]'
+      - '$.invariants[?(@.id=="L9-SCOPE-001")]'
+    contracts:
+      selectors:
+      - '$.contracts[?(@.id=="l9.contract/authority-boundary@1")]'
+      - '$.contracts[?(@.id=="l9.contract/monotonic-subordination@1")]'
+      - '$.contracts[?(@.id=="l9.contract/admission-and-promotion@1")]'
+      - '$.contracts[?(@.id=="l9.contract/derived-artifact@1")]'
+      - '$.contracts[?(@.id=="l9.contract/evidence-and-receipt@1")]'
+      - '$.contracts[?(@.id=="l9.contract/assurance-and-verification@1")]'
+      - '$.contracts[?(@.id=="l9.contract/unknown-and-degradation@1")]'
+      - '$.contracts[?(@.id=="l9.contract/provenance-and-coordinate@1")]'
+      - '$.contracts[?(@.id=="l9.contract/projection@1")]'
+      - '$.contracts[?(@.id=="l9.contract/validation-and-correctness@1")]'
+      - '$.contracts[?(@.id=="l9.contract/independent-audit@1")]'
+      - '$.contracts[?(@.id=="l9.contract/revision-and-supersession@1")]'
+      - '$.contracts[?(@.id=="l9.contract/hard-constraint@1")]'
+      - '$.contracts[?(@.id=="l9.contract/conformance-resolution@1")]'
+    authority_model:
+      selectors:
+      - $.agent_authority
+      - $.human_authority
+      - $.escalation_rules
+      - $.admission_rules
+  output:
+    schema: l9.projection.auditor-execution/v1
   forbidden:
   - obligation_not_admitted_in_a_selected_source
   - skill_command_or_routing_semantics
@@ -3348,6 +3460,80 @@ projection_profiles:
   payload_validation:
     protocol: l9.payload-validation/source-class-dispatch@1
 # END domain projection profiles v1
+- id: l9.projection/contracts-conformance@2
+  class: domain
+  consumer: semantic_domain.contracts_conformance
+  purpose: 'Expose the global contract catalog with the invariants its contracts operationalize, and the requirement,
+    resolution and conformance models: what must hold and how satisfaction or violation is established. A candidate
+    never defines its own correctness, validation never mutates its subject, and conformance is not authorization.'
+  sources:
+    conformance_model:
+      selectors:
+      - $.ownership_boundary
+      - $.global_rules
+      - $.requirement_derivation_inputs
+      - $.conformance_requirement_shape
+      - $.output
+    requirement_model:
+      selectors:
+      - $.global_rules
+      - $.requirement_classes
+      - $.requirement_entry_contract
+      - $.closure_rules
+    resolution_model:
+      selectors:
+      - $.global_rules
+      - $.result_domain
+      - $.resolution_record
+      - $.selection_rules
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-AUTH-002")]
+      - $.invariants[?(@.id=="L9-OWNER-001")]
+      - $.invariants[?(@.id=="L9-SEM-001")]
+      - $.invariants[?(@.id=="L9-SCOPE-001")]
+      - $.invariants[?(@.id=="L9-MONOTONIC-001")]
+      - $.invariants[?(@.id=="L9-PROMOTION-001")]
+      - $.invariants[?(@.id=="L9-DERIVED-001")]
+      - $.invariants[?(@.id=="L9-EVIDENCE-001")]
+      - $.invariants[?(@.id=="L9-ASSURANCE-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-HARD-001")]
+      - $.invariants[?(@.id=="L9-DEGRADE-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-COORD-001")]
+      - $.invariants[?(@.id=="L9-IDENTITY-001")]
+      - $.invariants[?(@.id=="L9-COMPAT-001")]
+      - $.invariants[?(@.id=="L9-REVISION-001")]
+      - $.invariants[?(@.id=="L9-ADMISSION-001")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+      - $.invariants[?(@.id=="L9-VALIDATION-001")]
+      - $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+      - $.invariants[?(@.id=="L9-CAPABILITY-001")]
+      - $.invariants[?(@.id=="L9-GLOBALIZATION-001")]
+      - $.invariants[?(@.id=="L9-IDENTITY-002")]
+      - $.invariants[?(@.id=="L9-IDENTITY-003")]
+      - $.invariants[?(@.id=="L9-IDENTITY-004")]
+      - $.invariants[?(@.id=="L9-IDENTITY-005")]
+      - $.invariants[?(@.id=="L9-IDENTITY-006")]
+      - $.invariants[?(@.id=="L9-STRATEGY-001")]
+      - $.invariants[?(@.id=="L9-SV-001")]
+      - $.invariants[?(@.id=="L9-SV-002")]
+      - $.invariants[?(@.id=="L9-GT-001")]
+      - $.invariants[?(@.id=="L9-AUDIT-001")]
+    contracts:
+      selectors:
+      - $.contracts
+  output:
+    schema: l9.projection.domain.contracts-conformance/v2
+  forbidden:
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - obligation_not_admitted_in_a_selected_source
+  successor_of: l9.projection/contracts-conformance@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
 - id: l9.projection/technical-coordination@1
   class: consumer
   consumer: technical_coordination_role
@@ -3417,6 +3603,123 @@ projection_profiles:
   - adapter_host_or_surface_specific_semantics
   payload_validation:
     protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/auditor-execution@2
+  class: runtime
+  consumer: Cursor-Governance
+  purpose: 'Supply the auditor execution surfaces that the Cursor-Governance operating plane binds with the admitted
+    global invariants, contracts, and authority rules that govern the independent audit of a candidate change:
+    audit by a party that did not produce the change, against correctness criteria independent of the candidate,
+    bound to the exact subject and revision; findings expressed as executable correctness criteria contributed
+    to verification criteria and never to product implementation; verdicts as current, subject-bound evidence
+    that precludes integration when missing, stale, or unresolved; explicit Unknown, hard constraints, and accountable
+    integration; and no self-authorized admission, publication, or merge. The profile selects admitted contracts
+    by exact id and the invariants they cite by reference closure, plus two explicit invariant roots. It adds
+    no obligation, names no skill, command, adapter, or host, and grants no execution, publication, or merge authority;
+    those stay with their owners.'
+  sources:
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-INTEGRATION-001")]
+      - $.invariants[?(@.id=="L9-SCOPE-001")]
+      - $.invariants[?(@.id in $sources.contracts[*].source_invariants)]
+    contracts:
+      selectors:
+      - $.contracts[?(@.id=="l9.contract/authority-boundary@1")]
+      - $.contracts[?(@.id=="l9.contract/monotonic-subordination@1")]
+      - $.contracts[?(@.id=="l9.contract/admission-and-promotion@1")]
+      - $.contracts[?(@.id=="l9.contract/derived-artifact@1")]
+      - $.contracts[?(@.id=="l9.contract/evidence-and-receipt@1")]
+      - $.contracts[?(@.id=="l9.contract/assurance-and-verification@1")]
+      - $.contracts[?(@.id=="l9.contract/unknown-and-degradation@1")]
+      - $.contracts[?(@.id=="l9.contract/provenance-and-coordinate@1")]
+      - $.contracts[?(@.id=="l9.contract/projection@1")]
+      - $.contracts[?(@.id=="l9.contract/validation-and-correctness@1")]
+      - $.contracts[?(@.id=="l9.contract/independent-audit@1")]
+      - $.contracts[?(@.id=="l9.contract/revision-and-supersession@1")]
+      - $.contracts[?(@.id=="l9.contract/hard-constraint@1")]
+      - $.contracts[?(@.id=="l9.contract/conformance-resolution@1")]
+    authority_model:
+      selectors:
+      - $.agent_authority
+      - $.human_authority
+      - $.escalation_rules
+      - $.admission_rules
+  output:
+    schema: l9.projection.auditor-execution/v2
+  forbidden:
+  - obligation_not_admitted_in_a_selected_source
+  - skill_command_or_routing_semantics
+  - adapter_host_or_surface_specific_semantics
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  successor_of: l9.projection/auditor-execution@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/strategic-planner-value@2
+  class: consumer
+  consumer: strategic-planner
+  purpose: Supply the Strategic Planner with exact admitted numerical Strategic Value semantics and mandatory
+    evidence, counterfactual, overlap, model/uncertainty, hard-constraint, authority, and projection boundaries.
+    Select existing canonical meaning without scoring, forecasting, generating alternatives, inventing weights,
+    granting plan admission or issuing execution permission.
+  sources:
+    strategic_value_model:
+      selectors:
+      - $.artifact_id
+      - $.authority
+      - $.canonical_source
+      - $.governed_by
+      - $.purpose
+      - $.identity
+      - $.valuation
+      - $.counterfactual_mathematics
+      - $.strategic_interaction_lookahead
+      - $.assessment_claim_levels
+      - $.evaluation_integrity
+      - $.causal_accounting
+      - $.forecast_and_realization
+      - $.comparisons
+      - $.explicit_non_ownership
+      - $.assessment_applicability
+      - $.retained_former_candidate_semantics
+      - $.relocated_additional_candidate_semantics
+    vocabulary:
+      selectors:
+      - $.terms.strategic_value
+      - $.terms.systemic_future_value
+      - $.terms.strategic_value_assessment
+      - $.terms.counterfactual_baseline
+      - $.terms.future_effect_identity
+      - $.terms.bidirectional_value_propagation
+      - $.terms.value_propagation_mesh
+      - $.terms.future_work_elimination
+      - $.terms.capability_unlock
+      - $.terms.decision_relevant_information_value
+      - $.terms.decision_boundary
+    invariants:
+      selectors:
+      - $.invariants[?(@.id in $sources.contracts[*].source_invariants)]
+    contracts:
+      selectors:
+      - $.contracts[?(@.id=="l9.contract/strategic-value-assessment@1")]
+      - $.contracts[?(@.id=="l9.contract/authority-boundary@1")]
+      - $.contracts[?(@.id=="l9.contract/projection@1")]
+      - $.contracts[?(@.id=="l9.contract/hard-constraint@1")]
+    authority_model:
+      selectors:
+      - $.authority_classes
+      - $.admission_rules
+      - $.promotion_rules
+      - $.strategic_authority
+      - $.strategic_cognition_authority
+  output:
+    schema: l9.projection.strategic-planner-value/v2
+  forbidden:
+  - provider_implementation_details
+  - execution_publication_or_merge_authority_grant
+  successor_of: l9.projection/strategic-planner-value@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
 projection_engine_contract_ref:
   artifact: projection_engine_contract.yaml
   artifact_id: l9.compiler/projection-engine@1
@@ -3471,7 +3774,8 @@ forbidden_constraints:
         selector: $.technologies[?(@.class=="target")]
     unrelated_domain_payloads:
       criterion: source_authority
-    # l9.projection/coding-agent-execution@1 (ADR-020). Each category is bound
+    # l9.projection/coding-agent-execution@1 (ADR-020), and reused unchanged by
+    # l9.projection/auditor-execution@1 (ADR-043). Each category is bound
     # to the canonical paths that carry it. A profile that selects one of those
     # paths, or a payload that reaches one, fails the criterion closed.
     obligation_not_admitted_in_a_selected_source:

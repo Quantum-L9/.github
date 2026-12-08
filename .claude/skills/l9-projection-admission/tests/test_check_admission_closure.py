@@ -440,7 +440,9 @@ class Repo:
             return []
         return [ln for ln in path.read_text().splitlines() if ln.startswith("- ADR-")]
 
-    def release(self, version: str, status: str, *, omit=()) -> None:
+    def release(
+        self, version: str, status: str, *, omit=(), label: str = "Status"
+    ) -> None:
         """A release record in the SC-008 shape, hashed last, over the full inventory."""
         base = f"docs/semantic-foundation/{version}"
         files = sorted(
@@ -453,7 +455,7 @@ class Repo:
             + "".join(f"- `{f}`\n" for f in files)
         )
         self.write(f"{base}/MANIFEST.md", manifest_text)
-        self.write(f"{base}/README.md", f"# {version}\n\nStatus: {status}\n")
+        self.write(f"{base}/README.md", f"# {version}\n\n{label}: {status}\n")
         self.write(f"{base}/RELEASE_VALIDATION.md", f"# {version} validation\n")
         entries = [f"./{f}" for f in files]
         entries += [f"./docs/adr/{a}" for a in adrs] + ["./docs/adr/README.md"]
@@ -1613,9 +1615,9 @@ class PlausibleHardening(_Fixture):
         self.repo.write(
             "docs/semantic-foundation/v1.0.0/README.md", "Status: **ADMITTED? NO**\n"
         )
-        self.assertNotEqual(
-            cac.release_status(cac.Tree(self.repo.root), "v1.0.0"), "ADMITTED"
-        )
+        # Not a recognised form: it fails closed (UNRESOLVED), so it can never be ADMITTED.
+        with self.assertRaisesRegex(cac.InputError, "UNRESOLVED release status"):
+            cac.release_status(cac.Tree(self.repo.root), "v1.0.0")
 
     def test_non_version_release_entry_fails_the_sequence(self):
         self.repo.write("docs/semantic-foundation/v9-draft/README.md", "x\n")
