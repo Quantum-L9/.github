@@ -45,7 +45,7 @@ Usage:
       [--require registered|released|admitted|downstream]
       [--compiler-src ENGINE_CHECKOUT --output-root DIR [--compiler-revision SHA]]
       [--main-ref origin/main]
-      [--ci-evidence CI.json --ci-workflow-blob SHA [--ci-workflow-repository O/R]
+      [--ci-evidence CI.json [--ci-workflow-blob SHA] [--ci-workflow-repository O/R]
        [--ci-workflow-path P] [--ci-job NAME] [--ci-step NAME]]
 
 Exit codes: 0 the verdict reached --require, 1 it did not, 2 UNRESOLVED (including a rung
@@ -158,6 +158,16 @@ CI_REQUIRED_PHASES = ("setup", "validate", "check", "test")
 CI_FAILED = frozenset({"failure", "timed_out", "startup_failure"})
 CI_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
 CI_RECEIPT_TYPE = "l9.receipt/validation@1"
+# Suites whose full-suite obligation is separate from the CI run's own scope. A satisfied run
+# attests only what it executed: `make test` runs the candidate's repo-test recipe (Repo.mk),
+# or an in-repository workflow runs its step's `run:` text. A suite that neither that text nor
+# a script it names refers to was not executed in CI and stays unresolved.
+CI_SUITES: dict[str, str] = {
+    "l9-projection-admission": ".claude/skills/l9-projection-admission/tests",
+}
+CI_NOT_EXECUTED = "not executed in any CI"
+# A repository script named in a recipe or a run step (one level is read).
+CI_SCRIPT = re.compile(r"(?<![\w./-])((?:[\w.-]+/)+[\w.-]+\.(?:sh|py|js|mjs))\b")
 # A GitHub job log line is "<RFC 3339 timestamp>Z <text>".
 LOG_LINE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?(?P<text>.*)$")
 CORE_PASS = re.compile(
@@ -2051,14 +2061,19 @@ def _log_lines(text: str) -> list[str]:
     return out
 
 
-def _log_values(lines: list[str], name: str) -> set[str]:
-    """Every value of an `  NAME: value` environment line the runner echoed."""
+def _log_entries(lines: list[str], name: str) -> list[str]:
+    """The value of every `  NAME: value` environment line the runner echoed, in order."""
     prefix = f"{name}: "
-    return {
+    return [
         ln.strip()[len(prefix) :].strip()
         for ln in lines
         if ln.strip().startswith(prefix)
-    }
+    ]
+
+
+def _log_values(lines: list[str], name: str) -> set[str]:
+    """The distinct values of `  NAME: value` lines."""
+    return set(_log_entries(lines, name))
 
 
 def _core_scope(lines: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
@@ -2355,7 +2370,8 @@ def ci_verification(
                 f"the job log names workflow commit(s) {sorted(core)}, "
                 f"the definition names {definition['ref']}",
             )
-    revisions = _log_values(lines, "REVISION")
+    revision_lines = _log_entries(lines, "REVISION")
+    revisions = set(revision_lines)
     if len(revisions) > 1:
         return outcome(
             "unresolved", f"the job log names {len(revisions)} tested revisions"
@@ -2371,10 +2387,14 @@ def ci_verification(
                 f"a {run['event']} run tests a merge; its commit record (tested_revision) "
                 "is incomplete",
             )
-        if revisions and revisions != {tested_sha}:
+        # The merge record is the run's own claim only through the log: exactly one
+        # REVISION line, naming the recorded merge, binds them. None, several, or another
+        # commit leaves what was tested unknown.
+        if revision_lines != [tested_sha]:
             return outcome(
                 "unresolved",
-                f"the job log tested {sorted(revisions)}, the record names {tested_sha}",
+                f"a {run['event']} run's log must name exactly one REVISION equal to the "
+                f"merge record {tested_sha}; it names {revision_lines}",
             )
         if main_revision is None:
             return outcome("unresolved", "the current main revision is unknown")
@@ -2424,7 +2444,106 @@ def ci_verification(
             "observed": binding["test_scope"],
         }
     )
+    binding["executed_scope"] = executed_scope(repo, head, req, definition, in_repo)
     return outcome("satisfied")
+
+
+def executed_scope(
+    repo: Path,
+    head: str,
+    req: dict[str, Any],
+    definition: dict[str, Any],
+    in_repo: bool,
+) -> dict[str, Any]:
+    """What the CI run executed, read from the candidate at HEAD (no test runs).
+
+    Core's step runs `make test`, which the make-v1 facade sends to the candidate's
+    repo-test recipe in Repo.mk; an in-repository workflow runs its step's `run:` text.
+    `commands` is that text and `scripts` the repository scripts it names. A source that
+    cannot be read leaves the scope unknown (`commands` None), never wider.
+    """
+    if not in_repo:
+        source = f"Repo.mk repo-test (make {CI_SUITE_TARGET})"
+        text = run_git(repo, "show", f"{head}:Repo.mk")
+        commands = None
+        if text.returncode == 0:
+            lines = text.stdout.splitlines()
+            for i, line in enumerate(lines):
+                if re.match(r"^repo-test\s*:", line):
+                    commands = []
+                    for body in lines[i + 1 :]:
+                        if not body.startswith("\t"):
+                            break
+                        commands.append(body.strip())
+                    break
+    else:
+        source = f"{definition.get('path')} step {req['step']!r}"
+        text = run_git(repo, "show", f"{head}:{definition.get('path')}")
+        commands = None
+        if text.returncode == 0:
+            try:
+                doc = yaml.safe_load(text.stdout) or {}
+            except yaml.YAMLError:
+                doc = {}
+            runs = [
+                str(step.get("run"))
+                for job in (doc.get("jobs") or {}).values()
+                if isinstance(job, dict)
+                for step in job.get("steps") or []
+                if isinstance(step, dict)
+                and step.get("name") == req["step"]
+                and step.get("run")
+            ]
+            if len(runs) == 1:
+                commands = [ln.strip() for ln in runs[0].splitlines() if ln.strip()]
+    scripts = sorted({m for c in commands or [] for m in CI_SCRIPT.findall(c)})
+    return {"source": source, "commands": commands, "scripts": scripts}
+
+
+def _scope_text(repo: Path, head: str, scope: dict[str, Any]) -> str | None:
+    if scope.get("commands") is None:
+        return None
+    parts = list(scope["commands"])
+    for script in scope.get("scripts") or []:
+        shown = run_git(repo, "show", f"{head}:{script}")
+        if shown.returncode == 0:
+            parts.append(shown.stdout)
+    return "\n".join(parts)
+
+
+def ci_suite_obligations(repo: Path, ci: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """One obligation per suite in CI_SUITES that exists in the candidate.
+
+    Satisfied only when the CI obligation is satisfied and the run's executed scope (its
+    commands, or a script they name) refers to the suite. A satisfied run whose scope does
+    not reach the suite never satisfies it: that suite was not executed in any CI.
+    """
+    head = ci["subject"]["commit"]
+    scope = (ci.get("binding") or {}).get("executed_scope")
+    text = (
+        _scope_text(repo, head, scope)
+        if ci["status"] == "satisfied" and scope
+        else None
+    )
+    out: dict[str, dict[str, Any]] = {}
+    for name, path in CI_SUITES.items():
+        if run_git(repo, "cat-file", "-e", f"{head}:{path}").returncode != 0:
+            continue
+        if ci["status"] != "satisfied":
+            status, reason = "unresolved", f"the CI obligation is {ci['status']}"
+        elif text is None:
+            status, reason = "unresolved", "the CI run's executed scope cannot be read"
+        elif path in text:
+            status, reason = "satisfied", f"executed by {scope['source']}"
+        else:
+            status, reason = "unresolved", CI_NOT_EXECUTED
+        out[name] = {
+            "suite": path,
+            "status": status,
+            "reasons": [reason],
+            "executed_scope": scope,
+        }
+    return out
 
 
 def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
@@ -2451,7 +2570,10 @@ def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
             "base_revision": binding.get("base_revision"),
             "event": binding.get("event"),
         },
-        "claim": f"make {CI_SUITE_TARGET} passed in CI for the exact candidate",
+        "claim": (
+            f"the CI run's executed scope passed for the exact candidate: "
+            f"{(binding.get('executed_scope') or {}).get('commands')}"
+        ),
         "governing_coordinates": {
             "workflow_repository": binding.get("workflow_repository"),
             "workflow_path": binding.get("workflow_path"),
@@ -2461,6 +2583,7 @@ def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
             "required_step": req["step"],
             "test_scope": binding.get("test_scope"),
             "test_scope_digest": binding.get("test_scope_digest"),
+            "executed_scope": binding.get("executed_scope"),
         },
         "observation_or_outcome": {"obligation": status, "reasons": result["reasons"]},
         "verification_basis": {
@@ -2593,15 +2716,26 @@ def evaluate(
             "inventory": {k: v for k, v in inventory.items() if k != "gaps"},
             "sequence": {k: v for k, v in sequence.items() if k != "gaps"},
         }
+        report["ci_suite_obligations"] = ci_suite_obligations(
+            repo, report["ci_verification"]
+        )
         qualified = (
             report["local_validation"]["status"] == "pass"
             and report["ci_verification"]["status"] == "satisfied"
+            and all(
+                s["status"] == "satisfied"
+                for s in report["ci_suite_obligations"].values()
+            )
             and report["release"]["status"] == "pass"
         )
         report["unresolved_obligations"] = [
             name
             for name in ("ci_verification",)
             if report[name]["status"] == "unresolved"
+        ] + [
+            f"ci_suite:{name}"
+            for name, s in report["ci_suite_obligations"].items()
+            if s["status"] == "unresolved"
         ]
         report["admission"] = admission(repo, main_ref, subject, reg["records"])
         if qualified and report["admission"]["status"] == "pass":

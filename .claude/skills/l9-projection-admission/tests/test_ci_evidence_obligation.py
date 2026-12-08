@@ -471,6 +471,171 @@ class PreMerge(_CI):
         self.assertEqual(self.ci(evidence)["status"], "unresolved")
 
 
+class MergeRevisionCoordinate(_CI):
+    """A9 F-D7-01: a merge-event run binds to its merge record only through exactly one
+    REVISION log line equal to that record. None, two, or another commit is unresolved."""
+
+    def evidence(self, main, revisions):
+        evidence = ci_evidence(self.repo.root, merge_of=main)
+        extra = [f"  REVISION: {r}" for r in revisions[1:]]
+        return _relog(evidence, revision=revisions[0] if revisions else "", extra=extra)
+
+    def test_no_revision_line_is_unresolved(self):
+        main = PreMerge.pull_request_head(self)
+        result = self.ci(self.evidence(main, []))
+        self.assertEqual(result["status"], "unresolved", result["reasons"])
+        self.assertIn("exactly one REVISION", result["reasons"][0])
+        self.assertEqual(result["receipt"]["result"], "UNKNOWN")
+
+    def test_two_revision_lines_are_unresolved_even_when_equal(self):
+        main = PreMerge.pull_request_head(self)
+        tested = ci_evidence(self.repo.root, merge_of=main)["tested_revision"]["sha"]
+        result = self.ci(self.evidence(main, [tested, tested]))
+        self.assertEqual(result["status"], "unresolved", result["reasons"])
+
+    def test_two_different_revision_lines_are_unresolved(self):
+        main = PreMerge.pull_request_head(self)
+        tested = ci_evidence(self.repo.root, merge_of=main)["tested_revision"]["sha"]
+        result = self.ci(self.evidence(main, [tested, "7" * 40]))
+        self.assertEqual(result["status"], "unresolved", result["reasons"])
+
+    def test_revision_other_than_the_record_is_unresolved(self):
+        main = PreMerge.pull_request_head(self)
+        result = self.ci(self.evidence(main, ["9" * 40]))
+        self.assertEqual(result["status"], "unresolved", result["reasons"])
+
+    def test_one_correct_revision_is_satisfied(self):
+        main = PreMerge.pull_request_head(self)
+        tested = ci_evidence(self.repo.root, merge_of=main)["tested_revision"]["sha"]
+        result = self.ci(self.evidence(main, [tested]))
+        self.assertEqual(result["status"], "satisfied", result["reasons"])
+        self.assertEqual(result["receipt"]["result"], "PASS")
+
+    def _advance_main(self, old_main):
+        """main moves on after the run; returns the new main and a fresh merge record."""
+        self.repo.git("checkout", "-q", "--detach", old_main)
+        self.repo.write("advanced.txt", "main moved\n")
+        self.repo.git("add", "advanced.txt")
+        self.repo.git("commit", "-q", "-m", "main advances")
+        new_main = self.repo.git("rev-parse", "HEAD")
+        self.repo.git("checkout", "-q", "-")
+        self.repo.git("update-ref", "refs/remotes/origin/main", new_main)
+        return new_main, ci_evidence(self.repo.root, merge_of=new_main)[
+            "tested_revision"
+        ]
+
+    def test_advanced_main_with_the_runs_own_record_is_not_satisfied(self):
+        old_main = PreMerge.pull_request_head(self)
+        evidence = ci_evidence(
+            self.repo.root, merge_of=old_main
+        )  # REVISION = old merge
+        self._advance_main(old_main)
+        result = self.ci(evidence)
+        self.assertEqual(result["status"], "not_satisfied", result["reasons"])
+        self.assertIn("stale or unrelated base", result["reasons"][0])
+
+    def test_advanced_main_with_a_fresh_record_and_no_revision_is_not_satisfied(self):
+        # The audit's S3: the log names no REVISION and the record is swapped for a merge
+        # of the advanced main that the run never tested. Before A9 this was satisfied.
+        old_main = PreMerge.pull_request_head(self)
+        evidence = _relog(ci_evidence(self.repo.root, merge_of=old_main), revision="")
+        _, fresh = self._advance_main(old_main)
+        evidence["tested_revision"] = fresh
+        result = self.ci(evidence)
+        self.assertNotEqual(result["status"], "satisfied", result["reasons"])
+        self.assertEqual(result["status"], "unresolved", result["reasons"])
+        self.assertEqual(result["receipt"]["result"], "UNKNOWN")
+
+
+class ExecutedScope(_CI):
+    """A9 F-D7-02: a satisfied run attests only the scope it executed, named in the output
+    and the receipt. A suite outside that scope stays unresolved: not executed in any CI."""
+
+    SUITE = cac.CI_SUITES["l9-projection-admission"]
+
+    def wire(self, starters_body="#!/bin/bash\necho starters\n"):
+        self.repo.write(
+            "Repo.mk",
+            "repo-test: ## the starter suite\n\t@bash ops/validate-starters.sh\n",
+        )
+        self.repo.write("ops/validate-starters.sh", starters_body)
+        self.repo.write(f"{self.SUITE}/test_example.py", "def test_x():\n    pass\n")
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "starter CI scope and the admission suites")
+
+    def test_scope_is_named_in_output_and_receipt(self):
+        self.wire()
+        result = self.ci(ci_evidence(self.repo.root))
+        self.assertEqual(result["status"], "satisfied", result["reasons"])
+        scope = result["binding"]["executed_scope"]
+        self.assertEqual(scope["commands"], ["@bash ops/validate-starters.sh"])
+        self.assertEqual(scope["scripts"], ["ops/validate-starters.sh"])
+        self.assertIn("Repo.mk repo-test", scope["source"])
+        receipt = result["receipt"]
+        self.assertEqual(receipt["governing_coordinates"]["executed_scope"], scope)
+        self.assertIn("ops/validate-starters.sh", receipt["claim"])
+
+    def test_starters_only_ci_leaves_the_admission_suite_unresolved(self):
+        self.wire()
+        report = self.verdict()
+        self.assertEqual(report["local_validation"]["status"], "pass")
+        self.assertEqual(report["ci_verification"]["status"], "satisfied")
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "unresolved")
+        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+        self.assertEqual(
+            suite["executed_scope"]["commands"], ["@bash ops/validate-starters.sh"]
+        )
+        self.assertIn(
+            "ci_suite:l9-projection-admission", report["unresolved_obligations"]
+        )
+        self.assertEqual(report["verdict"], "REGISTERED")
+
+    def test_cli_exits_unresolved_when_the_suite_was_not_executed(self):
+        self.wire()
+        code = cac.main(
+            [
+                "--checkout",
+                str(self.repo.root),
+                "--subject",
+                str(self._subject()),
+                "--require",
+                "admitted",
+                *self.ci_args(),
+            ]
+        )
+        self.assertEqual(code, 2)
+
+    def test_suite_named_by_the_executed_scope_is_satisfied(self):
+        self.wire(f"#!/bin/bash\npython3 -m pytest {self.SUITE}\n")
+        report = self.verdict()
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
+        self.assertEqual(report["unresolved_obligations"], [])
+
+    def test_unreadable_scope_never_satisfies_the_suite(self):
+        self.wire()
+        self.repo.git("rm", "-q", "Repo.mk")
+        self.repo.git("commit", "-q", "-m", "no recipe")
+        report = self.verdict()
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "unresolved")
+        self.assertIsNone(
+            report["ci_verification"]["binding"]["executed_scope"]["commands"]
+        )
+
+    def test_failed_ci_does_not_satisfy_the_suite(self):
+        self.wire()
+        report = self.verdict(ci_evidence=None)
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "unresolved")
+        self.assertIn("unresolved", suite["reasons"][0])
+
+    def test_candidate_without_the_suite_has_no_suite_obligation(self):
+        report = self.verdict()
+        self.assertEqual(report["ci_suite_obligations"], {})
+
+
 class NeverRunsTheFullSuite(_CI):
     """(e) The script spawns no `make test`, test runner or full suite, by any route."""
 
