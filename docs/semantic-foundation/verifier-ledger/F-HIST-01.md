@@ -91,7 +91,7 @@ The remaining fifteen are recognised by `f5be519ad5033a595f5a7b368f08ab58149d5bb
 | Release | Identity | How ADR-030 determines it |
 |---|---|---|
 | v3.33.0 | 12 `term:` keys: `actor_response_model`, `conditional_best_response`, `deviation_gain`, `equilibrium_assessment`, `incentive_bearing_commitment`, `incentive_compatibility`, `information_disclosure_decision`, `policy_exploitability`, `strategic_game_model`, `strategic_interaction`, `strategic_interaction_assessment`, `strategy_profile` | G2 says "12 vocabulary terms". The approved tree's vocabulary delta is exactly these twelve. |
-| v3.33.0 | `schema:strategic_interaction_projection.schema.yaml`, `schema:strategic_interaction_composition.schema.yaml` | G3 names "the native YAML payload schemas". Both are also covered through their profiles, which G2 names. |
+| v3.33.0 | `schema:strategic_interaction_projection.schema.yaml`, `schema:strategic_interaction_composition.schema.yaml` | G3 names "the native YAML payload schemas" in an affirmative admitting sentence that contains no negation or exclusion (rule tightened by `8faedd0`, F-336-Q3-1). Both are also covered through their profiles, which G2 names. |
 | v3.33.0 | `source_file:l9.source/projection-profiles@1` | The file has exactly two changed entries in the approved tree delta. Both are named in G2: `l9.projection/strategic-planner-interaction@1` and `sv_semantic_records_excluded_from_gt_projection`. |
 
 ### Measured at `f5be519ad5033a595f5a7b368f08ab58149d5bbc`
