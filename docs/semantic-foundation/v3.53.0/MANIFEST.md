@@ -139,9 +139,10 @@ The release contains **45** accepted ADRs plus the ADR index under `docs/adr/`.
 v3.53.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up from Quantum-L9/.github#325) and is counted and hashed here because v3.53.0 is the highest release in this branch. The admission record is written only after the repository owner's explicit decision for the exact subject.
 
 ## Semantic changes
-Nothing is added, removed or renamed. Two admitted payload schemas change in place under a declared revision:
-- `semantics/identity_assurance_projection.schema.yaml` (`l9.schema/identity-assurance-projection@1`) and `semantics/identity_assurance_composition.schema.yaml` (`l9.schema/identity-assurance-composition@1`): each surface's `status` is no longer the const `current`; it is one of `current`, `superseded`, `retired`, the status set the same schemas already require as `surface_statuses` keys. Declared revisions: `payload_schema:l9.schema/identity-assurance-projection@1`, `payload_schema:l9.schema/identity-assurance-composition@1`.
-- `scripts/validate-semantics.py`: RC-045.
+Nothing under `semantics/` changes. The surface-status lifecycle of identity-assurance is carried by the admitted successor pair, not by a revision of an approved predecessor:
+- `semantics/identity_assurance_projection.schema.yaml` (`l9.schema/identity-assurance-projection@1`) and `semantics/identity_assurance_composition.schema.yaml` (`l9.schema/identity-assurance-composition@1`) are subject items of the admitted v3.48.0 release (ADR-045, semantic tree `13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3`) and keep their approved bytes (sha256 `103c66ae…0aa8` and `6f884174…f530`).
+- Consumer binding: `l9-identity-assurance` resolves to `l9.projection/identity-assurance@2` (ADR-032, `successor_of` `l9.projection/identity-assurance@1`), composed by `l9.compose/identity-assurance@2`. Their registered schemas, `identity_assurance_projection_v2.schema.yaml` and `identity_assurance_composition_v2.schema.yaml`, unchanged, type `surfaces[].status` as a string, so every status the registry declares is admitted. Presence and the value set of a surface status are held at the canonical source by RC-014.
+- `scripts/validate-semantics.py`: RC-045 pins the approved @1 bytes, the successor pair, the consumer resolution and the RC-014 source constraint.
 
 ## Lineage
 
