@@ -703,11 +703,16 @@ class ExecutedScope(_CI):
         suite = report["ci_suite_obligations"]["l9-projection-admission"]
         self.assertEqual(suite["status"], "unresolved", suite["reasons"])
         self.assertEqual(suite["reasons"], ["not executed in any CI"])
+        # A35: a complete passing artifact now gets as far as the collection check, and
+        # stops there: no trusted test-id universe, so unresolved (pending Core#447).
         evidence = with_artifact(ci_evidence(self.repo.root), passing_files())
         report = self.verdict(ci_evidence=evidence)
         suite = report["ci_suite_obligations"]["l9-projection-admission"]
-        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
-        self.assertEqual(report["unresolved_obligations"], [])
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"][0], cac.CI_COLLECTION_UNVERIFIED)
+        self.assertEqual(
+            report["unresolved_obligations"], ["ci_suite:l9-projection-admission"]
+        )
 
     def test_a_mention_is_not_execution(self):
         # A12 F-D7-04: a comment or a printed line naming the suite does not run it.
@@ -1036,12 +1041,18 @@ class SuiteArtifactEvidence(_CI):
         suite = self.assert_unresolved(evidence)
         self.assertEqual(suite["log_evidence"]["results"], {"PASSED": 2})
 
-    def test_complete_passing_report_is_satisfied(self):
+    def test_complete_passing_report_is_unresolved_pending_core_447(self):
+        # A35: every check passes, and the claim still is not satisfied: the collected
+        # set is the report's own (CI_COLLECTION_UNVERIFIED, pending Core#447).
         self.wire()
         report, suite = self.suite(
             with_artifact(ci_evidence(self.repo.root), passing_files())
         )
-        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"][0], cac.CI_COLLECTION_UNVERIFIED)
+        self.assertIn(
+            "ran and passed all 1 tests its own collection", suite["reasons"][1]
+        )
         found = suite["artifact_evidence"]["reports"]
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0]["cases"], {TEST_X: "passed"})
@@ -1052,7 +1063,39 @@ class SuiteArtifactEvidence(_CI):
         self.assertEqual((art["id"], art["files"]), (15754014322, ["report.json"]))
         self.assertTrue(art["digest"].startswith("sha256:"))
         self.assertIsNone(art["rejected"])
-        self.assertEqual(report["unresolved_obligations"], [])
+        self.assertEqual(
+            report["unresolved_obligations"], ["ci_suite:l9-projection-admission"]
+        )
+        self.assertEqual(report["verdict"], "REGISTERED")
+
+    def test_a35_passing_functions_only_collection_is_never_satisfied(self):
+        # The operator's counterexample: 8 modules, each with one passing and one failing
+        # test; the run collected only the passing functions. 8/8 modules, 8/8 passed,
+        # 0 deselected, exit 0 - and 8 regressions omitted before collection.
+        self.wire()
+        self.repo.git("rm", "-q", f"{SUITE}/test_example.py")
+        modules = [f"{SUITE}/test_mod{i}.py" for i in range(8)]
+        for module in modules:
+            self.repo.write(
+                module,
+                "def test_pass():\n    pass\n\n\ndef test_fail():\n    assert False\n",
+            )
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "eight modules, one failing test each")
+        passing = {f"{m}::test_pass": "passed" for m in modules}
+        report = json.loads(pytest_json(passing))
+        self.assertEqual(report["summary"]["collected"], 8)
+        self.assertEqual(report["exitcode"], 0)
+        self.assertNotIn("deselected", report["summary"])
+        files = {"report.json": json.dumps(report)}
+        evidence = with_artifact(ci_evidence(self.repo.root), files)
+        report, suite = self.suite(evidence)
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"][0], cac.CI_COLLECTION_UNVERIFIED)
+        self.assertIn(
+            "ci_suite:l9-projection-admission", report["unresolved_obligations"]
+        )
+        self.assertNotEqual(report["verdict"], "RELEASED_CANDIDATE")
 
     def test_one_failure_is_not_satisfied(self):
         files = {"report.json": pytest_json({TEST_X: "failed"}, exitcode=1)}
@@ -1357,27 +1400,30 @@ class SuiteArtifactEvidence(_CI):
         self.assertEqual(cac.main([*argv, *self.ci_args(evidence)]), 2)
 
     def test_seeded_fuzz_of_600_corrupted_archives(self):
-        # Over the real passing artifact, stored and deflated: no corruption raises, and
-        # none is satisfied unless it left the report itself untouched (byte-identical
-        # members, e.g. a flipped timestamp). Seeds 0..599 are fixed: deterministic.
+        # Over the real passing artifact, stored and deflated: no corruption raises and
+        # none is satisfied (A35: nothing is, pending Core#447). A corruption reaches the
+        # collection check (CI_COLLECTION_UNVERIFIED) only when it left the report itself
+        # untouched (byte-identical members, e.g. a flipped timestamp). Seeds 0..599 are
+        # fixed: deterministic.
         self.wire()
         files = passing_files()
         bases = (zipped(files), deflated(files))
         candidate = [EXAMPLE]
         tally = {"satisfied": 0, "untouched": 0, "rejected": 0}
+        unverified = cac.CI_COLLECTION_UNVERIFIED
         for seed in range(600):
             data, kind = fuzzed(seed, bases[seed % 2])
             evidence = with_artifact(ci_evidence(self.repo.root), data)
             with self.subTest(seed=seed, kind=kind):
                 found = cac.suite_artifact_evidence(evidence, SUITE)
                 status, reasons = cac._suite_verdict(SUITE, found, None, candidate)
-                if status == "satisfied":
-                    tally["satisfied"] += 1
+                self.assertNotEqual(status, "satisfied", (seed, kind))
+                if reasons[0] == unverified:
                     self.assertTrue(same_report(data, files), (seed, kind, reasons))
                     tally["untouched"] += 1
                 else:
                     tally["rejected"] += 1
-        self.assertEqual(tally["satisfied"], tally["untouched"])
+        self.assertEqual(tally["satisfied"], 0)
         self.assertGreater(tally["rejected"], 400, tally)
 
     # ---- A28b F-333-A28-1: a defective report is evidence, never dropped.
@@ -1434,7 +1480,9 @@ class SuiteArtifactEvidence(_CI):
             evidence, {"report.json": "{"}, id=15754014326, workflow_run=other
         )
         _, suite = self.suite(evidence)
-        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
+        # Untainted: it reaches the collection check, which A35 leaves unresolved.
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertEqual(suite["reasons"][0], cac.CI_COLLECTION_UNVERIFIED)
 
     # ---- N5 zero-test, empty, truncated or unverifiable reports (A20, confirmed).
 

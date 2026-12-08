@@ -173,6 +173,12 @@ CI_SUITES: dict[str, str] = {
     "l9-projection-admission": ".claude/skills/l9-projection-admission/tests",
 }
 CI_NOT_EXECUTED = "not executed in any CI"
+# The typed reason every full-suite claim carries until a test-id universe from outside
+# the result report is trusted (Core#447): the claim can then never be satisfied.
+CI_COLLECTION_UNVERIFIED = (
+    "collection completeness unverified: no trusted test-id universe outside the "
+    "result report (pending Core#447)"
+)
 # A repository script named in a recipe or a run step (one level is read).
 CI_SCRIPT = re.compile(r"(?:[\w.-]+/)+[\w.-]+\.(?:sh|py|js|mjs)")
 # pytest's own result lines, as a CI job log carries them (timestamps already stripped).
@@ -3031,12 +3037,14 @@ def _suite_verdict(
 ) -> tuple[str, list[str]]:
     """Judge one suite from verified reports, narrowed by the bound log.
 
-    Satisfied only when one complete collection reference exists and every account
-    agrees: a pytest-json report whose collectors list the suite's items, none
+    A failure or error anywhere is not_satisfied; any defective, missing, partial,
+    filtered, skipped or contradictory evidence is unresolved. Evidence that clears all
+    of that (a pytest-json report whose collectors list the suite's items, none
     deselected, every candidate test module collected, every collected item run and
-    passed (no skip), exit code 0; any other report or the log naming the same nodes with
-    the same outcomes. A failure or error anywhere is not_satisfied; anything less than
-    that proof is unresolved.
+    passed, exit code 0, every other account agreeing) is still unresolved with
+    CI_COLLECTION_UNVERIFIED (A35): its collected set is the report's own, so a run
+    that collected only the passing functions would look complete. Satisfied needs a
+    trusted test-id universe from outside the report (Core#447), and none exists yet.
     """
     reports = found["reports"]
     rejected = [a["rejected"] for a in found["artifacts"] if a["rejected"]] + [
@@ -3151,11 +3159,18 @@ def _suite_verdict(
         )
     if problems:
         return "unresolved", problems
-    return "satisfied", [
+    # A35 interim, fail closed: everything above is the report agreeing with itself and
+    # with the candidate's module list. The collected set it checks against is still the
+    # report's own, so a run collecting only the passing functions of every module looks
+    # complete. Completeness needs a test-id universe from outside the report, and none
+    # is trusted yet (Core#447). Foundation does not collect tests itself.
+    return "unresolved", [
+        CI_COLLECTION_UNVERIFIED,
         (
-            f"{references[0]['source']} ran and passed all {len(cases)} collected tests "
-            f"under {path}, none deselected or skipped"
-        )
+            f"{references[0]['source']} ran and passed all {len(cases)} tests its own "
+            f"collection lists under {path}, none deselected or skipped; that collection "
+            "is not checked against a trusted universe"
+        ),
     ]
 
 
