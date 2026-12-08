@@ -20989,11 +20989,19 @@ REPO_SPEC_NESTED_GRAMMAR = {
     "code": "repository_semantics_nested_grammar_undeclared",
     "product_owned_extensions": "open",
 }
-# U-01 (RC-042 successor clause, phase 2): product_binding.product_ref names the
-# bound ProductTopology's product.id. Grounded in the one admitted equality for a
-# product ref, product_kinds.yaml subject_product_ref_equals_declared_product_id.
+# U-01 (Foundation CTO A38 Q1 (b)): product_ref's target is a typed open item, never a
+# constraint, because its only candidate citation (product_kinds.yaml:163) is scoped to
+# one kind exception and admits no general rule.
+REPO_SPEC_PRODUCT_REF_ITEM = {
+    "status": "open_item",
+    "constraint": "none",
+    "code": "repository_semantics_product_ref_target_undeclared",
+    "item": "product_ref = bound topology product id; nested grammar undeclared; owner "
+    "l9-semantic-compiler-engine; candidate citation product_kinds.yaml:163 is "
+    "exception-scoped and not admitting",
+    "owner": "Quantum-L9/l9-semantic-compiler-engine",
+}
 REPO_SPEC_PRODUCT_REF_RULE = "product_ref_equals_bound_topology_product_id"
-REPO_SPEC_PRODUCT_REF_PRECEDENT = "subject_product_ref_equals_declared_product_id"
 
 
 def _evaluate_rc042(
@@ -21066,20 +21074,6 @@ def _evaluate_rc042(
             "enforcement.semantic_rules",
             "no admitted solver: must stay an explicit UNKNOWN with an owner",
         )
-    rules = _list(schema.get("semantic_rules"))
-    if rules.count(REPO_SPEC_PRODUCT_REF_RULE) != 1:
-        fail(
-            "semantic_rules",
-            "must state " + REPO_SPEC_PRODUCT_REF_RULE + " exactly once",
-            rules.count(REPO_SPEC_PRODUCT_REF_RULE),
-        )
-    if REPO_SPEC_PRODUCT_REF_RULE not in str(
-        _mapping(schema.get("enforcement")).get("semantic_rules") or ""
-    ):
-        fail(
-            "enforcement.semantic_rules",
-            "the product_ref rule's phase and the witnesses' owner finding are not recorded",
-        )
     open_item = _mapping(witness.get("nested_grammar"))
     for key, want in REPO_SPEC_NESTED_GRAMMAR.items():
         if open_item.get(key) != want:
@@ -21095,6 +21089,23 @@ def _evaluate_rc042(
             "the open item is owned by the l9.repository-semantics/v1 semantic owner "
             "(Quantum-L9/l9-semantic-compiler-engine)",
             open_item.get("owner"),
+        )
+    product_ref = _mapping(witness.get("product_ref"))
+    for key, want in REPO_SPEC_PRODUCT_REF_ITEM.items():
+        if product_ref.get(key) != want:
+            fail(
+                f"witness.product_ref.{key}",
+                "U-01 is a typed open item (A38 Q1 (b)), not a constraint",
+                product_ref.get(key),
+            )
+    if any(
+        REPO_SPEC_PRODUCT_REF_RULE in str(r)
+        for r in _list(schema.get("semantic_rules"))
+    ):
+        fail(
+            "semantic_rules",
+            "the product_ref target has no admitted citation and is never a semantic rule",
+            REPO_SPEC_PRODUCT_REF_RULE,
         )
     props = _mapping(schema.get("properties"))
     if sorted(props) != sorted(["schema", *REPO_SPEC_SEED_KEYS]):
@@ -21165,23 +21176,6 @@ def _evaluate_rc042(
         )
 
 
-def _evaluate_rc042_precedent(docs: dict[str, dict], report: Report) -> None:
-    """U-01: the product_ref rule keeps its one admitted precedent."""
-    grounded = any(
-        REPO_SPEC_PRODUCT_REF_PRECEDENT in _list(_mapping(e).get("binding_requires"))
-        for e in _mapping(docs.get("semantics/product_kinds.yaml")).values()
-    )
-    if not grounded:
-        report.fail(
-            "RC-042",
-            "semantics/product_kinds.yaml",
-            "binding_requires",
-            None,
-            "the product_ref rule has lost its admitted precedent "
-            + REPO_SPEC_PRODUCT_REF_PRECEDENT,
-        )
-
-
 def _rc042_shape(doc, schema: dict) -> list[str]:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
@@ -21204,7 +21198,6 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
                 pass
     before = len(report.failures)
     _evaluate_rc042(docs, raw, report)
-    _evaluate_rc042_precedent(docs, report)
     if len(report.failures) != before:
         return
 
@@ -21325,44 +21318,33 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         ),
         ("witness missing", lambda d, r: s(d).pop("witness")),
         (
-            "product_ref rule dropped",
-            lambda d, r: s(d)["semantic_rules"].remove(REPO_SPEC_PRODUCT_REF_RULE),
+            "product_ref open item missing",
+            lambda d, r: s(d)["witness"].pop("product_ref"),
         ),
         (
-            "product_ref rule stated twice",
+            "product_ref promoted to a constraint",
+            lambda d, r: s(d)["witness"]["product_ref"].update(constraint="required"),
+        ),
+        (
+            "product_ref open item ownerless",
+            lambda d, r: s(d)["witness"]["product_ref"].pop("owner"),
+        ),
+        (
+            "product_ref citation claimed admitting",
+            lambda d, r: s(d)["witness"]["product_ref"].update(
+                item="product_ref = bound topology product id; admitted by "
+                "product_kinds.yaml:163"
+            ),
+        ),
+        (
+            "product_ref stated as a semantic rule",
             lambda d, r: s(d)["semantic_rules"].append(REPO_SPEC_PRODUCT_REF_RULE),
         ),
-        (
-            "product_ref bound to an identity dimension instead",
-            lambda d, r: s(d)["semantic_rules"].__setitem__(
-                s(d)["semantic_rules"].index(REPO_SPEC_PRODUCT_REF_RULE),
-                "product_ref_equals_bound_topology_identity_dimensions_product",
-            ),
-        ),
-        (
-            "product_ref disposition unrecorded",
-            lambda d, r: s(d)["enforcement"].update(
-                semantic_rules="UNKNOWN. No admitted solver checks them."
-            ),
-        ),
     ]
-    cases.append(
-        (
-            "product_ref precedent removed",
-            lambda d, r: [
-                e["binding_requires"].remove(REPO_SPEC_PRODUCT_REF_PRECEDENT)
-                for e in d["semantics/product_kinds.yaml"].values()
-                if isinstance(e, dict)
-                and REPO_SPEC_PRODUCT_REF_PRECEDENT in e.get("binding_requires", [])
-            ],
-        )
-    )
     rejected = 0
     for label, fn in cases:
         probe = Report()
-        d, r = m(fn)
-        _evaluate_rc042(d, r, probe)
-        _evaluate_rc042_precedent(d, probe)
+        _evaluate_rc042(*m(fn), probe)
         if probe.failures:
             rejected += 1
         else:
@@ -21381,11 +21363,8 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             "key carries a type or a nested constraint; a value of any JSON type is accepted, F03 ruling A as "
             "corrected); the nested grammar and the value types are a typed open item owned by the compiler engine; both byte-pinned engine witnesses and the "
             "l9-state@354a177e specimen (mission without statement) are accepted and reject the loss of any seed "
-            "key; its four semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
-            "contract, no realization claimed); where a seed carries product_binding.product_ref it names the "
-            "bound topology's product.id (U-01, grounded in product_kinds.yaml "
-            "subject_product_ref_equals_declared_product_id; both witnesses recorded as non-conforming owner "
-            f"findings); {rejected} negative cases rejected",
+            "key; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
+            f"contract, no realization claimed); {rejected} negative cases rejected",
         )
 
 

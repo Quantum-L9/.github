@@ -54,6 +54,17 @@ witness:
     product_owned_extensions: open
     rule: Declared here only when the owner writes it, at an exact coordinate. Two witnesses carrying a field is
       occurrence and never a source; this schema does not invent a seventh field or a nested one.
+  product_ref:
+    status: open_item
+    constraint: none
+    code: repository_semantics_product_ref_target_undeclared
+    item: product_ref = bound topology product id; nested grammar undeclared; owner l9-semantic-compiler-engine;
+      candidate citation product_kinds.yaml:163 is exception-scoped and not admitting
+    owner: Quantum-L9/l9-semantic-compiler-engine
+    rule: U-01, Foundation CTO ruling A38 Q1 (b) under F-AUD-03 ruling A. product_binding.product_ref becomes a
+      constraint only with an admitted citation for that rule. The one candidate, product_kinds.yaml:163
+      subject_product_ref_equals_declared_product_id, is a binding_requires of the hosted Memory Dependency
+      kind exception and binds that exception's exact subject only, so no semantic rule is stated here.
   phases: Phase 2 input contract. The compiler checks the structure when it consumes the seed. This schema demands no
     realization evidence (no proof gate too early), and a structurally valid RepositorySpec is never proof that its
     projections were realized or verified (no declaration as proof); that proof is phase 3, by a party other than the
@@ -80,17 +91,9 @@ semantic_rules:
 - product_semantics_resolve_only_from_the_exactly_bound_product_topology_and_a_stale_or_mismatched_topology_binding_fails_closed
 - a_repository_spec_never_restates_or_reinterprets_product_semantics_as_independent_authority
 - derived_surfaces_are_never_semantic_authority_and_the_authoritative_source_wins_any_conflict_with_them
-- product_ref_equals_bound_topology_product_id
 enforcement:
   structural: This schema, through the l9.schema-definition/v1 interpreter. Like the compiler's validate_seed, it
     requires only the payload id and the presence of the six top-level keys, types none of them and declares
     nothing below them; RC-042 checks that no seed key carries a type or a nested constraint.
   semantic_rules: UNKNOWN. No admitted solver checks them. Owner of their realization check is
-    Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state the first
-    three. product_ref_equals_bound_topology_product_id follows the one admitted equality for a product ref,
-    product_kinds.yaml subject_product_ref_equals_declared_product_id, so where a seed carries
-    product_binding.product_ref it names the bound ProductTopology's product.id, never an identity dimension. The rule
-    adds no field, type or requirement; product_ref stays inside the undeclared nested grammar (witness.nested_grammar). It is checked at phase 2, when the compiler resolves
-    the exact topology binding. Both witnesses carry product_ref in the l9.product/<name> form, which no admitted
-    file defines, and do not conform until they carry product.id (owner finding for Quantum-L9/l9-semantic-compiler-engine
-    and Quantum-L9/l9-cognitive-runtime-next).
+    Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state all three.

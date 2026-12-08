@@ -14,3 +14,10 @@ Readers of `UNRESOLVED_RESULTS` at `081c9739`:
 - `implementation.py:1175`, in `_rule_unresolved_typed`, the implementation-IR `unresolved[].result` rule.
 - `provider_compatibility.py:31` imports it, and `:482` reads `algebra = {RESOLVED, *UNRESOLVED_RESULTS}`, with
   `RESOLVED = "resolved"` at `:35`. That file has sha256 `1e35b89bb376c5cead92d28994ca7315fada9f30eac145a11e74f771fd6ad7ed`.
+
+## Release classification
+
+Validation-only (Foundation CTO A38 Q2). RC-047 and this witness change no `semantics/` bytes, so
+`discover_admission_subject` reports an empty subject against the v3.56.0 candidate. They carry no Semantic Foundation
+release number and no admission ceremony, and nothing after them renumbers. The earlier v3.58.0 record of this change, and
+the v3.57.0 record of U-01 (superseded by v3.52.0, Quantum-L9/.github#320), are retired.
