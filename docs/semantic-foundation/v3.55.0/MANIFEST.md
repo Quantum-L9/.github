@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
 ## Install surface
 
-The release contains **129** canonical semantic YAML files:
+The release contains **131** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -134,6 +134,8 @@ The release contains **129** canonical semantic YAML files:
 - `semantics/vocabulary.yaml`
 - `semantics/work_state_continuity_composition.schema.yaml`
 - `semantics/work_state_continuity_projection.schema.yaml`
+- `semantics/workflow_calculus.yaml`
+- `semantics/workflow_spec.schema.yaml`
 
 ## Decision records
 
@@ -143,16 +145,16 @@ v3.55.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up
 
 ## Semantic changes
 Additive. Nothing is removed or renamed; no admitted schema changes in place.
-- `semantics/strategic_planner_value_projection_v2.schema.yaml` (new): `l9.schema/strategic-planner-value-projection@2`, an `l9.source-class-payload-schema/v1` document with `schema_id` `l9.projection.strategic-planner-value/v2`, resolved through source-class dispatch by `l9.projection/strategic-planner-value@2`.
-- `semantics/strategic_planner_value_composition_v2.schema.yaml` (new): `l9.schema/strategic-planner-value-composition@2`, `schema_id` `l9.composed-projection.strategic-planner-value/v2`, resolved through source-class dispatch by `l9.compose/strategic-planner-value@2`.
-- `semantics/generic_compiler_manifest.yaml`: lists both in `artifact_schemas`.
-- `semantics/vocabulary.yaml`: declared revision of term `strict_descriptor_dialect`. The record now states the dialect exactly as compiler `271b8a23` `schema_candidate_v2.py` enforces it (cited by line): keywords per type; an object requires `fields` (possibly empty) and an explicit `additional_properties`, which is a boolean or a recursively validated type descriptor (D22W-MAP); `true` with empty `fields` stays refused.
-- `scripts/validate-semantics.py`: RC-044.
+- `semantics/workflow_spec.schema.yaml` (new): `l9.schema/workflow-spec@1`, canonical source `l9.source/workflow-spec-schema@1`, the structural contract of the WorkflowSpec payload `l9.workflow-spec/v1`.
+- `semantics/workflow_calculus.yaml` (new): `l9.workflow-calculus/global@1`, canonical source `l9.source/workflow-calculus@1`, the generic workflow semantics a WorkflowSpec names through `calculus_ref`.
+- Both are byte-identical to the compiler's `assumed_admitted_bundle` witness, vendored under `ops/fixtures/workflow-spec/witnesses/`.
+- `semantics/canonical_sources.yaml`: registers both. `semantics/generic_compiler_manifest.yaml`: lists both in `semantic_catalogs`.
+- `scripts/validate-semantics.py`: RC-046.
 
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged.
-- Immediate predecessor: `docs/semantic-foundation/v3.54.0/` (open candidate, Quantum-L9/.github#321, stacked on v3.53.0, Quantum-L9/.github#324), preserved unchanged. Cannot be admitted before v3.54.0.
+- Immediate predecessor: `docs/semantic-foundation/v3.54.0/` (open candidate, Quantum-L9/.github#326, stacked on v3.53.0, Quantum-L9/.github#321), preserved unchanged. Cannot be admitted before v3.54.0.
 
 ## Replacement basis
 

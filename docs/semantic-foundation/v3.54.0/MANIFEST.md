@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
 ## Install surface
 
-The release contains **127** canonical semantic YAML files:
+The release contains **129** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -94,8 +94,8 @@ The release contains **127** canonical semantic YAML files:
 - `semantics/projection_profiles.yaml`
 - `semantics/receipt_catalog.yaml`
 - `semantics/repository_classes.yaml`
-- `semantics/repository_spec.schema.yaml`
 - `semantics/repository_registry.yaml`
+- `semantics/repository_spec.schema.yaml`
 - `semantics/requirement_model.yaml`
 - `semantics/resolution_model.yaml`
 - `semantics/selector_model.yaml`
@@ -117,7 +117,9 @@ The release contains **127** canonical semantic YAML files:
 - `semantics/strategic_plan_model.yaml`
 - `semantics/strategic_plan_revision_candidate.schema.yaml`
 - `semantics/strategic_planner_value_composition.schema.yaml`
+- `semantics/strategic_planner_value_composition_v2.schema.yaml`
 - `semantics/strategic_planner_value_projection.schema.yaml`
+- `semantics/strategic_planner_value_projection_v2.schema.yaml`
 - `semantics/strategic_planning_context_composition.schema.yaml`
 - `semantics/strategic_planning_context_composition_v2.schema.yaml`
 - `semantics/strategic_planning_context_projection.schema.yaml`
@@ -141,14 +143,16 @@ v3.54.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up
 
 ## Semantic changes
 Additive. Nothing is removed or renamed; no admitted schema changes in place.
-- `semantics/auditor_execution_projection_v2.schema.yaml` (new): `l9.schema/auditor-execution-projection@2`, an `l9.source-class-payload-schema/v1` document with `schema_id` `l9.projection.auditor-execution/v2`, resolved through source-class dispatch.
-- `semantics/generic_compiler_manifest.yaml`: lists it in `artifact_schemas` beside @1.
-- `scripts/validate-semantics.py`: RC-043.
+- `semantics/strategic_planner_value_projection_v2.schema.yaml` (new): `l9.schema/strategic-planner-value-projection@2`, an `l9.source-class-payload-schema/v1` document with `schema_id` `l9.projection.strategic-planner-value/v2`, resolved through source-class dispatch by `l9.projection/strategic-planner-value@2`.
+- `semantics/strategic_planner_value_composition_v2.schema.yaml` (new): `l9.schema/strategic-planner-value-composition@2`, `schema_id` `l9.composed-projection.strategic-planner-value/v2`, resolved through source-class dispatch by `l9.compose/strategic-planner-value@2`.
+- `semantics/generic_compiler_manifest.yaml`: lists both in `artifact_schemas`.
+- `semantics/vocabulary.yaml`: declared revision of term `strict_descriptor_dialect`. The record now states the dialect exactly as compiler `271b8a23` `schema_candidate_v2.py` enforces it (cited by line): keywords per type; an object requires `fields` (possibly empty) and an explicit `additional_properties`, which is a boolean or a recursively validated type descriptor (D22W-MAP); `true` with empty `fields` stays refused.
+- `scripts/validate-semantics.py`: RC-044.
 
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged.
-- Immediate predecessor: `docs/semantic-foundation/v3.53.0/` (open candidate: the identity-assurance surface-status lifecycle, carried by the admitted @2 successor pair with both @1 schemas at their approved v3.48.0 bytes, Quantum-L9/.github#324 at `c741773`), preserved unchanged. Cannot be admitted before v3.53.0.
+- Immediate predecessor: `docs/semantic-foundation/v3.53.0/` (open candidate, Quantum-L9/.github#321, stacked on the validation-only RC-045, Quantum-L9/.github#324), preserved unchanged. Cannot be admitted before v3.53.0.
 
 ## Replacement basis
 
