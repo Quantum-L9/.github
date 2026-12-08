@@ -1376,6 +1376,45 @@ class DecisionLayouts(_Fixture):
         )
         self.assertEqual(scope["status"], "pass", scope["gaps"])
 
+    # F-336-Q3-2a (CTO A56): the Admitted-definitions block admits by its heading, so it
+    # refuses an identity only explicitly: a negated admission verb in the identity's
+    # clause, or an exclusion word before its code span. A negation about another
+    # property of the change ("retired with no successor") refuses nothing.
+
+    def test_admitted_definitions_adr_041_line_covers_x(self):
+        # ADR-041:21 verbatim, with the subject's identity in place of the source id.
+        scope = self.exact_scope(
+            "Admitted definitions:\n\n- Canonical source content changed by this release "
+            "(the Claude Code surface correction):\n"
+            "  - `l9.contract/y@1` (`semantics/surface_registry.yaml`): "
+            "`claude-code-desktop` and `claude-code-ide` retired with no successor; "
+            "`claude-code-mobile` superseded with "
+            "`successor_refs: [l9.surface-registry/global@1#claude-code-web]`; alias "
+            "`claude-mobile` canonicalizes to `claude-code-web`; aliases `claude-desktop` "
+            "and `claude-ide` keep their retired coordinates; the "
+            "`historical_surface_alias` definition covers aliases of superseded and "
+            "retired surfaces; the `claude-code-cli` and `claude-code-web` descriptions "
+            "state their bounds. All eleven surface ids stay registered.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_admitted_definitions_all_admitted_except_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- All admitted except `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_admitted_excluding_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- Admitted, excluding `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_exclusion_after_x_does_not_refuse_x(self):
+        scope = self.exact_scope(
+            "Admitted definitions:\n\n- `l9.contract/y@1`, without a predecessor "
+            "version.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
     def test_a_negating_word_inside_an_identifier_is_not_a_negation(self):
         # `no-op` inside a code span is part of a name, not a negation of the sentence.
         scope = self.exact_scope(
