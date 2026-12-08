@@ -53,29 +53,6 @@ derivation:
     source_ref: l9.source/surface-registry@1
     source_path: semantics/surface_registry.yaml
     source_digest: sha256:d7200409ff02141a274ff8c9221d31429f6a6fae27539e6d9c8d20f1a6eba988
-  requalifications:
-  # ADR-025: a change to a selected source that invalidates a pinned-snapshot
-  # constraint is a requalification event. These constraints no longer hold the
-  # observation basis above; each names the basis it holds now.
-  - revisions:
-    - 4c8a446
-    - bb5bce5
-    constraints:
-    - $.actor_registry.actors.min_items
-    - $.actor_registry.actors.items.properties.id.enum
-    - $.surface_registry.surfaces.min_items
-    - $.surface_registry.surfaces.items.properties.id.enum
-    basis: registry_declared_ids
-    note: The chatgpt actor and the chatgpt-web surface were added to the id enums and min_items raised (7 actors, 12
-      surfaces) from the actor and surface registries' declared entries, not from the observation at 2349a90 (11
-      surfaces).
-  - revisions:
-    - fa77b5d
-    constraints:
-    - $.surface_registry.surfaces.items.properties.status.enum
-    basis: registry_declared_surface_statuses
-    note: The status enum is the surface registry's declared surface_statuses (current, superseded, retired), which
-      RC-045 pins; the observation at 2349a90 saw only current.
 type: object
 required:
 - invariants
@@ -887,10 +864,7 @@ properties:
               - operator-shell
             status:
               type: string
-              enum:
-              - current
-              - superseded
-              - retired
+              const: current
             description:
               type: string
       aliases:
