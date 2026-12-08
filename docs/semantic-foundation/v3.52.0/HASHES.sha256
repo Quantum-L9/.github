@@ -1,5 +1,5 @@
 cfe36b590cfcaad7a0fb93b43bed4432b151c1475914c603dfa4aa0fea3da064  ./MANIFEST.md
-98d11392be1d7a1c678289900bf014365049d2db710b1ef48478fa8b82234984  ./README.md
+58484209f7a21d80bc78d119e2d21aa128949520bf451ad6f9a4c20bcc4bde16  ./README.md
 2a1ac2e129c1b66f951180afd6440e9dcb775aff18432eca42968ef110f3f2f0  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
@@ -136,7 +136,7 @@ fabe78189f47e7463b99da27b58da1b3d72561b8a8d3913ede06dd821f88e5f1  ./semantics/pr
 2b8c38f739f99199ab74086249dec792ddbdda023d883d60b2de56e261c017b6  ./semantics/receipt_catalog.yaml
 1ba62a3e03423a35a55fd08dcc53bd8ce377d5c2406da32cc741ee7a385b7cdd  ./semantics/repository_classes.yaml
 ee2d03e6d4fc80184e5d428888db026fc4b12a013c44950e8752a129cf595afd  ./semantics/repository_registry.yaml
-e756a5edc6dd57a482ed7855b0edc49d1b60931c5e28bda09bfd6feaaaabae77  ./semantics/repository_spec.schema.yaml
+7698e46383424af87063dcb1c126c451b0e2b51c91c8482380cb222c16e794c5  ./semantics/repository_spec.schema.yaml
 7865723e78b7f02817db9d5f54aedb1350cb08b45d42759c8bdafeba1320c7c2  ./semantics/requirement_model.yaml
 3c0636b0eaca00789d6ced5425fb1c3a314319dd00525dd5f811f38f81c365fc  ./semantics/resolution_model.yaml
 2c2e221c3e5455f3359723d0e1b4da2cdbd02542782b7cd4bb22bfb7cd5aad56  ./semantics/selector_model.yaml
