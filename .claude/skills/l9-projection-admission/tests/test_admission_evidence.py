@@ -806,7 +806,10 @@ class PredecessorCandidateIdentities(_PredecessorChain):
         )
         self.assertEqual(scope["status"], "pass", scope["gaps"])
         self.assertNotIn("source:l9.source/x-model@1", scope["introduced"])
-        self.assertEqual(scope["unadmitted_in_predecessor"], [f"source:{X_SOURCE}"])
+        self.assertEqual(
+            scope["unadmitted_in_predecessor"],
+            [f"source:{X_SOURCE}", f"source_file:{X_SOURCE}"],
+        )
 
     def test_c_admissions_before_the_cutoff_keep_their_status(self):
         # Q1 = R1: an existing admission is not reclassified.

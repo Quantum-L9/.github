@@ -499,6 +499,19 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
     return done()
 
 
+_PROOFS: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+
+def _admission_proof(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
+    """`release_admission` of an earlier release, memoised per repository and main commit."""
+    if main.ref is None:
+        return release_admission(repo, main, version)
+    key = (str(repo), main.ref, version)
+    if key not in _PROOFS:
+        _PROOFS[key] = release_admission(repo, main, version)
+    return _PROOFS[key]
+
+
 def _predecessor_subject(
     repo: Path, main: cac.Tree, prior: str
 ) -> tuple[cac.Tree | None, str | None, str | None, list[str]]:
@@ -524,7 +537,7 @@ def _predecessor_subject(
     target class or decision reference) is returned as a finding and reported, never
     refused: it does not change the state the successor is measured from.
     """
-    proof = release_admission(repo, main, prior)
+    proof = _admission_proof(repo, main, prior)
     commit = proof.get("admission_commit")
     approved = proof.get("admitted_semantics_tree")
     subject_commit = proof.get("subject_commit")
@@ -627,6 +640,134 @@ def _introduced(
     )
 
 
+# F-AUD-01c (criterion iii) applies to admissions recorded after this main commit only
+# (Q1 = R1): an admission at or before it keeps the status it was verified with.
+CRITERION_III_AFTER = "0203266d336ec8a1b4fa89374f87d16fec74eecc"
+
+
+def _criterion_iii_applies(repo: Path, commit: str) -> bool:
+    known = cac.run_git(repo, "cat-file", "-e", f"{CRITERION_III_AFTER}^{{commit}}")
+    return known.returncode != 0 or not _is_ancestor(repo, commit, CRITERION_III_AFTER)
+
+
+def _admitted_states(
+    repo: Path, main: cac.Tree, version: str
+) -> list[tuple[str, cac.Tree | None, str | None]]:
+    """(label, subject tree, refusal), ascending: the pre-record baseline, then the
+    verified approved subject of each release admitted below `version`.
+
+    The baseline is the state the first admitted release was measured from (the last
+    commit recording the release directly below it: v3.27.0 for v3.28.0 here).
+    """
+    admitted = [
+        v
+        for v in cac.release_versions(main)
+        if cac.version_key(v) < cac.version_key(version)
+        and cac.release_status(main, v) == "ADMITTED"
+    ]
+    if not admitted:
+        return []
+    first = admitted[0]
+    first_commit = cac.admission_commit(repo, main.ref or "HEAD", first)
+    base_label, base_tree = None, None
+    if first_commit:
+        base_label, _, base_tree, _, _ = _predecessor_state(
+            repo, main, first, first_commit
+        )
+    states: list[tuple[str, cac.Tree | None, str | None]] = [
+        (f"baseline {base_label}" if base_label else "baseline", base_tree, None)
+    ]
+    for v in admitted:
+        tree, _, refusal, _ = _predecessor_subject(repo, main, v)
+        states.append((v, tree, refusal))
+    return states
+
+
+def _terms_changed(prior: cac.Tree | None, at: cac.Tree) -> int:
+    """How many vocabulary terms are new or different in `at` against `prior`."""
+    now = at.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
+    before = (
+        prior.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
+        if prior is not None
+        else {}
+    )
+    return sum(1 for t, v in now.items() if cac.digest(before.get(t)) != cac.digest(v))
+
+
+def _adr_admits(
+    repo: Path,
+    main: cac.Tree,
+    release: str,
+    key: str,
+    at: cac.Tree,
+    prior: cac.Tree | None,
+    subject: dict[str, list[str]],
+) -> bool:
+    """The admitted ADR of `release`, which introduced `key`, names it."""
+    proof = _admission_proof(repo, main, release)
+    commit, adr = proof.get("admission_commit"), proof.get("adr")
+    if not commit or not adr:
+        return False
+    text = (cac.Tree(repo, commit).read(f"docs/adr/{adr}") or b"").decode(
+        "utf-8", "replace"
+    )
+    admitted = _admitted_block(text)
+    block = admitted + "\n" + _decision_g_bullets(text)
+    if key.startswith("term:"):
+        counted = _counted_terms(admitted)
+        if counted is not None and counted == _terms_changed(prior, at):
+            return True
+    return any(_names(block, n) for n in _covering_names(key, at, prior, subject))
+
+
+def _unadmitted_in_predecessor(
+    repo: Path,
+    main: cac.Tree,
+    version: str,
+    subject: dict[str, list[str]],
+    records: dict[str, Any],
+    introduced: list[str],
+) -> tuple[list[str], list[str]]:
+    """Criterion (iii): subject identities the predecessor carries but never admitted.
+
+    An identity unchanged against the predecessor's subject counts as already admitted
+    only when (a) its record value already existed at the pre-record baseline, or (b) the
+    admitted release that introduced that value has an ADR naming it. Otherwise this
+    release introduced it. Returns (identities, gaps); a gap is an identity whose
+    introducing release cannot be attributed because a release on the way is refused.
+    """
+    states = _admitted_states(repo, main, version)
+    if not states:
+        return [], []
+    held = [
+        cac.registration(tree, subject)["records"] if tree is not None else {}
+        for _, tree, _ in states
+    ]
+    found: list[str] = []
+    gaps: list[str] = []
+    for key in sorted(records):
+        if key.startswith("dep:") or key in introduced:
+            continue
+        value = cac.digest(records[key])
+        start = len(states)
+        while start > 0 and cac.digest(held[start - 1].get(key)) == value:
+            start -= 1
+        if start == 0:
+            continue  # (a) present at the baseline
+        refused = [r for _, _, r in states[start - 1 :] if r]
+        if refused or start == len(states):
+            gaps.append(
+                f"{version}: cannot attribute {key} to the admitted release that "
+                f"introduced it: {refused[0] if refused else 'no admitted state'}"
+            )
+            continue
+        label, tree, _ = states[start]
+        assert tree is not None
+        if not _adr_admits(repo, main, label, key, tree, states[start - 1][1], subject):
+            found.append(key)
+    return found, gaps
+
+
 def _profiles(tree: cac.Tree | None) -> dict[str, Any]:
     if tree is None:
         return {}
@@ -716,16 +857,27 @@ def decision_scope(
             "predecessor_release": prior,
             "predecessor_admission_commit": prior_commit,
             "predecessor_findings": findings,
+            "criterion_iii": "not_applicable",
+            "unadmitted_in_predecessor": [],
             "decision_scope": [],
             "subject_digest": cac.digest(records),
         }
     introduced = _introduced(prior_tree, subject, records)
+    unadmitted: list[str] = []
+    attribution: list[str] = []
+    criterion_iii = "not_applicable"
+    if _criterion_iii_applies(repo, commit):
+        criterion_iii = "applied"
+        unadmitted, attribution = _unadmitted_in_predecessor(
+            repo, main, version, subject, records, introduced
+        )
+        introduced = sorted({*introduced, *unadmitted})
     # A stated term count covers the introduced terms only when it equals their number
     # exactly; any other count covers none of them.
     terms = {key for key in introduced if key.startswith("term:")}
     counted = _counted_terms(admitted)
     by_count = terms if terms and counted == len(terms) else set()
-    gaps = [
+    gaps = attribution + [
         f"{proof['adr']}: its admitted definitions do not name {key}, which {version} "
         "introduced; the decision does not cover it"
         for key in introduced
@@ -741,6 +893,8 @@ def decision_scope(
         "predecessor_release": prior,
         "predecessor_admission_commit": prior_commit,
         "predecessor_findings": findings,
+        "criterion_iii": criterion_iii,
+        "unadmitted_in_predecessor": unadmitted,
         "decision_scope": sorted({k.partition(":")[2] for k in introduced}),
         "subject_digest": cac.digest(records),
     }
