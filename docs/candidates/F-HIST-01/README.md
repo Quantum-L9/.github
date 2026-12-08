@@ -2,7 +2,7 @@
 
 Status: **CANDIDATE** (not admitted). This is a subject-only candidate. It has no release slot and no release record, and it grants no admission, mutation, publication, merge or execution authority. The Foundation CTO decides the release slot (FND-CTO A41, option c).
 
-Basis: `Quantum-L9/.github` main `0203266d336ec8a1b4fa89374f87d16fec74eecc`. Verifier: the approved-subject resolution and criterion (iii) of PR #336 at `3584c76c70491710c2fd4e6b0ba13c103fa73d60`. Cursor-Governance main `6ba3033522bed81621883d82bd99036921ff0472`, read locally.
+Basis: `Quantum-L9/.github` main `0203266d336ec8a1b4fa89374f87d16fec74eecc`. Verifier: the approved-subject resolution, criterion (iii) and Q3 recognition of PR #336 at `4aa5c89b4051307d03906f44adca9d1a4a48f784`. Re-measured at that head, criterion (iii) at v3.47.0 still flags exactly the 19 keys below. Cursor-Governance main `6ba3033522bed81621883d82bd99036921ff0472`, read locally.
 
 ## Scope
 
@@ -11,7 +11,7 @@ This candidate covers exactly the ten F-HIST-01 identities: identities that were
 - On main, the subject registers with status `pass`.
 - Applying criterion (iii) to the subject, measured from the v3.47.0 approved subject, flags exactly 19 keys and no others: the `source_class` and `source_class_file` keys of identities 1–7, plus the `source_file`, `source_class_file` and `schema` keys of identities 8–10. Those 19 keys are F-HIST-01.
 - The subject also carries four records that are already admitted: the `source:` and `source_class:` records of identities 8 and 9. They are included because they hold the class files; they introduce nothing.
-- **Out of scope:** the twenty v3.33.0/v3.34.0 identities remain **PENDING Q3-a / Q3-b** (AUD-322W census comment 7505169416 on #322). This candidate neither includes nor excludes them.
+- **Out of scope:** the twenty v3.33.0/v3.34.0 identities in [Historically admitted per operator Q3](#historically-admitted-per-operator-q3). They are not in this subject.
 
 ## The ten identities
 
@@ -52,6 +52,22 @@ Each cell gives the first 12 hex characters of the sha256 of the file in that re
 
 Identities 8–9 had other bytes at v3.28.0 (`7f41711e742d`, `d48ad347e3c3`), before v3.32.0 introduced the current bytes. Identity 10 did not exist at v3.28.0.
 
+## Historically admitted per operator Q3
+
+The twenty identities below are **historically admitted per operator Q3 (13:50Z), recognised by #336 at `4aa5c89b4051307d03906f44adca9d1a4a48f784`**. Census: AUD-322W comment 7505169416 on #322. Q3, relayed in Foundation CTO A44, is not blanket retroactive admission. It recognises the v3.33.0/v3.34.0 decisions whose exact approved tree and decision text unambiguously determine the subject, including count-based and descriptive naming. Exact ids that the old verifier missed are recorded as verifier defects in `docs/semantic-foundation/verifier-ledger/F-HIST-01.md` on #336. None of the twenty is added to this subject.
+
+| Release | Key | How the decision names it | Recognised by |
+|---|---|---|---|
+| v3.33.0 | `invariant:L9-GT-001` | exact id, ADR-030 G1 | exact id (verifier defect, fixed at `3c4f3fa`) |
+| v3.33.0 | `contract:l9.contract/strategic-interaction-assessment@1` | exact id, G2 | exact id (verifier defect, fixed at `3c4f3fa`) |
+| v3.33.0 | `projection profile:l9.projection/strategic-planner-interaction@1` | exact id, G2 | exact id (verifier defect, fixed at `3c4f3fa`) |
+| v3.33.0 | `composition profile:l9.compose/strategic-planner-interaction@1` | exact id, G2 | exact id (verifier defect, fixed at `3c4f3fa`) |
+| v3.33.0 | `schema:strategic_interaction_projection.schema.yaml` | description, G3 | its profile named in G2; G3 "payload schemas" |
+| v3.33.0 | `schema:strategic_interaction_composition.schema.yaml` | description, G3 | its profile named in G2; G3 "payload schemas" |
+| v3.33.0 | `source_file:l9.source/projection-profiles@1` | every change named in G2 | ledger file: both changed entries named in G2 |
+| v3.33.0 | 12 `term:` keys (`actor_response_model` … `strategy_profile`) | count, G2 "12 vocabulary terms" | count equals the 12-term approved tree delta |
+| v3.34.0 | `contract:l9.contract/strategic-value-interaction-composition@1` | exact id, ADR-031 G4 | exact id (verifier defect, fixed at `3c4f3fa`) |
+
 ## Dependency closure
 
 ### Upstream
@@ -80,8 +96,250 @@ Profiles whose declaration references the identity, computed from `semantics/pro
 - **7.** `l9.projection/strategic-metacognition@1`, `l9.projection/strategic-metacognition@2`
 - **8.** `l9.projection/architecture-intelligence@1`, `l9.projection/architecture@1`, `l9.projection/gar-architecture-observer@1`, `l9.projection/pr-audit@1`, `l9.projection/semantic-compiler-core@1`, `l9.projection/stage-architecture@1`, `l9.projection/stage-ports@1`, `l9.projection/stage-provider-bindings@1`, `l9.projection/stage-provider-bindings@2`, `l9.projection/stage-semantic-resolution@1`, `l9.projection/stage-semantic-resolution@2`
 - **9.** `l9.projection/architecture-intelligence@1`, `l9.projection/capabilities-dependencies@1`, `l9.projection/conformance-system@1`, `l9.projection/evidence-provenance@1`, `l9.projection/pr-audit@1`, `l9.projection/semantic-change-context@1`, `l9.projection/semantic-compiler-core@1`, `l9.projection/stage-product-manifest@1`, `l9.projection/work-state-continuity@1`
-- **10.** none directly
+- **10.** none by profile id. `l9.projection/stage-implementation@1` selects it by class (`semantics/projection_profiles.yaml:1095`, `:1101`, `:1102`); see the full enumeration below.
 - **10 (additional).** `semantics/generic_compiler_manifest.yaml:102` lists it among the generic compiler's artifact schemas. `semantics/ir_catalog.yaml` defines `l9.implementation-ir/v1`, which `l9.projection/stage-implementation@1` selects. The v3.50.0 candidate (#316, `implementation-ir@2`) succeeds these bytes.
+
+### Downstream: every `semantics/` reference on main (F-337-1)
+
+AUD-322W (comment 7519015993) found that the profile list above misses consumers that are not profiles, for identity 10 first of all. This section lists every line under `semantics/` at `0203266` that references each identity. Each line is given with its enclosing record: a list entry's `id`, a mapping key, or a schema's `artifact_id`. It was generated by `git grep` over main, not by hand.
+
+Identities 1–9 are matched as whole identifiers: the source class name, plus the source id and the file stem for 8 and 9. Identity 10 is matched as a substring of `implementation[_-]ir`, so rule and example names that embed the class are counted too. A line is a reference by name. Whether a consumer depends on the bytes, on the class, or only mentions the name is stated per record kind:
+
+- **Projection profiles** select the source class or IR.
+- **Payload schemas** declare fields named after the class, or `const` / selector values. The domain_* schema fields at `implementation_ir` are the shape of identity 9's `dependency_rules.implementation_ir` entry.
+- **Ledger records** cite the class in a rule, an example or a stage.
+
+Re-checking identities 1–9 for the same gap: each has consumers outside the profile list above. The tables below are the complete set for 1–10.
+
+#### 1. `strategic_cognition_model`
+
+Pattern `strategic_cognition_model` (whole identifier): 64 lines in 23 files. 33 consuming records; 4 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/affected_strategic_closure.schema.yaml:14` | schema `l9.schema/affected-strategic-closure@1` |
+| `semantics/authority_model.yaml:216` | `strategic_authority` → `strategy_concept_ref` |
+| `semantics/authority_model.yaml:224` | `strategic_cognition_authority` → `detailed_model` |
+| `semantics/projection_profiles.yaml:2407` | `projection_profiles` → `l9.projection/strategic-planning-context@1` |
+| `semantics/projection_profiles.yaml:2510` | `projection_profiles` → `l9.projection/strategic-metacognition@1` |
+| `semantics/projection_profiles.yaml:2869` | `projection_profiles` → `l9.projection/strategic-planning-context@2` |
+| `semantics/projection_profiles.yaml:2979` | `projection_profiles` → `l9.projection/strategic-metacognition@2` |
+| `semantics/projection_profiles.yaml:3592` | `projection_profiles` → `l9.projection/technical-coordination@1` |
+| `semantics/strategic_metacognition_composition.schema.yaml:44`, `semantics/strategic_metacognition_composition.schema.yaml:46`, `semantics/strategic_metacognition_composition.schema.yaml:61`, `semantics/strategic_metacognition_composition.schema.yaml:184`, `semantics/strategic_metacognition_composition.schema.yaml:208`, `semantics/strategic_metacognition_composition.schema.yaml:228`, `semantics/strategic_metacognition_composition.schema.yaml:545`, `semantics/strategic_metacognition_composition.schema.yaml:548` | schema `l9.schema/strategic-metacognition-composition@1` |
+| `semantics/strategic_metacognition_composition_v2.schema.yaml:192` | schema `l9.schema/strategic-metacognition-composition@2` |
+| `semantics/strategic_metacognition_projection.schema.yaml:44`, `semantics/strategic_metacognition_projection.schema.yaml:46`, `semantics/strategic_metacognition_projection.schema.yaml:161`, `semantics/strategic_metacognition_projection.schema.yaml:185`, `semantics/strategic_metacognition_projection.schema.yaml:469`, `semantics/strategic_metacognition_projection.schema.yaml:472` | schema `l9.schema/strategic-metacognition-projection@1` |
+| `semantics/strategic_metacognition_projection_v2.schema.yaml:192` | schema `l9.schema/strategic-metacognition-projection@2` |
+| `semantics/strategic_plan_graph.schema.yaml:13` | schema `l9.schema/strategic-plan-graph@1` |
+| `semantics/strategic_plan_metacognitive_analysis.schema.yaml:12`, `semantics/strategic_plan_metacognitive_analysis.schema.yaml:13` | schema `l9.schema/strategic-plan-metacognitive-analysis@1` |
+| `semantics/strategic_plan_model.yaml:31` | `subject` → `concept_ref` |
+| `semantics/strategic_plan_model.yaml:60` | `reused_concepts` → `strategy` |
+| `semantics/strategic_plan_model.yaml:66` | `reused_concepts` → `strategic_intent` |
+| `semantics/strategic_plan_revision_candidate.schema.yaml:12` | schema `l9.schema/strategic-plan-revision-candidate@1` |
+| `semantics/strategic_planning_context_composition.schema.yaml:44`, `semantics/strategic_planning_context_composition.schema.yaml:46`, `semantics/strategic_planning_context_composition.schema.yaml:73`, `semantics/strategic_planning_context_composition.schema.yaml:200`, `semantics/strategic_planning_context_composition.schema.yaml:224`, `semantics/strategic_planning_context_composition.schema.yaml:244`, `semantics/strategic_planning_context_composition.schema.yaml:814`, `semantics/strategic_planning_context_composition.schema.yaml:1233`, `semantics/strategic_planning_context_composition.schema.yaml:1491`, `semantics/strategic_planning_context_composition.schema.yaml:2116` | schema `l9.schema/strategic-planning-context-composition@1` |
+| `semantics/strategic_planning_context_composition_v2.schema.yaml:192` | schema `l9.schema/strategic-planning-context-composition@2` |
+| `semantics/strategic_planning_context_projection.schema.yaml:44`, `semantics/strategic_planning_context_projection.schema.yaml:46`, `semantics/strategic_planning_context_projection.schema.yaml:174`, `semantics/strategic_planning_context_projection.schema.yaml:198`, `semantics/strategic_planning_context_projection.schema.yaml:723` | schema `l9.schema/strategic-planning-context-projection@1` |
+| `semantics/strategic_planning_context_projection_v2.schema.yaml:192` | schema `l9.schema/strategic-planning-context-projection@2` |
+| `semantics/strategic_planning_episode.schema.yaml:12` | schema `l9.schema/strategic-planning-episode@1` |
+| `semantics/strategic_value_model.yaml:39` | `identity` → `strategic_plan_owner_ref` |
+| `semantics/technical_coordination_composition.schema.yaml:260` | schema `l9.schema/technical-coordination-composition@1` |
+| `semantics/technical_coordination_projection.schema.yaml:260` | schema `l9.schema/technical-coordination-projection@1` |
+| `semantics/vocabulary.yaml:1183` | `terms` → `strategy` |
+| `semantics/vocabulary.yaml:1189` | `terms` → `strategic_cognition` |
+| `semantics/vocabulary.yaml:1194` | `terms` → `strategic_plan` |
+| `semantics/vocabulary.yaml:1198` | `terms` → `strategic_intent` |
+| `semantics/vocabulary.yaml:1208` | `terms` → `plan_keeper` |
+| `semantics/vocabulary.yaml:1214` | `terms` → `strategic_plan_metacognitive_reasoner` |
+| `semantics/vocabulary.yaml:1219` | `terms` → `current_meta_view` |
+
+Own file and registration (not consumers): `semantics/canonical_sources.yaml:232`; `semantics/generic_compiler_manifest.yaml:49`; `semantics/projection_profiles.yaml:143,144`; `semantics/strategic_cognition_model.yaml:10`.
+
+#### 2. `strategic_plan_model`
+
+Pattern `strategic_plan_model` (whole identifier): 34 lines in 15 files. 19 consuming records; 4 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/affected_strategic_closure.schema.yaml:12` | schema `l9.schema/affected-strategic-closure@1` |
+| `semantics/projection_profiles.yaml:2415` | `projection_profiles` → `l9.projection/strategic-planning-context@1` |
+| `semantics/projection_profiles.yaml:2516` | `projection_profiles` → `l9.projection/strategic-metacognition@1` |
+| `semantics/projection_profiles.yaml:2877` | `projection_profiles` → `l9.projection/strategic-planning-context@2` |
+| `semantics/projection_profiles.yaml:2985` | `projection_profiles` → `l9.projection/strategic-metacognition@2` |
+| `semantics/strategic_metacognition_composition.schema.yaml:48`, `semantics/strategic_metacognition_composition.schema.yaml:50`, `semantics/strategic_metacognition_composition.schema.yaml:62`, `semantics/strategic_metacognition_composition.schema.yaml:413` | schema `l9.schema/strategic-metacognition-composition@1` |
+| `semantics/strategic_metacognition_composition_v2.schema.yaml:302` | schema `l9.schema/strategic-metacognition-composition@2` |
+| `semantics/strategic_metacognition_projection.schema.yaml:48`, `semantics/strategic_metacognition_projection.schema.yaml:50` | schema `l9.schema/strategic-metacognition-projection@1` |
+| `semantics/strategic_metacognition_projection_v2.schema.yaml:302` | schema `l9.schema/strategic-metacognition-projection@2` |
+| `semantics/strategic_plan_graph.schema.yaml:12` | schema `l9.schema/strategic-plan-graph@1` |
+| `semantics/strategic_planning_context_composition.schema.yaml:48`, `semantics/strategic_planning_context_composition.schema.yaml:50`, `semantics/strategic_planning_context_composition.schema.yaml:74`, `semantics/strategic_planning_context_composition.schema.yaml:569`, `semantics/strategic_planning_context_composition.schema.yaml:811`, `semantics/strategic_planning_context_composition.schema.yaml:1227` | schema `l9.schema/strategic-planning-context-composition@1` |
+| `semantics/strategic_planning_context_composition_v2.schema.yaml:390` | schema `l9.schema/strategic-planning-context-composition@2` |
+| `semantics/strategic_planning_context_projection.schema.yaml:48`, `semantics/strategic_planning_context_projection.schema.yaml:50` | schema `l9.schema/strategic-planning-context-projection@1` |
+| `semantics/strategic_planning_context_projection_v2.schema.yaml:390` | schema `l9.schema/strategic-planning-context-projection@2` |
+| `semantics/vocabulary.yaml:1224` | `terms` → `strategic_goal` |
+| `semantics/vocabulary.yaml:1229` | `terms` → `strategic_target` |
+| `semantics/vocabulary.yaml:1234` | `terms` → `strategic_hypothesis` |
+| `semantics/vocabulary.yaml:1239` | `terms` → `strategic_commitment` |
+| `semantics/vocabulary.yaml:1245` | `terms` → `affected_strategic_closure` |
+
+Own file and registration (not consumers): `semantics/canonical_sources.yaml:238`; `semantics/generic_compiler_manifest.yaml:50`; `semantics/projection_profiles.yaml:145,146`; `semantics/strategic_plan_model.yaml:10`.
+
+#### 3. `strategic_plan_graph_schema`
+
+Pattern `strategic_plan_graph_schema` (whole identifier): 9 lines in 5 files. 6 consuming records; 1 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/projection_profiles.yaml:2422` | `projection_profiles` → `l9.projection/strategic-planning-context@1` |
+| `semantics/projection_profiles.yaml:2884` | `projection_profiles` → `l9.projection/strategic-planning-context@2` |
+| `semantics/strategic_planning_context_composition.schema.yaml:52`, `semantics/strategic_planning_context_composition.schema.yaml:75`, `semantics/strategic_planning_context_composition.schema.yaml:750` | schema `l9.schema/strategic-planning-context-composition@1` |
+| `semantics/strategic_planning_context_composition_v2.schema.yaml:514` | schema `l9.schema/strategic-planning-context-composition@2` |
+| `semantics/strategic_planning_context_projection.schema.yaml:52` | schema `l9.schema/strategic-planning-context-projection@1` |
+| `semantics/strategic_planning_context_projection_v2.schema.yaml:514` | schema `l9.schema/strategic-planning-context-projection@2` |
+
+Own file and registration (not consumers): `semantics/projection_profiles.yaml:147`.
+
+#### 4. `affected_strategic_closure_schema`
+
+Pattern `affected_strategic_closure_schema` (whole identifier): 9 lines in 5 files. 6 consuming records; 1 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/projection_profiles.yaml:2437` | `projection_profiles` → `l9.projection/strategic-planning-context@1` |
+| `semantics/projection_profiles.yaml:2900` | `projection_profiles` → `l9.projection/strategic-planning-context@2` |
+| `semantics/strategic_planning_context_composition.schema.yaml:56`, `semantics/strategic_planning_context_composition.schema.yaml:76`, `semantics/strategic_planning_context_composition.schema.yaml:1168` | schema `l9.schema/strategic-planning-context-composition@1` |
+| `semantics/strategic_planning_context_composition_v2.schema.yaml:786` | schema `l9.schema/strategic-planning-context-composition@2` |
+| `semantics/strategic_planning_context_projection.schema.yaml:56` | schema `l9.schema/strategic-planning-context-projection@1` |
+| `semantics/strategic_planning_context_projection_v2.schema.yaml:786` | schema `l9.schema/strategic-planning-context-projection@2` |
+
+Own file and registration (not consumers): `semantics/projection_profiles.yaml:149`.
+
+#### 5. `strategic_planning_episode_schema`
+
+Pattern `strategic_planning_episode_schema` (whole identifier): 9 lines in 5 files. 6 consuming records; 1 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/projection_profiles.yaml:2451` | `projection_profiles` → `l9.projection/strategic-planning-context@1` |
+| `semantics/projection_profiles.yaml:2915` | `projection_profiles` → `l9.projection/strategic-planning-context@2` |
+| `semantics/strategic_planning_context_composition.schema.yaml:60`, `semantics/strategic_planning_context_composition.schema.yaml:77`, `semantics/strategic_planning_context_composition.schema.yaml:1432` | schema `l9.schema/strategic-planning-context-composition@1` |
+| `semantics/strategic_planning_context_composition_v2.schema.yaml:958` | schema `l9.schema/strategic-planning-context-composition@2` |
+| `semantics/strategic_planning_context_projection.schema.yaml:60` | schema `l9.schema/strategic-planning-context-projection@1` |
+| `semantics/strategic_planning_context_projection_v2.schema.yaml:958` | schema `l9.schema/strategic-planning-context-projection@2` |
+
+Own file and registration (not consumers): `semantics/projection_profiles.yaml:151`.
+
+#### 6. `strategic_plan_revision_candidate_schema`
+
+Pattern `strategic_plan_revision_candidate_schema` (whole identifier): 9 lines in 5 files. 6 consuming records; 1 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/projection_profiles.yaml:2465` | `projection_profiles` → `l9.projection/strategic-planning-context@1` |
+| `semantics/projection_profiles.yaml:2930` | `projection_profiles` → `l9.projection/strategic-planning-context@2` |
+| `semantics/strategic_planning_context_composition.schema.yaml:64`, `semantics/strategic_planning_context_composition.schema.yaml:78`, `semantics/strategic_planning_context_composition.schema.yaml:2056` | schema `l9.schema/strategic-planning-context-composition@1` |
+| `semantics/strategic_planning_context_composition_v2.schema.yaml:1422` | schema `l9.schema/strategic-planning-context-composition@2` |
+| `semantics/strategic_planning_context_projection.schema.yaml:64` | schema `l9.schema/strategic-planning-context-projection@1` |
+| `semantics/strategic_planning_context_projection_v2.schema.yaml:1422` | schema `l9.schema/strategic-planning-context-projection@2` |
+
+Own file and registration (not consumers): `semantics/projection_profiles.yaml:153`.
+
+#### 7. `strategic_plan_metacognitive_analysis_schema`
+
+Pattern `strategic_plan_metacognitive_analysis_schema` (whole identifier): 9 lines in 5 files. 6 consuming records; 1 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/projection_profiles.yaml:2520` | `projection_profiles` → `l9.projection/strategic-metacognition@1` |
+| `semantics/projection_profiles.yaml:2989` | `projection_profiles` → `l9.projection/strategic-metacognition@2` |
+| `semantics/strategic_metacognition_composition.schema.yaml:52`, `semantics/strategic_metacognition_composition.schema.yaml:63`, `semantics/strategic_metacognition_composition.schema.yaml:486` | schema `l9.schema/strategic-metacognition-composition@1` |
+| `semantics/strategic_metacognition_composition_v2.schema.yaml:348` | schema `l9.schema/strategic-metacognition-composition@2` |
+| `semantics/strategic_metacognition_projection.schema.yaml:52` | schema `l9.schema/strategic-metacognition-projection@1` |
+| `semantics/strategic_metacognition_projection_v2.schema.yaml:348` | schema `l9.schema/strategic-metacognition-projection@2` |
+
+Own file and registration (not consumers): `semantics/projection_profiles.yaml:155`.
+
+#### 8. `l9.source/architecture-patterns@1`
+
+Pattern `architecture-patterns@1|architecture_patterns` (whole identifier): 47 lines in 15 files. 23 consuming records; 4 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/architecture_intelligence_composition.schema.yaml:32`, `semantics/architecture_intelligence_composition.schema.yaml:281` | schema `l9.schema/architecture-intelligence-composition@1` |
+| `semantics/conformance_model.yaml:35` | `requirement_derivation_inputs` |
+| `semantics/dependency_archetypes.yaml:35`, `semantics/dependency_archetypes.yaml:56`, `semantics/dependency_archetypes.yaml:72`, `semantics/dependency_archetypes.yaml:91`, `semantics/dependency_archetypes.yaml:108` | `archetypes` |
+| `semantics/domain_architecture_composition.schema.yaml:14`, `semantics/domain_architecture_composition.schema.yaml:15`, `semantics/domain_architecture_composition.schema.yaml:1598`, `semantics/domain_architecture_composition.schema.yaml:1652` | schema `l9.schema/domain-architecture-composition@1` |
+| `semantics/domain_architecture_projection.schema.yaml:14`, `semantics/domain_architecture_projection.schema.yaml:15`, `semantics/domain_architecture_projection.schema.yaml:1598`, `semantics/domain_architecture_projection.schema.yaml:1652` | schema `l9.schema/domain-architecture-projection@1` |
+| `semantics/domain_capabilities_dependencies_composition.schema.yaml:408` | schema `l9.schema/domain-capabilities-dependencies-composition@1` |
+| `semantics/domain_capabilities_dependencies_projection.schema.yaml:408` | schema `l9.schema/domain-capabilities-dependencies-projection@1` |
+| `semantics/node_archetypes.yaml:37` | `archetypes` → `l9.node-archetype/semantic-capability@1` |
+| `semantics/node_archetypes.yaml:105` | `archetypes` → `l9.node-archetype/authoritative-state@1` |
+| `semantics/pr_audit_composition.schema.yaml:28`, `semantics/pr_audit_composition.schema.yaml:291` | schema `l9.schema/pr-audit-composition@1` |
+| `semantics/product_kinds.yaml:255`, `semantics/product_kinds.yaml:257`, `semantics/product_kinds.yaml:259`, `semantics/product_kinds.yaml:261`, `semantics/product_kinds.yaml:263`, `semantics/product_kinds.yaml:265`, `semantics/product_kinds.yaml:267` | `kind_exceptions` → `l9.product-kind-exception/memory-hosted-service@1` |
+| `semantics/projection_profiles.yaml:207` | `projection_profiles` → `l9.projection/gar-architecture-observer@1` |
+| `semantics/projection_profiles.yaml:270` | `projection_profiles` → `l9.projection/semantic-compiler-core@1` |
+| `semantics/projection_profiles.yaml:922` | `projection_profiles` → `l9.projection/stage-architecture@1` |
+| `semantics/projection_profiles.yaml:975` | `projection_profiles` → `l9.projection/stage-ports@1` |
+| `semantics/projection_profiles.yaml:1023` | `projection_profiles` → `l9.projection/stage-provider-bindings@1` |
+| `semantics/projection_profiles.yaml:1064` | `projection_profiles` → `l9.projection/stage-provider-bindings@2` |
+| `semantics/projection_profiles.yaml:1314` | `projection_profiles` → `l9.projection/stage-semantic-resolution@1` |
+| `semantics/projection_profiles.yaml:1360` | `projection_profiles` → `l9.projection/stage-semantic-resolution@2` |
+| `semantics/projection_profiles.yaml:1814` | `projection_profiles` → `l9.projection/architecture-intelligence@1` |
+| `semantics/projection_profiles.yaml:2092` | `projection_profiles` → `l9.projection/pr-audit@1` |
+| `semantics/projection_profiles.yaml:3021` | `projection_profiles` → `l9.projection/architecture@1` |
+| `semantics/semantic_dependency_model.yaml:90` | `dependency_rules` → `architecture_resolution` |
+
+Own file and registration (not consumers): `semantics/architecture_patterns.yaml:10`; `semantics/canonical_sources.yaml:45,46`; `semantics/generic_compiler_manifest.yaml:18`; `semantics/projection_profiles.yaml:75,76`.
+
+#### 9. `l9.source/semantic-dependency-model@1`
+
+Pattern `semantic-dependency-model@1|semantic_dependency_model` (whole identifier): 43 lines in 14 files. 19 consuming records; 4 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/architecture_intelligence_composition.schema.yaml:44`, `semantics/architecture_intelligence_composition.schema.yaml:619` | schema `l9.schema/architecture-intelligence-composition@1` |
+| `semantics/domain_capabilities_dependencies_composition.schema.yaml:214`, `semantics/domain_capabilities_dependencies_composition.schema.yaml:215` | schema `l9.schema/domain-capabilities-dependencies-composition@1` |
+| `semantics/domain_capabilities_dependencies_projection.schema.yaml:214`, `semantics/domain_capabilities_dependencies_projection.schema.yaml:215` | schema `l9.schema/domain-capabilities-dependencies-projection@1` |
+| `semantics/domain_evidence_provenance_composition.schema.yaml:382`, `semantics/domain_evidence_provenance_composition.schema.yaml:383` | schema `l9.schema/domain-evidence-provenance-composition@1` |
+| `semantics/domain_evidence_provenance_projection.schema.yaml:382`, `semantics/domain_evidence_provenance_projection.schema.yaml:383` | schema `l9.schema/domain-evidence-provenance-projection@1` |
+| `semantics/pr_audit_composition.schema.yaml:33`, `semantics/pr_audit_composition.schema.yaml:478` | schema `l9.schema/pr-audit-composition@1` |
+| `semantics/projection_profiles.yaml:303` | `projection_profiles` → `l9.projection/semantic-compiler-core@1` |
+| `semantics/projection_profiles.yaml:436` | `projection_profiles` → `l9.projection/conformance-system@1` |
+| `semantics/projection_profiles.yaml:1401` | `projection_profiles` → `l9.projection/stage-product-manifest@1` |
+| `semantics/projection_profiles.yaml:1974` | `projection_profiles` → `l9.projection/architecture-intelligence@1` |
+| `semantics/projection_profiles.yaml:2119` | `projection_profiles` → `l9.projection/pr-audit@1` |
+| `semantics/projection_profiles.yaml:2236` | `projection_profiles` → `l9.projection/semantic-change-context@1` |
+| `semantics/projection_profiles.yaml:2372` | `projection_profiles` → `l9.projection/work-state-continuity@1` |
+| `semantics/projection_profiles.yaml:3250` | `projection_profiles` → `l9.projection/evidence-provenance@1` |
+| `semantics/projection_profiles.yaml:3377` | `projection_profiles` → `l9.projection/capabilities-dependencies@1` |
+| `semantics/semantic_change_context_composition.schema.yaml:40`, `semantics/semantic_change_context_composition.schema.yaml:41`, `semantics/semantic_change_context_composition.schema.yaml:42`, `semantics/semantic_change_context_composition.schema.yaml:52`, `semantics/semantic_change_context_composition.schema.yaml:167` | schema `l9.schema/semantic-change-context-composition@1` |
+| `semantics/semantic_change_context_projection.schema.yaml:40`, `semantics/semantic_change_context_projection.schema.yaml:41`, `semantics/semantic_change_context_projection.schema.yaml:42` | schema `l9.schema/semantic-change-context-projection@1` |
+| `semantics/work_state_continuity_composition.schema.yaml:52`, `semantics/work_state_continuity_composition.schema.yaml:53`, `semantics/work_state_continuity_composition.schema.yaml:54`, `semantics/work_state_continuity_composition.schema.yaml:63`, `semantics/work_state_continuity_composition.schema.yaml:524` | schema `l9.schema/work-state-continuity-composition@1` |
+| `semantics/work_state_continuity_projection.schema.yaml:52`, `semantics/work_state_continuity_projection.schema.yaml:53`, `semantics/work_state_continuity_projection.schema.yaml:54` | schema `l9.schema/work-state-continuity-projection@1` |
+
+Own file and registration (not consumers): `semantics/canonical_sources.yaml:123,124`; `semantics/generic_compiler_manifest.yaml:31`; `semantics/projection_profiles.yaml:103,104`; `semantics/semantic_dependency_model.yaml:10`.
+
+#### 10. `implementation_ir.schema.yaml`
+
+Pattern `implementation[_-]ir` (substring: rule and example names embedding the class count): 31 lines in 13 files. 16 consuming records; 2 are the identity's own file or registration.
+
+| Path:line | Consuming record |
+|---|---|
+| `semantics/binding_catalog.yaml:156`, `semantics/binding_catalog.yaml:174` | `bindings` → `l9.binding/python-gate-node@1` |
+| `semantics/compilation_profiles.yaml:325`, `semantics/compilation_profiles.yaml:332` | `profiles` → `l9.compilation/product-build@1` |
+| `semantics/domain_capabilities_dependencies_composition.schema.yaml:290` | schema `l9.schema/domain-capabilities-dependencies-composition@1` |
+| `semantics/domain_capabilities_dependencies_projection.schema.yaml:290` | schema `l9.schema/domain-capabilities-dependencies-projection@1` |
+| `semantics/domain_evidence_provenance_composition.schema.yaml:458` | schema `l9.schema/domain-evidence-provenance-composition@1` |
+| `semantics/domain_evidence_provenance_projection.schema.yaml:458` | schema `l9.schema/domain-evidence-provenance-projection@1` |
+| `semantics/ir_catalog.yaml:60`, `semantics/ir_catalog.yaml:61` | `irs` → `l9.implementation-ir/v1` |
+| `semantics/ir_catalog.yaml:162` | `allowed_transitions` → `from: l9.provider-binding-ir/v1` |
+| `semantics/ir_catalog.yaml:169` | `allowed_transitions` → `from: l9.implementation-ir/v1` |
+| `semantics/ir_catalog.yaml:218` | `allowed_transitions` → `from: l9.product-manifest-ir/v1` |
+| `semantics/projection_profiles.yaml:1095`, `semantics/projection_profiles.yaml:1101`, `semantics/projection_profiles.yaml:1102` | `projection_profiles` → `l9.projection/stage-implementation@1` |
+| `semantics/semantic_dependency_model.yaml:132`, `semantics/semantic_dependency_model.yaml:140` | `dependency_rules` → `implementation_ir` |
+| `semantics/solver_catalog.yaml:109` | `solvers` → `implementation-contract-validator/v1` |
+| `semantics/vocabulary.yaml:255` | `terms` → `target_binding` |
+| `semantics/vocabulary.yaml:1941` | `semantic_build_stages` → `implementation` |
+| `semantics/vocabulary.yaml:1946` | `semantic_build_stages` → `target_artifacts` |
+
+Own file and registration (not consumers): `semantics/generic_compiler_manifest.yaml:102`; `semantics/implementation_ir.schema.yaml:6,7,10,19,45,294,306,312`.
 
 ### Downstream: Cursor-Governance bundles
 
