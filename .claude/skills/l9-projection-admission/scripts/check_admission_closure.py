@@ -64,6 +64,7 @@ import os
 import re
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
@@ -2802,6 +2803,12 @@ def _artifact_reports(
     The artifact must be of the bound run (`workflow_run` id, head and repository id equal
     to the run's), created inside the attempt's window (`run_started_at` .. `updated_at`,
     which binds the attempt), not expired, and its archive bytes must hash to its digest.
+    An artifact that fails the binding (another run, head, repository or attempt) is
+    marked `unrelated`; any other rejection is a defect of the bound run's evidence.
+
+    Reading the archive (open, list, read, decompress) is one boundary: every exception
+    it raises, named or not, rejects the artifact with the exception's type and message.
+    Nothing from the archive's content escapes as an exception.
     """
     meta = _ci_field(record, "artifact")
     info: dict[str, Any] = {
@@ -2811,6 +2818,7 @@ def _artifact_reports(
     }
     if not isinstance(meta, dict):
         return info, [], "the artifact record is missing"
+    info["unrelated"] = True
     wrun = meta.get("workflow_run") or {}
     if wrun.get("id") != run.get("id") or wrun.get("head_sha") != run.get("head_sha"):
         return (
@@ -2847,6 +2855,7 @@ def _artifact_reports(
                 f"{run.get('run_attempt')} ({started} .. {ended})"
             ),
         )
+    info["unrelated"] = False
     if meta.get("expired") is not False:
         return info, [], f"artifact {info['id']} is expired or its state is unknown"
     digest = meta.get("digest")
@@ -2874,19 +2883,42 @@ def _artifact_reports(
                             zipped.read(member).decode("utf-8", "replace"),
                         )
                     )
-    except zipfile.BadZipFile:
-        return info, [], f"the archive of artifact {info['id']} is not a zip"
+    except zipfile.BadZipFile as exc:
+        return info, [], f"the archive of artifact {info['id']} is not a zip ({exc})"
     except (zlib.error, EOFError) as exc:
         # A corrupt or cut-off compressed member.
-        return info, [], f"the archive of artifact {info['id']} is corrupt ({exc})"
+        return info, [], f"the archive of artifact {info['id']} is corrupt {_exc(exc)}"
     except NotImplementedError as exc:
-        # Before RuntimeError, its base class. An unsupported compression method or strong encryption.
-        return info, [], f"the archive of artifact {info['id']} is unsupported ({exc})"
+        # Caught before RuntimeError, its base class: an unsupported compression
+        # method or strong encryption.
+        return (
+            info,
+            [],
+            f"the archive of artifact {info['id']} is unsupported {_exc(exc)}",
+        )
     except RuntimeError as exc:
         # zipfile raises this for an encrypted member read without a password.
-        return info, [], f"the archive of artifact {info['id']} is unreadable ({exc})"
+        return (
+            info,
+            [],
+            f"the archive of artifact {info['id']} is unreadable {_exc(exc)}",
+        )
+    except (ValueError, OSError, OverflowError, struct.error) as exc:
+        # A corrupt header or directory: a negative seek, a bad offset or size.
+        return info, [], f"the archive of artifact {info['id']} is corrupt {_exc(exc)}"
+    except Exception as exc:  # noqa: BLE001 - the archive boundary lets no content error out
+        return (
+            info,
+            [],
+            f"the archive of artifact {info['id']} is unreadable {_exc(exc)}",
+        )
     info["files"] = [name for name, _ in files]
     return info, files, None
+
+
+def _exc(exc: BaseException) -> str:
+    """An exception as evidence: its type and message."""
+    return f"({type(exc).__name__}: {exc})"
 
 
 def suite_artifact_evidence(
@@ -2898,22 +2930,38 @@ def suite_artifact_evidence(
     the suite: its cases, its collected items (None for JUnit, or pytest-json without
     collectors) and its exit code and deselected count. `declared_failures` names each
     report with cases under the suite that declares a failure or error, whether or not its
-    testcases show one.
+    testcases show one. `defects` names every defective piece of the bound run's evidence:
+    an artifact of the bound run rejected for anything but its binding (expired, digest,
+    unreadable archive), and every report in an accepted artifact that is malformed,
+    truncated, incomplete or contradicts itself. A defect is kept as evidence, never
+    dropped.
     """
     run = _ci_field(evidence, "run") or {}
     artifacts: list[dict[str, Any]] = []
     reports: list[dict[str, Any]] = []
     declared_failures: list[str] = []
+    defects: list[str] = []
     for record in _ci_field(evidence, "test_artifacts") or []:
         info, files, problem = _artifact_reports(record, run)
         info["rejected"] = problem
         info["reports"] = []
         artifacts.append(info)
         if problem:
+            if not info.get("unrelated"):
+                defects.append(problem)
             continue
         for name, text in files:
             parse = _parse_junit if name.endswith(".xml") else _parse_pytest_json
-            report = parse(text)
+            try:
+                report = parse(text)
+            except Exception as exc:  # noqa: BLE001 - a report that cannot be read is a defect
+                report = {
+                    "kind": "junit" if name.endswith(".xml") else "pytest-json",
+                    "cases": {},
+                    "collected": None,
+                    "declared_failed": 0,
+                    "problem": f"the report cannot be read {_exc(exc)}",
+                }
             cases = {n: o for n, o in report["cases"].items() if _under(n, path)}
             collected = report["collected"]
             row = {
@@ -2928,7 +2976,10 @@ def suite_artifact_evidence(
                     f"artifact {info['id']}:{name} declares "
                     f"{report['declared_failed']} failure(s) or error(s)"
                 )
-            if report.get("problem") or not (cases or collected):
+            if report.get("problem"):
+                defects.append(f"artifact {info['id']}:{name}: {report['problem']}")
+                continue
+            if not (cases or collected):
                 continue
             reports.append(
                 {
@@ -2956,6 +3007,7 @@ def suite_artifact_evidence(
         "artifacts": artifacts,
         "reports": reports,
         "declared_failures": declared_failures,
+        "defects": defects,
     }
 
 
@@ -3022,6 +3074,13 @@ def _suite_verdict(
         ]
     if not any(r["cases"] for r in reports):
         return "unresolved", [CI_NOT_EXECUTED, *rejected]
+    # N4: a defective report of the bound run is evidence; it leaves the whole suite
+    # unresolved whatever the other reports say.
+    if found.get("defects"):
+        return "unresolved", [
+            f"the bound run supplied defective evidence for {path}: {d}"
+            for d in found["defects"]
+        ]
     # N4: every account of the suite must agree, node for node.
     accounts = [r["cases"] for r in reports if r["cases"]]
     if any(a != accounts[0] for a in accounts[1:]):

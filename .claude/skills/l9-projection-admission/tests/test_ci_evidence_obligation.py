@@ -14,6 +14,7 @@ import copy
 import hashlib
 import io
 import json
+import random
 import subprocess
 import sys
 import zipfile
@@ -898,6 +899,49 @@ def deflated(files):
     return buffer.getvalue()
 
 
+def negative_seek(data, local, central):
+    # The end record names the central directory 100 bytes later than it is. zipfile
+    # still finds it from the record's own position, but shifts every member's header
+    # offset by -100, so opening the member seeks to a negative offset (ValueError).
+    del local, central
+    end = data.index(b"PK\x05\x06")
+    offset = int.from_bytes(data[end + 16 : end + 20], "little")
+    data[end + 16 : end + 20] = (offset + 100).to_bytes(4, "little")
+
+
+def fuzzed(seed, base):
+    """One seeded corruption of `base`: flipped bytes, a truncation, an insertion or an
+    overwritten header field."""
+    rng = random.Random(seed)
+    data = bytearray(base)
+    kind = rng.choice(("flip", "truncate", "insert", "field"))
+    if kind == "flip":
+        for _ in range(rng.randint(1, 4)):
+            data[rng.randrange(len(data))] ^= rng.randint(1, 255)
+    elif kind == "truncate":
+        del data[rng.randrange(1, len(data)) :]
+    elif kind == "insert":
+        at = rng.randrange(len(data))
+        data[at:at] = bytes(rng.randrange(256) for _ in range(rng.randint(1, 16)))
+    else:
+        at = rng.randrange(len(data) - 4)
+        data[at : at + 4] = rng.randrange(2**32).to_bytes(4, "little")
+    return bytes(data), kind
+
+
+def same_report(data, files):
+    """True when `data` still unpacks to exactly `files`: the corruption touched no
+    evidence (a timestamp, a comment), so the report is the original one."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = sorted(m.filename for m in archive.infolist() if not m.is_dir())
+            if names != sorted(files):
+                return False
+            return all(archive.read(n).decode() == files[n] for n in names)
+    except Exception:  # noqa: BLE001 - any read failure means the evidence changed
+        return False
+
+
 REPOSITORY_ID = 1037352066
 
 
@@ -1297,6 +1341,100 @@ class SuiteArtifactEvidence(_CI):
                 argv = ["--checkout", str(self.repo.root)]
                 argv += ["--subject", str(self._subject()), "--require", "admitted"]
                 self.assertEqual(cac.main([*argv, *self.ci_args(evidence)]), 2)
+
+    # ---- A28b F-333-A28a-1: reading the archive is one boundary; nothing escapes.
+
+    def test_c6_negative_seek_value(self):
+        self.assert_status(patched_zip(negative_seek), "unresolved", "negative seek")
+
+    def test_c6_exits_unresolved_from_the_cli(self):
+        self.wire()
+        evidence = with_artifact(
+            ci_evidence(self.repo.root), patched_zip(negative_seek)
+        )
+        argv = ["--checkout", str(self.repo.root)]
+        argv += ["--subject", str(self._subject()), "--require", "admitted"]
+        self.assertEqual(cac.main([*argv, *self.ci_args(evidence)]), 2)
+
+    def test_seeded_fuzz_of_600_corrupted_archives(self):
+        # Over the real passing artifact, stored and deflated: no corruption raises, and
+        # none is satisfied unless it left the report itself untouched (byte-identical
+        # members, e.g. a flipped timestamp). Seeds 0..599 are fixed: deterministic.
+        self.wire()
+        files = passing_files()
+        bases = (zipped(files), deflated(files))
+        candidate = [EXAMPLE]
+        tally = {"satisfied": 0, "untouched": 0, "rejected": 0}
+        for seed in range(600):
+            data, kind = fuzzed(seed, bases[seed % 2])
+            evidence = with_artifact(ci_evidence(self.repo.root), data)
+            with self.subTest(seed=seed, kind=kind):
+                found = cac.suite_artifact_evidence(evidence, SUITE)
+                status, reasons = cac._suite_verdict(SUITE, found, None, candidate)
+                if status == "satisfied":
+                    tally["satisfied"] += 1
+                    self.assertTrue(same_report(data, files), (seed, kind, reasons))
+                    tally["untouched"] += 1
+                else:
+                    tally["rejected"] += 1
+        self.assertEqual(tally["satisfied"], tally["untouched"])
+        self.assertGreater(tally["rejected"], 400, tally)
+
+    # ---- A28b F-333-A28-1: a defective report is evidence, never dropped.
+
+    def test_n4f_complete_json_beside_an_incomplete_junit(self):
+        cases = [("test_example.py", "passed")] * 16
+        files = {
+            "report.json": pytest_json(),
+            "report.xml": junit(cases, declared={"tests": 17}),
+        }
+        self.assert_status(files, "unresolved", "defective evidence")
+
+    def test_n4g_complete_json_beside_a_truncated_json(self):
+        text = pytest_json()
+        files = {"report.json": text, "partial.json": text[: len(text) // 2]}
+        self.assert_status(files, "unresolved", "defective evidence")
+
+    def test_defective_artifact_beside_a_complete_one(self):
+        self.wire()
+        evidence = with_artifact(ci_evidence(self.repo.root), passing_files())
+        evidence = with_artifact(evidence, patched_zip(negative_seek), id=15754014324)
+        _, suite = self.suite(evidence)
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertIn("defective evidence", suite["reasons"][0])
+
+    def test_expired_artifact_beside_a_complete_one(self):
+        self.wire()
+        evidence = with_artifact(ci_evidence(self.repo.root), passing_files())
+        evidence = with_artifact(
+            evidence, passing_files(), id=15754014325, expired=True
+        )
+        _, suite = self.suite(evidence)
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+
+    def test_unreadable_report_beside_a_failure_is_not_satisfied(self):
+        text = pytest_json()
+        files = {
+            "report.json": pytest_json({TEST_X: "failed"}, exitcode=1),
+            "partial.json": text[: len(text) // 2],
+        }
+        self.assert_status(files, "not_satisfied", "failed")
+
+    def test_artifact_of_another_run_beside_a_complete_one_is_not_evidence(self):
+        # Not of the bound run, so not its evidence: it neither satisfies nor taints.
+        self.wire()
+        evidence = with_artifact(ci_evidence(self.repo.root), passing_files())
+        run = evidence["run"]
+        other = {
+            "id": run["id"] + 1,
+            "head_sha": run["head_sha"],
+            "repository_id": REPOSITORY_ID,
+        }
+        evidence = with_artifact(
+            evidence, {"report.json": "{"}, id=15754014326, workflow_run=other
+        )
+        _, suite = self.suite(evidence)
+        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
 
     # ---- N5 zero-test, empty, truncated or unverifiable reports (A20, confirmed).
 
