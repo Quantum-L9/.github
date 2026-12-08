@@ -931,6 +931,104 @@ class SuccessorAccountingRefusals(_Fixture):
         self.assert_refused(conflicting, "the accounting is ambiguous")
 
 
+class SuccessorChains(_Fixture):
+    """F-AUD-01d: successors that modify one path in turn form an ordered chain.
+
+    A path several successors hash at different bytes is accounted for when the
+    highest-versioned of them hashes its current bytes and each lower one hashes the
+    bytes at its own candidate commit (where its HASHES.sha256 was last written).
+    Otherwise the accounting is ambiguous.
+    """
+
+    def build(self, mutate=None):
+        """v1.1.0 cut; v1.2.0 then v1.3.0 each modify canonical_sources.yaml; v1.1.0
+        admitted last. `mutate` edits the admission commit's working tree."""
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.release("v1.1.0", CANDIDATE)
+        candidate = repo.commit("candidate v1.1.0")
+        approved = repo.git("rev-parse", "HEAD:semantics")
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        repo.write(
+            "semantics/canonical_sources.yaml", canonical_sources(SOURCES_WITH_X)
+        )
+        repo.write("semantics/generic_compiler_manifest.yaml", MANIFEST_WITH_X)
+        repo.release("v1.2.0", CANDIDATE)
+        self.v12_candidate = repo.commit("candidate v1.2.0 modifies the sources")
+        repo.write(
+            "semantics/canonical_sources.yaml",
+            canonical_sources(SOURCES_WITH_X) + "# v1.3.0 note\n",
+        )
+        repo.release("v1.3.0", CANDIDATE)
+        repo.commit("candidate v1.3.0 modifies the sources again")
+        repo.adr(
+            2,
+            "v1.1.0",
+            ["l9.source/x-model@1"],
+            tree=f"{approved}` (candidate `{candidate}`)",
+        )
+        later = {
+            p.name: p.read_bytes() for p in (repo.root / "semantics").glob("*.yaml")
+        }
+        repo.git("checkout", "-q", candidate, "--", "semantics")
+        (repo.root / "semantics/y_successor.yaml").unlink()
+        repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        for fname, data in later.items():
+            (repo.root / "semantics" / fname).write_bytes(data)
+        if mutate:
+            mutate(repo)
+        self.admission = repo.commit("admit v1.1.0")
+        self.candidate = candidate
+
+    def gaps(self):
+        return vae._successor_accounted(
+            self.repo.root,
+            cac.Tree(self.repo.root, self.admission),
+            "v1.1.0",
+            self.candidate,
+        )
+
+    def hashes_line(self, version, digest_value):
+        path = self.repo.root / f"docs/semantic-foundation/{version}/HASHES.sha256"
+        path.write_text(
+            "".join(
+                (digest_value + "  " + ln.split()[1] + "\n")
+                if "canonical_sources" in ln
+                else ln + "\n"
+                for ln in path.read_text().splitlines()
+            )
+        )
+
+    def test_a8_two_successor_modify_chain_is_accounted(self):
+        self.build()
+        recorded = {
+            v: (
+                self.repo.root / f"docs/semantic-foundation/{v}/HASHES.sha256"
+            ).read_text()
+            for v in ("v1.2.0", "v1.3.0")
+        }
+        line = [
+            next(ln for ln in t.splitlines() if "canonical_sources" in ln)
+            for t in recorded.values()
+        ]
+        self.assertNotEqual(line[0].split()[0], line[1].split()[0], "fixture: no chain")
+        self.assertEqual(self.gaps(), [])
+        proof = vae.release_admission(
+            self.repo.root, cac.Tree(self.repo.root, "origin/main"), "v1.1.0"
+        )
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+
+    def test_a8_lower_link_not_hashing_its_own_candidate_is_ambiguous(self):
+        self.build(lambda repo: self.hashes_line("v1.2.0", "2" * 64))
+        gaps = "\n".join(self.gaps())
+        self.assertIn("the accounting is ambiguous", gaps)
+        self.assertIn("v1.2.0", gaps)
+
+    def test_a8_highest_link_not_hashing_current_bytes_is_ambiguous(self):
+        self.build(lambda repo: self.hashes_line("v1.3.0", "3" * 64))
+        self.assertIn("the accounting is ambiguous", "\n".join(self.gaps()))
+
+
 NUMBER_WORDS = {
     w: i
     for i, w in enumerate(
