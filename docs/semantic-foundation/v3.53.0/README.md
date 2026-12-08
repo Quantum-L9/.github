@@ -1,5 +1,6 @@
 # Semantic Foundation v3.53.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject.
+VALIDATION-ONLY release: admission subject is explicitly empty (discover_admission_subject base 53b6288 → 3fc77f7: status pass, gaps [], unclassified []); no admission ceremony; no semantics/ identity changes.
 ## What this release corrects
 A pre-existing defect recorded in ADR-045 (the v3.48.0 admission record), campaign scu-2026-12.
 - Both identity-assurance @1 payload schemas required every surface's `status` to be the const `current`: `semantics/identity_assurance_projection.schema.yaml:695` (under `surfaces` at :668) and `semantics/identity_assurance_composition.schema.yaml:867` (under `surfaces` at :840), at `aa10386`.

@@ -1,7 +1,11 @@
 """QUAL-316: run the native semantic compiler on the exact v3.50.0 subject and record what it does.
 
 Usage (manual; CI has no compiler checkout, so the run is recorded, never simulated):
-    python3 run_native_witness.py <engine-checkout> <github-checkout> <subject-commit> <out.json>
+    python3 run_native_witness.py <40-hex subject commit>
+
+Paths are fixed, never taken from the command line. This repository is the checkout holding this
+file. The engine is its sibling checkout ``l9-semantic-compiler-engine``. The receipt is written
+beside this file as ``native-witness.json``.
 
 The engine is used read-only, through its own Stage 14 candidate route
 (``candidate_implementation_authority`` with the pending-admission gate). The candidate authority is
@@ -21,6 +25,21 @@ import sys
 import tempfile
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+GITHUB = HERE.parents[3]
+ENGINE = GITHUB.parent / "l9-semantic-compiler-engine"
+OUT = HERE / "native-witness.json"
+
+
+def _commit(raw: str) -> str:
+    """A full commit sha only; re-encoded so no command-line text reaches git."""
+    if len(raw) != 40:
+        raise SystemExit("subject must be a full 40-hex commit sha")
+    try:
+        return bytes.fromhex(raw).hex()
+    except ValueError as exc:
+        raise SystemExit("subject must be a full 40-hex commit sha") from exc
+
 
 def _git(repo: Path, *args: str) -> str:
     return subprocess.run(
@@ -28,14 +47,15 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def main(engine: Path, github: Path, subject: str, out: Path) -> int:
-    engine, github = engine.resolve(), github.resolve()
+def main(subject: str) -> int:
+    engine, github, out = ENGINE, GITHUB, OUT
     if _git(engine, "status", "--porcelain", "--untracked-files=no"):
         raise SystemExit(
             "engine checkout is dirty: the witness binds a clean commit only"
         )
     engine_sha = _git(engine, "rev-parse", "HEAD")
-    subject = _git(github, "rev-parse", f"{subject}^{{commit}}")
+    if _git(github, "cat-file", "-t", subject) != "commit":
+        raise SystemExit(f"{subject} is not a commit in {github}")
     blobs = {
         p: _git(github, "rev-parse", f"{subject}:semantics/{p}")
         for p in (
@@ -214,6 +234,4 @@ def main(engine: Path, github: Path, subject: str, out: Path) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(
-        main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4]))
-    )
+    raise SystemExit(main(_commit(sys.argv[1])))
