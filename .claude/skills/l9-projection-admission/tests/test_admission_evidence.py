@@ -6,6 +6,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -278,7 +279,7 @@ class SuccessorLandedFirst(_Fixture):
     evidence binds to the subject: the newest named candidate carrying the approved tree.
     """
 
-    SUBJECT_V11 = {
+    SUBJECT_V11: ClassVar[dict] = {
         "schema": cac.SUBJECT_SCHEMA,
         "canonical_sources": ["l9.source/x-model@1"],
     }
@@ -444,10 +445,317 @@ class SuccessorLandedFirst(_Fixture):
         self.assertEqual(
             gaps,
             [
-                "the subject is not registered at admission commit "
-                f"{proof['admission_commit'][:12]}"
+                (
+                    "the subject is not registered at admission commit "
+                    f"{proof['admission_commit'][:12]}"
+                )
             ],
         )
+
+
+X_SOURCE = "l9.source/y-successor@1"
+SOURCES_WITH_X = (*SOURCES, ("y-successor", "y_successor.yaml"))
+MANIFEST_WITH_X = (
+    "requires:\n  semantic_catalogs: ["
+    + ", ".join(p for _, p in SOURCES_WITH_X)
+    + "]\n  artifact_schemas: [x_projection.schema.yaml, x_composition.schema.yaml]\n"
+)
+
+
+class PredecessorApprovedSubject(_Fixture):
+    """F-AUD-01: a release's delta is measured from its predecessor's approved subject.
+
+    Three sequential admissions with an intervening candidate:
+      v1.0.0 admitted; v1.1.0 cut, excluding X (`l9.source/y-successor@1`); the v1.2.0
+      candidate introducing X lands on main before v1.1.0 is admitted, so the physical
+      v1.1.0 admission commit contains X; then v1.2.0 is admitted.
+    Measured from the physical v1.1.0 admission commit, X would look already admitted and
+    v1.2.0's decision would never have to name it.
+    """
+
+    SUBJECT_V11: ClassVar[dict] = {
+        "schema": cac.SUBJECT_SCHEMA,
+        "canonical_sources": ["l9.source/x-model@1"],
+    }
+    SUBJECT_V12: ClassVar[dict] = {
+        "schema": cac.SUBJECT_SCHEMA,
+        "canonical_sources": [X_SOURCE],
+    }
+
+    def admit_v11(self, *, tree_cell=None, name_candidate=True, before_admission=None):
+        """v1.1.0 admitted after the v1.2.0 candidate carrying X landed first."""
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.release("v1.1.0", CANDIDATE)
+        candidate = repo.commit("candidate v1.1.0, excluding X")
+        approved = repo.git("rev-parse", "HEAD:semantics")
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        repo.write(
+            "semantics/canonical_sources.yaml", canonical_sources(SOURCES_WITH_X)
+        )
+        repo.write("semantics/generic_compiler_manifest.yaml", MANIFEST_WITH_X)
+        repo.release("v1.2.0", CANDIDATE)
+        repo.commit("candidate v1.2.0 introduces X and lands first")
+        repo.adr(
+            2,
+            "v1.1.0",
+            ["l9.source/x-model@1"],
+            tree=tree_cell
+            or (
+                f"{approved}` (candidate `{candidate}`)" if name_candidate else approved
+            ),
+        )
+        later = {
+            p.name: p.read_bytes() for p in (repo.root / "semantics").glob("*.yaml")
+        }
+        repo.git("checkout", "-q", candidate, "--", "semantics")
+        (repo.root / "semantics/y_successor.yaml").unlink()
+        repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        for fname, data in later.items():
+            (repo.root / "semantics" / fname).write_bytes(data)
+        if before_admission:
+            before_admission(repo)
+        self.v11_admission = repo.commit("admit v1.1.0")
+        self.v11_candidate = candidate
+        self.v11_approved = approved
+
+    def admit_v12(self, names):
+        self.repo.admit("v1.2.0", 3, names)
+        self.v12_admission = self.repo.commit("admit v1.2.0")
+
+    def main(self):
+        return cac.Tree(self.repo.root, "origin/main")
+
+    def run_cli(self, version, subject):
+        path = self.tmp / f"subject-{version}.json"
+        path.write_text(json.dumps(subject), encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = vae.main(
+                [
+                    "--checkout",
+                    str(self.repo.root),
+                    "--subject",
+                    str(path),
+                    "--release",
+                    version,
+                ]
+            )
+        return code, json.loads(out.getvalue())
+
+    def scope_v12(self):
+        main = self.main()
+        proof = vae.release_admission(self.repo.root, main, "v1.2.0")
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+        subject = cac.load_subject(self._subject(self.SUBJECT_V12))
+        reg = cac.registration(
+            cac.Tree(self.repo.root, proof["admission_commit"]), subject
+        )
+        self.assertEqual(reg["status"], "pass", reg.get("gaps"))
+        records = reg["records"]
+        return vae.decision_scope(
+            self.repo.root, main, "v1.2.0", proof, subject, records
+        )
+
+    def x_in_physical_v11_admission(self):
+        listing = self.repo.git(
+            "ls-tree", "--name-only", f"{self.v11_admission}:semantics"
+        ).split()
+        return "y_successor.yaml" in listing
+
+    def test_w1_predecessor_admission_with_successor_landed_first_succeeds(self):
+        self.admit_v11()
+        self.assertTrue(self.x_in_physical_v11_admission(), "fixture: X not landed")
+        proof = vae.release_admission(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+        self.assertEqual(proof["subject_commit"], self.v11_candidate)
+        self.assertEqual(proof["admitted_semantics_tree"], self.v11_approved)
+        code, result = self.run_cli("v1.1.0", self.SUBJECT_V11)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["gaps"])
+        # Still established after the later v1.2.0 admission.
+        self.admit_v12([X_SOURCE])
+        code, result = self.run_cli("v1.1.0", self.SUBJECT_V11)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["gaps"])
+
+    def test_w1_predecessor_state_is_the_approved_subject_not_the_admission_commit(
+        self,
+    ):
+        self.admit_v11()
+        self.admit_v12([X_SOURCE])
+        prior, prior_commit, tree, refusal = vae._predecessor_state(
+            self.repo.root, self.main(), "v1.2.0", self.v12_admission
+        )
+        self.assertIsNone(refusal)
+        self.assertEqual(prior, "v1.1.0")
+        # The physical admission commit stays the provenance coordinate.
+        self.assertEqual(prior_commit, self.v11_admission)
+        self.assertIsNone(tree.read("semantics/y_successor.yaml"))
+        self.assertIsNotNone(tree.read("docs/semantic-foundation/v1.1.0/README.md"))
+
+    def test_w2_successor_admission_omitting_x_is_rejected(self):
+        self.admit_v11()
+        self.admit_v12(["l9.contract/unrelated@1"])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(scope["predecessor_release"], "v1.1.0")
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        self.assertIn(
+            f"do not name source:{X_SOURCE}, which v1.2.0 introduced",
+            "\n".join(scope["gaps"]),
+        )
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (1, "fail"))
+
+    def test_w3_successor_admission_authorizing_x_is_accepted(self):
+        self.admit_v11()
+        self.admit_v12([X_SOURCE])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["gaps"])
+
+    def assert_refused(self, reason):
+        self.admit_v12([X_SOURCE])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(scope["introduced"], [])
+        gaps = "\n".join(scope["gaps"])
+        self.assertIn("v1.2.0: refused: predecessor v1.1.0", gaps)
+        self.assertIn(reason, gaps)
+        # Even a decision naming X is not established against an unresolved predecessor.
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (1, "fail"))
+
+    def test_w4_predecessor_without_a_resolvable_carrier_is_refused(self):
+        # The ADR binds the approved tree but names no candidate commit carrying it.
+        self.admit_v11(name_candidate=False)
+        self.assert_refused("no commit carrying its approved semantics/ tree")
+
+    def test_w4_predecessor_binding_no_tree_is_refused(self):
+        self.admit_v11(tree_cell="no tree recorded")
+        self.assert_refused("binds no approved semantics/ tree")
+
+    def test_w4_predecessor_subject_inseparable_from_its_admission_commit_is_refused(
+        self,
+    ):
+        # A later semantics/ change at the v1.1.0 admission commit that no successor
+        # candidate accounts for: the approved subject cannot be separated from it.
+        def stray(repo):
+            repo.write("semantics/z_stray.yaml", "z: 1\n")
+
+        self.admit_v11(before_admission=stray)
+        self.assert_refused("not separable from its admission commit")
+
+
+class SuccessorAccountingRefusals(_Fixture):
+    """F-AUD-01: malformed, ambiguous or unsupported successor records account for nothing."""
+
+    def build(self, mutate):
+        """v1.1.0 cut; v1.2.0 (changing a shared ledger) lands first; v1.1.0 admitted.
+
+        `mutate` edits the successor records in the admission commit's working tree.
+        """
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.release("v1.1.0", CANDIDATE)
+        candidate = repo.commit("candidate v1.1.0")
+        approved = repo.git("rev-parse", "HEAD:semantics")
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        repo.write(
+            "semantics/canonical_sources.yaml", canonical_sources(SOURCES_WITH_X)
+        )
+        repo.release("v1.2.0", CANDIDATE)
+        repo.commit("candidate v1.2.0 lands first")
+        repo.adr(
+            2,
+            "v1.1.0",
+            ["l9.source/x-model@1"],
+            tree=f"{approved}` (candidate `{candidate}`)",
+        )
+        later = {
+            p.name: p.read_bytes() for p in (repo.root / "semantics").glob("*.yaml")
+        }
+        repo.git("checkout", "-q", candidate, "--", "semantics")
+        (repo.root / "semantics/y_successor.yaml").unlink()
+        repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        for fname, data in later.items():
+            (repo.root / "semantics" / fname).write_bytes(data)
+        if mutate:
+            mutate(repo)
+        self.admission = repo.commit("admit v1.1.0")
+        self.candidate = candidate
+
+    def gaps(self):
+        return vae._successor_accounted(
+            self.repo.root,
+            cac.Tree(self.repo.root, self.admission),
+            "v1.1.0",
+            self.candidate,
+        )
+
+    def assert_refused(self, mutate, text):
+        self.build(mutate)
+        gaps = "\n".join(self.gaps())
+        self.assertIn(text, gaps)
+        proof = vae.release_admission(
+            self.repo.root, cac.Tree(self.repo.root, "origin/main"), "v1.1.0"
+        )
+        self.assertEqual(proof["status"], "fail")
+        self.assertIn(text, "\n".join(proof["gaps"]))
+
+    def test_well_formed_successor_accounts(self):
+        self.build(None)
+        self.assertEqual(self.gaps(), [])
+
+    def test_w5_malformed_successor_hashes_are_refused(self):
+        def corrupt(repo):
+            path = repo.root / "docs/semantic-foundation/v1.2.0/HASHES.sha256"
+            path.write_text(path.read_text() + "not-a-hash  ./semantics/extra.yaml\n")
+
+        self.assert_refused(corrupt, "successor release v1.2.0 has an unreadable")
+
+    def test_w5_duplicate_successor_hash_entry_is_refused(self):
+        def duplicate(repo):
+            path = repo.root / "docs/semantic-foundation/v1.2.0/HASHES.sha256"
+            line = next(
+                ln for ln in path.read_text().splitlines() if "canonical_sources" in ln
+            )
+            path.write_text(path.read_text() + "0" * 64 + "  " + line.split()[1] + "\n")
+
+        self.assert_refused(duplicate, "lists ./semantics/canonical_sources.yaml twice")
+
+    def test_w5_successor_without_hashes_is_refused(self):
+        def drop(repo):
+            (repo.root / "docs/semantic-foundation/v1.2.0/HASHES.sha256").unlink()
+
+        self.assert_refused(drop, "successor release v1.2.0 has no HASHES.sha256")
+
+    def test_w5_successor_without_a_status_is_refused(self):
+        def drop(repo):
+            (repo.root / "docs/semantic-foundation/v1.2.0/README.md").unlink()
+
+        self.assert_refused(drop, "successor release v1.2.0 is MISSING")
+
+    def test_w5_conflicting_successor_records_are_ambiguous(self):
+        # A second candidate hashes the same changed file at different bytes.
+        def conflicting(repo):
+            src = repo.root / "docs/semantic-foundation/v1.2.0"
+            dst = repo.root / "docs/semantic-foundation/v1.3.0"
+            dst.mkdir()
+            for f in src.iterdir():
+                (dst / f.name).write_bytes(f.read_bytes())
+            hashes = dst / "HASHES.sha256"
+            hashes.write_text(
+                "".join(
+                    ("1" * 64 + "  " + ln.split()[1] + "\n")
+                    if "canonical_sources" in ln
+                    else ln + "\n"
+                    for ln in hashes.read_text().splitlines()
+                )
+            )
+
+        self.assert_refused(conflicting, "the accounting is ambiguous")
 
 
 class ProducerChecks(unittest.TestCase):
