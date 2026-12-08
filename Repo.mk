@@ -84,6 +84,10 @@ repo-validate: repo-setup ## Validate SHA pins, semantic-foundation closure and 
 	  PY=.venv/bin/python; \
 	fi; \
 	"$$PY" scripts/validate-semantics.py; \
+	if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
+	  echo "repo-validate: shallow checkout; fetching full history for the release-history tests"; \
+	  git fetch --quiet --unshallow origin; \
+	fi; \
 	"$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests
 
 # ─── Fan-out Operations ──────────────────────────────────────────────────────
