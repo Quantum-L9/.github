@@ -1329,6 +1329,61 @@ class DecisionLayouts(_Fixture):
         scope = self.scope({"schemas": self.SCHEMAS})
         self.assertEqual(_unnamed(scope), self.BOTH_UNRESOLVED)
 
+    # F-336-Q3-2 (CTO A51): an exact id named in a sentence that negates or excludes it
+    # is unresolved, in a G<n> bullet and in an Admitted-definitions block alike.
+
+    Y = "contract:l9.contract/y@1"
+
+    def exact_scope(self, body):
+        self.admit_v11(body, contracts_text=self.NEW_CONTRACT)
+        return self.scope({"contracts": ["l9.contract/y@1"]})
+
+    def assert_y_unresolved(self, body):
+        scope = self.exact_scope(body)
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), [self.Y], scope["gaps"])
+
+    def test_g_bullet_admitting_all_except_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "## Decision\n\n1. **G1 — contracts.** All contracts are admitted except "
+            "`l9.contract/y@1`.\n"
+        )
+
+    def test_g_bullet_x_is_not_admitted_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "## Decision\n\n1. **G1 — contracts.** `l9.contract/y@1` is not admitted.\n"
+        )
+
+    def test_g_bullet_x_is_admitted_covers_x(self):
+        scope = self.exact_scope(
+            "## Decision\n\n1. **G1 — contracts.** `l9.contract/y@1` is admitted.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_admitted_definitions_all_except_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- All contracts, except `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_x_is_not_admitted_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is not admitted.\n"
+        )
+
+    def test_admitted_definitions_x_is_admitted_covers_x(self):
+        scope = self.exact_scope(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is admitted.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_negating_word_inside_an_identifier_is_not_a_negation(self):
+        # `no-op` inside a code span is part of a name, not a negation of the sentence.
+        scope = self.exact_scope(
+            "## Decision\n\n1. **G1 — contracts.** `l9.contract/y@1` is admitted "
+            "beside `l9.no-op/none@1`.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
     def test_a_schema_description_without_a_verified_tree_covers_none(self):
         self.revise_schemas(*self.SCHEMAS)
         self.admit_v11(
