@@ -1415,6 +1415,26 @@ class DecisionLayouts(_Fixture):
         )
         self.assertEqual(scope["status"], "pass", scope["gaps"])
 
+    # A56a (AUD-322W fw3 X3): the inflected exclusion forms exclude too.
+
+    def test_g_bullet_decision_excludes_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "## Decision\n\n1. **G1 — contracts.** All contracts are admitted; the "
+            "decision excludes `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_decision_excludes_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- All contracts admitted; the decision excludes "
+            "`l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_x_excluded_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- Contracts admitted, with one excluded: "
+            "`l9.contract/y@1`.\n"
+        )
+
     def test_a_negating_word_inside_an_identifier_is_not_a_negation(self):
         # `no-op` inside a code span is part of a name, not a negation of the sentence.
         scope = self.exact_scope(
