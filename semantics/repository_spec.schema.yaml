@@ -54,6 +54,17 @@ witness:
     product_owned_extensions: open
     rule: Declared here only when the owner writes it, at an exact coordinate. Two witnesses carrying a field is
       occurrence and never a source; this schema does not invent a seventh field or a nested one.
+  product_ref:
+    status: open_item
+    constraint: none
+    code: repository_semantics_product_ref_target_undeclared
+    item: product_ref = bound topology product id; nested grammar undeclared; owner l9-semantic-compiler-engine;
+      candidate citation product_kinds.yaml:163 is exception-scoped and not admitting
+    owner: Quantum-L9/l9-semantic-compiler-engine
+    rule: U-01, Foundation CTO ruling A38 Q1 (b) under F-AUD-03 ruling A. product_binding.product_ref becomes a
+      constraint only with an admitted citation for that rule. The one candidate, product_kinds.yaml:163
+      subject_product_ref_equals_declared_product_id, is a binding_requires of the hosted Memory Dependency
+      kind exception and binds that exception's exact subject only, so no semantic rule is stated here.
   phases: Phase 2 input contract. The compiler checks the structure when it consumes the seed. This schema demands no
     realization evidence (no proof gate too early), and a structurally valid RepositorySpec is never proof that its
     projections were realized or verified (no declaration as proof); that proof is phase 3, by a party other than the
