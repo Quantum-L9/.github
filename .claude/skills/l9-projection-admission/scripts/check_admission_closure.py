@@ -60,6 +60,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -167,7 +168,9 @@ CI_SUITES: dict[str, str] = {
 }
 CI_NOT_EXECUTED = "not executed in any CI"
 # A repository script named in a recipe or a run step (one level is read).
-CI_SCRIPT = re.compile(r"(?<![\w./-])((?:[\w.-]+/)+[\w.-]+\.(?:sh|py|js|mjs))\b")
+CI_SCRIPT = re.compile(r"(?:[\w.-]+/)+[\w.-]+\.(?:sh|py|js|mjs)")
+# Commands that only print their arguments: a suite path among them is a mention.
+CI_NON_EXECUTING = frozenset({"echo", "printf", ":", "true", "false", "cat"})
 # A GitHub job log line is "<RFC 3339 timestamp>Z <text>".
 LOG_LINE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?(?P<text>.*)$")
 CORE_PASS = re.compile(
@@ -2387,14 +2390,16 @@ def ci_verification(
                 f"a {run['event']} run tests a merge; its commit record (tested_revision) "
                 "is incomplete",
             )
-        # The merge record is the run's own claim only through the log: exactly one
-        # REVISION line, naming the recorded merge, binds them. None, several, or another
-        # commit leaves what was tested unknown.
-        if revision_lines != [tested_sha]:
+        # The merge record is the run's own claim only through the log. Core echoes
+        # REVISION once per env block, so every echo must name the recorded merge, and
+        # there must be at least one. None, or any other commit, leaves what was tested
+        # unknown.
+        if not revision_lines or set(revision_lines) != {tested_sha}:
             return outcome(
                 "unresolved",
-                f"a {run['event']} run's log must name exactly one REVISION equal to the "
-                f"merge record {tested_sha}; it names {revision_lines}",
+                f"a {run['event']} run's log must name REVISION {tested_sha} (the merge "
+                f"record) in every REVISION line, and at least one; it names "
+                f"{revision_lines}",
             )
         if main_revision is None:
             return outcome("unresolved", "the current main revision is unknown")
@@ -2448,6 +2453,39 @@ def ci_verification(
     return outcome("satisfied")
 
 
+def _logical_lines(text: str) -> list[str]:
+    """Shell lines with backslash continuations joined; blank and comment lines dropped."""
+    out: list[str] = []
+    pending = ""
+    for raw in text.splitlines():
+        line = pending + raw.strip()
+        if line.endswith("\\"):
+            pending = line[:-1] + " "
+            continue
+        pending = ""
+        if line and not line.startswith("#"):
+            out.append(line)
+    if pending.strip():
+        out.append(pending.strip())
+    return out
+
+
+def _argv(line: str) -> list[str] | None:
+    """The words of one executed shell or recipe line, comments stripped.
+
+    A make recipe prefix (`@`, `-`, `+`) is dropped. A line shlex cannot split is None:
+    it is not read as executing anything.
+    """
+    try:
+        return shlex.split(line.lstrip("@-+"), comments=True, posix=True)
+    except ValueError:
+        return None
+
+
+def _repo_path(word: str) -> str:
+    return word.removeprefix("./")
+
+
 def executed_scope(
     repo: Path,
     head: str,
@@ -2459,27 +2497,28 @@ def executed_scope(
 
     Core's step runs `make test`, which the make-v1 facade sends to the candidate's
     repo-test recipe in Repo.mk; an in-repository workflow runs its step's `run:` text.
-    `commands` is that text and `scripts` the repository scripts it names. A source that
-    cannot be read leaves the scope unknown (`commands` None), never wider.
+    `commands` is that recipe or run text with comments stripped, `argv` the words of each
+    command, and `scripts` the repository scripts a command invokes (a word, never free
+    text). A source that cannot be read leaves the scope unknown (`commands` None).
     """
+    commands: list[str] | None = None
     if not in_repo:
         source = f"Repo.mk repo-test (make {CI_SUITE_TARGET})"
         text = run_git(repo, "show", f"{head}:Repo.mk")
-        commands = None
         if text.returncode == 0:
             lines = text.stdout.splitlines()
             for i, line in enumerate(lines):
                 if re.match(r"^repo-test\s*:", line):
-                    commands = []
-                    for body in lines[i + 1 :]:
-                        if not body.startswith("\t"):
+                    body = []
+                    for rest in lines[i + 1 :]:
+                        if not rest.startswith("\t"):
                             break
-                        commands.append(body.strip())
+                        body.append(rest)
+                    commands = _logical_lines("\n".join(body))
                     break
     else:
         source = f"{definition.get('path')} step {req['step']!r}"
         text = run_git(repo, "show", f"{head}:{definition.get('path')}")
-        commands = None
         if text.returncode == 0:
             try:
                 doc = yaml.safe_load(text.stdout) or {}
@@ -2495,33 +2534,58 @@ def executed_scope(
                 and step.get("run")
             ]
             if len(runs) == 1:
-                commands = [ln.strip() for ln in runs[0].splitlines() if ln.strip()]
-    scripts = sorted({m for c in commands or [] for m in CI_SCRIPT.findall(c)})
-    return {"source": source, "commands": commands, "scripts": scripts}
+                commands = _logical_lines(runs[0])
+    argv = [_argv(c) or [] for c in commands or []]
+    scripts = sorted(
+        {
+            _repo_path(w)
+            for words in argv
+            for w in words
+            if CI_SCRIPT.fullmatch(_repo_path(w))
+        }
+    )
+    return {"source": source, "commands": commands, "argv": argv, "scripts": scripts}
 
 
-def _scope_text(repo: Path, head: str, scope: dict[str, Any]) -> str | None:
+def _executed_words(
+    repo: Path, head: str, scope: dict[str, Any]
+) -> list[list[str]] | None:
+    """The words of every executing command in the scope and in the scripts it invokes.
+
+    Comments are stripped, and a line that only prints (echo, printf, ...) is not
+    execution. None when the scope itself is unknown.
+    """
     if scope.get("commands") is None:
         return None
-    parts = list(scope["commands"])
+    argvs = [list(a) for a in scope.get("argv") or []]
     for script in scope.get("scripts") or []:
         shown = run_git(repo, "show", f"{head}:{script}")
         if shown.returncode == 0:
-            parts.append(shown.stdout)
-    return "\n".join(parts)
+            argvs.extend(_argv(line) or [] for line in _logical_lines(shown.stdout))
+    return [a for a in argvs if a and a[0] not in CI_NON_EXECUTING]
+
+
+def _names_suite(words: list[list[str]], path: str) -> bool:
+    """A suite is executed when an executing command passes it (or a test in it)."""
+    return any(
+        w == path or w.startswith((f"{path}/", f"{path}::"))
+        for argv in words
+        for w in map(_repo_path, argv[1:])
+    )
 
 
 def ci_suite_obligations(repo: Path, ci: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """One obligation per suite in CI_SUITES that exists in the candidate.
 
     Satisfied only when the CI obligation is satisfied and the run's executed scope (its
-    commands, or a script they name) refers to the suite. A satisfied run whose scope does
+    commands, or a script they invoke) passes the suite as an argument of an executing
+    command; a comment or a printed mention is not execution. A satisfied run whose scope does
     not reach the suite never satisfies it: that suite was not executed in any CI.
     """
     head = ci["subject"]["commit"]
     scope = (ci.get("binding") or {}).get("executed_scope")
-    text = (
-        _scope_text(repo, head, scope)
+    words = (
+        _executed_words(repo, head, scope)
         if ci["status"] == "satisfied" and scope
         else None
     )
@@ -2531,9 +2595,9 @@ def ci_suite_obligations(repo: Path, ci: dict[str, Any]) -> dict[str, dict[str, 
             continue
         if ci["status"] != "satisfied":
             status, reason = "unresolved", f"the CI obligation is {ci['status']}"
-        elif text is None:
+        elif words is None:
             status, reason = "unresolved", "the CI run's executed scope cannot be read"
-        elif path in text:
+        elif _names_suite(words, path):
             status, reason = "satisfied", f"executed by {scope['source']}"
         else:
             status, reason = "unresolved", CI_NOT_EXECUTED

@@ -1,0 +1,35 @@
+# RECORDED DATA, not live evidence: verbatim lines of the job log of Quantum-L9/.github
+# Actions run 47970859733 attempt 1, job 147156289037 ("Analyze (central Core)"),
+# fetched 2026-12-08 via GET /repos/Quantum-L9/.github/actions/jobs/147156289037/logs.
+# Lines 176-182, 286-295, 320-324, 865-866 and 969-972 of 1023, unedited. The run tested
+# merge 95d5f2af (pull request #333 head f6e9150 into main aa10386) with Core f750d4bb.
+# Core echoes REVISION and CORE_SHA once per env block, so each appears twice.
+# Lines starting with "#" are this header, not log.
+2026-12-08T02:26:49.6552065Z shell: /usr/bin/bash -e {0}
+2026-12-08T02:26:49.6552512Z env:
+2026-12-08T02:26:49.6552902Z   REPOSITORY: Quantum-L9/.github
+2026-12-08T02:26:49.6553434Z   REVISION: 95d5f2af1b3ec0dfae5f81c0042d68bbf23d1319
+2026-12-08T02:26:49.6556718Z   TOKEN: ***
+2026-12-08T02:26:49.6557169Z   BEFORE: f5face2f762b4cad0b5bd8209cb40ff3d448be7b
+2026-12-08T02:26:49.6557698Z   MERGE_GROUP_BASE: 
+2026-12-08T02:26:51.2021604Z env:
+2026-12-08T02:26:51.2022288Z   PR_CLASS_JOB: analyze
+2026-12-08T02:26:51.2023185Z   CORE_SHA: f750d4bbc740b88637035c01f395c58e9efd3ddd
+2026-12-08T02:26:51.2024238Z   REPOSITORY: Quantum-L9/.github
+2026-12-08T02:26:51.2025116Z   EVENT_NAME: pull_request
+2026-12-08T02:26:51.2026035Z   REVISION: 95d5f2af1b3ec0dfae5f81c0042d68bbf23d1319
+2026-12-08T02:26:51.2027413Z   PR_CLASS_REPOSITORIES: Quantum-L9/Cursor-Governance Quantum-L9/l9-ci-core
+2026-12-08T02:26:51.2028769Z   PR_CLASS_TIMEOUT: 60
+2026-12-08T02:26:51.2029533Z ##[endgroup]
+2026-12-08T02:26:51.2098938Z CI-CLASS analyze: class=code (repository not opted in); no fetch
+2026-12-08T02:26:51.2255611Z   GH_EVENT: pull_request
+2026-12-08T02:26:51.2256623Z   GUARD_BEFORE: f5face2f762b4cad0b5bd8209cb40ff3d448be7b
+2026-12-08T02:26:51.2257857Z   GUARD_WORKSPACE: /home/runner/work/.github/.github
+2026-12-08T02:26:51.2259138Z   CORE_SHA: f750d4bbc740b88637035c01f395c58e9efd3ddd
+2026-12-08T02:26:51.2260188Z ##[endgroup]
+2026-12-08T02:27:44.0879557Z phase test took 7.7 s of pr_test_budget_seconds=37
+2026-12-08T02:27:44.0884079Z repository verification: PASS (required; v2; setup + validate + check + test)
+2026-12-08T02:27:44.1348331Z env:
+2026-12-08T02:27:44.1348680Z   REPOSITORY_VERIFY_STATUS: pass
+2026-12-08T02:27:44.1348922Z   REPOSITORY_VERIFY_MODE: required
+2026-12-08T02:27:44.1349301Z   REPOSITORY_VERIFY_FAILURE: none

@@ -484,14 +484,23 @@ class MergeRevisionCoordinate(_CI):
         main = PreMerge.pull_request_head(self)
         result = self.ci(self.evidence(main, []))
         self.assertEqual(result["status"], "unresolved", result["reasons"])
-        self.assertIn("exactly one REVISION", result["reasons"][0])
+        self.assertIn("in every REVISION line, and at least one", result["reasons"][0])
         self.assertEqual(result["receipt"]["result"], "UNKNOWN")
 
-    def test_two_revision_lines_are_unresolved_even_when_equal(self):
+    def test_two_identical_correct_revision_lines_are_satisfied(self):
+        # A12 F-D7-03: Core echoes REVISION once per env block; equal echoes are one claim.
         main = PreMerge.pull_request_head(self)
         tested = ci_evidence(self.repo.root, merge_of=main)["tested_revision"]["sha"]
         result = self.ci(self.evidence(main, [tested, tested]))
-        self.assertEqual(result["status"], "unresolved", result["reasons"])
+        self.assertEqual(result["status"], "satisfied", result["reasons"])
+        self.assertEqual(result["receipt"]["result"], "PASS")
+
+    def test_two_revision_lines_one_differing_is_unresolved(self):
+        main = PreMerge.pull_request_head(self)
+        tested = ci_evidence(self.repo.root, merge_of=main)["tested_revision"]["sha"]
+        for lines in ([tested, "7" * 40], ["7" * 40, tested]):
+            result = self.ci(self.evidence(main, lines))
+            self.assertEqual(result["status"], "unresolved", (lines, result["reasons"]))
 
     def test_two_different_revision_lines_are_unresolved(self):
         main = PreMerge.pull_request_head(self)
@@ -545,6 +554,81 @@ class MergeRevisionCoordinate(_CI):
         self.assertNotEqual(result["status"], "satisfied", result["reasons"])
         self.assertEqual(result["status"], "unresolved", result["reasons"])
         self.assertEqual(result["receipt"]["result"], "UNKNOWN")
+
+
+RECORDED_CORE_LOG = Path(__file__).with_name("recorded_core_log_47970859733.txt")
+RECORDED_MERGE = "95d5f2af1b3ec0dfae5f81c0042d68bbf23d1319"
+RECORDED_CORE = "f750d4bbc740b88637035c01f395c58e9efd3ddd"
+
+
+class RecordedCoreLogShape(_CI):
+    """A12 F-D7-03: the shape of a real Core log (RECORDED excerpt of run 47970859733, with
+    REVISION and CORE_SHA each echoed twice) satisfies the obligation once its two
+    coordinates are re-addressed to this fixture's merge and Core commit. Re-addressing is
+    the only edit; every other line is the recorded text."""
+
+    def recorded(self, main):
+        evidence = ci_evidence(self.repo.root, merge_of=main)
+        text = RECORDED_CORE_LOG.read_text(encoding="utf-8")
+        self.assertEqual(text.count(f"REVISION: {RECORDED_MERGE}"), 2)
+        self.assertEqual(text.count(f"CORE_SHA: {RECORDED_CORE}"), 2)
+        evidence["job_log"]["text"] = text.replace(
+            RECORDED_MERGE, evidence["tested_revision"]["sha"]
+        ).replace(RECORDED_CORE, CI_CORE_SHA)
+        return evidence
+
+    def test_two_equal_echoes_are_satisfied(self):
+        main = PreMerge.pull_request_head(self)
+        result = self.ci(self.recorded(main))
+        self.assertEqual(result["status"], "satisfied", result["reasons"])
+        self.assertEqual(result["receipt"]["result"], "PASS")
+
+    def test_chain_reaches_released_candidate(self):
+        main = PreMerge.pull_request_head(self)
+        report = self.verdict(
+            cac.load_subject(self._subject(FIRST_ADMISSION)),
+            ci_evidence=self.recorded(main),
+        )
+        self.assertEqual(report["ci_verification"]["status"], "satisfied")
+        self.assertEqual(report["unresolved_obligations"], [])
+        self.assertEqual(
+            report["verdict"], "RELEASED_CANDIDATE", json.dumps(report, indent=1)
+        )
+
+    def _narrowed(self, main, old, new):
+        evidence = self.recorded(main)
+        text = evidence["job_log"]["text"]
+        self.assertIn(old, text)
+        evidence["job_log"]["text"] = text.replace(old, new)
+        return evidence
+
+    # The scope negatives (audit cases 08-11) on a two-echo merge log: each now fails for
+    # its own reason, not as an unresolved REVISION count.
+    def test_scope_negatives_fail_for_their_own_reason(self):
+        main = PreMerge.pull_request_head(self)
+        last = "Z repository verification: PASS"
+        cases = {
+            "phases not run: test": (
+                "setup + validate + check + test)",
+                "setup + validate + check)",
+            ),
+            "not required": ("PASS (required;", "PASS (advisory;"),
+            "scoped": (
+                last,
+                "Z pr-test-scope: run 3 affected test files\n2026-12-08T02:27:44.0884079"
+                + last,
+            ),
+            "skipped": (
+                last,
+                "Z phase test skipped: no affected tests\n2026-12-08T02:27:44.0884079"
+                + last,
+            ),
+        }
+        for needle, (old, new) in cases.items():
+            with self.subTest(needle):
+                result = self.ci(self._narrowed(main, old, new))
+                self.assertEqual(result["status"], "not_satisfied", result["reasons"])
+                self.assertIn(needle, " ".join(result["reasons"]))
 
 
 class ExecutedScope(_CI):
@@ -612,6 +696,36 @@ class ExecutedScope(_CI):
         suite = report["ci_suite_obligations"]["l9-projection-admission"]
         self.assertEqual(suite["status"], "satisfied", suite["reasons"])
         self.assertEqual(report["unresolved_obligations"], [])
+
+    def test_a_mention_is_not_execution(self):
+        # A12 F-D7-04: a comment or a printed line naming the suite does not run it.
+        self.wire(
+            "#!/bin/bash\n"
+            f"# NOTE: {self.SUITE} are NOT run here\n"
+            f"bash ops/check.sh  # {self.SUITE}\n"
+            f'echo "see {self.SUITE}"\n'
+            f"printf '%s\\n' {self.SUITE}\n"
+        )
+        self.repo.write(
+            "Repo.mk",
+            "repo-test: ## the starter suite\n"
+            f"\t# {self.SUITE} is wired elsewhere\n"
+            "\t@bash ops/validate-starters.sh\n",
+        )
+        self.repo.git("add", "Repo.mk")
+        self.repo.git("commit", "-q", "-m", "mentions only")
+        report = self.verdict()
+        self.assertEqual(report["ci_verification"]["status"], "satisfied")
+        scope = report["ci_verification"]["binding"]["executed_scope"]
+        self.assertEqual(scope["commands"], ["@bash ops/validate-starters.sh"])
+        suite = report["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "unresolved")
+        self.assertEqual(suite["reasons"], ["not executed in any CI"])
+
+    def test_a_suite_test_path_argument_is_execution(self):
+        self.wire(f"#!/bin/bash\npython3 -m pytest -q ./{self.SUITE}/test_example.py\n")
+        suite = self.verdict()["ci_suite_obligations"]["l9-projection-admission"]
+        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
 
     def test_unreadable_scope_never_satisfies_the_suite(self):
         self.wire()
