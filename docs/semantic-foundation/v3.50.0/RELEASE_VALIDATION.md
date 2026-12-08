@@ -24,5 +24,15 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 Admitted `implementation-ir@1` (and therefore @2) requires `provenance.repository_spec_digest` and `workflow_spec_digest`, digests of schemas this repository has not admitted: a declaration accepted as authority. Owner: Quantum-L9/.github (#307).
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical to the integrated base (#325 head `7a6c549`), including v3.48.0's ADMITTED record and v3.49.0's re-cut record.
+## Native compiler witness (QUAL-316)
+`docs/candidates/scu-2026-12/qual316/run_native_witness.py` ran Quantum-L9/l9-semantic-compiler-engine `9294e4ef50621e922fb3d68335c1f9d36a004a0a` (read-only, Stage 14 candidate route) with this repository's object store at the subject commit `94032189549d80055d7515c4404283e71de68e93` as its candidate authority. The binding catalog blob it read is `454e3187`, and the implementation-ir@2 schema blob is `9aeb6514`. The receipt is `qual316/native-witness.json` (a rerun is byte-identical), and it is bound to the tree by `test_qual316_native_witness.py`. What the compiler did:
+- installable Dependency artifact: `installable_artifact` is unresolved until the Python ecosystem is declared, and resolves once it is. The output is `l9.implementation-ir/v2`, labelled `candidate_not_admitted`.
+- public surfaces: the Cog W2 `mission_demand` entry is lowered exactly.
+- product kind: `dependency` selects; `node` and `service` are refused (`SelectionRefused`).
+- unresolved bindings: an unknown ecosystem stays unresolved with its owner and blocks realization; an undeclared selection phase raises `SelectionUndeclared`.
+- no implicit Node or Gate: `forbidden:implicit_gate_registration` is carried unresolved, and the IR registers no gate.
+- **F04-1 FAILS at this engine sha.** With `identity.semantic_owner` absent, blank or non-string, `declared_selection` still returns `selected` with an ownerless typed unknown (`owner` null, blank or `7`). This repository's RC-040 fails closed (`python_ecosystem_unknown_owner_unresolved`). Owner: Quantum-L9/l9-semantic-compiler-engine. It is not asserted as passing.
+## Train dependency (R1)
+`implementation-ir@2` is `successor_of` `implementation-ir@1`, whose bytes (sha256 `ecd8423b052edbf5496249464d3d1f567b328b1a37c0fceb40af93dfdccb08d6`, `HASHES.sha256:118`) are an unadmitted candidate. A successor cannot be admitted ahead of the predecessor it succeeds. So this release, and every release stacked on it (v3.51.0 through v3.58.0), depends on the FND-FWD admission of that predecessor. Until that admission exists, nothing in the train is admissible. Owner: Quantum-L9/.github (FND-FWD).
 ## Admission state
 Not admitted. Depends on v3.49.0.
