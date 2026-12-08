@@ -3,6 +3,8 @@
 import contextlib
 import io
 import json
+import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -12,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_admission_closure as cac
+import discover_admission_subject as das
 import verify_admission_evidence as vae
 from test_check_admission_closure import (
     ADMITTED,
@@ -756,6 +759,230 @@ class SuccessorAccountingRefusals(_Fixture):
             )
 
         self.assert_refused(conflicting, "the accounting is ambiguous")
+
+
+NUMBER_WORDS = {
+    w: i
+    for i, w in enumerate(
+        [
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+            "twenty",
+        ]
+    )
+}
+REPO_ROOT = Path(__file__).resolve().parents[4]
+BACKTICKED = re.compile(r"`([^`\s]+)`")
+
+
+def _unnamed(scope):
+    """Introduced keys the decision_scope gaps report as not named."""
+    return sorted(
+        m.group(1)
+        for g in scope["gaps"]
+        for m in [re.search(r"do not name (.+?), which ", g)]
+        if m
+    )
+
+
+def _g_bullets(text):
+    """The text of each numbered Decision bullet labelled **G<n> — …**, read verbatim."""
+    bullets, current = [], None
+    for line in text.splitlines():
+        if re.match(r"^\d+\.\s", line):
+            current = [line] if re.match(r"^\d+\.\s+\*\*G\d+\b", line) else None
+            if current is not None:
+                bullets.append(current)
+        elif line.startswith("#"):
+            current = None
+        elif current is not None:
+            current.append(line)
+    return ["\n".join(b) for b in bullets]
+
+
+class DecisionLayouts(_Fixture):
+    """F-AUD-01e on a fixture: the G<n> decision layout and count-named vocabulary terms."""
+
+    def admit_v11(self, body_for_names, contracts_text=None, terms=()):
+        repo = self.repo
+        if contracts_text:
+            repo.write("semantics/contracts.yaml", contracts_text)
+        if terms:
+            vocab = LEDGERS["vocabulary.yaml"] + "".join(
+                f"  {t}:\n    semantic_class: concept\n    definition: {t}\n"
+                for t in terms
+            )
+            repo.write("semantics/vocabulary.yaml", vocab)
+        name = repo.adr(2, "v1.1.0", ["PLACEHOLDER"])
+        path = f"docs/adr/{name}"
+        text = repo.read(path)
+        text = text.replace(
+            "Admitted definitions:\n\n- `PLACEHOLDER`\n", body_for_names
+        )
+        repo.write(path, text)
+        repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        repo.commit("admit v1.1.0")
+
+    def scope(self, subject):
+        main = cac.Tree(self.repo.root, "origin/main")
+        proof = vae.release_admission(self.repo.root, main, "v1.1.0")
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+        loaded = cac.load_subject(
+            self._subject({"schema": cac.SUBJECT_SCHEMA, **subject})
+        )
+        reg = cac.registration(
+            cac.Tree(self.repo.root, proof["admission_commit"]), loaded
+        )
+        self.assertEqual(reg["status"], "pass", reg.get("gaps"))
+        return vae.decision_scope(
+            self.repo.root, main, "v1.1.0", proof, loaded, reg["records"]
+        )
+
+    NEW_CONTRACT = LEDGERS["contracts.yaml"] + (
+        "- id: l9.contract/y@1\n  purpose: y\n  scope: global\n"
+        "  owner: Quantum-L9/.github\n  source_invariants: [L9-X-001]\n"
+    )
+
+    def test_g_bullet_naming_an_exact_id_covers_it(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope({"contracts": ["l9.contract/y@1"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_non_g_decision_bullet_does_not_cover(self):
+        self.admit_v11(
+            "## Decision\n\n1. **Not in this release.** `l9.contract/y@1` later.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope({"contracts": ["l9.contract/y@1"]})
+        self.assertEqual(_unnamed(scope), ["contract:l9.contract/y@1"])
+
+    def test_g_bullet_outside_the_decision_section_does_not_cover(self):
+        self.admit_v11(
+            "## Options considered\n\n1. **G1 — `l9.contract/y@1`.** Rejected.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope({"contracts": ["l9.contract/y@1"]})
+        self.assertEqual(_unnamed(scope), ["contract:l9.contract/y@1"])
+
+    def test_count_named_terms_cover_exactly_that_many_introduced_terms(self):
+        self.admit_v11(
+            "Admitted definitions:\n\n- Two vocabulary terms in "
+            "`semantics/vocabulary.yaml`.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_count_that_differs_from_the_introduced_terms_covers_none(self):
+        self.admit_v11(
+            "Admitted definitions:\n\n- Three vocabulary terms in "
+            "`semantics/vocabulary.yaml`.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
+
+    def test_a_count_outside_the_admitted_definitions_covers_none(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — subject.** Two vocabulary terms.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
+
+
+class RealHistoryDecisionLayouts(unittest.TestCase):
+    """F-AUD-01e on the repository's own history (ADR-029, ADR-030, ADR-031).
+
+    Each admitted release's complete delta is discovered against its predecessor state
+    and run through decision_scope. The expected names are read from each ADR's text at
+    test time, never typed in. Fails closed: missing history is an error, not a skip.
+    """
+
+    scopes: ClassVar[dict] = {}
+
+    @classmethod
+    def scope(cls, version):
+        if version not in cls.scopes:
+            main = cac.Tree(REPO_ROOT, "HEAD")
+            proof = vae.release_admission(REPO_ROOT, main, version)
+            commit = proof["admission_commit"]
+            prior = vae._predecessor_state(REPO_ROOT, main, version, commit)
+            discovery = das.discover(REPO_ROOT, prior[2], cac.Tree(REPO_ROOT, commit))
+            doc = das.subject_document(discovery)
+            subject = {k: doc.get(k, []) for k in (*cac.ITEM_KINDS, "revisions")}
+            reg = cac.registration(cac.Tree(REPO_ROOT, commit), subject)
+            scope = vae.decision_scope(
+                REPO_ROOT, main, version, proof, subject, reg["records"]
+            )
+            adr = (REPO_ROOT / "docs/adr" / proof["adr"]).read_text(encoding="utf-8")
+            cls.scopes[version] = (scope, adr)
+        return cls.scopes[version]
+
+    @classmethod
+    def setUpClass(cls):
+        subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "cat-file", "-e", "a4bb4618d516^{commit}"],
+            check=True,
+        )
+
+    def assert_g_ids_named(self, version, expected_in_text):
+        scope, adr = self.scope(version)
+        named = {
+            ident for bullet in _g_bullets(adr) for ident in BACKTICKED.findall(bullet)
+        }
+        self.assertIn(expected_in_text, named, "ADR text no longer carries the id")
+        introduced_named = [
+            k for k in scope["introduced"] if k.partition(":")[2] in named
+        ]
+        self.assertTrue(introduced_named, "no G-named identity was introduced")
+        self.assertEqual(
+            sorted(set(introduced_named) & set(_unnamed(scope))), [], scope["gaps"]
+        )
+        return introduced_named
+
+    def test_adr030_g_layout_names_its_exact_ids(self):
+        named = self.assert_g_ids_named("v3.33.0", "L9-GT-001")
+        self.assertIn("invariant:L9-GT-001", named)
+
+    def test_adr031_g_layout_names_its_exact_ids(self):
+        self.assert_g_ids_named(
+            "v3.34.0", "l9.contract/strategic-value-interaction-composition@1"
+        )
+
+    def test_adr029_eleven_vocabulary_terms_are_named(self):
+        scope, adr = self.scope("v3.32.0")
+        match = re.search(
+            r"^- (\w+) vocabulary terms in `semantics/vocabulary\.yaml`",
+            vae._admitted_block(adr),
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(match, "ADR-029 no longer states a term count")
+        count = NUMBER_WORDS[match.group(1).lower()]
+        terms = [k for k in scope["introduced"] if k.startswith("term:")]
+        self.assertEqual(len(terms), count)
+        self.assertEqual(sorted(set(terms) & set(_unnamed(scope))), [])
 
 
 class ProducerChecks(unittest.TestCase):
