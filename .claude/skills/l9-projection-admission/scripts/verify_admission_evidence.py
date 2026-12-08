@@ -174,20 +174,179 @@ _COUNTED_TERMS = re.compile(
 )
 
 
-def _counted_terms(block: str) -> int | None:
-    """The vocabulary-term count an admitted-definitions block states (ADR-029's
-    "Eleven vocabulary terms in `semantics/vocabulary.yaml`"), read from its text.
+_G_COUNTED_TERMS = re.compile(
+    r"(?<![\w-])(?P<count>\w+)\s+vocabulary terms\b", re.IGNORECASE
+)
+_SCHEMAS_PLURAL = re.compile(r"\bpayload schemas\b", re.IGNORECASE)
+_SCHEMA_SINGULAR = re.compile(r"\bpayload schema\b(?!s)", re.IGNORECASE)
+_IDENTIFIER_KEY = re.compile(r"[_\-/.@]")
 
-    None when the block states no count, states more than one, or states one this
-    reader cannot parse: no term set is then covered by a count.
+
+def _count_value(word: str) -> int | None:
+    word = word.lower()
+    return int(word) if word.isdigit() else _NUMBER_WORDS.get(word)
+
+
+def _changed_terms(prior: cac.Tree | None, at: cac.Tree) -> set[str]:
+    """Vocabulary terms new or different in `at` against `prior`."""
+    now = at.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
+    before = (
+        prior.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
+        if prior is not None
+        else {}
+    )
+    return {t for t, v in now.items() if cac.digest(before.get(t)) != cac.digest(v)}
+
+
+def _changed_schemas(prior: cac.Tree | None, at: cac.Tree) -> set[str]:
+    """Payload schema files under `semantics/` whose bytes are new or different."""
+    return {
+        name
+        for name in at.listdir("semantics")
+        if name.endswith(".schema.yaml")
+        and (prior.read(f"semantics/{name}") if prior is not None else None)
+        != at.read(f"semantics/{name}")
+    }
+
+
+def _changed_entries(before: Any, after: Any) -> list[str] | None:
+    """The identifiers of every entry `after` adds or changes against `before`.
+
+    A list of mappings is keyed by `id`; a mapping recurses into changed values and names
+    an added key. None when a change cannot be attributed to a named entry: an entry or
+    key removed, a scalar changed, a list without ids changed, or an added key that is
+    not identifier-like (it contains none of `_ - / . @`).
     """
-    counts = _COUNTED_TERMS.findall(block)
-    if len(counts) != 1:
-        return None
-    word = counts[0].lower()
-    if word.isdigit():
-        return int(word)
-    return _NUMBER_WORDS.get(word)
+    if cac.digest(before) == cac.digest(after):
+        return []
+    if isinstance(before, dict) and isinstance(after, dict):
+        found: list[str] = []
+        if set(before) - set(after):
+            return None
+        for key, value in after.items():
+            if key not in before:
+                if not isinstance(key, str) or not _IDENTIFIER_KEY.search(key):
+                    return None
+                found.append(key)
+                continue
+            inner = _changed_entries(before[key], value)
+            if inner is None:
+                return None
+            found += inner
+        return found
+    if isinstance(before, list) and isinstance(after, list):
+
+        def by_id(items: list[Any]) -> dict[str, Any] | None:
+            keyed = {i.get("id"): i for i in items if isinstance(i, dict)}
+            if len(keyed) != len(items) or not all(isinstance(k, str) for k in keyed):
+                return None
+            return keyed
+
+        old, new = by_id(before), by_id(after)
+        if old is None or new is None or set(old) - set(new):
+            return None
+        return [k for k, v in new.items() if cac.digest(old.get(k)) != cac.digest(v)]
+    return None
+
+
+def _decision_coverage(
+    text: str,
+    keys: list[str],
+    at: cac.Tree,
+    prior: cac.Tree | None,
+    subject: dict[str, list[str]],
+    verified: bool,
+) -> tuple[set[str], dict[str, str]]:
+    """(covered, unresolved) for the `keys` a release introduced, read from its ADR.
+
+    `at` is the release's approved subject tree, `prior` the state it is measured from.
+    A key is covered when the admitted-definitions block or a G<n> decision bullet names
+    it, or a name covering it (`_covering_names`). Operator Q3 (13:50Z) adds naming the
+    decision determines unambiguously, recognised only when the approved tree is
+    verified (`verified`) and only from G<n> decision bullets:
+
+    - a count: "<N> vocabulary terms" covers the terms changed in the approved tree
+      delta when N equals their number. The admitted-definitions count (ADR-029) is
+      read as before, without the gate. More than one count statement, or a count
+      that differs from the delta, leaves the uncovered terms unresolved;
+    - a description: "payload schemas" covers every payload schema changed in the
+      delta; "payload schema" covers the one changed schema, and is unresolved when
+      the delta holds more than one;
+    - a ledger file: its `source_file:` key is covered when every entry the delta adds
+      or changes in it is named; a removal or unattributable change covers nothing.
+
+    Ambiguity is unresolved, never covered.
+    """
+    admitted = _admitted_block(text)
+    g_bullets = _decision_g_bullets(text)
+    block = admitted + "\n" + g_bullets
+    covered: set[str] = set()
+    unresolved: dict[str, str] = {}
+    pending: list[str] = []
+    for key in keys:
+        if any(_names(block, n) for n in _covering_names(key, at, prior, subject)):
+            covered.add(key)
+        else:
+            pending.append(key)
+
+    statements = list(_COUNTED_TERMS.findall(admitted))
+    if verified:
+        statements += _G_COUNTED_TERMS.findall(g_bullets)
+    terms = [k for k in pending if k.startswith("term:")]
+    if statements and terms:
+        changed = _changed_terms(prior, at)
+        count = _count_value(statements[0]) if len(statements) == 1 else None
+        if len(statements) != 1:
+            reason = f"the decision states {len(statements)} vocabulary-term counts"
+        elif count is None:
+            reason = f"the decision's term count {statements[0]!r} cannot be read"
+        elif count != len(changed):
+            reason = (
+                f"the decision counts {count} vocabulary terms, but the approved tree "
+                f"changes {len(changed)}"
+            )
+        else:
+            reason = ""
+        for key in terms:
+            if reason:
+                unresolved[key] = reason
+            elif key.partition(":")[2] in changed:
+                covered.add(key)
+
+    if verified:
+        schemas = [k for k in pending if k.startswith("schema:")]
+        changed_schemas = _changed_schemas(prior, at) if schemas else set()
+        plural = _SCHEMAS_PLURAL.search(g_bullets) is not None
+        singular = _SCHEMA_SINGULAR.search(g_bullets) is not None
+        for key in schemas:
+            name = key.partition(":")[2]
+            if name not in changed_schemas:
+                continue
+            if plural or (singular and len(changed_schemas) == 1):
+                covered.add(key)
+            elif singular:
+                unresolved[key] = (
+                    "the decision describes one payload schema, but the approved tree "
+                    f"changes {len(changed_schemas)}"
+                )
+
+        reg = cac.Registration(at, subject)
+        for key in pending:
+            if not key.startswith("source_file:") or key in covered:
+                continue
+            path = (reg.sources.get(key.partition(":")[2]) or {}).get("path")
+            if not isinstance(path, str) or prior is None:
+                continue
+            old, new = prior.read(path), at.read(path)
+            if old is None or new is None:
+                continue
+            try:
+                entries = _changed_entries(cac.load_yaml(old), cac.load_yaml(new))
+            except Exception:  # noqa: BLE001 - an unreadable ledger covers nothing
+                entries = None
+            if entries and all(_names(block, e) for e in entries):
+                covered.add(key)
+    return covered, {k: v for k, v in unresolved.items() if k not in covered}
 
 
 def _later_commits(repo: Path, commit: str, main: str, path: str) -> list[str]:
@@ -714,17 +873,6 @@ def _admitted_states(
     return states
 
 
-def _terms_changed(prior: cac.Tree | None, at: cac.Tree) -> int:
-    """How many vocabulary terms are new or different in `at` against `prior`."""
-    now = at.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
-    before = (
-        prior.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
-        if prior is not None
-        else {}
-    )
-    return sum(1 for t, v in now.items() if cac.digest(before.get(t)) != cac.digest(v))
-
-
 def _adr_admits(
     repo: Path,
     main: cac.Tree,
@@ -742,13 +890,11 @@ def _adr_admits(
     text = (cac.Tree(repo, commit).read(f"docs/adr/{adr}") or b"").decode(
         "utf-8", "replace"
     )
-    admitted = _admitted_block(text)
-    block = admitted + "\n" + _decision_g_bullets(text)
-    if key.startswith("term:"):
-        counted = _counted_terms(admitted)
-        if counted is not None and counted == _terms_changed(prior, at):
-            return True
-    return any(_names(block, n) for n in _covering_names(key, at, prior, subject))
+    verified = bool(
+        proof.get("subject_commit") and proof.get("admitted_semantics_tree")
+    )
+    covered, _ = _decision_coverage(text, [key], at, prior, subject, verified)
+    return key in covered
 
 
 def _unadmitted_in_predecessor(
@@ -870,8 +1016,6 @@ def decision_scope(
     commit = proof["admission_commit"]
     at = cac.Tree(repo, commit)
     text = (at.read(f"docs/adr/{proof['adr']}") or b"").decode("utf-8", "replace")
-    admitted = _admitted_block(text)
-    block = admitted + "\n" + _decision_g_bullets(text)
     prior, prior_commit, prior_tree, refusal, findings = _predecessor_state(
         repo, main, version, commit
     )
@@ -903,19 +1047,24 @@ def decision_scope(
             repo, main, version, subject, records, introduced
         )
         introduced = sorted({*introduced, *unadmitted})
-    # A stated term count covers the introduced terms only when it equals their number
-    # exactly; any other count covers none of them.
-    terms = {key for key in introduced if key.startswith("term:")}
-    counted = _counted_terms(admitted)
-    by_count = terms if terms and counted == len(terms) else set()
+    subject_commit = proof.get("subject_commit")
+    verified = bool(subject_commit and proof.get("admitted_semantics_tree"))
+    approved: cac.Tree = at
+    if verified and subject_commit != commit:
+        approved = _SubjectTree(repo, commit, subject_commit)
+    covered, unresolved = _decision_coverage(
+        text, introduced, approved, prior_tree, subject, verified
+    )
     gaps = attribution + [
-        f"{proof['adr']}: its admitted definitions do not name {key}, which {version} "
-        "introduced; the decision does not cover it"
-        for key in introduced
-        if key not in by_count
-        and not any(
-            _names(block, n) for n in _covering_names(key, at, prior_tree, subject)
+        (
+            f"{proof['adr']}: {key}, which {version} introduced, is unresolved: "
+            f"{unresolved[key]}"
+            if key in unresolved
+            else f"{proof['adr']}: its admitted definitions do not name {key}, which "
+            f"{version} introduced; the decision does not cover it"
         )
+        for key in introduced
+        if key not in covered
     ]
     return {
         "status": "pass" if not gaps else "fail",

@@ -1175,13 +1175,15 @@ class DecisionLayouts(_Fixture):
         self.assertEqual(scope["status"], "pass", scope["gaps"])
 
     def test_a_count_that_differs_from_the_introduced_terms_covers_none(self):
+        # Q3: a mismatched count covers none of them, and is reported as unresolved.
         self.admit_v11(
             "Admitted definitions:\n\n- Three vocabulary terms in "
             "`semantics/vocabulary.yaml`.\n",
             terms=("t_one", "t_two"),
         )
         scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
-        self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), ["term:t_one", "term:t_two"])
 
     # Q3 (operator, 13:50Z): a decision whose verified approved tree and text determine
     # the subject unambiguously names it, by count or by description. Ambiguity is
@@ -1227,7 +1229,7 @@ class DecisionLayouts(_Fixture):
         scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]}, verified=False)
         self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
 
-    SCHEMAS = ["x_projection.schema.yaml", "x_composition.schema.yaml"]
+    SCHEMAS: ClassVar[list] = ["x_projection.schema.yaml", "x_composition.schema.yaml"]
 
     def revise_schemas(self, *names):
         for name in names:
