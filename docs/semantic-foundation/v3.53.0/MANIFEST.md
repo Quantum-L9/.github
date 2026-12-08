@@ -1,4 +1,4 @@
-# Semantic Foundation Manifest v3.54.0
+# Semantic Foundation Manifest v3.53.0
 
 Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
@@ -137,7 +137,7 @@ The release contains **127** canonical semantic YAML files:
 
 The release contains **45** accepted ADRs plus the ADR index under `docs/adr/`.
 
-v3.54.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up from Quantum-L9/.github#325) and is counted and hashed here because v3.54.0 is the highest release in this branch. The admission record is written only after the repository owner's explicit decision for the exact subject.
+v3.53.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up from Quantum-L9/.github#325) and is counted and hashed here because v3.53.0 is the highest release in this branch. The admission record is written only after the repository owner's explicit decision for the exact subject.
 
 ## Semantic changes
 Additive. Nothing is removed or renamed; no admitted schema changes in place.
@@ -148,8 +148,8 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged.
-- Immediate predecessor: `docs/semantic-foundation/v3.53.0/` (open candidate: the identity-assurance surface-status lifecycle, carried by the admitted @2 successor pair with both @1 schemas at their approved v3.48.0 bytes, Quantum-L9/.github#324 at `c741773`), preserved unchanged. Cannot be admitted before v3.53.0.
+- Immediate predecessor: `docs/semantic-foundation/v3.52.0/` (open candidate, Quantum-L9/.github#320), with the validation-only RC-045 of Quantum-L9/.github#324 merged up (no release number; the retired v3.53.0 record of that change is `docs/candidates/scu-2026-12/rc045/README.md`), preserved unchanged. Cannot be admitted before v3.52.0.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.53.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.52.0/`, preserved unchanged.
