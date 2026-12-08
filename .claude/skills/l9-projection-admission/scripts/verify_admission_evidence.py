@@ -113,6 +113,83 @@ def _admitted_block(text: str) -> str:
     return ""
 
 
+def _decision_g_bullets(text: str) -> str:
+    """The owner-decision bullets of the G<n> layout (ADR-030, ADR-031).
+
+    Those ADRs carry no "Admitted definitions" list: each owner decision is a numbered
+    bullet labelled `**G<n> — …**` under the `## Decision` heading, and names its subject
+    by exact id there. Only such bullets count; an unlabelled bullet ("Not in this
+    release") and a G-labelled bullet in any other section do not.
+    """
+    bullets: list[str] = []
+    in_decision = False
+    current: list[str] | None = None
+    for line in text.splitlines():
+        if line.startswith("#"):
+            in_decision = re.match(r"^##\s+Decision\b", line) is not None
+            current = None
+            continue
+        if not in_decision:
+            continue
+        if re.match(r"^\d+\.\s", line):
+            current = [] if re.match(r"^\d+\.\s+\*\*G\d+\b", line) else None
+            if current is not None:
+                bullets.append("")
+        if current is not None:
+            bullets[-1] += line + "\n"
+    return "".join(bullets)
+
+
+_NUMBER_WORDS = {
+    word: value
+    for value, word in enumerate(
+        [
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+            "twenty",
+        ]
+    )
+}
+_COUNTED_TERMS = re.compile(
+    r"^\s*[-*]\s+(?P<count>\w+)\s+vocabulary terms in `semantics/vocabulary\.yaml`",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _counted_terms(block: str) -> int | None:
+    """The vocabulary-term count an admitted-definitions block states (ADR-029's
+    "Eleven vocabulary terms in `semantics/vocabulary.yaml`"), read from its text.
+
+    None when the block states no count, states more than one, or states one this
+    reader cannot parse: no term set is then covered by a count.
+    """
+    counts = _COUNTED_TERMS.findall(block)
+    if len(counts) != 1:
+        return None
+    word = counts[0].lower()
+    if word.isdigit():
+        return int(word)
+    return _NUMBER_WORDS.get(word)
+
+
 def _later_commits(repo: Path, commit: str, main: str, path: str) -> list[str]:
     """Mainline commits after `commit` that touch `path` (see `cac.admission_commit`)."""
     return cac.git_out(
@@ -612,7 +689,8 @@ def decision_scope(
     commit = proof["admission_commit"]
     at = cac.Tree(repo, commit)
     text = (at.read(f"docs/adr/{proof['adr']}") or b"").decode("utf-8", "replace")
-    block = _admitted_block(text)
+    admitted = _admitted_block(text)
+    block = admitted + "\n" + _decision_g_bullets(text)
     prior, prior_commit, prior_tree, refusal = _predecessor_state(
         repo, main, version, commit
     )
@@ -632,11 +710,17 @@ def decision_scope(
             "subject_digest": cac.digest(records),
         }
     introduced = _introduced(prior_tree, subject, records)
+    # A stated term count covers the introduced terms only when it equals their number
+    # exactly; any other count covers none of them.
+    terms = {key for key in introduced if key.startswith("term:")}
+    counted = _counted_terms(admitted)
+    by_count = terms if terms and counted == len(terms) else set()
     gaps = [
         f"{proof['adr']}: its admitted definitions do not name {key}, which {version} "
         "introduced; the decision does not cover it"
         for key in introduced
-        if not any(
+        if key not in by_count
+        and not any(
             _names(block, n) for n in _covering_names(key, at, prior_tree, subject)
         )
     ]
