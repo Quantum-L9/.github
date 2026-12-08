@@ -501,79 +501,86 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
 
 def _predecessor_subject(
     repo: Path, main: cac.Tree, prior: str
-) -> tuple[cac.Tree | None, str | None, str | None]:
+) -> tuple[cac.Tree | None, str | None, str | None, list[str]]:
     """The verified approved semantic subject of an admitted predecessor.
 
-    Returns (tree, admission commit, refusal). The tree reads `semantics/` from the
-    predecessor's approved subject commit and everything else from its admission commit.
-    The physical admission commit's `semantics/` is never the subject when a successor
-    candidate landed before the predecessor was admitted: it would carry that successor's
-    unadmitted meaning as if the predecessor had admitted it.
+    Returns (tree, admission commit, refusal, findings). The tree reads `semantics/` from
+    the predecessor's approved subject commit and everything else from its admission
+    commit. The physical admission commit's `semantics/` is never the subject when a
+    successor candidate landed before the predecessor was admitted: it would carry that
+    successor's unadmitted meaning as if the predecessor had admitted it.
 
-    The subject is verified when the predecessor's ADR binds an approved `semantics/` tree,
-    exactly one commit carrying that tree resolves (the admission commit, or the newest
-    named candidate preceding it), and, when that is a candidate, every later `semantics/`
-    change at the admission commit is accounted for by a successor candidate.
+    The predecessor is refused (F-AUD-01b) only when
+      (i) its approved subject does not resolve uniquely to one commit and tree: its ADR
+          binds no approved `semantics/` tree, no commit carrying that tree resolves (the
+          admission commit, or the newest named candidate preceding it), or, when that is
+          a candidate, a later `semantics/` change at the admission commit is not
+          accounted for by a successor candidate; or
+      (ii) its release inventory fails at that subject tree: the record does not cover the
+          tree its ADR binds (an ADR binding the physical tree of a commit that also
+          carries a successor's meaning is caught here).
+    Every other gap in the predecessor's own evidence (a named candidate that does not
+    carry the approved tree while the approved tree is the admission tree, a missing
+    target class or decision reference) is returned as a finding and reported, never
+    refused: it does not change the state the successor is measured from.
     """
     proof = release_admission(repo, main, prior)
     commit = proof.get("admission_commit")
     approved = proof.get("admitted_semantics_tree")
     subject_commit = proof.get("subject_commit")
+    findings = [f"predecessor {prior}: {gap}" for gap in proof.get("gaps", [])]
+
+    def refuse(reason: str) -> tuple[None, str | None, str, list[str]]:
+        return None, commit, f"predecessor {prior}: {reason}", findings
+
     if not commit:
-        return None, None, f"predecessor {prior} has no admission commit on main"
+        return refuse("no admission commit on main")
     if not approved:
-        return (
-            None,
-            commit,
-            f"predecessor {prior}: its decision record binds no approved semantics/ tree",
-        )
+        return refuse("its decision record binds no approved semantics/ tree")
     if not subject_commit:
-        return (
-            None,
-            commit,
-            (
-                f"predecessor {prior}: no commit carrying its approved semantics/ tree "
-                f"{approved[:12]} resolves"
-            ),
+        return refuse(
+            f"no commit carrying its approved semantics/ tree {approved[:12]} resolves"
         )
     carried = cac.run_git(repo, "rev-parse", f"{subject_commit}:semantics")
     if carried.returncode != 0 or carried.stdout.strip() != approved:
-        return (
-            None,
-            commit,
-            (
-                f"predecessor {prior}: subject commit {subject_commit[:12]} does not carry "
-                f"its approved semantics/ tree {approved[:12]}"
-            ),
+        return refuse(
+            f"subject commit {subject_commit[:12]} does not carry its approved "
+            f"semantics/ tree {approved[:12]}"
         )
+    tree: cac.Tree
     if subject_commit == commit:
-        return cac.Tree(repo, commit), commit, None
-    unaccounted = _successor_accounted(
-        repo, cac.Tree(repo, commit), prior, subject_commit
-    )
-    if unaccounted:
-        return (
-            None,
-            commit,
-            (
-                f"predecessor {prior}: its approved subject is not separable from its "
-                f"admission commit: {unaccounted[0]}"
-            ),
+        tree = cac.Tree(repo, commit)
+    else:
+        unaccounted = _successor_accounted(
+            repo, cac.Tree(repo, commit), prior, subject_commit
         )
-    return _SubjectTree(repo, commit, subject_commit), commit, None
+        if unaccounted:
+            return refuse(
+                "its approved subject is not separable from its admission commit: "
+                f"{unaccounted[0]}"
+            )
+        tree = _SubjectTree(repo, commit, subject_commit)
+    inventory = cac.release_inventory(tree, prior)
+    if inventory["status"] != "pass":
+        return refuse(
+            "its release inventory fails at its approved subject tree "
+            f"{approved[:12]}: {inventory['gaps'][0] if inventory['gaps'] else 'fail'}"
+        )
+    return tree, commit, None, findings
 
 
 def _predecessor_state(
     repo: Path, main: cac.Tree, version: str, commit: str
-) -> tuple[str | None, str | None, cac.Tree | None, str | None]:
+) -> tuple[str | None, str | None, cac.Tree | None, str | None, list[str]]:
     """The state this release's delta is measured from.
 
-    Returns (predecessor release, its admission commit, the state tree, refusal). The state
-    is the verified approved semantic subject of the highest *admitted* release below
-    `version` (`_predecessor_subject`), so neither an unadmitted candidate in between nor a
-    successor that landed before the predecessor was admitted can stand in for admitted
-    law. The admission commit is kept for decision metadata, ancestry and provenance only.
-    A predecessor whose subject cannot be resolved yields a refusal, never a fallback.
+    Returns (predecessor release, its admission commit, the state tree, refusal,
+    findings). The state is the verified approved semantic subject of the highest
+    *admitted* release below `version` (`_predecessor_subject`), so neither an unadmitted
+    candidate in between nor a successor that landed before the predecessor was admitted
+    can stand in for admitted law. The admission commit is kept for decision metadata,
+    ancestry and provenance only. A predecessor refused under F-AUD-01b yields a refusal,
+    never a fallback; its other findings are reported.
 
     Only when no lower release was admitted (the first admission under this record shape,
     v3.28.0 here) is it the last commit, up to `commit`, that recorded the release directly
@@ -586,15 +593,17 @@ def _predecessor_state(
     ]
     for prior in reversed(older):
         if cac.release_status(main, prior) == "ADMITTED":
-            tree, prior_commit, refusal = _predecessor_subject(repo, main, prior)
-            return prior, prior_commit, tree, refusal
+            tree, prior_commit, refusal, findings = _predecessor_subject(
+                repo, main, prior
+            )
+            return prior, prior_commit, tree, refusal, findings
     if not older:
-        return None, None, None, None
+        return None, None, None, None, []
     prior = older[-1]
     last = cac.git_out(
         repo, "log", "-1", "--format=%H", commit, "--", f"{cac.RELEASES}/{prior}"
     )
-    return prior, last or None, cac.Tree(repo, last) if last else None, None
+    return prior, last or None, cac.Tree(repo, last) if last else None, None, []
 
 
 def _introduced(
@@ -691,7 +700,7 @@ def decision_scope(
     text = (at.read(f"docs/adr/{proof['adr']}") or b"").decode("utf-8", "replace")
     admitted = _admitted_block(text)
     block = admitted + "\n" + _decision_g_bullets(text)
-    prior, prior_commit, prior_tree, refusal = _predecessor_state(
+    prior, prior_commit, prior_tree, refusal, findings = _predecessor_state(
         repo, main, version, commit
     )
     if refusal is not None:
@@ -706,6 +715,7 @@ def decision_scope(
             "introduced": [],
             "predecessor_release": prior,
             "predecessor_admission_commit": prior_commit,
+            "predecessor_findings": findings,
             "decision_scope": [],
             "subject_digest": cac.digest(records),
         }
@@ -730,6 +740,7 @@ def decision_scope(
         "introduced": introduced,
         "predecessor_release": prior,
         "predecessor_admission_commit": prior_commit,
+        "predecessor_findings": findings,
         "decision_scope": sorted({k.partition(":")[2] for k in introduced}),
         "subject_digest": cac.digest(records),
     }

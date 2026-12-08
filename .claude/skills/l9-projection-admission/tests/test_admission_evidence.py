@@ -610,7 +610,7 @@ class PredecessorApprovedSubject(_PredecessorChain):
     ):
         self.admit_v11()
         self.admit_v12([X_SOURCE])
-        prior, prior_commit, tree, refusal = vae._predecessor_state(
+        prior, prior_commit, tree, refusal, _ = vae._predecessor_state(
             self.repo.root, self.main(), "v1.2.0", self.v12_admission
         )
         self.assertIsNone(refusal)
