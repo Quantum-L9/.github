@@ -73,7 +73,7 @@ activate: ## Run full activation (secret scanning, rulesets, labels, seed, prefl
 preflight: ## Run preflight health check (read-only)
 	@bash scripts/preflight.sh
 
-repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (no starter suite)
+repo-validate: repo-setup ## Validate SHA pins, semantic-foundation closure and the projection-admission tests (no starter suite)
 	@set -euo pipefail; $(USE_VENV) \
 	bash ops/audit-sha-pins.sh; \
 	if python3 -c 'import yaml' >/dev/null 2>&1; then \
@@ -83,7 +83,8 @@ repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (
 	  .venv/bin/pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2"; \
 	  PY=.venv/bin/python; \
 	fi; \
-	"$$PY" scripts/validate-semantics.py
+	"$$PY" scripts/validate-semantics.py; \
+	"$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests
 
 # ─── Fan-out Operations ──────────────────────────────────────────────────────
 sync-labels: ## Sync org label taxonomy to one repo (REPO=owner/name)
