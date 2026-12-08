@@ -24,5 +24,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 Admitted `implementation-ir@1` (and therefore @2) requires `provenance.repository_spec_digest` and `workflow_spec_digest`, digests of schemas this repository has not admitted: a declaration accepted as authority. Owner: Quantum-L9/.github (#307).
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical to the integrated base (#325 head `7a6c549`), including v3.48.0's ADMITTED record and v3.49.0's re-cut record.
+## Train dependency (R1)
+`implementation-ir@2` is `successor_of` `implementation-ir@1`, whose bytes (sha256 `ecd8423b052edbf5496249464d3d1f567b328b1a37c0fceb40af93dfdccb08d6`, `HASHES.sha256:118`) are an unadmitted candidate. A successor cannot be admitted ahead of the predecessor it succeeds. So this release, and every release stacked on it (v3.51.0 through v3.58.0), depends on the FND-FWD admission of that predecessor. Until that admission exists, nothing in the train is admissible. Owner: Quantum-L9/.github (FND-FWD).
 ## Admission state
 Not admitted. Depends on v3.49.0.
