@@ -21,26 +21,42 @@ FAIL=0
 
 echo "=== Quantum-L9 Workflow Starter Validation ==="
 
+# What `make setup` provides, this phase never fetches or installs: no composer
+# fetch, no git network operation, no interpreter install. (One suite still
+# downloads a schema with curl: ops/test-render-coderabbit.js, owned by #287.)
+# ops/test-seed-pr-body.js composes seed PR bodies with the real
+# PR-body renderer at the governance-pr.yml pin. Core's required run
+# prefetches that pin and sets SEED_COMPOSER_ROOT; otherwise `make setup`
+# (Repo.mk repo-setup) fetched it into .cache/composer, and this only checks
+# it, offline. Anything missing is named and fails closed before a suite runs.
+setup_missing=0
+if [[ -z "${SEED_COMPOSER_ROOT:-}" ]]; then
+  if bash ops/composer-pin.sh check .cache/composer; then
+    export SEED_COMPOSER_ROOT=.cache/composer
+  else
+    echo "❌ pinned PR-body composer missing or stale in .cache/composer — run \`make setup\`"
+    setup_missing=1
+  fi
+fi
+if command -v python3 &>/dev/null; then
+  for module in yaml:PyYAML jsonschema:jsonschema; do
+    if ! python3 -c "import ${module%%:*}" &>/dev/null; then
+      echo "❌ ${module##*:} is not importable by python3 — run \`make setup\`"
+      setup_missing=1
+    fi
+  done
+fi
+if [[ "$setup_missing" -ne 0 ]]; then
+  echo "❌ Validation FAILED — run \`make setup\` before \`make test\`; the test phase never fetches the composer or installs the interpreter"
+  exit 1
+fi
+
 # The JS suites are most of this gate. A runner without node used to skip
 # them and still report success; that is a failure, not a pass.
 if ! command -v node &>/dev/null; then
   echo "❌ node not found — the ops/test-*.js suites cannot run"
   FAIL=$((FAIL+1))
 else
-  # ops/test-seed-pr-body.js composes seed PR bodies with the real PR-body
-  # renderer at the governance-pr.yml pin. CI checks that pin out and sets
-  # SEED_COMPOSER_ROOT; a local run fetches it once into .cache/composer.
-  if [[ -z "${SEED_COMPOSER_ROOT:-}" ]]; then
-    if ! command -v git &>/dev/null; then
-      echo "❌ git not found — needed to fetch the pinned PR-body composer"
-      FAIL=$((FAIL+1))
-    elif bash ops/fetch-composer.sh .cache/composer; then
-      export SEED_COMPOSER_ROOT=.cache/composer
-    else
-      echo "❌ could not fetch the pinned PR-body composer (ops/fetch-composer.sh)"
-      FAIL=$((FAIL+1))
-    fi
-  fi
   # The composer itself, and the governance-report suite, run under python3.
   if ! command -v python3 &>/dev/null; then
     echo "❌ python3 not found — the composer and the governance-report suite cannot run"
@@ -66,6 +82,8 @@ else
     ops/test-registry-completeness.js \
     ops/test-secret-drift-workflow.js \
     ops/test-fetch-composer.js \
+    ops/test-validate-starters-setup.js \
+    ops/test-pr-test-budget.js \
     ops/test-read-token-boundary.js \
     ops/test-governance-report.js; do
     if node "$t"; then

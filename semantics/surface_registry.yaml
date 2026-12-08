@@ -84,6 +84,9 @@ surfaces:
 - id: manus-cloud
   status: current
   description: The Manus hosted cloud surface.
+- id: chatgpt-web
+  status: current
+  description: The ChatGPT hosted web surface.
 - id: operator-shell
   status: current
   description: A human operator's direct shell surface.

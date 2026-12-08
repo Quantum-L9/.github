@@ -96,8 +96,32 @@ KIND_LEDGER = {
 }
 RELEASES = "docs/semantic-foundation"
 VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-# The only admitted form in use: "Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, ...)".
-ADMITTED_STATUS = re.compile(r"^Status:\s*\*\*ADMITTED(?: [A-Z][A-Z ]*)?\*\*")
+# A release README's status line. Both labels are in use on main:
+#   "Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, 2026-11-08)."
+#   "Release status: **admitted additive successor** (ADR-042, 2026-11-21). ..."
+# and every candidate form ("**ADDITIVE SUCCESSOR CANDIDATE**", "**CORRECTIVE SUCCESSOR
+# CANDIDATE**", "**REPLACEMENT CANDIDATE / RELEASE-READY**", ...) names "candidate".
+STATUS_LINE = re.compile(r"^(?:release )?status:", re.IGNORECASE)
+STATUS_LABEL = re.compile(
+    r"^(?:release )?status:\s*\*\*(?P<label>[^*\n]+)\*\*", re.IGNORECASE
+)
+# The whole bold label, in any case: "admitted" alone, or "admitted <kind> successor" for a
+# kind a candidate label names. Any other suffix ("admitted but revoked") is not recognised
+# and fails closed, rather than reading as admitted.
+ADMITTED_LABEL = re.compile(
+    r"^admitted(?: (?:additive|corrective|registry-only|replacement) successor)?$",
+    re.IGNORECASE,
+)
+# A bold label that opens with the word "admitted" claims admission; if it is not an
+# ADMITTED_LABEL form it is contradicted or unknown, and fails closed.
+ADMITTED_PREFIX = re.compile(r"^admitted\b", re.IGNORECASE)
+# Words that make a release status line a recognised not-admitted form.
+NOT_ADMITTED = re.compile(
+    r"\bcandidate\b|\bnot (?:yet )?admitted\b|\bunadmitted\b|does not admit"
+    r"|\bnot accepted\b|\bpending\b|\bawaiting\b|\bwithdrawn\b|\bsuperseded\b"
+    r"|\bdraft\b",
+    re.IGNORECASE,
+)
 MAKE_GATES = ("validate", "check", "test")
 # Words that turn an "Accepted for vX" status line into something other than acceptance.
 NOT_ACCEPTED = re.compile(
@@ -370,6 +394,14 @@ _FILTER = re.compile(
     r"^\$\.(?P<collection>[A-Za-z0-9_-]+)\[\?\(@\.(?P<field>[A-Za-z0-9_-]+)\s*"
     r'(?P<op>==|contains)\s*"(?P<value>[^"]*)"\)\]$'
 )
+# l9.selector/v2 (semantics/selector_model_v2.yaml) admits exactly one reference triple,
+# contracts.source_invariants -> invariants.id, one hop, as this exact opt-in string. It is
+# resolved in Registration._reference_closure because it reads a second source; anywhere
+# else (including select_payload) it stays outside the grammar and fails closed.
+REFERENCE_CLOSURE_SELECTOR = (
+    "$.invariants[?(@.id in $sources.contracts[*].source_invariants)]"
+)
+REFERENCE_CLOSURE_MODEL = "semantics/selector_model_v2.yaml"
 _SEGMENT = re.compile(r"^(?P<key>[A-Za-z0-9_-]+)(?P<all>\[\*\])?$")
 
 
@@ -897,7 +929,7 @@ class Registration:
             self.gaps.append(f"{who}: selects no source class")
             sources = {}
         for cls, spec in sources.items():
-            self._profile_source(who, cls, spec)
+            self._profile_source(who, cls, spec, sources)
         self.payload_validation(
             who, profile, "projection", self.output_schema(who, profile)
         )
@@ -930,7 +962,9 @@ class Registration:
                     "(PROJECTION-014)"
                 )
 
-    def _profile_source(self, who: str, cls: str, spec: Any) -> None:
+    def _profile_source(
+        self, who: str, cls: str, spec: Any, sources: dict[str, Any] | None = None
+    ) -> None:
         decl = self.classes.get(cls)
         artifact = (decl or {}).get("canonical_artifact")
         if not artifact:
@@ -949,6 +983,9 @@ class Registration:
             return
         document = parse_yaml_mapping(data, f"{self.tree.label()}:{rel}")
         for selector in selectors:
+            if selector == REFERENCE_CLOSURE_SELECTOR:
+                self._reference_closure(who, cls, document, sources or {})
+                continue
             try:
                 resolved = resolve_selector(document, parse_selector(selector))
             except SelectorError as exc:
@@ -959,6 +996,74 @@ class Registration:
                     f"{who}: selector {selector} selects nothing in {rel} "
                     "(missing_required_selector_result_is_invalid)"
                 )
+
+    def _reference_closure(
+        self, who: str, cls: str, invariants: Any, sources: dict[str, Any]
+    ) -> None:
+        """The one reference triple l9.selector/v2 admits (semantics/selector_model_v2.yaml).
+
+        Roots are the contracts the same profile's contracts source selects; the result is the
+        invariants their source_invariants name, one hop. A missing contracts source, an
+        unresolvable root selector, or a cited entry that is not a declared global invariant
+        owned by Quantum-L9/.github is a gap (L9-UNKNOWN-001), never a partial result.
+        """
+        where = f"{who}: selector {REFERENCE_CLOSURE_SELECTOR} on {cls}"
+        if cls != "invariants":
+            self.gaps.append(
+                f"{where}: reference_closure is admitted only on invariants"
+            )
+            return
+        if self.tree.read(REFERENCE_CLOSURE_MODEL) is None:
+            self.gaps.append(f"{where}: {REFERENCE_CLOSURE_MODEL} is not registered")
+            return
+        spec = sources.get("contracts")
+        roots_sel = spec.get("selectors") if isinstance(spec, dict) else None
+        if not isinstance(roots_sel, list) or not roots_sel:
+            self.gaps.append(
+                f"{where}: the profile has no contracts source to root the closure"
+            )
+            return
+        contracts = self.tree.yaml_or_empty("semantics/contracts.yaml")
+        try:
+            selected = select_payload(contracts, roots_sel)
+        except SelectorError as exc:
+            self.gaps.append(f"{where}: roots unresolved: {exc}")
+            return
+        roots = selected.get("contracts") if isinstance(selected, dict) else None
+        declared = {
+            i.get("id"): i
+            for i in (invariants or {}).get("invariants") or []
+            if isinstance(i, dict)
+        }
+        reached = 0
+        for record in roots if isinstance(roots, list) else []:
+            cid = record.get("id") if isinstance(record, dict) else None
+            full = [
+                c
+                for c in contracts.get("contracts") or []
+                if isinstance(c, dict) and c.get("id") == cid
+            ]
+            cited = full[0].get("source_invariants") if len(full) == 1 else None
+            if not isinstance(cited, list):
+                self.gaps.append(f"{where}: root {cid} has no source_invariants list")
+                continue
+            for entry in cited:
+                target = declared.get(entry) if isinstance(entry, str) else None
+                if target is None:
+                    self.gaps.append(f"{where}: root {cid} cites undeclared {entry!r}")
+                elif (target.get("scope"), target.get("owner")) != (
+                    "global",
+                    "Quantum-L9/.github",
+                ):
+                    self.gaps.append(
+                        f"{where}: root {cid} reaches non-global invariant {entry}"
+                    )
+                else:
+                    reached += 1
+        if not reached:
+            self.gaps.append(
+                f"{where}: selects nothing (missing_required_selector_result_is_invalid)"
+            )
 
     def composition_profile(self, ref: str) -> None:
         profile = self.unique("composition profile", ref, self.compositions)
@@ -1232,12 +1337,49 @@ def release_status(tree: Tree, version: str) -> str:
     data = tree.read(f"{RELEASES}/{version}/README.md")
     if data is None:
         return "MISSING"
+    where = f"{tree.label()}:{RELEASES}/{version}/README.md"
     for line in data.decode("utf-8", "replace").splitlines():
-        if line.startswith("Status:"):
-            if ADMITTED_STATUS.match(line):
-                return "ADMITTED"
-            return "CANDIDATE" if "CANDIDATE" in line.upper() else "OTHER"
-    return "OTHER"
+        if STATUS_LINE.match(line):
+            return classify_status_line(line, where)
+    raise InputError(f"UNRESOLVED release status: {where} has no status line")
+
+
+def classify_status_line(line: str, where: str = "status line") -> str:
+    """ADMITTED, CANDIDATE or NOT_ADMITTED for a recognised form; InputError otherwise.
+
+    Fails closed: a line that is neither a recognised admitted form nor a recognised
+    not-admitted form, or an admitted label contradicted on the same line, is UNRESOLVED.
+    A caller choosing an admitted base must never skip such a release and fall back to an
+    older one, so this raises rather than returning a value a caller could pass over.
+    """
+    label = STATUS_LABEL.match(line)
+    unquoted = QUOTED.sub("", line)
+    marked = NOT_ADMITTED.search(unquoted)
+    if label and ADMITTED_LABEL.match(label.group("label").strip()):
+        if marked:
+            raise InputError(
+                f"UNRESOLVED release status: {where} labels the release admitted but "
+                f"also says {marked.group(0)!r}: {line.strip()!r}"
+            )
+        return "ADMITTED"
+    if label and ADMITTED_PREFIX.match(label.group("label").strip()):
+        # A label that opens "admitted" but is not a recognised admitted form
+        # ("admitted but withdrawn"): never read as NOT_ADMITTED, which would let a caller
+        # skip the release and fall back to an older admitted base.
+        raise InputError(
+            f"UNRESOLVED release status: {where} opens its label with 'admitted' but is "
+            f"not a recognised admitted form: {line.strip()!r}"
+        )
+    if marked:
+        return (
+            "CANDIDATE"
+            if re.search(r"\bcandidate\b", unquoted, re.IGNORECASE)
+            else "NOT_ADMITTED"
+        )
+    raise InputError(
+        f"UNRESOLVED release status: {where} is neither a recognised admitted form nor a "
+        f"recognised candidate or not-admitted form: {line.strip()!r}"
+    )
 
 
 def accepted_adr(tree: Tree, version: str) -> str | None:
@@ -1483,9 +1625,20 @@ def admission(
             entry["registered_at_admission"] = False
             entry["reason"] = "subject not registered at the admission commit"
             continue
-        coverage = release_coverage(
-            at_release, version, subject_files(at_release, subject)
+        untouched = evidence.subject_untouched(repo, proof, subject)
+        if untouched:
+            entry["reason"] = "; ".join(untouched)
+            continue
+        # The release record hashes the approved tree. When a successor candidate landed
+        # first, the admission commit's semantics/ carries it too, so coverage is judged on
+        # the subject tree (semantics/ of the subject commit, the rest at admission).
+        subject_commit = proof.get("subject_commit")
+        covered = (
+            evidence._SubjectTree(repo, commit, subject_commit)
+            if subject_commit and subject_commit != commit
+            else at_release
         )
+        coverage = release_coverage(covered, version, subject_files(covered, subject))
         entry["release_coverage"] = coverage
         if coverage["status"] != "pass":
             entry["reason"] = "the admitted release did not cover the subject"
@@ -1989,4 +2142,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # discover_admission_subject and verify_admission_evidence import this module by name.
+    # Run as a script, that import would load a second copy whose InputError is a different
+    # class, which `except InputError` in main() would miss (F-284-1). Register this
+    # __main__ module under its import name so they share one InputError.
+    sys.modules.setdefault("check_admission_closure", sys.modules[__name__])
     sys.exit(main())

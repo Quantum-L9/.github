@@ -1,0 +1,22 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base 9257e4566fcb7c4e70c36ac03cf2779e302e68d0",
+  "invariants": [
+    "L9-AUDIT-001"
+  ],
+  "contracts": [
+    "l9.contract/independent-audit@1"
+  ],
+  "projection_profiles": [
+    "l9.projection/auditor-execution@1",
+    "l9.projection/contracts-conformance@2"
+  ],
+  "composition_profiles": [
+    "l9.compose/contracts-conformance@2"
+  ],
+  "schemas": [
+    "auditor_execution_projection.schema.yaml",
+    "domain_contracts_conformance_composition_v2.schema.yaml",
+    "domain_contracts_conformance_projection_v2.schema.yaml"
+  ]
+}

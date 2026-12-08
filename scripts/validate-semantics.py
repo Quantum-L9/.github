@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import datetime
 import hashlib
 import json
 import os
@@ -10192,6 +10193,1001 @@ def check_rc028(docs: dict[str, dict], report: Report) -> None:
         _check_rc028_negative_cases(docs, report)
 
 
+# RC-037 Auditor execution projection closure. One runtime profile,
+# l9.projection/auditor-execution@1 (ADR-043, candidate v3.46.0), selects the
+# admitted global records that govern the independent audit of a candidate
+# change for any auditor the Cursor-Governance operating plane binds. It is
+# modelled on RC-028: exact-id selection only, a pinned selection that is the
+# coding-agent set plus the audit, integration, hard-constraint and scope law,
+# contracts closed over their source_invariants, registered projectable
+# ledgers, no skill reference, and the profile entry pinned by canonical-JSON
+# digest so a changed meaning is a new version (L9-REVISION-001). Beyond
+# RC-028 it proves that every forbidden category resolves to a declared
+# criterion (so none stays unresolved, PROJECTION-016), that exactly one
+# registered payload schema governs the output, and that the selected
+# contracts include l9.contract/independent-audit@1 citing L9-AUDIT-001. No
+# composition profile composes it (ADR-043 decision D2). The check adds no
+# invariant or contract.
+AUDITOR_PROFILE_ID = "l9.projection/auditor-execution@1"
+AUDITOR_OUTPUT_SCHEMA = "l9.projection.auditor-execution/v1"
+AUDITOR_PROFILE_LABEL = f"projection_profiles[{AUDITOR_PROFILE_ID}]"
+AUDITOR_SCHEMA_PATH = "semantics/auditor_execution_projection.schema.yaml"
+AUDITOR_SCHEMA_ARTIFACT_ID = "l9.schema/auditor-execution-projection@1"
+AUDIT_INVARIANT_ID = "L9-AUDIT-001"
+AUDIT_CONTRACT_ID = "l9.contract/independent-audit@1"
+AUDITOR_INVARIANT_IDS = CODING_INVARIANT_IDS + (
+    AUDIT_INVARIANT_ID,
+    "L9-INTEGRATION-001",
+    "L9-HARD-001",
+    "L9-SCOPE-001",
+)
+AUDITOR_CONTRACT_IDS = CODING_CONTRACT_IDS + (
+    AUDIT_CONTRACT_ID,
+    "l9.contract/revision-and-supersession@1",
+    "l9.contract/hard-constraint@1",
+    "l9.contract/conformance-resolution@1",
+)
+AUDITOR_PINNED = {
+    "invariants": AUDITOR_INVARIANT_IDS,
+    "contracts": AUDITOR_CONTRACT_IDS,
+    "authority_model": CODING_AUTHORITY_SECTIONS,
+}
+# Canonical-JSON sha256 of the candidate @1 entry (see _rc028_profile_digest).
+AUDITOR_PROFILE_DIGEST = (
+    "67dc9b094ae69554c40349213122739777dc9b78391a2b4708d880e52b854937"
+)
+COMPOSITION_PROFILES_PATH = "semantics/composition_profiles.yaml"
+
+
+def _rc037_fail(
+    path: str, field: str, value: object, message: str, report: Report
+) -> None:
+    report.fail("RC-037", path, field, value, message)
+
+
+def _rc037_shape(profile: dict, report: Report) -> None:
+    label = AUDITOR_PROFILE_LABEL
+    if set(profile) != CODING_PROFILE_KEYS:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.keys",
+            sorted(map(str, profile)),
+            f"profile must carry exactly {sorted(CODING_PROFILE_KEYS)}; an undeclared field "
+            "would add meaning the release record does not admit",
+            report,
+        )
+    if profile.get("class") != "runtime":
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.class",
+            profile.get("class"),
+            "auditor execution projection must be a runtime profile",
+            report,
+        )
+    if profile.get("consumer") != CG_CONSUMER:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.consumer",
+            profile.get("consumer"),
+            f"auditor execution projection consumer must be exactly {CG_CONSUMER!r}",
+            report,
+        )
+    if _mapping(profile.get("output")) != {"schema": AUDITOR_OUTPUT_SCHEMA}:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.output",
+            profile.get("output"),
+            f"output must be exactly {{schema: {AUDITOR_OUTPUT_SCHEMA}}}",
+            report,
+        )
+    forbidden = _list(profile.get("forbidden"))
+    if (
+        not all(isinstance(item, str) for item in forbidden)
+        or len(forbidden) != len(set(forbidden))
+        or set(forbidden) != CODING_FORBIDDEN
+    ):
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.forbidden",
+            profile.get("forbidden"),
+            f"forbidden must be exactly {sorted(CODING_FORBIDDEN)}, the coding-agent boundaries",
+            report,
+        )
+    skill_refs = sorted(
+        {s for s in _rc028_strings(profile) if SKILL_REFERENCE.search(s)}
+    )
+    if skill_refs:
+        _rc037_fail(
+            PROFILES_PATH,
+            label,
+            skill_refs,
+            "auditor execution projection must not reference or depend on a skill",
+            report,
+        )
+    try:
+        digest = _rc028_profile_digest(profile)
+    except (TypeError, ValueError) as exc:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.digest",
+            type(exc).__name__,
+            f"{AUDITOR_PROFILE_ID} entry is not canonical-JSON serializable, so its digest "
+            "cannot be verified; it fails closed",
+            report,
+        )
+        return
+    if digest != AUDITOR_PROFILE_DIGEST:
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{label}.digest",
+            digest,
+            f"{AUDITOR_PROFILE_ID} must hash to {AUDITOR_PROFILE_DIGEST}; a changed entry, "
+            "including purpose text, is a new profile version",
+            report,
+        )
+
+
+def _rc037_selection(
+    name: str, profile: dict, docs: dict[str, dict], report: Report
+) -> set[str] | None:
+    ledger_path, artifact_id, collection, _ = CODING_SOURCES[name]
+    field = f"{AUDITOR_PROFILE_LABEL}.sources.{name}.selectors"
+    catalog = docs.get(PROFILES_PATH) or {}
+    declared = _mapping(_mapping(catalog.get("source_classes")).get(name)).get(
+        "canonical_artifact"
+    )
+    ledger = docs.get(ledger_path) or {}
+    registration, count = _unique_entry(
+        (docs.get(CANONICAL_SOURCES_PATH) or {}).get("sources"), "path", ledger_path
+    )
+    if (
+        declared != ledger_path.removeprefix("semantics/")
+        or ledger.get("artifact_id") != artifact_id
+        or ledger.get("canonical") is not True
+        or count != 1
+        or registration is None
+        or registration.get("canonical") is not True
+        or registration.get("projection_allowed") is not True
+    ):
+        _rc037_fail(
+            PROFILES_PATH,
+            f"source_classes.{name}",
+            declared,
+            f"source {name} must resolve to the registered, canonical, projectable ledger "
+            f"{ledger_path} ({artifact_id})",
+            report,
+        )
+        return None
+    block = _mapping(profile.get("sources")).get(name)
+    selectors = block.get("selectors") if isinstance(block, dict) else None
+    if not isinstance(selectors, list) or not selectors:
+        _rc037_fail(
+            PROFILES_PATH,
+            field,
+            selectors,
+            "source must own a non-empty selectors list",
+            report,
+        )
+        return None
+    chosen: set[str] = set()
+    records = ledger.get(collection) if collection else None
+    scopes: dict[str, list] = {}
+    for record in records if isinstance(records, list) else []:
+        if isinstance(record, dict) and isinstance(record.get("id"), str):
+            scopes.setdefault(record["id"], []).append(record.get("scope"))
+    for selector in selectors:
+        if collection is None:
+            match = TOP_LEVEL_SELECTOR.fullmatch(str(selector))
+            key = match.group("section") if match else None
+            if key is None or key not in ledger:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f"selector must name one top-level section of {ledger_path}",
+                    report,
+                )
+                continue
+        else:
+            match = ID_EQUALITY_SELECTOR.fullmatch(str(selector))
+            if match is None or match.group("collection") != collection:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f'selector must be an exact-id filter $.{collection}[?(@.id=="<id>")]',
+                    report,
+                )
+                continue
+            key = match.group("id")
+            found = scopes.get(key, [])
+            if len(found) != 1:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f"selector must resolve to exactly one record in {ledger_path} (found {len(found)})",
+                    report,
+                )
+            elif found[0] != "global":
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    selector,
+                    f"selected record must have scope global (found {found[0]!r})",
+                    report,
+                )
+        if key in chosen:
+            _rc037_fail(
+                PROFILES_PATH,
+                field,
+                selector,
+                "selector is declared more than once",
+                report,
+            )
+        chosen.add(key)
+    pinned = set(AUDITOR_PINNED[name])
+    if chosen != pinned:
+        _rc037_fail(
+            PROFILES_PATH,
+            field,
+            {"missing": sorted(pinned - chosen), "unexpected": sorted(chosen - pinned)},
+            f"{AUDITOR_PROFILE_ID} {name} selection must be exactly the pinned set; a different "
+            "selection is a new profile version",
+            report,
+        )
+    return chosen
+
+
+def _rc037_sources(profile: dict, docs: dict[str, dict], report: Report) -> None:
+    sources = profile.get("sources")
+    if not isinstance(sources, dict) or set(sources) != set(CODING_SOURCES):
+        _rc037_fail(
+            PROFILES_PATH,
+            f"{AUDITOR_PROFILE_LABEL}.sources",
+            sorted(map(str, sources)) if isinstance(sources, dict) else sources,
+            f"auditor execution projection sources must be exactly {sorted(CODING_SOURCES)}",
+            report,
+        )
+        if not isinstance(sources, dict):
+            return
+    selected = {
+        name: chosen
+        for name in CODING_SOURCES
+        if name in sources
+        and (chosen := _rc037_selection(name, profile, docs, report)) is not None
+    }
+    if "contracts" not in selected or "invariants" not in selected:
+        return
+    contracts = _list((docs.get(CONTRACTS_PATH) or {}).get("contracts"))
+    field = f"{AUDITOR_PROFILE_LABEL}.sources.invariants.selectors"
+    for contract in contracts:
+        cid = contract.get("id") if isinstance(contract, dict) else None
+        if not isinstance(cid, str) or cid not in selected["contracts"]:
+            continue
+        cited = contract.get("source_invariants")
+        for invariant in cited if isinstance(cited, list) else [cited]:
+            if not isinstance(invariant, str):
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    invariant,
+                    f"selected contract {cid} cites a non-string source_invariants entry; closure fails closed",
+                    report,
+                )
+            elif invariant not in selected["invariants"]:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    field,
+                    invariant,
+                    f"selected contract {cid} cites an invariant the profile does not select",
+                    report,
+                )
+    audit, count = _unique_entry(contracts, "id", AUDIT_CONTRACT_ID)
+    if (
+        count != 1
+        or audit is None
+        or AUDIT_INVARIANT_ID not in _list(audit.get("source_invariants"))
+    ):
+        _rc037_fail(
+            CONTRACTS_PATH,
+            f"contracts[{AUDIT_CONTRACT_ID}].source_invariants",
+            None if audit is None else audit.get("source_invariants"),
+            f"{AUDIT_CONTRACT_ID} must exist once and cite {AUDIT_INVARIANT_ID}",
+            report,
+        )
+
+
+def _rc037_bindings(docs: dict[str, dict], report: Report) -> None:
+    definitions = _mapping(
+        _mapping((docs.get(PROFILES_PATH) or {}).get("forbidden_constraints")).get(
+            "definitions"
+        )
+    )
+    for category in sorted(CODING_FORBIDDEN):
+        definition = _mapping(definitions.get(category))
+        criterion = definition.get("criterion")
+        selections = definition.get("excluded_selections")
+        well_formed = (
+            criterion == "source_authority" and "excluded_selections" not in definition
+        ) or (
+            criterion == "payload_excludes"
+            and isinstance(selections, list)
+            and bool(selections)
+            and all(
+                isinstance(item, dict)
+                and isinstance(item.get("source_class"), str)
+                and isinstance(item.get("selector"), str)
+                for item in selections
+            )
+        )
+        if not well_formed:
+            _rc037_fail(
+                PROFILES_PATH,
+                f"forbidden_constraints.definitions.{category}",
+                criterion,
+                f"{AUDITOR_PROFILE_ID} declares {category}; it must resolve to a well-formed "
+                "criterion (source_authority, or payload_excludes with a non-empty list of "
+                "{source_class, selector} excluded_selections) or it stays unresolved",
+                report,
+            )
+    manifest = _mapping(docs.get(COMPILER_MANIFEST_PATH))
+    listed = _list(_mapping(manifest.get("requires")).get("artifact_schemas"))
+    schema_file = AUDITOR_SCHEMA_PATH.removeprefix("semantics/")
+    declaring = [
+        path
+        for path, doc in docs.items()
+        if path.startswith("semantics/")
+        and isinstance(doc, dict)
+        and _mapping(_mapping(doc.get("properties")).get("schema")).get("const")
+        == AUDITOR_OUTPUT_SCHEMA
+    ]
+    schema = _mapping(docs.get(AUDITOR_SCHEMA_PATH))
+    if (
+        listed.count(schema_file) != 1
+        or declaring != [AUDITOR_SCHEMA_PATH]
+        or schema.get("schema") != "l9.schema-definition/v1"
+        or schema.get("artifact_id") != AUDITOR_SCHEMA_ARTIFACT_ID
+        or _mapping(schema.get("governed_by"))
+        != {"projection_profile_ref": AUDITOR_PROFILE_ID}
+    ):
+        _rc037_fail(
+            AUDITOR_SCHEMA_PATH,
+            "schema",
+            {"listed": listed.count(schema_file), "declaring": declaring},
+            f"exactly one payload schema, {AUDITOR_SCHEMA_PATH} ({AUDITOR_SCHEMA_ARTIFACT_ID}), "
+            f"listed once in artifact_schemas and governed by {AUDITOR_PROFILE_ID}, must declare "
+            f"{AUDITOR_OUTPUT_SCHEMA}",
+            report,
+        )
+    composers = sorted(
+        str(entry.get("id"))
+        for entry in _list(
+            _mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles")
+        )
+        if isinstance(entry, dict)
+        and _mapping(entry.get("composes")).get("projection_profile")
+        == AUDITOR_PROFILE_ID
+    )
+    if composers:
+        _rc037_fail(
+            COMPOSITION_PROFILES_PATH,
+            "profiles",
+            composers,
+            f"{AUDITOR_PROFILE_ID} has no composition profile at @1 (ADR-043 D2)",
+            report,
+        )
+
+
+RC037_SELECTOR = re.compile(r"^\$\.(?P<coll>[A-Za-z_]\w*)(?P<rest>.*)$")
+RC037_EXCLUSION_FILTER = re.compile(
+    r'^\[\?\(@\.(?P<field>[A-Za-z_]\w*)=="(?P<value>[^"]*)"\)\]$'
+)
+RC037_EXCLUSION_CHILD = re.compile(r"^\.(?P<child>[A-Za-z_]\w*)$")
+
+
+def _rc037_excluded_overlaps(
+    excluded: str, selectors: list[str], ledger: dict
+) -> list[str]:
+    """Return the selections of one source that an excluded selection covers.
+
+    Fails closed: an excluded selector outside the forms read here, or a selection
+    that cannot be parsed, counts as overlapping.
+    """
+    ex = RC037_SELECTOR.fullmatch(excluded)
+    if ex is None:
+        return list(selectors)
+    collection, rest = ex["coll"], ex["rest"]
+    record_filter = RC037_EXCLUSION_FILTER.fullmatch(rest)
+    child = RC037_EXCLUSION_CHILD.fullmatch(rest)
+    if rest not in ("", "[*]") and record_filter is None and child is None:
+        return list(selectors)
+    records = ledger.get(collection)
+    by_id = {
+        r["id"]: r
+        for r in (records if isinstance(records, list) else [])
+        if isinstance(r, dict) and isinstance(r.get("id"), str)
+    }
+    overlapping: list[str] = []
+    for selector in selectors:
+        selected = RC037_SELECTOR.fullmatch(selector)
+        if selected is None:
+            overlapping.append(selector)
+            continue
+        if selected["coll"] != collection:
+            continue
+        if rest in ("", "[*]"):
+            overlapping.append(selector)
+        elif record_filter is not None:
+            by_selector = ID_EQUALITY_SELECTOR.fullmatch(selector)
+            record = by_id.get(by_selector["id"]) if by_selector else None
+            if (
+                record is None
+                or str(record.get(record_filter["field"])) == (record_filter["value"])
+            ):
+                overlapping.append(selector)
+        elif child is not None:
+            name = child["child"]
+            tail = selected["rest"]
+            if (
+                tail == ""
+                or tail == f".{name}"
+                or tail.startswith((f".{name}.", f".{name}["))
+            ):
+                overlapping.append(selector)
+    return overlapping
+
+
+def _rc037_exclusions(profile: dict, docs: dict[str, dict], report: Report) -> None:
+    """No payload_excludes entry of a declared forbidden category may cover a selection.
+
+    The producer decides each criterion against the canonical source, so an
+    exclusion that overlaps what the profile selects would fail the receipt; the
+    profile digest does not cover the shared forbidden_constraints block.
+    """
+    definitions = _mapping(
+        _mapping((docs.get(PROFILES_PATH) or {}).get("forbidden_constraints")).get(
+            "definitions"
+        )
+    )
+    sources = _mapping(profile.get("sources"))
+    for category in sorted(CODING_FORBIDDEN):
+        definition = _mapping(definitions.get(category))
+        if definition.get("criterion") != "payload_excludes":
+            continue
+        for entry in _list(definition.get("excluded_selections")):
+            if not isinstance(entry, dict):
+                continue
+            source_class = entry.get("source_class")
+            # A non-string source_class is reported by _rc037_bindings; skip it here.
+            if not isinstance(source_class, str) or source_class not in sources:
+                continue
+            excluded = str(entry.get("selector", ""))
+            selectors = [
+                str(s)
+                for s in _list(_mapping(sources.get(source_class)).get("selectors"))
+            ]
+            ledger_path = CODING_SOURCES.get(str(source_class), (None,))[0]
+            ledger = _mapping(docs.get(ledger_path)) if ledger_path else {}
+            overlapping = _rc037_excluded_overlaps(excluded, selectors, ledger)
+            if overlapping:
+                _rc037_fail(
+                    PROFILES_PATH,
+                    f"forbidden_constraints.definitions.{category}",
+                    excluded,
+                    f"{AUDITOR_PROFILE_ID} {source_class} exclusion overlaps its own "
+                    f"selections {overlapping}",
+                    report,
+                )
+
+
+def _evaluate_rc037(docs: dict[str, dict], report: Report) -> None:
+    profile, count = _unique_entry(
+        (docs.get(PROFILES_PATH) or {}).get("projection_profiles"),
+        "id",
+        AUDITOR_PROFILE_ID,
+    )
+    if count != 1 or profile is None:
+        _rc037_fail(
+            PROFILES_PATH,
+            "projection_profiles",
+            AUDITOR_PROFILE_ID,
+            f"auditor execution projection profile must exist exactly once (found {count})",
+            report,
+        )
+        return
+    _rc037_shape(profile, report)
+    _rc037_sources(profile, docs, report)
+    _rc037_bindings(docs, report)
+    _rc037_exclusions(profile, docs, report)
+
+
+def _rc037_negative_cases(
+    docs: dict[str, dict],
+) -> list[tuple[str, dict, str, str]]:
+    field = AUDITOR_PROFILE_LABEL
+    selectors = f"{field}.sources.{{}}.selectors"
+    cases: list[tuple[str, dict, str, str]] = []
+
+    def mutated() -> tuple[dict, list, dict]:
+        case = copy.deepcopy(docs)
+        profiles = case[PROFILES_PATH]["projection_profiles"]
+        profile, _ = _unique_entry(profiles, "id", AUDITOR_PROFILE_ID)
+        return case, profiles, profile
+
+    def add(
+        label: str, case: dict, path: str, field_name: str, reason: str = ""
+    ) -> None:
+        cases.append((label, case, f"{path} {field_name}", reason))
+
+    def contract(case: dict, cid: str) -> dict:
+        return _unique_entry(case[CONTRACTS_PATH]["contracts"], "id", cid)[0]
+
+    case, profiles, profile = mutated()
+    profiles.remove(profile)
+    add("profile deleted", case, PROFILES_PATH, "projection_profiles")
+    case, profiles, profile = mutated()
+    profiles.append(copy.deepcopy(profile))
+    add("profile duplicated", case, PROFILES_PATH, "projection_profiles")
+    case, _, profile = mutated()
+    profile["consumer"] = "claude-code"
+    add("consumer not authorized", case, PROFILES_PATH, f"{field}.consumer")
+    case, _, profile = mutated()
+    profile["class"] = "consumer"
+    add("wrong profile class", case, PROFILES_PATH, f"{field}.class")
+    case, _, profile = mutated()
+    profile["sources"]["invariants"]["selectors"].remove(
+        f'$.invariants[?(@.id=="{AUDIT_INVARIANT_ID}")]'
+    )
+    add("audit invariant stripped", case, PROFILES_PATH, selectors.format("invariants"))
+    case, _, profile = mutated()
+    profile["sources"]["contracts"]["selectors"].remove(
+        f'$.contracts[?(@.id=="{AUDIT_CONTRACT_ID}")]'
+    )
+    add("audit contract stripped", case, PROFILES_PATH, selectors.format("contracts"))
+    case, _, profile = mutated()
+    profile["sources"]["invariants"]["selectors"].remove(
+        '$.invariants[?(@.id=="L9-HARD-001")]'
+    )
+    add(
+        "contract closure broken",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "does not select",
+    )
+    case, _, profile = mutated()
+    profile["sources"]["invariants"]["selectors"].append("$.invariants[*]")
+    add(
+        "arbitrary wildcard selector",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+    )
+    case, _, profile = mutated()
+    profile["sources"]["authority_model"]["selectors"].append("$.profile_publication")
+    add(
+        "publication authority selected",
+        case,
+        PROFILES_PATH,
+        selectors.format("authority_model"),
+    )
+    case, _, profile = mutated()
+    profile["sources"]["capabilities"] = {"selectors": ["$.global_rules"]}
+    add("unpinned source added", case, PROFILES_PATH, f"{field}.sources")
+    case, _, profile = mutated()
+    profile["purpose"] += " Bound through skills/l9-auditor."
+    add(
+        "skill dependency",
+        case,
+        PROFILES_PATH,
+        field,
+        "must not reference or depend on a skill",
+    )
+    case, _, profile = mutated()
+    profile["purpose"] = "Rebound to a different meaning."
+    add("@1 purpose changed in place", case, PROFILES_PATH, f"{field}.digest")
+    case, _, profile = mutated()
+    profile["output"]["schema"] = "l9.projection.coding-agent-execution/v1"
+    add("output schema borrowed", case, PROFILES_PATH, f"{field}.output")
+    case, _, profile = mutated()
+    profile["forbidden"].remove("execution_publication_or_merge_authority_grant")
+    add("merge boundary dropped", case, PROFILES_PATH, f"{field}.forbidden")
+    case, _, profile = mutated()
+    profile["grants"] = ["merge"]
+    add("undeclared field added", case, PROFILES_PATH, f"{field}.keys")
+    # Ledger-side and binding cases leave the profile untouched.
+    case, _, _ = mutated()
+    contract(case, AUDIT_CONTRACT_ID)["source_invariants"].remove(AUDIT_INVARIANT_ID)
+    add(
+        "audit contract no longer cites its law",
+        case,
+        CONTRACTS_PATH,
+        f"contracts[{AUDIT_CONTRACT_ID}].source_invariants",
+    )
+    case, _, _ = mutated()
+    contract(case, AUDIT_CONTRACT_ID)["source_invariants"].append("L9-GT-001")
+    add(
+        "audit contract cites an unselected invariant",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "does not select",
+    )
+    case, _, _ = mutated()
+    case[INVARIANTS_PATH]["invariants"].remove(
+        _unique_entry(case[INVARIANTS_PATH]["invariants"], "id", AUDIT_INVARIANT_ID)[0]
+    )
+    add(
+        "audit invariant deleted",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "must resolve to exactly one record",
+    )
+    case, _, _ = mutated()
+    _unique_entry(case[INVARIANTS_PATH]["invariants"], "id", AUDIT_INVARIANT_ID)[0][
+        "scope"
+    ] = "domain"
+    add(
+        "audit invariant demoted from global",
+        case,
+        PROFILES_PATH,
+        selectors.format("invariants"),
+        "must have scope global",
+    )
+    case, _, _ = mutated()
+    del case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "skill_command_or_routing_semantics"
+    ]
+    add(
+        "forbidden category unresolved",
+        case,
+        PROFILES_PATH,
+        "forbidden_constraints.definitions.skill_command_or_routing_semantics",
+    )
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "skill_command_or_routing_semantics"
+    ].pop("excluded_selections")
+    add(
+        "payload_excludes without excluded_selections",
+        case,
+        PROFILES_PATH,
+        "forbidden_constraints.definitions.skill_command_or_routing_semantics",
+    )
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "obligation_not_admitted_in_a_selected_source"
+    ]["criterion"] = "unknown_criterion"
+    add(
+        "undeclared criterion name",
+        case,
+        PROFILES_PATH,
+        "forbidden_constraints.definitions.obligation_not_admitted_in_a_selected_source",
+    )
+    case, _, profile = mutated()
+    profile["purpose"] = datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc)
+    add(
+        "non-serializable profile entry",
+        case,
+        PROFILES_PATH,
+        f"{field}.digest",
+        "not canonical-JSON serializable",
+    )
+    case, _, _ = mutated()
+    case[COMPILER_MANIFEST_PATH]["requires"]["artifact_schemas"].remove(
+        "auditor_execution_projection.schema.yaml"
+    )
+    add("payload schema unregistered", case, AUDITOR_SCHEMA_PATH, "schema")
+    case, _, _ = mutated()
+    case[AUDITOR_SCHEMA_PATH]["governed_by"]["projection_profile_ref"] = (
+        CODING_PROFILE_ID
+    )
+    add(
+        "payload schema governed by another profile",
+        case,
+        AUDITOR_SCHEMA_PATH,
+        "schema",
+    )
+    case, _, _ = mutated()
+    case["semantics/coding_agent_execution_projection.schema.yaml"]["properties"][
+        "schema"
+    ]["const"] = AUDITOR_OUTPUT_SCHEMA
+    add("output schema declared twice", case, AUDITOR_SCHEMA_PATH, "schema")
+    case, _, _ = mutated()
+    case[COMPOSITION_PROFILES_PATH]["profiles"].append(
+        {
+            "id": "l9.compose/auditor-execution@1",
+            "composes": {"projection_profile": AUDITOR_PROFILE_ID},
+        }
+    )
+    add("composition registered at @1", case, COMPOSITION_PROFILES_PATH, "profiles")
+    case, _, _ = mutated()
+    registration, _ = _unique_entry(
+        case[CANONICAL_SOURCES_PATH]["sources"], "path", CONTRACTS_PATH
+    )
+    registration["projection_allowed"] = False
+    add("source not projectable", case, PROFILES_PATH, "source_classes.contracts")
+    definitions = "forbidden_constraints.definitions.{}"
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "execution_publication_or_merge_authority_grant"
+    ]["excluded_selections"].append(
+        {"source_class": "authority_model", "selector": "$.human_authority"}
+    )
+    add(
+        "exclusion overlaps a selected section",
+        case,
+        PROFILES_PATH,
+        definitions.format("execution_publication_or_merge_authority_grant"),
+        "overlaps",
+    )
+    case, _, _ = mutated()
+    case[PROFILES_PATH]["forbidden_constraints"]["definitions"][
+        "repository_local_policy_as_global_law"
+    ]["excluded_selections"].append(
+        {"source_class": "invariants", "selector": '$.invariants[?(@.scope=="global")]'}
+    )
+    add(
+        "exclusion filter covers selected records",
+        case,
+        PROFILES_PATH,
+        definitions.format("repository_local_policy_as_global_law"),
+        "overlaps",
+    )
+    return cases
+
+
+def _check_rc037_negative_cases(docs: dict[str, dict], report: Report) -> int | None:
+    try:
+        cases = _rc037_negative_cases(docs)
+    except (KeyError, StopIteration, ValueError, IndexError, TypeError) as exc:
+        # A prerequisite of the fixtures (composition profiles, the coding-agent
+        # payload schema, ...) is missing or unreadable: report it, run nothing.
+        report.fail(
+            "RC-037",
+            VALIDATOR_PATH,
+            "negative_case",
+            "fixture construction",
+            f"RC-037-NEG fixtures could not be built: {exc!r}",
+        )
+        return None
+    for label, candidate, target, reason in cases:
+        candidate_report = Report()
+        _evaluate_rc037(candidate, candidate_report)
+        prefix = f"FAIL RC-037 {target}="
+        if not any(
+            f.startswith(prefix) and reason in f for f in candidate_report.failures
+        ):
+            report.fail(
+                "RC-037",
+                VALIDATOR_PATH,
+                "negative_case",
+                label,
+                f"negative case did not fail closed at {target}",
+            )
+    if not any(
+        f.startswith(f"FAIL RC-037 {VALIDATOR_PATH} negative_case")
+        for f in report.failures
+    ):
+        report.ok(
+            "RC-037-NEG",
+            f"{len(cases)} auditor execution projection negative cases fail closed at their intended field",
+        )
+    return len(cases)
+
+
+def check_rc037(docs: dict[str, dict], report: Report) -> int | None:
+    """Validate the auditor-execution@1 profile and run its RC-037-NEG suite.
+
+    Args:
+        docs: Parsed canonical sources keyed by repository path.
+        report: Receives an RC-037 failure for each structural defect, then one
+            RC-037 and one RC-037-NEG pass line when the baseline holds.
+
+    Returns:
+        The number of RC-037-NEG cases that ran, or None when the baseline failed
+        and the negative suite therefore did not run.
+    """
+    before = len(report.failures)
+    _evaluate_rc037(docs, report)
+    if len(report.failures) == before:
+        report.ok(
+            "RC-037",
+            f"{AUDITOR_PROFILE_ID} exists once as a Cursor-Governance runtime profile, selects exactly "
+            f"{len(AUDITOR_INVARIANT_IDS)} global invariants, {len(AUDITOR_CONTRACT_IDS)} global contracts "
+            f"closed over their source_invariants (including {AUDIT_CONTRACT_ID} citing {AUDIT_INVARIANT_ID}), "
+            f"and {len(CODING_AUTHORITY_SECTIONS)} authority_model sections by exact id from registered "
+            f"projectable ledgers, emits {AUDITOR_OUTPUT_SCHEMA} governed by one registered payload schema, "
+            "resolves every forbidden category to a declared criterion, has no composition, and names no skill",
+        )
+        return _check_rc037_negative_cases(docs, report)
+    return None
+
+
+# RC-037-REC release-record counts. The v3.46.0 record, ADR-043 and the lane spec
+# state how many RC-037 and RC-034 negative cases exist; RC-037-NEG and RC-034-NEG
+# report that number as len(cases). The record went stale once (25 and 40 stated,
+# 28 and 44 run), so each statement is read back and compared with the count the
+# validator computes. A statement that cannot be found is a failure, never a pass.
+RC037_RECORD_STATEMENTS: tuple[tuple[str, str, str], ...] = (
+    (
+        "docs/semantic-foundation/v3.46.0/README.md",
+        "RC-037-NEG",
+        r"RC-037, with (\d+) negative cases",
+    ),
+    (
+        "docs/semantic-foundation/v3.46.0/RELEASE_VALIDATION.md",
+        "RC-037-NEG",
+        r"\*\*RC-037-NEG\*\*: all (\d+) mutations",
+    ),
+    (
+        "docs/semantic-foundation/v3.46.0/RELEASE_VALIDATION.md",
+        "RC-034-NEG",
+        r"\*\*RC-034-NEG\*\* has (\d+) cases",
+    ),
+    (
+        "docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md",
+        "RC-037-NEG",
+        r"\*\*RC-037-NEG\*\* carries (\d+) mutations",
+    ),
+    (
+        "docs/candidates/auditor-execution-v1/LANE_SPEC.md",
+        "RC-037-NEG",
+        r"all RC-037-NEG cases fail closed at their intended field \((\d+) at this draft\)",
+    ),
+)
+# RELEASE_VALIDATION.md names the label range of the RC-034 successor-path cases.
+RC034_SUCCESSOR_RANGE_STATEMENT = (
+    "docs/semantic-foundation/v3.46.0/RELEASE_VALIDATION.md",
+    r"including (D\d+)\u2013(D\d+) for the successor path",
+)
+RC034_FIRST_SUCCESSOR_CASE = 33
+# Every file of the record that may name that range; each statement must match (F-299-1).
+RC034_SUCCESSOR_RANGE_FILES = (
+    "docs/semantic-foundation/v3.46.0/README.md",
+    "docs/semantic-foundation/v3.46.0/RELEASE_VALIDATION.md",
+    "docs/semantic-foundation/v3.46.0/MANIFEST.md",
+    "docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md",
+    "docs/candidates/auditor-execution-v1/LANE_SPEC.md",
+)
+RC034_SUCCESSOR_RANGE_ANY = re.compile(r"\b(D33)\s*[\u2013-]\s*(D\d+)\b")
+# The statements above belong to this release record and are bound to it.
+RC037_RECORD_RELEASE = "v3.46.0"
+
+
+def _release_under_validation(root: Path, release: str | None) -> str | None:
+    """The release SC-008 validates: the named one, else the highest version directory."""
+    if release is not None:
+        return release
+    base = root / "docs" / "semantic-foundation"
+    versions = sorted(
+        (p.name for p in base.iterdir() if p.is_dir()) if base.is_dir() else [],
+        key=lambda name: ([int(n) for n in re.findall(r"\d+", name)], name),
+    )
+    return versions[-1] if versions else None
+
+
+def check_rc037_release_record(
+    root: Path,
+    release: str | None,
+    rc037_cases: int | None,
+    rc034_cases: int | None,
+    report: Report,
+) -> None:
+    """Compare the negative-case counts the v3.46.0 record states with the suites that ran.
+
+    The statements are bound to the v3.46.0 record, so the check applies only while
+    v3.46.0 is the release under validation; a later release validates its own
+    record. The counts come from the suites check_rc037 and check_rc034 actually
+    ran, never from rebuilding fixtures on an invalid baseline.
+
+    Args:
+        root: Repository root.
+        release: The --release argument, or None for the highest release.
+        rc037_cases: RC-037-NEG cases that ran, or None when the baseline failed.
+        rc034_cases: RC-034-NEG cases that ran, or None when the baseline failed.
+        report: Receives one RC-037-REC failure per differing, missing or
+            uncomparable statement, else one pass line.
+    """
+    validated = _release_under_validation(root, release)
+    if validated != RC037_RECORD_RELEASE:
+        report.ok(
+            "RC-037-REC",
+            f"not applicable to release {validated}: the counts it compares are bound to the "
+            f"{RC037_RECORD_RELEASE} record",
+        )
+        return
+    before = len(report.failures)
+    for check, ran in (("RC-037-NEG", rc037_cases), ("RC-034-NEG", rc034_cases)):
+        if ran is None:
+            report.fail(
+                "RC-037-REC",
+                VALIDATOR_PATH,
+                check,
+                None,
+                f"the {check} suite did not run because its baseline failed, so the stated "
+                "count cannot be compared",
+            )
+    if len(report.failures) != before:
+        return
+    labels = [case[0].split()[0] for case in _rc034_negative_cases()]
+    counts = {"RC-037-NEG": rc037_cases, "RC-034-NEG": rc034_cases}
+    texts: dict[str, str | None] = {}
+    for rel in (
+        {rel for rel, _, _ in RC037_RECORD_STATEMENTS}
+        | {RC034_SUCCESSOR_RANGE_STATEMENT[0]}
+        | set(RC034_SUCCESSOR_RANGE_FILES)
+    ):
+        try:
+            texts[rel] = (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            texts[rel] = None
+            report.fail("RC-037-REC", rel, "read", "-", f"unreadable: {exc}")
+    for rel, check, pattern in RC037_RECORD_STATEMENTS:
+        text = texts[rel]
+        if text is None:
+            continue
+        found = re.findall(pattern, text)
+        if len(found) != 1:
+            report.fail(
+                "RC-037-REC",
+                rel,
+                check,
+                len(found),
+                f"expected exactly one statement of the {check} count matching {pattern!r}",
+            )
+            continue
+        if int(found[0]) != counts[check]:
+            report.fail(
+                "RC-037-REC",
+                rel,
+                check,
+                int(found[0]),
+                f"states {found[0]} cases but the validator runs {counts[check]}",
+            )
+    successors = sorted(
+        (label for label in labels if int(label[1:3]) >= RC034_FIRST_SUCCESSOR_CASE),
+        key=lambda label: int(label[1:3]),
+    )
+    rel, pattern = RC034_SUCCESSOR_RANGE_STATEMENT
+    text = texts[rel]
+    if text is not None:
+        found = re.findall(pattern, text)
+        expected = (successors[0], successors[-1]) if successors else None
+        if len(found) != 1 or tuple(found[0]) != expected:
+            report.fail(
+                "RC-037-REC",
+                rel,
+                "RC-034-NEG successor range",
+                found,
+                f"must state exactly one successor-path range {expected!r}",
+            )
+    expected = (successors[0], successors[-1]) if successors else None
+    for rel in RC034_SUCCESSOR_RANGE_FILES:
+        text = texts.get(rel)
+        if text is None:
+            continue
+        for line_no, line in enumerate(text.splitlines(), 1):
+            for found in RC034_SUCCESSOR_RANGE_ANY.findall(line):
+                if tuple(found) != expected:
+                    report.fail(
+                        "RC-037-REC",
+                        f"{rel}:{line_no}",
+                        "RC-034-NEG successor range",
+                        "\u2013".join(found),
+                        f"states a successor-path range other than {expected!r}",
+                    )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-037-REC",
+            f"the v3.46.0 record, ADR-043 and the lane spec state {counts['RC-037-NEG']} RC-037-NEG and "
+            f"{counts['RC-034-NEG']} RC-034-NEG cases, as the validator runs them, and the RC-034 "
+            f"successor-path range {successors[0]}\u2013{successors[-1]}",
+        )
+
+
 # RC-029 ProductKind exception closure. A product-kind exception is canonical
 # law admitted by the ProductKind owner (product_kinds.yaml#kind_exceptions)
 # that lets one exactly identified product keep its kind while an enumerated
@@ -14354,6 +15350,52 @@ DOMAIN_NAMES = (
     "capabilities-dependencies",
     "identity-attribution",
 )
+# Domain profile successors (ADR-043, decision D6). A successor version keeps its
+# domain record, consumer, sources and forbidden set, names its predecessor in
+# successor_of, emits a /v<N> output, and is checked against the live contract
+# catalog. Its admitted predecessor stays immutable and is checked against the
+# contract catalog it was admitted with (DOMAIN_V1_CONTRACT_CATALOG), so a later
+# contract cannot break an admitted closure and an enumerated list is never
+# edited in place.
+DOMAIN_SUCCESSORS: dict[str, tuple[int, ...]] = {"contracts-conformance": (2,)}
+DOMAIN_PROFILE_ID = re.compile(
+    r"^l9\.projection/(?P<name>[a-z-]+)@(?P<version>[1-9]\d*)$"
+)
+DOMAIN_V1_CONTRACT_CATALOG = frozenset(
+    {
+        "l9.contract/authority-boundary@1",
+        "l9.contract/semantic-ownership@1",
+        "l9.contract/monotonic-subordination@1",
+        "l9.contract/admission-and-promotion@1",
+        "l9.contract/derived-artifact@1",
+        "l9.contract/evidence-and-receipt@1",
+        "l9.contract/assurance-and-verification@1",
+        "l9.contract/unknown-and-degradation@1",
+        "l9.contract/hard-constraint@1",
+        "l9.contract/provenance-and-coordinate@1",
+        "l9.contract/semantic-identity-and-compatibility@1",
+        "l9.contract/revision-and-supersession@1",
+        "l9.contract/projection@1",
+        "l9.contract/validation-and-correctness@1",
+        "l9.contract/capability-state@1",
+        "l9.contract/product-kind@1",
+        "l9.contract/product-topology@1",
+        "l9.contract/requirement-resolution@1",
+        "l9.contract/semantic-resolution@1",
+        "l9.contract/technology-binding@1",
+        "l9.contract/conformance-resolution@1",
+        "l9.contract/product-manifest@1",
+        "l9.contract/identity-topology@1",
+        "l9.contract/identity-resolution@1",
+        "l9.contract/identity-assertion@1",
+        "l9.contract/product-release@1",
+        "l9.contract/strategic-value-assessment@1",
+        "l9.contract/strategic-interaction-assessment@1",
+        "l9.contract/strategic-value-interaction-composition@1",
+        "l9.contract/domain-composition-compatibility@1",
+        "l9.contract/domain-composition-provenance@1",
+    }
+)
 DOMAIN_PROFILE_FIELDS = frozenset(
     {
         "id",
@@ -14552,11 +15594,31 @@ DOMAIN_PREDECESSOR_COMPOSITION_DIGEST = (
 # are named one by one, so the predecessor digests above stay exact: adding a profile is an
 # explicit edit here, and changing, removing or reordering a predecessor still fails.
 DOMAIN_010_LATER_PROFILES = frozenset(
-    {"l9.projection/technical-coordination@1"}
-)  # v3.39.0
+    {
+        "l9.projection/technical-coordination@1",  # v3.39.0
+        "l9.projection/auditor-execution@1",  # v3.46.0 (ADR-043)
+        "l9.projection/stage-provider-bindings@2",  # v3.47.0 candidate (successor of @1)
+        "l9.projection/auditor-execution@2",  # v3.49.0 candidate (RC-038)
+        "l9.projection/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
+    }
+)
 DOMAIN_010_LATER_COMPOSITIONS = frozenset(
-    {"l9.compose/technical-coordination@1"}
-)  # v3.39.0
+    {
+        "l9.compose/technical-coordination@1",  # v3.39.0
+        "l9.compose/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
+    }
+)
+# Admitted predecessors of declared domain successors (ADR-043, D6 and D12): the
+# canonical-JSON sha256 of each entry as v3.45.0 admitted it. An admitted profile never
+# changes in place (PROJECTION-013); DOMAIN-010 above leaves domain profiles out.
+DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS = {
+    (PROFILES_PATH, "projection_profiles", "l9.projection/contracts-conformance@1"): (
+        "b94e40e8e76cc9b7db97d5a1c15e9e64d090d9ba7869638796a85cd954a5d312"
+    ),
+    (COMPOSITION_PROFILES_PATH, "profiles", "l9.compose/contracts-conformance@1"): (
+        "2335519ed06fb37316baad61e7b57b80c38728c983711a1cafc48f6dd4a17056"
+    ),
+}
 DOMAIN_FORBIDDEN_CRITERIA = frozenset({"payload_excludes", "source_authority"})
 DOMAIN_SELECTOR_FILTER = re.compile(
     r'^\$\.(?P<coll>[A-Za-z0-9_-]+)\[\?\(@\.(?P<field>[A-Za-z0-9_-]+)\s*(?P<op>==|contains)\s*"(?P<value>[^"]*)"\)\](?P<rest>(\.[A-Za-z0-9_-]+(\[\*\])?)*)$'
@@ -14575,10 +15637,25 @@ def _rc034_fail(
     report.fail("RC-034", path, field, value, message)
 
 
+RC034_UNHASHABLE = "unhashable: "
+
+
 def _rc034_digest(value: object) -> str:
-    encoded = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
+    """Canonical-JSON sha256 of *value*; never raises.
+
+    A value canonical JSON cannot encode (mixed-type keys, non-JSON scalars) yields
+    an ``unhashable: <reason>`` marker. It equals no digest, so every comparison
+    fails closed, and the validator reports it instead of aborting.
+    """
+    try:
+        encoded = json.dumps(
+            value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        shown = repr(value)
+        if len(shown) > 200:
+            shown = shown[:200] + "..."
+        return f"{RC034_UNHASHABLE}{exc}; value={shown}"
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -14852,13 +15929,17 @@ def _rc034_profiles(
         )
     domain_profiles = [p for p in profiles if p.get("class") == "domain"]
     ids = [str(p.get("id")) for p in domain_profiles]
-    expected = [f"l9.projection/{n}@1" for n in DOMAIN_NAMES]
+    expected = [f"l9.projection/{n}@1" for n in DOMAIN_NAMES] + [
+        f"l9.projection/{n}@{v}"
+        for n, versions in DOMAIN_SUCCESSORS.items()
+        for v in versions
+    ]
     if sorted(ids) != sorted(expected):
         _rc034_fail(
             path,
             "projection_profiles[class=domain]",
             ids,
-            "DOMAIN-001 exactly the eight v1 domain profiles, once each",
+            "DOMAIN-001 exactly the eight v1 domain profiles and their declared successors, once each",
             report,
         )
     consumers = [p.get("consumer") for p in profiles]
@@ -14892,19 +15973,96 @@ def _rc034_profiles(
     out: dict[str, dict] = {}
     for profile in domain_profiles:
         pid = str(profile.get("id"))
-        name = pid.removeprefix("l9.projection/").removesuffix("@1")
+        parsed = DOMAIN_PROFILE_ID.fullmatch(pid)
+        name = parsed["name"] if parsed else pid
+        version = int(parsed["version"]) if parsed else 0
         field = f"projection_profiles[{pid}]"
-        if name not in DOMAIN_NAMES:
+        if name not in DOMAIN_NAMES or (
+            version != 1 and version not in DOMAIN_SUCCESSORS.get(name, ())
+        ):
             _rc034_fail(
-                path, field, pid, "DOMAIN-001 is not a v1 domain profile", report
+                path,
+                field,
+                pid,
+                "DOMAIN-001 is not a v1 domain profile or a declared successor",
+                report,
             )
             continue
-        out[name] = profile
+        out[name if version == 1 else f"{name}@{version}"] = profile
         record = records.get(name, {})
+        expected_fields = DOMAIN_PROFILE_FIELDS
+        if version != 1:
+            expected_fields = DOMAIN_PROFILE_FIELDS | {"successor_of"}
+            predecessor_id = f"l9.projection/{name}@{version - 1}"
+            if profile.get("successor_of") != predecessor_id:
+                _rc034_fail(
+                    path,
+                    f"{field}.successor_of",
+                    profile.get("successor_of"),
+                    "a domain successor names its exact predecessor version",
+                    report,
+                )
+            predecessor, _count = _unique_entry(profiles, "id", predecessor_id)
+            mine = profile.get("forbidden")
+            theirs = (predecessor or {}).get("forbidden")
+            if (
+                not isinstance(mine, list)
+                or not isinstance(theirs, list)
+                or not all(isinstance(t, str) for t in mine)
+                or sorted(map(str, mine)) != sorted(map(str, theirs))
+                or len(mine) != len(set(map(str, mine)))
+            ):
+                _rc034_fail(
+                    path,
+                    f"{field}.forbidden",
+                    mine,
+                    "a domain successor keeps exactly its predecessor's forbidden list",
+                    report,
+                )
+            # ADR-043 D6: a successor keeps its predecessor's source classes and every
+            # selector; it may only add exact-id invariant selectors.
+            theirs_sources = _mapping((predecessor or {}).get("sources"))
+            mine_sources = _mapping(profile.get("sources"))
+            narrowed = sorted(set(theirs_sources) ^ set(mine_sources))
+            for source_class in sorted(set(theirs_sources) & set(mine_sources)):
+                before = [
+                    str(x)
+                    for x in _list(
+                        _mapping(theirs_sources[source_class]).get("selectors")
+                    )
+                ]
+                after = [
+                    str(x)
+                    for x in _list(
+                        _mapping(mine_sources[source_class]).get("selectors")
+                    )
+                ]
+                added = [x for x in after if x not in before]
+                if [x for x in after if x in before] != before or (
+                    added
+                    and (
+                        source_class != "invariants"
+                        or not all(
+                            (m := ID_EQUALITY_SELECTOR.fullmatch(x)) is not None
+                            and m["collection"] == "invariants"
+                            for x in added
+                        )
+                    )
+                ):
+                    narrowed.append(source_class)
+            if predecessor is None or narrowed:
+                _rc034_fail(
+                    path,
+                    f"{field}.sources",
+                    narrowed,
+                    "a domain successor keeps its predecessor's source classes and selectors "
+                    "and only adds exact-id invariant selectors (ADR-043 D6)",
+                    report,
+                )
         # DOMAIN-001 / DOMAIN-002
-        if consumers.count(profile.get("consumer")) != 1 or profile.get(
-            "consumer"
-        ) != record.get("consumer"):
+        if consumers.count(profile.get("consumer")) != 1 + len(
+            DOMAIN_SUCCESSORS.get(name, ())
+        ) or profile.get("consumer") != record.get("consumer"):
             _rc034_fail(
                 path,
                 f"{field}.consumer",
@@ -14912,12 +16070,12 @@ def _rc034_profiles(
                 "DOMAIN-001 must be the domain's unique semantic_domain consumer",
                 report,
             )
-        if set(profile) != DOMAIN_PROFILE_FIELDS:
+        if set(profile) != expected_fields:
             _rc034_fail(
                 path,
                 f"{field}.fields",
                 sorted(profile),
-                "DOMAIN-002 a domain profile carries exactly the v1 fields",
+                "DOMAIN-002 a domain profile carries exactly the v1 fields (and successor_of for a successor)",
                 report,
             )
         purpose = str(profile.get("purpose") or "").lower()
@@ -14991,7 +16149,13 @@ def _rc034_profiles(
                     if idf:
                         selected_contracts.append(idf["value"])
                     elif selector == "$.contracts":
-                        selected_contracts.extend(contracts)
+                        # An admitted v1 profile is checked against the catalog
+                        # it was admitted with; a successor against the live one.
+                        selected_contracts.extend(
+                            c
+                            for c in contracts
+                            if version != 1 or c in DOMAIN_V1_CONTRACT_CATALOG
+                        )
         # DOMAIN-006: exact computed invariant closure in ledger order
         wanted = (
             set(record.get("primary_anchors") or ())
@@ -15010,7 +16174,19 @@ def _rc034_profiles(
                 report,
             )
         # DOMAIN-007
-        for token in profile.get("forbidden") or []:
+        forbidden = profile.get("forbidden")
+        if not isinstance(forbidden, list) or not all(
+            isinstance(t, str) for t in forbidden
+        ):
+            _rc034_fail(
+                path,
+                f"{field}.forbidden",
+                forbidden,
+                "DOMAIN-007 forbidden must be a list of category names",
+                report,
+            )
+            forbidden = []
+        for token in forbidden:
             definition = _mapping(definitions.get(token))
             if definition.get("criterion") not in DOMAIN_FORBIDDEN_CRITERIA:
                 _rc034_fail(
@@ -15047,12 +16223,14 @@ def _rc034_profiles(
                         continue
                     break
         # DOMAIN-008
-        if profile.get("output") != {"schema": f"l9.projection.domain.{name}/v1"}:
+        if profile.get("output") != {
+            "schema": f"l9.projection.domain.{name}/v{version}"
+        }:
             _rc034_fail(
                 path,
                 f"{field}.output",
                 profile.get("output"),
-                "DOMAIN-008 output schema must be l9.projection.domain.<name>/v1",
+                "DOMAIN-008 output schema must be l9.projection.domain.<name>/v<version>",
                 report,
             )
     return out
@@ -15065,8 +16243,12 @@ def _rc034_compositions(
     catalog = _mapping(docs.get(path))
     entries = [c for c in catalog.get("profiles") or [] if isinstance(c, dict)]
     schemas = _rc034_schemas(docs)
-    for name in DOMAIN_NAMES:
-        cid = f"l9.compose/{name}@1"
+    members = [(name, 1) for name in DOMAIN_NAMES] + [
+        (name, v) for name, versions in DOMAIN_SUCCESSORS.items() for v in versions
+    ]
+    for name, version in members:
+        cid = f"l9.compose/{name}@{version}"
+        key = name if version == 1 else f"{name}@{version}"
         matches = [c for c in entries if c.get("id") == cid]
         field = f"profiles[{cid}]"
         if len(matches) != 1:
@@ -15088,7 +16270,8 @@ def _rc034_compositions(
                 report,
             )
         if (
-            entry.get("composes") != {"projection_profile": f"l9.projection/{name}@1"}
+            entry.get("composes")
+            != {"projection_profile": f"l9.projection/{name}@{version}"}
             or entry.get("merge_strategy") != NAMESPACE_STRATEGY
         ):
             _rc034_fail(
@@ -15118,7 +16301,7 @@ def _rc034_compositions(
                 report,
             )
         if entry.get("output") != {
-            "schema": f"l9.composed-projection.domain.{name}/v1"
+            "schema": f"l9.composed-projection.domain.{name}/v{version}"
         }:
             _rc034_fail(
                 path,
@@ -15127,18 +16310,18 @@ def _rc034_compositions(
                 "DOMAIN-008 composition output schema must be l9.composed-projection.domain.<name>/v1",
                 report,
             )
-        profile = profiles.get(name)
+        profile = profiles.get(key)
         order = list(_mapping(profile.get("sources")).keys()) if profile else []
         for kind, schema_id, ref_key, ref in (
             (
                 "projection_payload_schema",
-                f"l9.projection.domain.{name}/v1",
+                f"l9.projection.domain.{name}/v{version}",
                 "projection_profile_ref",
-                f"l9.projection/{name}@1",
+                f"l9.projection/{name}@{version}",
             ),
             (
                 "composition_payload_schema",
-                f"l9.composed-projection.domain.{name}/v1",
+                f"l9.composed-projection.domain.{name}/v{version}",
                 "composition_profile_ref",
                 cid,
             ),
@@ -15177,6 +16360,38 @@ def _rc034_compositions(
 
 
 def _rc034_predecessors(docs: dict[str, dict], report: Report) -> None:
+    pinned = {pid for _, _, pid in DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS}
+    for name, versions in DOMAIN_SUCCESSORS.items():
+        for version in versions:
+            for pid in (
+                f"l9.projection/{name}@{version - 1}",
+                f"l9.compose/{name}@{version - 1}",
+            ):
+                if pid not in pinned:
+                    _rc034_fail(
+                        VALIDATOR_PATH,
+                        "DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS",
+                        pid,
+                        "DOMAIN-010 every admitted predecessor of a declared successor is pinned",
+                        report,
+                    )
+    for (path, key, pid), expected in DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS.items():
+        entry, count = _unique_entry(_mapping(docs.get(path)).get(key), "id", pid)
+        try:
+            observed = (
+                _rc034_digest(entry) if count == 1 and entry is not None else None
+            )
+        except (TypeError, ValueError) as exc:
+            observed = f"unhashable: {exc}"
+        if observed != expected:
+            _rc034_fail(
+                path,
+                f"{key}[{pid}]",
+                observed if count == 1 else f"found {count}",
+                "DOMAIN-010 an admitted predecessor of a declared successor changed in place "
+                f"(expected digest {expected})",
+                report,
+            )
     profiles = [
         p
         for p in _mapping(docs.get(PROFILES_PATH)).get("projection_profiles") or []
@@ -15200,7 +16415,11 @@ def _rc034_predecessors(docs: dict[str, dict], report: Report) -> None:
             "DOMAIN-010 an existing profile version was modified, removed or reordered",
             report,
         )
-    domain_compositions = {f"l9.compose/{n}@1" for n in DOMAIN_NAMES}
+    domain_compositions = {f"l9.compose/{n}@1" for n in DOMAIN_NAMES} | {
+        f"l9.compose/{n}@{v}"
+        for n, versions in DOMAIN_SUCCESSORS.items()
+        for v in versions
+    }
     compositions = [
         c
         for c in _mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles") or []
@@ -15617,6 +16836,17 @@ def _rc034_bindings(
                         if isinstance(value, dict) and isinstance(value.get("id"), str):
                             key = (source_class, value["id"])
                             digest = _rc034_digest(value)
+                            if digest.startswith(RC034_UNHASHABLE):
+                                # Two unencodable records must never compare equal.
+                                _rc034_fail(
+                                    path,
+                                    f"{field}.composition",
+                                    digest,
+                                    "COMPOSE-001 a shared identity-bearing record has no "
+                                    "canonical-JSON digest",
+                                    report,
+                                )
+                                continue
                             if seen.setdefault(key, digest) != digest:
                                 _rc034_fail(
                                     path,
@@ -15653,6 +16883,15 @@ def _evaluate_rc034(docs: dict[str, dict], report: Report) -> dict[str, object]:
     summary["digests"] = {
         name: _rc034_digest(profiles[name]) for name in sorted(profiles)
     }
+    for name, digest in summary["digests"].items():
+        if digest.startswith(RC034_UNHASHABLE):
+            _rc034_fail(
+                PROFILES_PATH,
+                f"projection_profiles[{_mapping(profiles[name]).get('id')}]",
+                digest,
+                "DOMAIN-009 a domain profile must have a canonical-JSON digest",
+                report,
+            )
     return summary
 
 
@@ -15690,8 +16929,16 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
     def selectors(d: dict, name: str, source: str) -> list:
         return profile(d, name)["sources"][source]["selectors"]
 
+    def successor(d: dict) -> dict:
+        return next(
+            p
+            for p in d[PROFILES_PATH]["projection_profiles"]
+            if p.get("id") == "l9.projection/contracts-conformance@2"
+        )
+
     P, B, M, C = PROFILES_PATH, DOMAIN_BINDINGS_PATH, DOMAIN_MODEL_PATH, CONTRACTS_PATH
     arch = "projection_profiles[l9.projection/architecture@1]"
+    cc2 = "projection_profiles[l9.projection/contracts-conformance@2]"
     return [
         (
             "D01 duplicate domain profile id",
@@ -15964,11 +17211,127 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
                 successor_of="l9.domain-consumer-binding/cursor@0"
             ),
         ),
+        # Domain successors (ADR-043, D6).
+        (
+            "D33 domain successor drops successor_of",
+            P,
+            f"{cc2}.fields",
+            lambda d: successor(d).pop("successor_of"),
+        ),
+        (
+            "D34 domain successor names the wrong predecessor",
+            P,
+            f"{cc2}.successor_of",
+            lambda d: successor(d).update(successor_of="l9.projection/governance@1"),
+        ),
+        (
+            "D35 domain successor drops an invariant its live catalog requires",
+            P,
+            f"{cc2}.sources.invariants",
+            lambda d: successor(d)["sources"]["invariants"]["selectors"].remove(
+                '$.invariants[?(@.id=="L9-AUDIT-001")]'
+            ),
+        ),
+        (
+            "D36 admitted predecessor amended in place with a later invariant",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@1].sources.invariants",
+            lambda d: selectors(d, "contracts-conformance", "invariants").append(
+                '$.invariants[?(@.id=="L9-AUDIT-001")]'
+            ),
+        ),
+        (
+            "D37 domain successor reuses the predecessor output schema",
+            P,
+            f"{cc2}.output",
+            lambda d: successor(d).update(
+                output={"schema": "l9.projection.domain.contracts-conformance/v1"}
+            ),
+        ),
+        (
+            "D38 undeclared domain successor version",
+            P,
+            "projection_profiles[class=domain]",
+            lambda d: d[P]["projection_profiles"].append(
+                dict(
+                    copy.deepcopy(successor(d)),
+                    id="l9.projection/contracts-conformance@3",
+                    successor_of="l9.projection/contracts-conformance@2",
+                )
+            ),
+        ),
+        (
+            "D40 domain successor empties its forbidden list",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d).update(forbidden={}),
+        ),
+        (
+            "D41 domain successor drops a predecessor forbidden category",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d)["forbidden"].remove(
+                "execution_publication_or_merge_authority_grant"
+            ),
+        ),
+        (
+            "D42 domain successor forbidden is not a list",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d).update(forbidden=1),
+        ),
+        (
+            "D43 domain successor forbidden holds a mapping",
+            P,
+            f"{cc2}.forbidden",
+            lambda d: successor(d)["forbidden"].append({"category": "x"}),
+        ),
+        (
+            "D44 admitted predecessor profile changed in place",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@1]",
+            lambda d: profile(d, "contracts-conformance").update(
+                purpose="Expose the global contract catalog"
+            ),
+        ),
+        (
+            "D45 admitted predecessor composition changed in place",
+            COMPOSITION_PROFILES_PATH,
+            "profiles[l9.compose/contracts-conformance@1]",
+            lambda d: next(
+                c
+                for c in d[COMPOSITION_PROFILES_PATH]["profiles"]
+                if c.get("id") == "l9.compose/contracts-conformance@1"
+            ).update(canonical=True),
+        ),
+        (
+            "D46 domain successor narrows a predecessor selector",
+            P,
+            f"{cc2}.sources",
+            lambda d: successor(d)["sources"]["contracts"].update(
+                selectors=[
+                    '$.contracts[?(@.id=="l9.contract/validation-and-correctness@1")]'
+                ]
+            ),
+        ),
+        (
+            "D39 successor composition composes the predecessor",
+            COMPOSITION_PROFILES_PATH,
+            "profiles[l9.compose/contracts-conformance@2].merge_strategy",
+            lambda d: next(
+                c
+                for c in d[COMPOSITION_PROFILES_PATH]["profiles"]
+                if c.get("id") == "l9.compose/contracts-conformance@2"
+            ).update(
+                composes={"projection_profile": "l9.projection/contracts-conformance@1"}
+            ),
+        ),
     ]
 
 
-def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
+def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int | None:
     cases = _rc034_negative_cases()
+    unbuilt = 0
     for label, path, field, mutate in cases:
         candidate = copy.deepcopy(docs)
         try:
@@ -15981,6 +17344,7 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
                 label,
                 f"mutation could not be applied: {exc!r}",
             )
+            unbuilt += 1
             continue
         candidate_report = Report()
         _evaluate_rc034(candidate, candidate_report)
@@ -16004,7 +17368,8 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
 
     baseline = _evaluate_rc034(copy.deepcopy(docs), Report())["digests"]
     permuted = _evaluate_rc034(rekey(copy.deepcopy(docs)), Report())["digests"]
-    if baseline != permuted or len(baseline) != len(DOMAIN_NAMES):
+    expected_digests = len(DOMAIN_NAMES) + sum(map(len, DOMAIN_SUCCESSORS.values()))
+    if baseline != permuted or len(baseline) != expected_digests:
         report.fail(
             "RC-034",
             VALIDATOR_PATH,
@@ -16016,17 +17381,31 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> None:
         report.ok(
             "RC-034-NEG",
             f"{len(cases)} domain projection negative cases fail closed at their intended field, and mapping order "
-            "leaves all eight domain profile digests unchanged",
+            f"leaves all {expected_digests} domain profile digests unchanged",
         )
+    # A fixture that could not be built never reached the evaluator: no count to report.
+    return None if unbuilt else len(cases)
 
 
-def check_rc034(docs: dict[str, dict], report: Report) -> None:
+def check_rc034(docs: dict[str, dict], report: Report) -> int | None:
+    """Validate the domain projection profiles and run the RC-034-NEG suite.
+
+    Args:
+        docs: Parsed canonical sources keyed by repository path.
+        report: Receives RC-034 failures, then one RC-034 and one RC-034-NEG pass
+            line when the baseline holds.
+
+    Returns:
+        The number of RC-034-NEG cases that reached the evaluator, or None when the
+        baseline failed (the suite did not run) or a fixture could not be built.
+    """
     before = len(report.failures)
     summary = _evaluate_rc034(docs, report)
     if len(report.failures) == before:
         report.ok(
             "RC-034",
-            f"8 domain projection profiles (class domain) and their 8 source-namespaced compositions exist once, each "
+            f"8 domain projection profiles (class domain), {sum(map(len, DOMAIN_SUCCESSORS.values()))} declared domain "
+            "successor(s), and their source-namespaced compositions exist once, each "
             "selecting whole records and sections from registered projectable ledgers with its exact computed invariant "
             "closure, criterion-backed forbidden categories that exclude nothing it selects, and one registered "
             f"source-class payload schema per output; {summary['bindings']} domain consumer bindings resolve to those "
@@ -16036,7 +17415,8 @@ def check_rc034(docs: dict[str, dict], report: Report) -> None:
             "migration by declared unresolved coordinates; both composition contracts state their v1 obligations; "
             "no pre-existing projection or composition profile changed",
         )
-        _check_rc034_negative_cases(docs, report)
+        return _check_rc034_negative_cases(docs, report)
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -16192,6 +17572,258 @@ def _rc035_registration(docs: dict[str, dict], report: Report) -> None:
                 enforcement[:60],
                 f"must name {solver} (stage {stage})",
             )
+
+
+# RC-035 successor clause (scu-2026-12 lane F5, decisions F5-D1..D4, release
+# v3.49.0 candidate). l9.port-obligation-ir/v1 is its own IR (D1), produced by
+# l9.derivation/pattern-to-port-obligations@1 and registered with its two
+# transitions (D2). Its schema joins the IR-schema route, but no compilation
+# stage produces or consumes it yet, so its semantic-rule solver is an explicit
+# UNKNOWN (D4). This clause proves registration and the phase-2 structural
+# contract only. It never claims a stage consumes the IR: if a stage profile,
+# vocabulary term or solver ever names it while enforcement is still UNKNOWN,
+# the clause fails, because consumption must arrive with a qualified solver.
+RC035_UNSOLVED_SCHEMAS = {
+    "semantics/port_obligation_ir.schema.yaml": (
+        "l9.schema/port-obligation-ir@1",
+        "l9.port-obligation-ir/v1",
+        "port_obligation_ir",
+        "l9.derivation/pattern-to-port-obligations@1",
+    ),
+}
+RC035_PORT_OBLIGATION_TRANSITIONS = (
+    {
+        "from": "l9.architecture-ir/v1",
+        "to": "l9.port-obligation-ir/v1",
+        "operations": ["derivation"],
+        "requires_additional_inputs": True,
+    },
+    {
+        "from": "l9.port-obligation-ir/v1",
+        "to": "l9.port-ir/v1",
+        "operations": ["projection", "synthesis"],
+        "requires_additional_inputs": ["l9.architecture-ir/v1"],
+    },
+)
+RC035_STAGE_LEDGERS = (
+    "semantics/compilation_profiles.yaml",
+    "semantics/solver_catalog.yaml",
+    "semantics/vocabulary.yaml",
+    PROFILES_PATH,
+)
+
+
+def _rc035_unsolved(docs: dict[str, dict], report: Report) -> None:
+    def fail(path: str, field: str, value: object, message: str) -> None:
+        report.fail("RC-035", path, field, value, message)
+
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
+    transitions = _list(catalog.get("allowed_transitions"))
+    contracts = {
+        _mapping(e).get("id")
+        for e in _list(_mapping(docs.get(CONTRACTS_PATH)).get("contracts"))
+    }
+    derivations = {
+        _mapping(e).get("id"): _mapping(e)
+        for e in _list(
+            _mapping(docs.get("semantics/derivation_profiles.yaml")).get("profiles")
+        )
+    }
+    for path, (
+        artifact_id,
+        ir_id,
+        semantic_class,
+        producer,
+    ) in RC035_UNSOLVED_SCHEMAS.items():
+        schema = _mapping(docs.get(path))
+        name = path.removeprefix("semantics/")
+        if listed.count(name) != 1:
+            fail(path, "artifact_schemas", name, "not listed exactly once")
+        if (
+            schema.get("schema") != "l9.schema-definition/v1"
+            or schema.get("artifact_id") != artifact_id
+        ):
+            fail(
+                path,
+                "artifact_id",
+                schema.get("artifact_id"),
+                f"expected l9.schema-definition/v1 {artifact_id}",
+            )
+        props = _mapping(schema.get("properties"))
+        if _mapping(props.get("schema")).get("const") != ir_id:
+            fail(
+                path,
+                "properties.schema.const",
+                _mapping(props.get("schema")).get("const"),
+                f"expected {ir_id}",
+            )
+        records = [r for r in irs if r.get("id") == ir_id]
+        if len(records) != 1 or records[0].get("semantic_class") != semantic_class:
+            fail(
+                "semantics/ir_catalog.yaml",
+                "irs",
+                ir_id,
+                f"must be one record with semantic_class {semantic_class}",
+            )
+        profile = derivations.get(producer)
+        if profile is None or semantic_class not in _list(profile.get("produces")):
+            fail(
+                "semantics/derivation_profiles.yaml",
+                "produces",
+                producer,
+                f"must produce {semantic_class}",
+            )
+        else:
+            operators = list(_list(profile.get("allowed_operators")))
+            ref = _mapping(
+                _mapping(_mapping(props.get("derivation")).get("properties")).get(
+                    "profile_ref"
+                )
+            )
+            if ref.get("const") != producer:
+                fail(
+                    path,
+                    "properties.derivation.properties.profile_ref.const",
+                    ref.get("const"),
+                    f"expected {producer}",
+                )
+            for member in ("obligations", "unresolved"):
+                enum = _mapping(
+                    _mapping(
+                        _mapping(_mapping(props.get(member)).get("items")).get(
+                            "properties"
+                        )
+                    ).get("operator")
+                ).get("enum")
+                if enum != operators:
+                    fail(
+                        path,
+                        f"properties.{member}.items.properties.operator.enum",
+                        enum,
+                        f"must equal {producer} allowed_operators {operators}",
+                    )
+        refs = _list(_mapping(schema.get("governed_by")).get("contracts"))
+        if not refs or any(r not in contracts for r in refs):
+            fail(path, "governed_by.contracts", refs, "missing or undefined contract")
+        governed = _mapping(schema.get("governed_by"))
+        if (
+            "projection_profile_ref" in governed
+            or "composition_profile_ref" in governed
+        ):
+            fail(
+                path,
+                "governed_by",
+                sorted(governed),
+                "an IR schema names no governing profile",
+            )
+        enforcement = str(
+            _mapping(schema.get("enforcement")).get("semantic_rules") or ""
+        )
+        if not enforcement.startswith("UNKNOWN"):
+            fail(
+                path,
+                "enforcement.semantic_rules",
+                enforcement[:60],
+                "no qualified stage solver exists; the solver must stay an explicit UNKNOWN (F5-D4)",
+            )
+        for ledger in RC035_STAGE_LEDGERS:
+            text = json.dumps(docs.get(ledger), sort_keys=True)
+            for token in (ir_id, semantic_class):
+                if token in text:
+                    fail(
+                        ledger,
+                        "consumption",
+                        token,
+                        "a stage names the IR while its solver is UNKNOWN; consumption needs a qualified solver",
+                    )
+    for expected in RC035_PORT_OBLIGATION_TRANSITIONS:
+        if transitions.count(expected) != 1:
+            fail(
+                "semantics/ir_catalog.yaml",
+                "allowed_transitions",
+                f"{expected['from']}->{expected['to']}",
+                "transition must appear exactly once",
+            )
+    kept = {
+        "from": "l9.architecture-ir/v1",
+        "to": "l9.port-ir/v1",
+    }
+    if (
+        sum(1 for t in transitions if {k: _mapping(t).get(k) for k in kept} == kept)
+        != 1
+    ):
+        fail(
+            "semantics/ir_catalog.yaml",
+            "allowed_transitions",
+            "l9.architecture-ir/v1->l9.port-ir/v1",
+            "the existing architecture -> port edge must stay exactly once",
+        )
+
+
+RC035_PORT_OBLIGATION_WITNESS = {
+    "schema": "l9.port-obligation-ir/v1",
+    "subject": {"product_ref": "l9.product/witness@1"},
+    "derivation": {"profile_ref": "l9.derivation/pattern-to-port-obligations@1"},
+    "selection": {"selected_pattern_refs": ["l9.pattern/witness@1"]},
+    "obligations": [
+        {
+            "obligation_id": "o1",
+            "pattern_ref": "l9.pattern/witness@1",
+            "operator": "structural_requirement",
+            "source_field": "structure",
+            "item": "witness",
+        }
+    ],
+    "unresolved": [],
+    "provenance": {
+        "authority_revision": "0" * 40,
+        "pattern_catalog_digest": "sha256:" + "0" * 64,
+        "derivation_profile_digest": "sha256:" + "0" * 64,
+    },
+}
+
+
+def _rc035_unsolved_structure(
+    fci: object, docs: dict[str, dict], report: Report
+) -> int:
+    """Phase-2 structural witnesses for each unsolved IR schema; semantic rules are not evaluated."""
+    path = "semantics/port_obligation_ir.schema.yaml"
+    schema = _mapping(docs.get(path))
+    found = fci.schema_violations(RC035_PORT_OBLIGATION_WITNESS, schema)
+    if found:
+        report.fail(
+            "RC-035", path, "positive witness", found[0], "structural witness rejected"
+        )
+    negatives = []
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    del case["selection"]
+    negatives.append(("selection absent", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    case["obligations"][0]["operator"] = "provider_choice"
+    negatives.append(("operator outside the derivation profile", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    case["schema"] = "l9.port-ir/v1"
+    negatives.append(("Port IR const", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    del case["obligations"][0]["source_field"]
+    negatives.append(("obligation without source field", case))
+    case = copy.deepcopy(RC035_PORT_OBLIGATION_WITNESS)
+    del case["unresolved"]
+    negatives.append(("unresolved list absent", case))
+    for label, doc in negatives:
+        if not fci.schema_violations(doc, schema):
+            report.fail(
+                "RC-035", path, "structural negative", label, "mutation was accepted"
+            )
+    return len(negatives)
 
 
 def _canonical_digest(value: object) -> str:
@@ -16425,6 +18057,36 @@ def _rc035_successor_negative_cases(
             "semantics/generic_compiler_manifest.yaml#requires.artifact_schemas",
             ["fixture_ir.schema.yaml", "conformance_ir.schema.yaml"],
         ),
+        (
+            "port_obligation_solver_claimed",
+            "semantics/port_obligation_ir.schema.yaml#enforcement.semantic_rules",
+            "reference-conformance/v1 (stage conformance)",
+        ),
+        (
+            "port_obligation_const_is_port_ir",
+            "semantics/port_obligation_ir.schema.yaml#properties.schema.const",
+            "l9.port-ir/v1",
+        ),
+        (
+            "port_obligation_operator_widened",
+            "semantics/port_obligation_ir.schema.yaml#properties.obligations.items.properties.operator.enum",
+            [
+                "structural_requirement",
+                "capability_requirement",
+                "forbidden_surface",
+                "provider_choice",
+            ],
+        ),
+        (
+            "port_obligation_transitions_dropped",
+            "semantics/ir_catalog.yaml#allowed_transitions",
+            [],
+        ),
+        (
+            "port_obligation_consumed_by_stage",
+            "semantics/solver_catalog.yaml#claimed_consumer",
+            "l9.port-obligation-ir/v1",
+        ),
     ]
 
 
@@ -16447,6 +18109,7 @@ def _check_rc035_negative_cases(docs: dict[str, dict], report: Report) -> None:
         probe = Report()
         _rc035_registration(mutated, probe)
         _rc035_successor_surfaces(mutated, probe)
+        _rc035_unsolved(mutated, probe)
         if probe.failures:
             rejected += 1
         else:
@@ -16468,6 +18131,7 @@ def check_rc035(root: Path, docs: dict[str, dict], report: Report) -> None:
     before = len(report.failures)
     _rc035_registration(docs, report)
     _rc035_successor_surfaces(docs, report)
+    _rc035_unsolved(docs, report)
     if len(report.failures) != before:
         return
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -16488,6 +18152,16 @@ def check_rc035(root: Path, docs: dict[str, dict], report: Report) -> None:
         return
     for line in failures:
         report.fail("RC-035", RC035_FIXTURES, "suite", line[:80], line)
+    structural = _rc035_unsolved_structure(fci, docs, report)
+    if len(report.failures) == before:
+        report.ok(
+            "RC-035",
+            "l9.schema/port-obligation-ir@1 (successor clause, F5-D1..D4) is a registered profile-less schema whose "
+            "const is the ir_catalog id produced by l9.derivation/pattern-to-port-obligations@1, with both declared "
+            "transitions, operators equal to the profile's allowed_operators, a structural witness that validates "
+            f"and {structural} structural mutations rejected; its semantic-rule solver is an explicit UNKNOWN and no "
+            "stage profile, solver or vocabulary term claims to consume it",
+        )
     if not failures:
         negatives = sum(1 for line in passes if line.startswith("negative "))
         report.ok(
@@ -17133,6 +18807,696 @@ def check_rc036(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-038 Bounded selector reference closure (l9.selector-model/global@2,
+# semantics/selector_model_v2.yaml; campaign scu-2026-12 lane F1, decisions
+# F1-D1..D4). Version 2 of the selector language admits exactly one reference
+# triple: contracts.source_invariants -> invariants.id, one hop. A profile opts
+# in by listing REFERENCE_CLOSURE_SELECTOR among its invariants selectors. The
+# check is a phase-2 (lawful compilation) check: every fact it needs is
+# admitted meaning, so it demands no realization evidence. For every profile
+# that opts in it proves:
+#   1. the closure selector appears only as the exact opt-in string, only in
+#      the invariants source, and only beside a contracts source (bounded
+#      grammar; no other `in $sources` form exists);
+#   2. roots are the contract records the profile's own contracts source
+#      selects, in any l9.selector/v1 form; an unresolvable root selector fails;
+#   3. every source_invariants entry of a root is a string naming one declared
+#      invariant whose scope is global and owner Quantum-L9/.github; anything
+#      else fails closed under L9-UNKNOWN-001, never dropped (F1-8);
+#   4. explicit invariant selectors stay inside the v1 grammar and keep only
+#      roots the closure does not derive (F1-D2);
+#   5. the profile is a declared successor: its predecessor is byte-identical
+#      to its pinned admitted digest, every source other than invariants and
+#      every forbidden entry is identical to the predecessor, and the evaluated
+#      selection equals the predecessor's evaluated selection plus exactly the
+#      declared delta (auditor-execution@2: none; strategic-planner-value@2:
+#      L9-DERIVED-001). That is the selection-equivalence proof, computed from
+#      the predecessor's explicit selectors, independently of the closure.
+# RC-028 and RC-037 are unchanged and keep guarding their @1 profiles (F1-D4).
+REFERENCE_CLOSURE_SELECTOR = (
+    "$.invariants[?(@.id in $sources.contracts[*].source_invariants)]"
+)
+REFERENCE_CLOSURE_MODEL_PATH = "semantics/selector_model_v2.yaml"
+REFERENCE_CLOSURE_MODEL_ID = "l9.selector-model/global@2"
+REFERENCE_CLOSURE_OWNER = "Quantum-L9/.github"
+# Successor -> (predecessor, predecessor canonical-JSON digest, declared delta).
+# Digests are _rc034_digest of the admitted @1 entries (v3.47.0); the
+# auditor-execution@1 value equals AUDITOR_PROFILE_DIGEST.
+REFERENCE_CLOSURE_SUCCESSORS = {
+    "l9.projection/auditor-execution@2": (
+        "l9.projection/auditor-execution@1",
+        "67dc9b094ae69554c40349213122739777dc9b78391a2b4708d880e52b854937",
+        frozenset(),
+    ),
+    "l9.projection/strategic-planner-value@2": (
+        "l9.projection/strategic-planner-value@1",
+        "0ccf2184b5b01f3bb892bf956f5e3d810b1f30073127a0d25b3e6c29f71014a5",
+        frozenset({"L9-DERIVED-001"}),
+    ),
+}
+# Composition successors of a closure profile: same fields as the predecessor
+# except id, composes.projection_profile and output.schema.
+REFERENCE_CLOSURE_COMPOSITIONS = {
+    "l9.compose/strategic-planner-value@2": (
+        "l9.compose/strategic-planner-value@1",
+        "d2227cf302c5c12fc2ba360d5fb4f1304eb9bf35d6312986c50736b06b00fd14",
+    ),
+}
+
+
+def _rc038_fail(
+    path: str, field: str, value: object, message: str, report: Report
+) -> None:
+    report.fail("RC-038", path, field, value, message)
+
+
+def _rc038_selection(
+    profile: dict, docs: dict[str, dict], label: str, report: Report
+) -> set[str] | None:
+    """Evaluate a profile's invariant selection; None when it cannot be decided."""
+    sources = _mapping(profile.get("sources"))
+    inv_sel = _mapping(sources.get("invariants")).get("selectors")
+    if not isinstance(inv_sel, list):
+        _rc038_fail(
+            PROFILES_PATH,
+            f"{label}.sources.invariants",
+            inv_sel,
+            "no invariants selectors",
+            report,
+        )
+        return None
+    invariants = _mapping(docs.get(INVARIANTS_PATH))
+    contracts_doc = _mapping(docs.get(CONTRACTS_PATH))
+    declared = {
+        i.get("id"): i
+        for i in invariants.get("invariants") or []
+        if isinstance(i, dict) and isinstance(i.get("id"), str)
+    }
+    ok = True
+    explicit: set[str] = set()
+    uses_closure = False
+    for selector in inv_sel:
+        if selector == REFERENCE_CLOSURE_SELECTOR:
+            uses_closure = True
+            continue
+        nodes = _rc034_nodes(invariants, selector)
+        if nodes is None:
+            _rc038_fail(
+                PROFILES_PATH,
+                f"{label}.sources.invariants.selectors",
+                selector,
+                "selector is outside the l9.selector grammar (version 2 admits one reference triple)",
+                report,
+            )
+            ok = False
+            continue
+        for _, node in nodes:
+            items = node if isinstance(node, list) else [node]
+            for item in items:
+                if isinstance(item, dict) and isinstance(item.get("id"), str):
+                    explicit.add(item["id"])
+    for name, source in sources.items():
+        if name == "invariants":
+            continue
+        for selector in _mapping(source).get("selectors") or []:
+            if isinstance(selector, str) and " in $sources" in selector:
+                _rc038_fail(
+                    PROFILES_PATH,
+                    f"{label}.sources.{name}.selectors",
+                    selector,
+                    "reference closure is admitted only in the invariants source",
+                    report,
+                )
+                ok = False
+    if not uses_closure:
+        return explicit if ok else None
+    if "contracts" not in sources:
+        _rc038_fail(
+            PROFILES_PATH,
+            f"{label}.sources",
+            sorted(sources),
+            "a profile using reference_closure must declare a contracts source",
+            report,
+        )
+        return None
+    roots: dict[str, dict] = {}
+    for selector in _mapping(sources.get("contracts")).get("selectors") or []:
+        nodes = _rc034_nodes(contracts_doc, selector)
+        if nodes is None:
+            _rc038_fail(
+                PROFILES_PATH,
+                f"{label}.sources.contracts.selectors",
+                selector,
+                "root selector cannot be resolved; closure fails closed under L9-UNKNOWN-001",
+                report,
+            )
+            ok = False
+            continue
+        records = contracts_doc.get("contracts") or []
+        for path, node in nodes:
+            if (
+                path[:1] == ("contracts",)
+                and len(path) >= 2
+                and isinstance(path[1], int)
+            ):
+                hits = [records[path[1]]]
+            elif path == ("contracts",) and isinstance(node, list):
+                hits = node
+            else:
+                hits = []
+            for record in hits:
+                if isinstance(record, dict) and isinstance(record.get("id"), str):
+                    roots[record["id"]] = record
+    derived: set[str] = set()
+    for cid, record in roots.items():
+        cited = record.get("source_invariants")
+        if not isinstance(cited, list):
+            _rc038_fail(
+                CONTRACTS_PATH,
+                f"{cid}.source_invariants",
+                cited,
+                f"root of {label} has no source_invariants list; closure fails closed under L9-UNKNOWN-001",
+                report,
+            )
+            ok = False
+            continue
+        for entry in cited:
+            target = declared.get(entry) if isinstance(entry, str) else None
+            if target is None:
+                _rc038_fail(
+                    CONTRACTS_PATH,
+                    f"{cid}.source_invariants",
+                    entry,
+                    f"root of {label} cites no declared invariant; closure fails closed under L9-UNKNOWN-001",
+                    report,
+                )
+                ok = False
+            elif (
+                target.get("scope") != "global"
+                or target.get("owner") != REFERENCE_CLOSURE_OWNER
+            ):
+                _rc038_fail(
+                    INVARIANTS_PATH,
+                    entry,
+                    (target.get("scope"), target.get("owner")),
+                    f"closure of {label} reaches an invariant outside global scope or owner "
+                    f"{REFERENCE_CLOSURE_OWNER}; fails closed under L9-UNKNOWN-001",
+                    report,
+                )
+                ok = False
+            else:
+                derived.add(entry)
+    redundant = sorted(explicit & derived)
+    if redundant:
+        _rc038_fail(
+            PROFILES_PATH,
+            f"{label}.sources.invariants.selectors",
+            redundant,
+            "explicit roots must be only those the closure does not derive (F1-D2)",
+            report,
+        )
+        ok = False
+    return (explicit | derived) if ok else None
+
+
+def _rc038_profiles(docs: dict[str, dict], report: Report) -> int:
+    profiles = _mapping(docs.get(PROFILES_PATH)).get("projection_profiles") or []
+    users = [
+        p
+        for p in profiles
+        if isinstance(p, dict)
+        and REFERENCE_CLOSURE_SELECTOR
+        in (
+            _mapping(_mapping(p.get("sources")).get("invariants")).get("selectors")
+            or []
+        )
+    ]
+    for p in profiles:
+        if not isinstance(p, dict):
+            continue
+        for name, source in _mapping(p.get("sources")).items():
+            for selector in _mapping(source).get("selectors") or []:
+                if (
+                    isinstance(selector, str)
+                    and " in $sources" in selector
+                    and selector != REFERENCE_CLOSURE_SELECTOR
+                ):
+                    _rc038_fail(
+                        PROFILES_PATH,
+                        f"projection_profiles[{p.get('id')}].sources.{name}.selectors",
+                        selector,
+                        "only the exact reference_closure opt-in string is in the grammar",
+                        report,
+                    )
+    used = {p.get("id") for p in users}
+    for missing in sorted(used - set(REFERENCE_CLOSURE_SUCCESSORS)):
+        _rc038_fail(
+            VALIDATOR_PATH,
+            "REFERENCE_CLOSURE_SUCCESSORS",
+            missing,
+            "a profile using reference_closure must be a declared successor with a pinned delta",
+            report,
+        )
+    for sid, (pid, digest, delta) in REFERENCE_CLOSURE_SUCCESSORS.items():
+        label = f"projection_profiles[{sid}]"
+        succ, count = _unique_entry(profiles, "id", sid)
+        pred, pcount = _unique_entry(profiles, "id", pid)
+        if succ is None or count != 1:
+            _rc038_fail(
+                PROFILES_PATH,
+                "projection_profiles",
+                sid,
+                f"declared successor found {count} times",
+                report,
+            )
+            continue
+        if pred is None or pcount != 1 or _rc034_digest(pred) != digest:
+            _rc038_fail(
+                PROFILES_PATH,
+                f"projection_profiles[{pid}]",
+                _rc034_digest(pred) if pred else f"found {pcount}",
+                f"admitted predecessor changed in place (expected digest {digest})",
+                report,
+            )
+            continue
+        if sid not in used:
+            _rc038_fail(
+                PROFILES_PATH,
+                f"{label}.sources.invariants.selectors",
+                None,
+                "declared closure successor does not use reference_closure",
+                report,
+            )
+            continue
+        if succ.get("successor_of") != pid:
+            _rc038_fail(
+                PROFILES_PATH,
+                f"{label}.successor_of",
+                succ.get("successor_of"),
+                f"must be {pid}",
+                report,
+            )
+        for key in ("class", "consumer", "forbidden"):
+            if succ.get(key) != pred.get(key):
+                _rc038_fail(
+                    PROFILES_PATH,
+                    f"{label}.{key}",
+                    succ.get(key),
+                    f"must equal {pid}",
+                    report,
+                )
+        s_src, p_src = _mapping(succ.get("sources")), _mapping(pred.get("sources"))
+        if set(s_src) != set(p_src):
+            _rc038_fail(
+                PROFILES_PATH,
+                f"{label}.sources",
+                sorted(s_src),
+                f"source set must equal {pid}",
+                report,
+            )
+        for name in sorted(set(s_src) & set(p_src) - {"invariants"}):
+            if s_src[name] != p_src[name]:
+                _rc038_fail(
+                    PROFILES_PATH,
+                    f"{label}.sources.{name}",
+                    "changed",
+                    f"only the invariants source may differ from {pid}",
+                    report,
+                )
+        new = _rc038_selection(succ, docs, label, report)
+        old = _rc038_selection(pred, docs, f"projection_profiles[{pid}]", report)
+        if new is None or old is None:
+            continue
+        if not old <= new or new - old != set(delta):
+            _rc038_fail(
+                PROFILES_PATH,
+                f"{label}.sources.invariants",
+                sorted(new ^ old),
+                f"selection must equal {pid}'s selection plus exactly the declared delta {sorted(delta)}",
+                report,
+            )
+    return len(users)
+
+
+def _rc038_compositions(docs: dict[str, dict], report: Report) -> None:
+    comps = _mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles") or []
+    for cid, (pid, digest) in REFERENCE_CLOSURE_COMPOSITIONS.items():
+        succ, count = _unique_entry(comps, "id", cid)
+        pred, pcount = _unique_entry(comps, "id", pid)
+        if succ is None or count != 1:
+            _rc038_fail(
+                COMPOSITION_PROFILES_PATH,
+                "profiles",
+                cid,
+                f"found {count} times",
+                report,
+            )
+            continue
+        if pred is None or pcount != 1 or _rc034_digest(pred) != digest:
+            _rc038_fail(
+                COMPOSITION_PROFILES_PATH,
+                f"profiles[{pid}]",
+                _rc034_digest(pred) if pred else f"found {pcount}",
+                f"admitted predecessor changed in place (expected digest {digest})",
+                report,
+            )
+            continue
+        target = _mapping(succ.get("composes")).get("projection_profile")
+        if target not in REFERENCE_CLOSURE_SUCCESSORS:
+            _rc038_fail(
+                COMPOSITION_PROFILES_PATH,
+                f"profiles[{cid}].composes",
+                target,
+                "must compose a declared reference-closure successor",
+                report,
+            )
+        free = ("id", "purpose", "composes", "output", "payload_validation")
+        rest = {k: v for k, v in succ.items() if k not in free}
+        prest = {k: v for k, v in pred.items() if k not in free}
+        if rest != prest:
+            _rc038_fail(
+                COMPOSITION_PROFILES_PATH,
+                f"profiles[{cid}]",
+                sorted(set(rest) ^ set(prest)) or "changed",
+                f"only id, purpose, composes, output and payload_validation may differ from {pid}",
+                report,
+            )
+        if succ.get("payload_validation") != {
+            "protocol": "l9.payload-validation/source-class-dispatch@1"
+        }:
+            _rc038_fail(
+                COMPOSITION_PROFILES_PATH,
+                f"profiles[{cid}].payload_validation",
+                succ.get("payload_validation"),
+                "a /v2 composition validates by l9.payload-validation/source-class-dispatch@1",
+                report,
+            )
+
+
+def _rc038_model(docs: dict[str, dict], report: Report) -> None:
+    model = _mapping(docs.get(REFERENCE_CLOSURE_MODEL_PATH))
+    old = _mapping(docs.get("semantics/selector_model.yaml"))
+    if model.get("artifact_id") != REFERENCE_CLOSURE_MODEL_ID or model.get(
+        "successor_of"
+    ) != old.get("artifact_id"):
+        _rc038_fail(
+            REFERENCE_CLOSURE_MODEL_PATH,
+            "artifact_id",
+            model.get("artifact_id"),
+            f"must be {REFERENCE_CLOSURE_MODEL_ID}, successor of the v1 model",
+            report,
+        )
+    ops, old_ops = _mapping(model.get("operations")), _mapping(old.get("operations"))
+    if {k: v for k, v in ops.items() if k != "reference_closure"} != old_ops or set(
+        ops
+    ) - set(old_ops) != {"reference_closure"}:
+        _rc038_fail(
+            REFERENCE_CLOSURE_MODEL_PATH,
+            "operations",
+            sorted(ops),
+            "v2 must carry the v1 operations verbatim plus exactly reference_closure",
+            report,
+        )
+    rules, old_rules = _mapping(model.get("rules")), _mapping(old.get("rules"))
+    if any(rules.get(k) != v for k, v in old_rules.items()):
+        _rc038_fail(
+            REFERENCE_CLOSURE_MODEL_PATH,
+            "rules",
+            sorted(rules),
+            "v2 must carry the v1 rules verbatim",
+            report,
+        )
+    for key in (
+        "unresolvable_reference_closure_reference_fails_closed_under_l9_unknown_001",
+        "reference_closure_target_outside_global_scope_or_owner_fails_closed_under_l9_unknown_001",
+        "reference_closure_follows_exactly_one_hop_and_never_a_transitive_or_governed_by_reference",
+    ):
+        if rules.get(key) is not True:
+            _rc038_fail(
+                REFERENCE_CLOSURE_MODEL_PATH,
+                f"rules.{key}",
+                rules.get(key),
+                "required rule must be true",
+                report,
+            )
+
+
+def _evaluate_rc038(docs: dict[str, dict], report: Report) -> int:
+    _rc038_model(docs, report)
+    users = _rc038_profiles(docs, report)
+    _rc038_compositions(docs, report)
+    return users
+
+
+def _rc038_negative_cases(docs: dict[str, dict], report: Report) -> int:
+    def mutated(sid: str) -> tuple[dict, dict]:
+        case = copy.deepcopy(docs)
+        entry, _ = _unique_entry(case[PROFILES_PATH]["projection_profiles"], "id", sid)
+        return case, entry
+
+    aud, spv = (
+        "l9.projection/auditor-execution@2",
+        "l9.projection/strategic-planner-value@2",
+    )
+    cases = []
+    case, p = mutated(spv)
+    contract, _ = _unique_entry(
+        case[CONTRACTS_PATH]["contracts"], "id", "l9.contract/projection@1"
+    )
+    contract["source_invariants"].append("L9-NOPE-001")
+    cases.append(("undeclared cited invariant", case))
+    case, p = mutated(spv)
+    contract, _ = _unique_entry(
+        case[CONTRACTS_PATH]["contracts"], "id", "l9.contract/projection@1"
+    )
+    contract["source_invariants"].append(7)
+    cases.append(("non-string cited invariant", case))
+    case, p = mutated(spv)
+    contract, _ = _unique_entry(
+        case[CONTRACTS_PATH]["contracts"], "id", "l9.contract/projection@1"
+    )
+    contract["source_invariants"].append("INV-VALIDATION-MONOTONICITY")
+    cases.append(("closure reaches non-global invariant", case))
+    case, p = mutated(spv)
+    del p["sources"]["contracts"]
+    cases.append(("closure without contracts source", case))
+    case, p = mutated(aud)
+    p["sources"]["invariants"]["selectors"].insert(
+        0, '$.invariants[?(@.id=="L9-AUTH-001")]'
+    )
+    cases.append(("derived root kept explicit", case))
+    case, p = mutated(aud)
+    p["sources"]["invariants"]["selectors"].remove(
+        '$.invariants[?(@.id=="L9-SCOPE-001")]'
+    )
+    cases.append(("explicit root dropped (selection not equivalent)", case))
+    case, p = mutated(spv)
+    p["sources"]["contracts"]["selectors"].pop()
+    cases.append(("contracts source changed", case))
+    case, p = mutated(aud)
+    p["sources"]["contracts"]["selectors"].append(
+        "$.contracts[?(@.id in $sources.invariants[*].governed_by)]"
+    )
+    cases.append(("second reference triple", case))
+    case, p = mutated(aud)
+    p["sources"]["invariants"]["selectors"][-1] += " "
+    cases.append(("opt-in string altered", case))
+    case, p = mutated(aud)
+    pred, _ = _unique_entry(
+        case[PROFILES_PATH]["projection_profiles"],
+        "id",
+        "l9.projection/auditor-execution@1",
+    )
+    pred["purpose"] += " Changed."
+    cases.append(("predecessor edited in place", case))
+    case, _ = mutated(aud)
+    case[REFERENCE_CLOSURE_MODEL_PATH]["operations"]["equality_filter"] = {
+        "syntax": "$"
+    }
+    cases.append(("v1 operation altered in v2", case))
+    case, _ = mutated(aud)
+    comp, _ = _unique_entry(
+        case[COMPOSITION_PROFILES_PATH]["profiles"],
+        "id",
+        "l9.compose/strategic-planner-value@2",
+    )
+    comp["required_provenance"] = comp["required_provenance"][:1]
+    cases.append(("composition provenance dropped", case))
+    for name, case in cases:
+        probe = Report()
+        _evaluate_rc038(case, probe)
+        if not any(f.startswith("FAIL RC-038") for f in probe.failures):
+            _rc038_fail(
+                VALIDATOR_PATH,
+                "negative case",
+                name,
+                "mutation was not rejected",
+                report,
+            )
+    return len(cases)
+
+
+def check_rc038(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    users = _evaluate_rc038(docs, report)
+    if len(report.failures) != before:
+        return
+    cases = _rc038_negative_cases(docs, report)
+    if len(report.failures) == before:
+        report.ok(
+            "RC-038",
+            f"{REFERENCE_CLOSURE_MODEL_ID} carries the v1 operations plus reference_closure; "
+            f"{users} profile(s) close one hop over their selected contracts' source_invariants inside "
+            f"global scope and owner {REFERENCE_CLOSURE_OWNER}; each equals its byte-pinned @1 selection "
+            f"plus exactly its declared delta; {len(REFERENCE_CLOSURE_COMPOSITIONS)} composition successor(s) "
+            f"match their @1; {cases} negative cases rejected",
+        )
+
+
+# RC-039 Architecture-pattern identity and revision lineage (scu-2026-12 lane
+# F6, decisions F6-D1/D2/D4/D5). Enforces two rules the admitted ledger
+# already declares and no check implemented: ARCH-PATTERN-001
+# every_pattern_has_unique_id (architecture_patterns.yaml validation_rules),
+# over full revisioned ids, and the lifecycle meaning of successor_of
+# (lifecycle.yaml) for patterns: a successor names exactly one existing
+# pattern of the same name at the previous revision and keeps its class, an @1
+# has no predecessor, and a revision has at most one successor. It is a phase-2
+# structural check over admitted meaning: it needs no realization evidence and
+# says nothing about which revision a whole-ledger consumer treats as current.
+PATTERNS_PATH = "semantics/architecture_patterns.yaml"
+PATTERN_ID = re.compile(
+    r"^l9\.pattern/(?P<name>[a-z0-9][a-z0-9-]*)@(?P<rev>[1-9][0-9]*)$"
+)
+
+
+def _evaluate_rc039(docs: dict[str, dict], report: Report) -> int:
+    def fail(field: str, value: object, message: str) -> None:
+        report.fail("RC-039", PATTERNS_PATH, field, value, message)
+
+    ledger = _mapping(docs.get(PATTERNS_PATH))
+    rules = {
+        _mapping(r).get("id"): _mapping(r).get("rule")
+        for r in _list(ledger.get("validation_rules"))
+    }
+    if rules.get("ARCH-PATTERN-001") != "every_pattern_has_unique_id":
+        fail(
+            "validation_rules[ARCH-PATTERN-001]",
+            rules.get("ARCH-PATTERN-001"),
+            "the declared uniqueness rule this check implements is missing or renamed",
+        )
+    patterns = _list(ledger.get("patterns"))
+    by_id: dict[str, dict] = {}
+    for index, pattern in enumerate(patterns):
+        pid = _mapping(pattern).get("id")
+        if not isinstance(pid, str) or not PATTERN_ID.match(pid):
+            fail(
+                f"patterns[{index}].id",
+                pid,
+                "ARCH-PATTERN-001 id must be l9.pattern/<name>@<N>",
+            )
+            continue
+        if pid in by_id:
+            fail(
+                f"patterns[{index}].id",
+                pid,
+                "ARCH-PATTERN-001 duplicate pattern id; resolution would be by position",
+            )
+            continue
+        by_id[pid] = _mapping(pattern)
+    successors: dict[str, list[str]] = {}
+    for pid, pattern in by_id.items():
+        m = PATTERN_ID.match(pid)
+        prior = pattern.get("successor_of")
+        rev = int(m["rev"])
+        if prior is None:
+            if rev != 1:
+                fail(
+                    f"patterns[{pid}].successor_of",
+                    None,
+                    "a revision above @1 must name its predecessor",
+                )
+            continue
+        expected = f"l9.pattern/{m['name']}@{rev - 1}"
+        if prior != expected:
+            fail(f"patterns[{pid}].successor_of", prior, f"must name {expected}")
+            continue
+        if prior not in by_id:
+            fail(
+                f"patterns[{pid}].successor_of",
+                prior,
+                "predecessor is not a pattern in the ledger",
+            )
+            continue
+        if by_id[prior].get("class") != pattern.get("class"):
+            fail(
+                f"patterns[{pid}].class",
+                pattern.get("class"),
+                f"must keep the class of {prior}",
+            )
+        successors.setdefault(prior, []).append(pid)
+    for prior, nexts in successors.items():
+        if len(nexts) > 1:
+            fail(
+                f"patterns[{prior}]",
+                sorted(nexts),
+                "a pattern revision has at most one successor",
+            )
+    return len(by_id)
+
+
+def check_rc039(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    count = _evaluate_rc039(docs, report)
+    if len(report.failures) != before:
+        return
+    base = _list(_mapping(docs.get(PATTERNS_PATH)).get("patterns"))
+    first = copy.deepcopy(_mapping(base[0])) if base else {}
+    name = PATTERN_ID.match(str(first.get("id", ""))) if first else None
+    cases = []
+    if name:
+        succ = dict(first, id=f"l9.pattern/{name['name']}@2", successor_of=first["id"])
+        cases = [
+            ("duplicate id", [first, first]),
+            ("malformed id", [dict(first, id="pattern-x")]),
+            ("@2 without predecessor", [first, dict(succ, successor_of=None)]),
+            ("dangling successor_of", [dict(succ)]),
+            (
+                "skipped revision",
+                [first, dict(succ, id=f"l9.pattern/{name['name']}@3")],
+            ),
+            (
+                "cross-name successor",
+                [first, dict(succ, successor_of="l9.pattern/other@1")],
+            ),
+            ("class changed", [first, dict(succ, **{"class": "changed_class"})]),
+            ("forked lineage", [first, succ, dict(succ)]),
+        ]
+        cases[2][1][1].pop("successor_of")
+    rejected = 0
+    for label, patterns in cases:
+        mutated = copy.deepcopy(docs)
+        mutated[PATTERNS_PATH]["patterns"] = copy.deepcopy(patterns)
+        probe = Report()
+        _evaluate_rc039(mutated, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-039",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before and cases:
+        report.ok(
+            "RC-039",
+            f"{count} architecture patterns carry unique l9.pattern/<name>@<N> ids (ARCH-PATTERN-001); every "
+            "successor_of names the same pattern at the previous revision, keeps its class and is the only "
+            f"successor of it; {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -17162,7 +19526,8 @@ def main(argv: list[str]) -> int:
     check_sc005(docs, report)
     check_sc006(docs, report)
     check_sc007(docs, report)
-    check_sc008(root, args.release, report)
+    release = _release_under_validation(root, args.release)
+    check_sc008(root, release, report)
     check_derivation_sources(
         "RC-001", "semantics/capabilities.yaml", root, docs, report
     )
@@ -17196,9 +19561,13 @@ def main(argv: list[str]) -> int:
     check_rc030(docs, report)
     check_rc032(docs, report)
     check_rc033(docs, report)
-    check_rc034(docs, report)
+    rc034_cases = check_rc034(docs, report)
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
+    rc037_cases = check_rc037(docs, report)
+    check_rc038(docs, report)
+    check_rc039(docs, report)
+    check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
         print(line)
