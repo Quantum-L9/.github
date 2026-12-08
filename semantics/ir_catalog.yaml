@@ -48,6 +48,11 @@ irs:
   semantic_class: port_ir
   purpose: Provider-neutral interface obligations compiled from validated architecture and applicable conformance/contract
     requirements.
+- id: l9.port-obligation-ir/v1
+  semantic_class: port_obligation_ir
+  purpose: Provider-neutral port obligations derived under l9.derivation/pattern-to-port-obligations@1 from
+    explicitly selected admitted architecture patterns, each traced to the pattern record and field it follows from,
+    before port synthesis into Port IR. It adds no pattern semantics and selects no provider.
 - id: l9.provider-binding-ir/v1
   semantic_class: provider_binding_ir
   purpose: Concrete provider realization selected against Port IR requirements and registered technology capability
@@ -222,6 +227,18 @@ allowed_transitions:
   - lowering
   requires_additional_inputs:
   - target_binding
+- from: l9.architecture-ir/v1
+  to: l9.port-obligation-ir/v1
+  operations:
+  - derivation
+  requires_additional_inputs: true
+- from: l9.port-obligation-ir/v1
+  to: l9.port-ir/v1
+  operations:
+  - projection
+  - synthesis
+  requires_additional_inputs:
+  - l9.architecture-ir/v1
 
 abstraction_rules:
 - ir_must_have_defined_semantics
