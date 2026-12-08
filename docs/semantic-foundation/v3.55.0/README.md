@@ -1,4 +1,4 @@
-# Semantic Foundation v3.56.0
+# Semantic Foundation v3.55.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject.
 ## What this release adds
 WorkflowSpec authority (Quantum-L9/.github#307, RG-07), the outstanding unknown v3.52.0 recorded.

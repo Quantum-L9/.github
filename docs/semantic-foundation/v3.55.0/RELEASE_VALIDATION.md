@@ -1,7 +1,7 @@
-# Release Validation v3.56.0
+# Release Validation v3.55.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
-- **Subject** (against the v3.55.0 candidate tree, `b286f25`): canonical sources `l9.source/workflow-spec-schema@1` and `l9.source/workflow-calculus@1` (new). The registry entries in `canonical_sources.yaml` and the `semantic_catalogs` listings in `generic_compiler_manifest.yaml` are their registration surfaces.
+- **Subject** (against the v3.54.0 candidate tree, `b286f25`): canonical sources `l9.source/workflow-spec-schema@1` and `l9.source/workflow-calculus@1` (new). The registry entries in `canonical_sources.yaml` and the `semantic_catalogs` listings in `generic_compiler_manifest.yaml` are their registration surfaces.
 - **Validator**: every rule passes, including RC-046. The byte-pinned instance witness passes the schema under the existing interpreter (unchanged), its `calculus_ref` resolves, and dropping any top-level required key is rejected. 24 negative cases are rejected:
   - witness bytes altered or missing;
   - instance witness bytes altered or missing;
@@ -26,4 +26,4 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical. The inventory counts **45** ADRs (ADR-045 admits v3.48.0, merged up from Quantum-L9/.github#325).
 ## Admission state
-Not admitted. Depends on v3.55.0.
+Not admitted. Depends on v3.54.0.
