@@ -20989,6 +20989,19 @@ REPO_SPEC_NESTED_GRAMMAR = {
     "code": "repository_semantics_nested_grammar_undeclared",
     "product_owned_extensions": "open",
 }
+# U-01 (Foundation CTO A38 Q1 (b)): product_ref's target is a typed open item, never a
+# constraint, because its only candidate citation (product_kinds.yaml:163) is scoped to
+# one kind exception and admits no general rule.
+REPO_SPEC_PRODUCT_REF_ITEM = {
+    "status": "open_item",
+    "constraint": "none",
+    "code": "repository_semantics_product_ref_target_undeclared",
+    "item": "product_ref = bound topology product id; nested grammar undeclared; owner "
+    "l9-semantic-compiler-engine; candidate citation product_kinds.yaml:163 is "
+    "exception-scoped and not admitting",
+    "owner": "Quantum-L9/l9-semantic-compiler-engine",
+}
+REPO_SPEC_PRODUCT_REF_RULE = "product_ref_equals_bound_topology_product_id"
 
 
 def _evaluate_rc042(
@@ -21076,6 +21089,23 @@ def _evaluate_rc042(
             "the open item is owned by the l9.repository-semantics/v1 semantic owner "
             "(Quantum-L9/l9-semantic-compiler-engine)",
             open_item.get("owner"),
+        )
+    product_ref = _mapping(witness.get("product_ref"))
+    for key, want in REPO_SPEC_PRODUCT_REF_ITEM.items():
+        if product_ref.get(key) != want:
+            fail(
+                f"witness.product_ref.{key}",
+                "U-01 is a typed open item (A38 Q1 (b)), not a constraint",
+                product_ref.get(key),
+            )
+    if any(
+        REPO_SPEC_PRODUCT_REF_RULE in str(r)
+        for r in _list(schema.get("semantic_rules"))
+    ):
+        fail(
+            "semantic_rules",
+            "the product_ref target has no admitted citation and is never a semantic rule",
+            REPO_SPEC_PRODUCT_REF_RULE,
         )
     props = _mapping(schema.get("properties"))
     if sorted(props) != sorted(["schema", *REPO_SPEC_SEED_KEYS]):
@@ -21287,6 +21317,29 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
             ),
         ),
         ("witness missing", lambda d, r: s(d).pop("witness")),
+        (
+            "product_ref open item missing",
+            lambda d, r: s(d)["witness"].pop("product_ref"),
+        ),
+        (
+            "product_ref promoted to a constraint",
+            lambda d, r: s(d)["witness"]["product_ref"].update(constraint="required"),
+        ),
+        (
+            "product_ref open item ownerless",
+            lambda d, r: s(d)["witness"]["product_ref"].pop("owner"),
+        ),
+        (
+            "product_ref citation claimed admitting",
+            lambda d, r: s(d)["witness"]["product_ref"].update(
+                item="product_ref = bound topology product id; admitted by "
+                "product_kinds.yaml:163"
+            ),
+        ),
+        (
+            "product_ref stated as a semantic rule",
+            lambda d, r: s(d)["semantic_rules"].append(REPO_SPEC_PRODUCT_REF_RULE),
+        ),
     ]
     rejected = 0
     for label, fn in cases:
