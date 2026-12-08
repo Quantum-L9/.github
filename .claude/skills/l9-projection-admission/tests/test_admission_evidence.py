@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import ClassVar
 
@@ -741,6 +742,80 @@ class PredecessorRefusalRule(_PredecessorChain):
     def test_b_missing_target_class_is_reported_not_refused(self):
         self.chain(target_row=False)
         self.assert_reported("does not name the target authority class")
+
+
+class PredecessorCandidateIdentities(_PredecessorChain):
+    """F-AUD-01c: an identity in the predecessor's subject is not admitted by being there.
+
+    It counts as already admitted only when an admitted ADR naming it introduced it, or
+    when its record value already existed at the declared pre-record baseline. Otherwise
+    the successor introduced it and its decision must name it. Applies to new admissions
+    only (Q1 = R1): an admission at or before `CRITERION_III_AFTER` keeps its status.
+    """
+
+    SUBJECT_V12_WITH_MODEL: ClassVar[dict] = {
+        "schema": cac.SUBJECT_SCHEMA,
+        "canonical_sources": ["l9.source/x-model@1", X_SOURCE],
+    }
+
+    def inventoried_physical(self, names):
+        # ADR-002 binds the physical tree carrying X and the v1.1.0 record hashes it, so
+        # (i) and (ii) hold and X sits in the predecessor's subject tree, never named.
+        self.admit_v11(binds_physical=True, inventoried=True)
+        own = vae.release_admission(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(own["status"], "pass", own["gaps"])
+        self.admit_v12(names)
+        _, _, tree, refusal, _ = vae._predecessor_state(
+            self.repo.root, self.main(), "v1.2.0", self.v12_admission
+        )
+        self.assertIsNone(refusal)
+        self.assertIsNotNone(tree.read("semantics/y_successor.yaml"))
+
+    def test_c_binds_physical_inventoried_omit_is_rejected(self):
+        self.inventoried_physical(["l9.contract/unrelated@1"])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "fail")
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        self.assertIn(f"source:{X_SOURCE}", scope["unadmitted_in_predecessor"])
+        self.assertIn(
+            f"do not name source:{X_SOURCE}, which v1.2.0 introduced",
+            "\n".join(scope["gaps"]),
+        )
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (1, "fail"))
+
+    def test_c_binds_physical_inventoried_authorize_is_accepted(self):
+        self.inventoried_physical([X_SOURCE])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["gaps"])
+
+    def test_c_identity_an_admitted_adr_introduced_stays_admitted(self):
+        # x-model changed in v1.1.0, whose ADR-002 names it: v1.2.0 need not name it.
+        self.inventoried_physical([X_SOURCE])
+        subject = cac.load_subject(self._subject(self.SUBJECT_V12_WITH_MODEL))
+        main = self.main()
+        proof = vae.release_admission(self.repo.root, main, "v1.2.0")
+        records = cac.registration(
+            cac.Tree(self.repo.root, proof["admission_commit"]), subject
+        )["records"]
+        scope = vae.decision_scope(
+            self.repo.root, main, "v1.2.0", proof, subject, records
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertNotIn("source:l9.source/x-model@1", scope["introduced"])
+        self.assertEqual(scope["unadmitted_in_predecessor"], [f"source:{X_SOURCE}"])
+
+    def test_c_admissions_before_the_cutoff_keep_their_status(self):
+        # Q1 = R1: an existing admission is not reclassified.
+        self.inventoried_physical(["l9.contract/unrelated@1"])
+        with unittest.mock.patch.object(vae, "CRITERION_III_AFTER", self.v12_admission):
+            scope = self.scope_v12()
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertEqual(scope["unadmitted_in_predecessor"], [])
+        self.assertEqual(scope["criterion_iii"], "not_applicable")
 
 
 class SuccessorAccountingRefusals(_Fixture):
