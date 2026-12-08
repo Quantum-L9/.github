@@ -184,7 +184,40 @@ _NEGATION = re.compile(
     r"\b(?:no|not|neither|nor|none|except|excluding|without)\b|n't\b", re.IGNORECASE
 )
 _ADMITTING = re.compile(r"\badmit(?:s|ted|ting)?\b", re.IGNORECASE)
-_SENTENCE_END = re.compile(r"(?<=[.!?;])\s+|\n")
+# A sentence ends at . ! ? ; (optionally closing a **bold** span) before whitespace, or
+# at a line break: "**G1 — `X` (KEEP).** No admitted ..." is two sentences.
+_SENTENCE_END = re.compile(r"(?<=[.!?;])(?:\*\*)?\s+|\n")
+_CODE_SPAN = re.compile(r"`[^`\n]*`")
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in _SENTENCE_END.split(text) if s.strip()]
+
+
+def _negates(sentence: str) -> bool:
+    """The sentence carries a negation or exclusion (F-336-Q3-1, F-336-Q3-2).
+
+    Code spans are names, not prose: `l9.no-op/none@1` negates nothing.
+    """
+    return _NEGATION.search(_CODE_SPAN.sub(" ", sentence)) is not None
+
+
+def _naming(block: str, names: set[str]) -> tuple[str | None, str]:
+    """How `block` names an identity through any of `names`, sentence by sentence.
+
+    ("covered", "") when it is named, and only in sentences without a negation or
+    exclusion; ("negated", sentence) when any sentence naming it negates or excludes
+    ("All ... admitted except `X`", "`X` is not admitted"): unresolved, never covered;
+    (None, "") when it is not named.
+    """
+    named = False
+    for sentence in _sentences(block):
+        if not any(_names(sentence, n) for n in names):
+            continue
+        if _negates(sentence):
+            return "negated", " ".join(sentence.split())
+        named = True
+    return ("covered", "") if named else (None, "")
 
 
 def _schema_description(g_bullets: str, changed: int) -> tuple[str | None, str]:
@@ -199,12 +232,12 @@ def _schema_description(g_bullets: str, changed: int) -> tuple[str | None, str]:
     """
     reasons: list[str] = []
     admitting = False
-    for sentence in _SENTENCE_END.split(g_bullets):
+    for sentence in _sentences(g_bullets):
         mentions = list(_SCHEMA_MENTION.finditer(sentence))
         if not mentions:
             continue
         text = " ".join(sentence.split())
-        if _NEGATION.search(sentence):
+        if _negates(sentence):
             reasons.append(
                 f"the decision negates or excludes payload schemas: {text!r}"
             )
@@ -325,6 +358,8 @@ def _decision_coverage(
     - a ledger file: its `source_file:` key is covered when every entry the delta adds
       or changes in it is named; a removal or unattributable change covers nothing.
 
+    Every name is read sentence by sentence (`_naming`): an identity named in a
+    sentence that negates or excludes it is unresolved, in either reader (F-336-Q3-2).
     Ambiguity is unresolved, never covered.
     """
     admitted = _admitted_block(text)
@@ -333,9 +368,13 @@ def _decision_coverage(
     covered: set[str] = set()
     unresolved: dict[str, str] = {}
     pending: list[str] = []
+    negated: dict[str, str] = {}
     for key in keys:
-        if any(_names(block, n) for n in _covering_names(key, at, prior, subject)):
+        status, sentence = _naming(block, _covering_names(key, at, prior, subject))
+        if status == "covered":
             covered.add(key)
+        elif status == "negated":
+            negated[key] = f"the decision names it in a negating sentence: {sentence!r}"
         else:
             pending.append(key)
 
@@ -393,9 +432,19 @@ def _decision_coverage(
                 entries = _changed_entries(cac.load_yaml(old), cac.load_yaml(new))
             except Exception:  # noqa: BLE001 - an unreadable ledger covers nothing
                 entries = None
-            if entries and all(_names(block, e) for e in entries):
+            if not entries:
+                continue
+            naming = [_naming(block, {e}) for e in entries]
+            refused = [sentence for status, sentence in naming if status == "negated"]
+            if refused:
+                unresolved[key] = (
+                    f"the decision names a change in it in a negating sentence: "
+                    f"{refused[0]!r}"
+                )
+            elif all(status == "covered" for status, _ in naming):
                 covered.add(key)
-    return covered, {k: v for k, v in unresolved.items() if k not in covered}
+    unresolved = {k: v for k, v in unresolved.items() if k not in covered}
+    return covered - set(negated), {**unresolved, **negated}
 
 
 def _later_commits(repo: Path, commit: str, main: str, path: str) -> list[str]:
