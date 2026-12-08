@@ -89,11 +89,18 @@ def _status_paragraph(text: str) -> str:
     return ""
 
 
-def _names(text: str, name: str) -> bool:
-    """`name` occurs as a whole identifier: not inside a longer id, path or file name."""
+def _name_at(text: str, name: str) -> int | None:
+    """Where `name` first occurs as a whole identifier: not inside a longer id, path or
+    file name. None when it does not."""
     inner = r"A-Za-z0-9_@/"
     pattern = rf"(?<![{inner}.-]){re.escape(name)}(?![{inner}-])(?!\.[A-Za-z0-9])"
-    return re.search(pattern, text) is not None
+    found = re.search(pattern, text)
+    return found.start() if found else None
+
+
+def _names(text: str, name: str) -> bool:
+    """`name` occurs as a whole identifier: not inside a longer id, path or file name."""
+    return _name_at(text, name) is not None
 
 
 def _admitted_block(text: str) -> str:
@@ -183,6 +190,8 @@ _SCHEMA_MENTION = re.compile(
 _NEGATION = re.compile(
     r"\b(?:no|not|neither|nor|none|except|excluding|without)\b|n't\b", re.IGNORECASE
 )
+# The members of _NEGATION that exclude rather than negate (F-336-Q3-2a).
+_EXCLUSION = frozenset({"except", "excluding", "without"})
 _ADMITTING = re.compile(r"\badmit(?:s|ted|ting)?\b", re.IGNORECASE)
 # A sentence ends at . ! ? ; (optionally closing a **bold** span) before whitespace, or
 # at a line break: "**G1 — `X` (KEEP).** No admitted ..." is two sentences.
@@ -202,21 +211,47 @@ def _negates(sentence: str) -> bool:
     return _NEGATION.search(_CODE_SPAN.sub(" ", sentence)) is not None
 
 
-def _naming(block: str, names: set[str]) -> tuple[str | None, str]:
-    """How `block` names an identity through any of `names`, sentence by sentence.
+def _refuses(clause: str, at: int, explicit: bool) -> bool:
+    """The clause naming an identity at offset `at` refuses it.
 
-    ("covered", "") when it is named, and only in sentences without a negation or
-    exclusion; ("negated", sentence) when any sentence naming it negates or excludes
-    ("All ... admitted except `X`", "`X` is not admitted"): unresolved, never covered;
-    (None, "") when it is not named.
+    explicit=False (a G<n> bullet, which must itself admit): any negation or exclusion
+    in the clause refuses. explicit=True (the Admitted-definitions block, admitting by
+    its heading): only an explicit refusal does: a negation together with an admission
+    verb ("`X` is not admitted"), or an exclusion word before the identity ("All
+    admitted except `X`"). A negation about another property of the change ("retired
+    with no successor") refuses nothing (F-336-Q3-2a).
+
+    Code spans are names, not prose: `l9.no-op/none@1` negates nothing.
+    """
+    prose = _CODE_SPAN.sub(lambda m: " " * len(m.group()), clause)
+    words = list(_NEGATION.finditer(prose))
+    if not explicit:
+        return bool(words)
+    for word in words:
+        if word.group().lower() in _EXCLUSION:
+            if word.start() < at:
+                return True
+        elif _ADMITTING.search(prose):
+            return True
+    return False
+
+
+def _naming(readers: list[tuple[str, bool]], names: set[str]) -> tuple[str | None, str]:
+    """How the decision names an identity through any of `names`, clause by clause.
+
+    `readers` pairs each decision block with its refusal rule (`_refuses`). Returns
+    ("covered", "") when it is named and no naming clause refuses it; ("negated",
+    clause) when any does: unresolved, never covered; (None, "") when it is not named.
     """
     named = False
-    for sentence in _sentences(block):
-        if not any(_names(sentence, n) for n in names):
-            continue
-        if _negates(sentence):
-            return "negated", " ".join(sentence.split())
-        named = True
+    for block, explicit in readers:
+        for clause in _sentences(block):
+            found = [a for a in (_name_at(clause, n) for n in names) if a is not None]
+            if not found:
+                continue
+            if _refuses(clause, min(found), explicit):
+                return "negated", " ".join(clause.split())
+            named = True
     return ("covered", "") if named else (None, "")
 
 
@@ -358,23 +393,24 @@ def _decision_coverage(
     - a ledger file: its `source_file:` key is covered when every entry the delta adds
       or changes in it is named; a removal or unattributable change covers nothing.
 
-    Every name is read sentence by sentence (`_naming`): an identity named in a
-    sentence that negates or excludes it is unresolved, in either reader (F-336-Q3-2).
+    Every name is read clause by clause (`_naming`): an identity a clause refuses is
+    unresolved, in either reader (F-336-Q3-2). A G<n> bullet refuses on any negation or
+    exclusion; the Admitted-definitions block only on an explicit refusal (F-336-Q3-2a).
     Ambiguity is unresolved, never covered.
     """
     admitted = _admitted_block(text)
     g_bullets = _decision_g_bullets(text)
-    block = admitted + "\n" + g_bullets
+    readers = [(admitted, True), (g_bullets, False)]
     covered: set[str] = set()
     unresolved: dict[str, str] = {}
     pending: list[str] = []
     negated: dict[str, str] = {}
     for key in keys:
-        status, sentence = _naming(block, _covering_names(key, at, prior, subject))
+        status, sentence = _naming(readers, _covering_names(key, at, prior, subject))
         if status == "covered":
             covered.add(key)
         elif status == "negated":
-            negated[key] = f"the decision names it in a negating sentence: {sentence!r}"
+            negated[key] = f"the decision refuses it: {sentence!r}"
         else:
             pending.append(key)
 
@@ -434,13 +470,10 @@ def _decision_coverage(
                 entries = None
             if not entries:
                 continue
-            naming = [_naming(block, {e}) for e in entries]
+            naming = [_naming(readers, {e}) for e in entries]
             refused = [sentence for status, sentence in naming if status == "negated"]
             if refused:
-                unresolved[key] = (
-                    f"the decision names a change in it in a negating sentence: "
-                    f"{refused[0]!r}"
-                )
+                unresolved[key] = f"the decision refuses a change in it: {refused[0]!r}"
             elif all(status == "covered" for status, _ in naming):
                 covered.add(key)
     unresolved = {k: v for k, v in unresolved.items() if k not in covered}
