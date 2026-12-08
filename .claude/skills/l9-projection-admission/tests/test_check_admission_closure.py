@@ -501,6 +501,78 @@ def build(root: Path, *, status=None, adr_version="v1.0.0"):
     return repo
 
 
+# --------------------------------------------------------------------------- CI evidence
+
+# The required workflow for the synthetic repository: Core's org-ci.yml at a fixed blob.
+CI_BLOB = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+CI_REQUIREMENT = {"workflow_blob": CI_BLOB}
+
+
+def ci_evidence(root, **run_overrides):
+    """GitHub's records of one completed, green full-suite run attempt for HEAD of `root`.
+
+    Field names and shapes follow GitHub's REST bodies (actions run attempt, its jobs, and the
+    contents record of the workflow file). `run_overrides` replaces run fields.
+    """
+
+    def rev(spec):
+        return subprocess.run(
+            ["git", "-C", str(root), "rev-parse", spec],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    head, tree = rev("HEAD"), rev("HEAD^{tree}")
+    run = {
+        "id": 47720747346,
+        "run_attempt": 1,
+        "name": "Organization CI (Core)",
+        "event": "pull_request",
+        "head_sha": head,
+        "head_commit": {"id": head, "tree_id": tree},
+        "path": cac.CI_DEFAULT_REQUIREMENT["workflow_path"],
+        "status": "completed",
+        "conclusion": "success",
+        "repository": {"full_name": cac.REPOSITORY},
+    }
+    run.update(run_overrides)
+    step_names = [
+        "Set up job",
+        "Refuse a pull-request full-suite fallback",
+        cac.CI_DEFAULT_REQUIREMENT["step"],
+        "Enforce repository verification",
+        "Complete job",
+    ]
+    job = {
+        "id": 146307590193,
+        "run_id": run["id"],
+        "run_attempt": run["run_attempt"],
+        "head_sha": run["head_sha"],
+        "name": cac.CI_DEFAULT_REQUIREMENT["job"],
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+            {"name": n, "number": i, "status": "completed", "conclusion": "success"}
+            for i, n in enumerate(step_names, 1)
+        ],
+    }
+    return {
+        "schema": cac.CI_EVIDENCE_SCHEMA,
+        "run": run,
+        "jobs": {"total_count": 1, "jobs": [job]},
+        "workflow_definition": {
+            "repository": cac.CI_DEFAULT_REQUIREMENT["workflow_repository"],
+            "ref": "6209f251d49b607f11ed08983f1ea17503274772",
+            "content": {
+                "type": "file",
+                "path": cac.CI_DEFAULT_REQUIREMENT["workflow_path"],
+                "sha": CI_BLOB,
+            },
+        },
+    }
+
+
 class _Fixture(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -510,12 +582,21 @@ class _Fixture(unittest.TestCase):
         shutil.rmtree(self.tmp)
 
     def verdict(self, subject=None, **kwargs):
+        # Unless a test says otherwise, the full suite has a green CI run bound to HEAD.
+        kwargs.setdefault("ci_evidence", ci_evidence(self.repo.root))
+        kwargs.setdefault("ci_requirement", CI_REQUIREMENT)
         return cac.evaluate(
             self.repo.root,
             subject or cac.load_subject(self._subject()),
             "origin/main",
             **kwargs,
         )
+
+    def ci_args(self, evidence=None):
+        """CLI flags for a CI evidence file (by default green and bound to HEAD)."""
+        path = self.tmp / "ci-evidence.json"
+        path.write_text(json.dumps(evidence or ci_evidence(self.repo.root)))
+        return ["--ci-evidence", str(path), "--ci-workflow-blob", CI_BLOB]
 
     def _subject(self, body=None):
         path = self.tmp / "subject.json"
@@ -698,6 +779,7 @@ class InputsAndExitCodes(_Fixture):
                 str(self.repo.root),
                 "--subject",
                 str(self._subject(subject)),
+                *self.ci_args(),
                 *extra,
             ]
         )
@@ -881,6 +963,8 @@ class ReviewRegressions(_Fixture):
             "origin/main",
             self.tmp / "nonexistent-engine",
             self.tmp / "out",
+            ci_evidence=ci_evidence(self.repo.root),
+            ci_requirement=CI_REQUIREMENT,
         )
         self.assertEqual(report["downstream"]["status"], "not_applicable")
         self.assertEqual(report["verdict"], "ADMITTED")
@@ -1260,7 +1344,8 @@ def _real_prerequisites():
 
     These tests need commits c6ee11d (the v3.28.0 admission) and 9488d8f in this
     repository's object store, an l9-semantic-compiler-engine git checkout
-    (L9_SEMANTIC_COMPILER_SRC, else a sibling of this checkout), node for `make test`, and
+    (L9_SEMANTIC_COMPILER_SRC, else a sibling of this checkout), node and make for the local
+    gates (`make validate`, `make check`; the full suite is CI evidence), and
     PyYAML. A synthetic fixture cannot stand in: the point is the real ADR, release history
     and producer. Absent prerequisites are reported as skips, never as passes.
     """
@@ -1283,7 +1368,7 @@ def _real_prerequisites():
     if not (engine / "src" / "l9_semantic_compiler").is_dir():
         return None, None, f"no l9-semantic-compiler-engine checkout at {engine}"
     if shutil.which("node") is None or shutil.which("make") is None:
-        return None, None, "make test needs node and make"
+        return None, None, "the local make gates need node and make"
     return here, engine, None
 
 
@@ -1380,6 +1465,16 @@ class IRSchemaRegistration(_Fixture):
         self.assertIn("names governing profile field(s)", "\n".join(self.ir_gaps(text)))
 
 
+REAL_CI_EVIDENCE = Path(__file__).with_name("ci_evidence_9488d8f.json")
+REAL_CI_REQUIREMENT = {
+    "workflow_repository": cac.REPOSITORY,
+    "workflow_path": ".github/workflows/validate-starters.yml",
+    "workflow_blob": "47ac5a4c35e99cbfee054b92865b17db02b72b3e",
+    "job": "validate-starters.sh",
+    "step": "Run ops/validate-starters.sh",
+}
+
+
 class RealRepository(unittest.TestCase):
     """The known admitted pair stays usable; staged candidates are never reported admitted."""
 
@@ -1425,7 +1520,12 @@ class RealRepository(unittest.TestCase):
             "9488d8f",
             self.engine,
             self.tmp / "out",
+            # The full suite at 9488d8f is proven by GitHub's records of the real run that
+            # executed `make test` (ops/validate-starters.sh) on that commit, not re-run here.
+            ci_evidence=cac.load_ci_evidence(REAL_CI_EVIDENCE),
+            ci_requirement=REAL_CI_REQUIREMENT,
         )
+        self.assertEqual(report["ci_verification"]["status"], "satisfied")
         self.assertEqual(
             report["verdict"], "DOWNSTREAM_USABLE", json.dumps(report, indent=1)[:4000]
         )

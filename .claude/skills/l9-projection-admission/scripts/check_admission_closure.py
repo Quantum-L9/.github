@@ -8,8 +8,12 @@ reports the highest rung every lower rung supports:
                       registry is ambiguous (duplicate source id or path, duplicate output
                       schema id), a type-specific admission rule fails, or an admitted profile
                       version was edited in place
-  REGISTERED          registered at HEAD, but a qualification gate fails: the native validator,
-                      `make validate`, `make check` or `make test`; the highest release record
+  REGISTERED          registered at HEAD, but a qualification gate fails or is unresolved:
+                      targeted local validation (the native validator, `make validate`,
+                      `make check`); the full suite (`make test`), which this script never
+                      runs and accepts only as CI evidence bound to HEAD's commit and tree,
+                      the required workflow path and blob, the required job and step, and
+                      one run id and attempt (`ci_verification`); the highest release record
                       (subject coverage and the complete SC-008 inventory); the release
                       sequence; or the subject's closure against the admitted base (an omitted
                       affected identity, an undeclared revision, an unadmitted dependency)
@@ -37,6 +41,8 @@ Usage:
       [--require registered|released|admitted|downstream]
       [--compiler-src ENGINE_CHECKOUT --output-root DIR [--compiler-revision SHA]]
       [--main-ref origin/main]
+      [--ci-evidence CI.json --ci-workflow-blob SHA [--ci-workflow-repository O/R]
+       [--ci-workflow-path P] [--ci-job NAME] [--ci-step NAME]]
 
 Exit codes: 0 the verdict reached --require, 1 it did not, 2 UNRESOLVED.
 """
@@ -122,7 +128,26 @@ NOT_ADMITTED = re.compile(
     r"|\bdraft\b",
     re.IGNORECASE,
 )
-MAKE_GATES = ("validate", "check", "test")
+# Targeted local validation: the gates this script runs itself. `make test`, the full
+# suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*).
+MAKE_GATES = ("validate", "check")
+# The full suite, as a separate obligation: never executed here, only verified from the
+# records of a CI run bound to the exact candidate (ci_verification).
+CI_SUITE_TARGET = "test"
+CI_EVIDENCE_SCHEMA = "l9.projection-admission-ci-evidence/v1"
+# The required full-suite run on this repository's pull requests: the organization ruleset
+# requires the check `Analyze (central Core)`, from Core's org-ci.yml, whose step `Run
+# repository verification contract` runs `make setup validate check test`. The workflow
+# blob has no default: Core's workflow moves, and the operator names the exact definition.
+CI_DEFAULT_REQUIREMENT = {
+    "workflow_repository": "Quantum-L9/l9-ci-core",
+    "workflow_path": ".github/workflows/org-ci.yml",
+    "workflow_blob": None,
+    "job": "Analyze (central Core)",
+    "step": "Run repository verification contract",
+}
+CI_FAILED = frozenset({"failure", "timed_out", "startup_failure"})
+SHA1 = re.compile(r"^[0-9a-f]{40}$")
 # Words that turn an "Accepted for vX" status line into something other than acceptance.
 NOT_ACCEPTED = re.compile(
     r"\bcandidate\b|does not admit|not admitted|not accepted|pending|withdrawn|superseded",
@@ -1940,7 +1965,11 @@ def run_validator(repo: Path) -> dict[str, Any]:
 
 
 def run_make_gates(repo: Path) -> dict[str, Any]:
-    """The repository's own qualification: `make validate`, `make check`, `make test`."""
+    """Targeted local validation: `make validate` and `make check` (MAKE_GATES).
+
+    `make test`, the full suite, is never run here: it is a separate obligation proven by
+    CI evidence bound to the candidate (ci_verification).
+    """
     if shutil.which("make") is None:
         raise InputError("make is not installed; the repository gates cannot run")
     if not (repo / "Makefile").is_file():
@@ -1960,6 +1989,245 @@ def run_make_gates(repo: Path) -> dict[str, Any]:
         }
     status = "pass" if all(r["exit"] == 0 for r in results.values()) else "fail"
     return {"status": status, **results}
+
+
+def load_ci_evidence(path: Path) -> dict[str, Any]:
+    """Read a CI evidence file: GitHub's own records of one workflow run attempt.
+
+    The envelope only groups three GitHub REST bodies, field for field as GitHub returns them:
+      run                  GET /repos/{o}/{r}/actions/runs/{id}/attempts/{attempt}
+      jobs                 GET /repos/{o}/{r}/actions/runs/{id}/attempts/{attempt}/jobs
+      workflow_definition  {"repository": "owner/name", "ref": <commit>,
+                            "content": GET /repos/{o}/{r}/contents/{path}?ref=<commit>}
+    An unreadable or non-object file is UNRESOLVED (InputError); a readable file whose records
+    are incomplete is judged by ci_verification, where it stays unresolved.
+    """
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise InputError(f"CI evidence {path} is unreadable: {exc}") from exc
+    if not isinstance(doc, dict) or doc.get("schema") != CI_EVIDENCE_SCHEMA:
+        raise InputError(f"CI evidence {path} is not a {CI_EVIDENCE_SCHEMA} object")
+    return doc
+
+
+def _ci_field(doc: Any, *keys: str) -> Any:
+    for key in keys:
+        if not isinstance(doc, dict):
+            return None
+        doc = doc.get(key)
+    return doc
+
+
+def ci_verification(
+    repo: Path,
+    evidence: dict[str, Any] | None,
+    requirement: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The full-suite obligation: CI evidence bound to the exact candidate.
+
+    Observational only: it reads the supplied records and local git, and runs no test.
+    Satisfied only when one completed run attempt binds all four coordinates:
+      subject      run.head_sha is HEAD and run.head_commit.tree_id is HEAD's tree;
+      workflow     run.path, the definition's repository, path and blob are the required
+                   ones (and, for a workflow in this repository, the blob is HEAD's own);
+      scope        exactly one job of the required name, completed, whose required step ran
+                   (a missing job or step, or a skipped step, is a partial scope);
+      coordinates  every job carries the run's id, attempt and head SHA.
+    Outcomes: satisfied; not_satisfied (another revision or another workflow); failed (the
+    run, job or step failed); unresolved (missing, incomplete, partial or still running).
+    Pre-merge readiness needs only the candidate's own run: no post-merge run is asked for.
+    """
+    req = dict(CI_DEFAULT_REQUIREMENT)
+    req.update({k: v for k, v in (requirement or {}).items() if v is not None})
+    head = git_out(repo, "rev-parse", "HEAD")
+    tree = git_out(repo, "rev-parse", "HEAD^{tree}")
+    result: dict[str, Any] = {
+        "obligation": f"make {CI_SUITE_TARGET} (full suite) in CI",
+        "requirement": req,
+        "subject": {"commit": head, "tree": tree},
+        "binding": None,
+        "reasons": [],
+    }
+
+    def outcome(status: str, *reasons: str) -> dict[str, Any]:
+        result["status"] = status
+        result["reasons"].extend(reasons)
+        return result
+
+    if evidence is None:
+        return outcome("unresolved", "no CI evidence was supplied (--ci-evidence)")
+    if not req.get("workflow_blob"):
+        return outcome(
+            "unresolved",
+            "the required workflow definition has no blob SHA (--ci-workflow-blob)",
+        )
+    run = evidence.get("run")
+    jobs_doc = evidence.get("jobs")
+    definition = evidence.get("workflow_definition")
+    content = _ci_field(definition, "content")
+    missing = [
+        name
+        for name, value in (
+            ("run.id", _ci_field(run, "id")),
+            ("run.run_attempt", _ci_field(run, "run_attempt")),
+            ("run.head_sha", _ci_field(run, "head_sha")),
+            ("run.path", _ci_field(run, "path")),
+            ("run.status", _ci_field(run, "status")),
+            ("run.repository.full_name", _ci_field(run, "repository", "full_name")),
+            ("run.head_commit.tree_id", _ci_field(run, "head_commit", "tree_id")),
+            ("jobs.jobs", _ci_field(jobs_doc, "jobs")),
+            ("jobs.total_count", _ci_field(jobs_doc, "total_count")),
+            ("workflow_definition.repository", _ci_field(definition, "repository")),
+            ("workflow_definition.content.path", _ci_field(content, "path")),
+            ("workflow_definition.content.sha", _ci_field(content, "sha")),
+        )
+        if value is None
+    ]
+    if missing:
+        return outcome(
+            "unresolved", "the CI evidence is incomplete: " + ", ".join(missing)
+        )
+    run_id, attempt = run["id"], run["run_attempt"]
+    jobs = jobs_doc["jobs"]
+    if (
+        isinstance(run_id, bool)
+        or not isinstance(run_id, int)
+        or isinstance(attempt, bool)
+        or not isinstance(attempt, int)
+        or attempt < 1
+        or not isinstance(run["head_sha"], str)
+        or not SHA1.match(run["head_sha"])
+        or not isinstance(jobs, list)
+        or not all(isinstance(job, dict) for job in jobs)
+        or _ci_field(content, "type") not in (None, "file")
+    ):
+        return outcome("unresolved", "the CI evidence is malformed")
+    result["binding"] = {
+        "run_id": run_id,
+        "run_attempt": attempt,
+        "head_sha": run["head_sha"],
+        "tree": run["head_commit"]["tree_id"],
+        "event": run.get("event"),
+        "workflow_repository": definition["repository"],
+        "workflow_path": content["path"],
+        "workflow_blob": content["sha"],
+        "workflow_ref": definition.get("ref"),
+    }
+    if jobs_doc["total_count"] != len(jobs):
+        return outcome(
+            "unresolved",
+            f"the jobs record lists {len(jobs)} of {jobs_doc['total_count']} jobs; "
+            "the attempt's scope is incomplete",
+        )
+    incoherent = [
+        str(job.get("name"))
+        for job in jobs
+        if job.get("run_id") != run_id
+        or job.get("run_attempt") != attempt
+        or job.get("head_sha") != run["head_sha"]
+    ]
+    if incoherent:
+        return outcome(
+            "unresolved",
+            "jobs not bound to run "
+            f"{run_id} attempt {attempt} at {run['head_sha']}: "
+            + ", ".join(incoherent),
+        )
+    if run["repository"]["full_name"] != REPOSITORY:
+        return outcome(
+            "not_satisfied",
+            f"the run is in {run['repository']['full_name']}, not {REPOSITORY}",
+        )
+    if run["head_sha"] != head:
+        return outcome(
+            "not_satisfied",
+            f"the run is for {run['head_sha']}, not the candidate {head}: "
+            "a superseded or unrelated revision",
+        )
+    if run["head_commit"]["tree_id"] != tree:
+        return outcome(
+            "not_satisfied",
+            f"the run's tree {run['head_commit']['tree_id']} is not the candidate tree {tree}",
+        )
+    wrong = [
+        f"{what} {got!r}, required {want!r}"
+        for what, got, want in (
+            ("run.path", run["path"], req["workflow_path"]),
+            ("definition path", content["path"], req["workflow_path"]),
+            (
+                "definition repository",
+                definition["repository"],
+                req["workflow_repository"],
+            ),
+            ("definition blob", content["sha"], req["workflow_blob"]),
+        )
+        if got != want
+    ]
+    if not wrong and req["workflow_repository"] == REPOSITORY:
+        # A workflow in this repository is checked against the candidate's own bytes.
+        local = run_git(repo, "rev-parse", f"HEAD:{req['workflow_path']}")
+        local_blob = local.stdout.strip() if local.returncode == 0 else None
+        if local_blob != req["workflow_blob"]:
+            wrong.append(
+                f"candidate blob of {req['workflow_path']} {local_blob!r}, "
+                f"required {req['workflow_blob']!r}"
+            )
+    if wrong:
+        return outcome(
+            "not_satisfied", "the run is from a different workflow: " + "; ".join(wrong)
+        )
+    if run["status"] != "completed":
+        return outcome("unresolved", f"run {run_id} is {run['status']}, not completed")
+    named = [job for job in jobs if job.get("name") == req["job"]]
+    if len(named) != 1:
+        return outcome(
+            "unresolved",
+            f"{len(named)} jobs named {req['job']!r} in run {run_id} attempt {attempt}; "
+            "the required test scope is not covered exactly once",
+        )
+    job = named[0]
+    if job.get("status") != "completed":
+        return outcome("unresolved", f"job {req['job']!r} is {job.get('status')}")
+    steps = [
+        s
+        for s in job.get("steps") or []
+        if isinstance(s, dict) and s.get("name") == req["step"]
+    ]
+    if len(steps) != 1:
+        return outcome(
+            "unresolved",
+            f"{len(steps)} steps named {req['step']!r} in job {req['job']!r}; "
+            "the required test scope is not covered exactly once",
+        )
+    step = steps[0]
+    conclusions = {
+        "run": run.get("conclusion"),
+        "job": job.get("conclusion"),
+        "step": step.get("conclusion"),
+    }
+    result["binding"]["job_id"] = job.get("id")
+    result["binding"]["conclusions"] = conclusions
+    failed = [k for k, v in conclusions.items() if v in CI_FAILED]
+    if failed:
+        return outcome(
+            "failed",
+            "; ".join(f"{k} concluded {conclusions[k]}" for k in failed),
+        )
+    if conclusions["step"] == "skipped":
+        return outcome(
+            "unresolved",
+            f"step {req['step']!r} was skipped: the suite did not run (partial scope)",
+        )
+    if step.get("status") != "completed":
+        return outcome("unresolved", f"step {req['step']!r} is {step.get('status')}")
+    pending = [k for k, v in conclusions.items() if v != "success"]
+    if pending:
+        return outcome(
+            "unresolved",
+            "; ".join(f"{k} concluded {conclusions[k]}" for k in pending),
+        )
+    return outcome("satisfied")
 
 
 def version_integrity(
@@ -2004,6 +2272,8 @@ def evaluate(
     output_root: Path | None = None,
     compiler_revision: str | None = None,
     admitted_base_version: str | None = None,
+    ci_evidence: dict[str, Any] | None = None,
+    ci_requirement: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     import discover_admission_subject as discover  # local: it imports this module
 
@@ -2035,8 +2305,18 @@ def evaluate(
     verdict = "INCOMPLETE"
     if reg["status"] == "pass":
         verdict = "REGISTERED"
+        # Two separate obligations, each reported on its own: targeted local validation
+        # (run here) and the full suite (verified from CI evidence, never run here).
         report["validator"] = run_validator(repo)
         report["make"] = run_make_gates(repo)
+        report["local_validation"] = {
+            "status": "pass"
+            if report["validator"]["status"] == "pass"
+            and report["make"]["status"] == "pass"
+            else "fail",
+            "gates": ["validate-semantics.py", *(f"make {t}" for t in MAKE_GATES)],
+        }
+        report["ci_verification"] = ci_verification(repo, ci_evidence, ci_requirement)
         versions = release_versions(head)
         if not versions:
             raise InputError(f"no release directory under {RELEASES}")
@@ -2055,8 +2335,8 @@ def evaluate(
             "sequence": {k: v for k, v in sequence.items() if k != "gaps"},
         }
         qualified = (
-            report["validator"]["status"] == "pass"
-            and report["make"]["status"] == "pass"
+            report["local_validation"]["status"] == "pass"
+            and report["ci_verification"]["status"] == "satisfied"
             and report["release"]["status"] == "pass"
         )
         report["admission"] = admission(repo, main_ref, subject, reg["records"])
@@ -2097,6 +2377,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-root", type=Path)
     parser.add_argument("--compiler-revision")
     parser.add_argument(
+        "--ci-evidence",
+        type=Path,
+        metavar="FILE",
+        help=f"{CI_EVIDENCE_SCHEMA}: GitHub's records of the full-suite run for HEAD",
+    )
+    parser.add_argument(
+        "--ci-workflow-repository",
+        help="repository of the required workflow (default "
+        f"{CI_DEFAULT_REQUIREMENT['workflow_repository']})",
+    )
+    parser.add_argument(
+        "--ci-workflow-path",
+        help=f"required workflow path (default {CI_DEFAULT_REQUIREMENT['workflow_path']})",
+    )
+    parser.add_argument(
+        "--ci-workflow-blob", help="git blob SHA of the required workflow definition"
+    )
+    parser.add_argument(
+        "--ci-job",
+        help=f"required job name (default {CI_DEFAULT_REQUIREMENT['job']!r})",
+    )
+    parser.add_argument(
+        "--ci-step",
+        help=f"required step name (default {CI_DEFAULT_REQUIREMENT['step']!r})",
+    )
+    parser.add_argument(
         "--admitted-base",
         metavar="VERSION",
         help="measure scope from this ADMITTED release; its evidence gaps are reported",
@@ -2117,6 +2423,14 @@ def main(argv: list[str] | None = None) -> int:
             args.output_root.resolve() if args.output_root else None,
             args.compiler_revision,
             args.admitted_base,
+            load_ci_evidence(args.ci_evidence) if args.ci_evidence else None,
+            {
+                "workflow_repository": args.ci_workflow_repository,
+                "workflow_path": args.ci_workflow_path,
+                "workflow_blob": args.ci_workflow_blob,
+                "job": args.ci_job,
+                "step": args.ci_step,
+            },
         )
     except InputError as exc:
         print(

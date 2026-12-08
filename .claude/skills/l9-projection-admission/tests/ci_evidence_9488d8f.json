@@ -1,0 +1,171 @@
+{
+  "_provenance": "Recorded 2026-12-08 from GitHub REST (selected fields, values unchanged): run = GET /repos/Quantum-L9/.github/actions/runs/42430400020/attempts/1; jobs = its /jobs; workflow_definition.content = GET /repos/Quantum-L9/.github/contents/.github/workflows/validate-starters.yml?ref=9488d8f31a5ddbde8f1d3c3aaf57d17f21f62b88. At 9488d8f, `make test` was `repo-test: ops/validate-starters.sh` (Repo.mk:43-44), the step this run executed.",
+  "jobs": {
+    "jobs": [
+      {
+        "conclusion": "success",
+        "head_sha": "9488d8f31a5ddbde8f1d3c3aaf57d17f21f62b88",
+        "html_url": "https://github.com/Quantum-L9/.github/actions/runs/42430400020/job/128577807080",
+        "id": 128577807080,
+        "name": "validate-starters.sh",
+        "run_attempt": 1,
+        "run_id": 42430400020,
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install the pinned YAML parser",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run ops/validate-starters.sh",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 13,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "conclusion": "success",
+        "head_sha": "9488d8f31a5ddbde8f1d3c3aaf57d17f21f62b88",
+        "html_url": "https://github.com/Quantum-L9/.github/actions/runs/42430400020/job/128577807250",
+        "id": 128577807250,
+        "name": "validate-semantics.py",
+        "run_attempt": 1,
+        "run_id": 42430400020,
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install the pinned YAML parser",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run scripts/validate-semantics.py",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "total_count": 2
+  },
+  "run": {
+    "conclusion": "success",
+    "event": "push",
+    "head_commit": {
+      "id": "9488d8f31a5ddbde8f1d3c3aaf57d17f21f62b88",
+      "tree_id": "9f74133a60c0a7adf6af409f68d256585ace37c1"
+    },
+    "head_sha": "9488d8f31a5ddbde8f1d3c3aaf57d17f21f62b88",
+    "html_url": "https://github.com/Quantum-L9/.github/actions/runs/42430400020",
+    "id": 42430400020,
+    "name": "Validate starters",
+    "path": ".github/workflows/validate-starters.yml",
+    "repository": {
+      "full_name": "Quantum-L9/.github"
+    },
+    "run_attempt": 1,
+    "run_started_at": "2026-11-08T00:34:59Z",
+    "status": "completed",
+    "workflow_id": 316533115
+  },
+  "schema": "l9.projection-admission-ci-evidence/v1",
+  "workflow_definition": {
+    "content": {
+      "path": ".github/workflows/validate-starters.yml",
+      "sha": "47ac5a4c35e99cbfee054b92865b17db02b72b3e",
+      "size": 2685,
+      "type": "file"
+    },
+    "ref": "9488d8f31a5ddbde8f1d3c3aaf57d17f21f62b88",
+    "repository": "Quantum-L9/.github"
+  }
+}

@@ -34,7 +34,7 @@ The skill prepares, validates and verifies admission. It never grants canonical 
 1. The owner's explicit decision for an exact subject. Nothing below substitutes for it.
 2. `semantics/authority_model.yaml#admission_rules` and `semantics/lifecycle.yaml`.
 3. Accepted ADRs (`docs/adr/`) and the highest release record (`docs/semantic-foundation/`).
-4. `make validate check test` and the real compiler's receipts. These are evidence, not authority.
+4. `make validate check`, CI evidence of the full suite (`make test`) bound to the candidate, and the real compiler's receipts. These are evidence, not authority.
 5. Candidate-pack evidence. It describes a rehearsal and never covers the admission revision.
 
 When two sources conflict, the higher one wins. Report the lower one as stale.
@@ -57,7 +57,7 @@ A passing plan or verify step never leads automatically to apply. Technical qual
 | 1 | DISCOVER | Resolve the admitted base, then compute the complete subject from the exact base→candidate diff. | `discover_admission_subject.py --write-subject subject.json` |
 | 2 | RECONCILE | Review the discovery. Check ownership, irreducibility, compatibility and every listed revision. Declare each intended revision in `revisions`. Resolve every `required_dependencies` entry. | `discover_admission_subject.py --declared subject.json` exits 0 |
 | 3 | PREPARE | On a fresh branch from freshly fetched `origin/main` in an isolated worktree, add each item to every surface in `references/registration-surfaces.md`, then rebind the digest cascade. | `--require registered` |
-| 4 | QUALIFY | Run `make validate check test`, the native validator, the payload schemas and a rehearsal producer run with negative controls. | `--require registered` (qualification is reported) |
+| 4 | QUALIFY | Two separate obligations. Targeted local validation: the native validator and `make validate check`, run by the gate. The full suite: `make test`, run only by CI on the candidate head and passed to the gate as `--ci-evidence` (see CI evidence below). Then the payload schemas and a rehearsal producer run with negative controls. | `--require registered` (`local_validation` and `ci_verification` are reported) |
 | 5 | RELEASE CANDIDATE | Cut exactly one successor directory as `ADDITIVE SUCCESSOR CANDIDATE` and generate the full `HASHES.sha256`. | `--require released` |
 | 6 | AUTHORIZE | **Owner only.** Present the subject digest, the approved `semantics/` tree, the discovery and the evidence. Get the owner's explicit decision for that exact subject. | No tool decides this |
 | 7 | ADMIT | Write the ADR in the ADR-025 shape (`references/admission-lifecycle.md`), index it, flip the status lines, regenerate hashes, and merge through `make pr`. | On `main`: `--require admitted` |
@@ -69,7 +69,8 @@ Commands for each stage:
 S=.claude/skills/l9-projection-admission/scripts
 python3 $S/discover_admission_subject.py --checkout . --write-subject subject.json   # 1
 python3 $S/discover_admission_subject.py --checkout . --declared subject.json        # 2
-python3 $S/check_admission_closure.py --checkout . --subject subject.json --require released   # 3-5
+python3 $S/check_admission_closure.py --checkout . --subject subject.json --require released \
+  --ci-evidence ci.json --ci-workflow-blob <org-ci.yml blob>                                   # 3-5
 python3 $S/verify_admission_evidence.py --checkout . --subject subject.json --release vX.Y.Z    # 7
 python3 $S/check_admission_closure.py --checkout . --subject subject.json --require downstream \
   --compiler-src ../l9-semantic-compiler-engine --output-root "$SCRATCH/out"                   # 8
@@ -82,12 +83,27 @@ python3 $S/check_admission_closure.py --checkout . --subject subject.json --requ
 | Verdict | Meaning | Where to look |
 | --- | --- | --- |
 | `INCOMPLETE` | A registration gap. Causes: a missing surface, an ambiguous registry (duplicate source id or path, duplicate output-schema id), a type-specific rule, an unresolved selector, or an admitted profile edited in place. | `registration.gaps` |
-| `REGISTERED` | Registered, but a qualification gate fails. Causes: the validator, `make validate`, `make check` or `make test`; release coverage, the full inventory or the sequence; or, when not yet admitted, the subject's closure (an omitted subject, an undeclared revision, an unadmitted dependency). | `validator`, `make`, `release.gaps`, `scope.gaps` |
+| `REGISTERED` | Registered, but a qualification gate fails or is unresolved. Causes: targeted local validation (the validator, `make validate`, `make check`); the full-suite CI evidence (`ci_verification.status` other than `satisfied`); release coverage, the full inventory or the sequence; or, when not yet admitted, the subject's closure (an omitted subject, an undeclared revision, an unadmitted dependency). | `local_validation`, `validator`, `make`, `ci_verification.reasons`, `release.gaps`, `scope.gaps` |
 | `RELEASED_CANDIDATE` | Every gate passes and the subject is closed, but no admitted release covers it. This is ready for an owner decision. | `admission.tried[*].reason` |
 | `ADMITTED` | Admission evidence verifies, the decision covers what the release introduced, and the records are unchanged at admission, on main and at HEAD. | `admission.evidence`, `admission.decision_scope` |
 | `DOWNSTREAM_USABLE` | Admitted, HEAD is main, and the real compiler at an exact clean revision produces PASS with empty unresolved criteria, twice, byte-identical. Every artifact and receipt verifies independently, and every negative control is rejected. | `downstream.verification`, `downstream.deterministic_replay` |
 
 Exit codes: 0 means the `--require` rung was reached. 1 means it was not. 2 means UNRESOLVED: an unreadable input or ref, a missing compiler, `make`, Makefile or receipt interpreter, or malformed producer output. Never report exit 2 as a pass. A subject with no profile reports `downstream.status: not_applicable` and stays at `ADMITTED`.
+
+## CI evidence (the full-suite obligation)
+
+`check_admission_closure.py` never runs `make test` or any test runner. It reads GitHub's own records of one run attempt, given with `--ci-evidence FILE` (`l9.projection-admission-ci-evidence/v1`). The envelope groups three REST bodies as GitHub returns them: `run` (`GET /repos/{o}/{r}/actions/runs/{id}/attempts/{n}`), `jobs` (its `/jobs`) and `workflow_definition` (`repository`, `ref`, and `content` from `GET /repos/{o}/{r}/contents/{path}?ref=<commit>`).
+
+The required run is named by `--ci-workflow-blob SHA` and, if not the defaults, by `--ci-workflow-repository`, `--ci-workflow-path`, `--ci-job` and `--ci-step`. The defaults are `Quantum-L9/l9-ci-core`, `.github/workflows/org-ci.yml`, `Analyze (central Core)` and `Run repository verification contract`. The blob has no default.
+
+| `ci_verification.status` | When |
+| --- | --- |
+| `satisfied` | The run's `head_sha` and `head_commit.tree_id` are HEAD's commit and tree. The run path and the definition's repository, path and blob are the required ones; for a workflow in this repository the blob is also HEAD's own. Exactly one required job completed, and its required step ran. Every job carries the run's id, attempt and head SHA. The run, the job and the step all concluded `success`. |
+| `not_satisfied` | The run is for another or superseded revision, another tree, another repository, or another workflow path, repository or blob. |
+| `failed` | The run, the job or the step concluded `failure`, `timed_out` or `startup_failure`. |
+| `unresolved` | No evidence, no required blob, an incomplete or incoherent record (jobs from another run or attempt, a truncated jobs list), a run or job still in progress, a missing job or step, a skipped step (partial scope), or any other non-success conclusion, such as `cancelled`. |
+
+Anything but `satisfied` keeps the verdict at `REGISTERED`. Pre-merge readiness needs only the candidate head's own run; no post-merge run is required. An unreadable evidence file is UNRESOLVED (exit 2).
 
 ## Judgment rules
 
