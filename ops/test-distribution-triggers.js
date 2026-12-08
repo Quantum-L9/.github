@@ -587,6 +587,9 @@ function checkCallerPin(caller, recordText) {
 // fails closed: read its action.yml and record it before using it.
 const APP_TOKEN_PINS = {
 	"64ab729a6294000f5aa4a4bc0b73d1f32bc45510": { version: "v3.3.0", clientId: true },
+	// #282's pin. action.yml declares client-id and marks app-id deprecated; main.js
+	// reads `getInput("client-id") || getInput("app-id")`, so both carry the same value.
+	"f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc": { version: "v3.4.0", clientId: true },
 };
 const APP_TOKEN_ENV = "governance-distribution";
 // Either credential, read in property (vars.X) or index (vars['X']) form. Matched
@@ -740,6 +743,43 @@ function appTokenViolations(workflows) {
 	console.log(
 		`ok: ${found.length} create-github-app-token steps run in ${APP_TOKEN_ENV} and use client-id`,
 	);
+}
+
+// ── HOLD: no scheduled org-wide mutation (FND-D1920) ─────────────────────────
+// Binding the App token (D19) is what lets these two workflows reach every
+// repository. Until the operator lifts the hold, a scheduled run must be a dry
+// run: DRY_RUN is 'true' for every event except an explicit workflow_dispatch
+// with dry_run=false, and the script treats only the string 'true' as dry. A
+// workflow with no schedule trigger is dormant by trigger and passes as such.
+{
+	const HOLD_DRY_RUN =
+		"DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'false' || 'true' }}";
+	for (const rel of [
+		".github/workflows/sync-labels-all.yml",
+		".github/workflows/enforce-policies.yml",
+	]) {
+		const text = read(rel);
+		const scheduled = onBlock(text).some((l) => /^\s+schedule:\s*$/.test(l));
+		if (!scheduled) {
+			console.log(`ok: ${rel} — HOLD: no schedule trigger`);
+			continue;
+		}
+		const bindings = text
+			.split("\n")
+			.filter((l) => /^\s*DRY_RUN:/.test(l))
+			.map((l) => l.trim());
+		assert.deepStrictEqual(
+			bindings,
+			[HOLD_DRY_RUN],
+			`${rel}: a scheduled run must resolve DRY_RUN to 'true' (HOLD)`,
+		);
+		assert.match(
+			text,
+			/const DRY = process\.env\.DRY_RUN === 'true';/,
+			`${rel}: the script must read DRY_RUN === 'true' as the dry run`,
+		);
+		console.log(`ok: ${rel} — HOLD: a scheduled run is a dry run; only an explicit dispatch applies`);
+	}
 }
 
 // Controls: the failing shape is caught; the fixed shape passes.
