@@ -24,6 +24,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 try:
     import yaml
@@ -17449,6 +17450,14 @@ RC035_SCHEMAS = {
         "fixture-derivation-validator/v1",
         "fixtures",
     ),
+    # Successor with data_files (Quantum-L9/.github#306, decision OWN-1 (b));
+    # same route, same consuming solver. RC-041 proves it is v1 plus data_files.
+    "semantics/harness_surface_v2.schema.yaml": (
+        "l9.schema/harness-surface@2",
+        "l9.harness-surface/v2",
+        "fixture-derivation-validator/v1",
+        "fixtures",
+    ),
 }
 RC035_FIXTURES = "ops/fixtures/fixture-conformance-ir"
 # sha256 of json.dumps(<pytest/v1 entry>, sort_keys=True, separators=(",", ":"))
@@ -18166,7 +18175,7 @@ def check_rc035(root: Path, docs: dict[str, dict], report: Report) -> None:
         negatives = sum(1 for line in passes if line.startswith("negative "))
         report.ok(
             "RC-035",
-            "l9.schema/fixture-ir@1, l9.schema/conformance-ir@1 and l9.schema/harness-surface@1 are registered "
+            "l9.schema/fixture-ir@1, l9.schema/conformance-ir@1, l9.schema/harness-surface@1 and @2 are registered "
             "profile-less schemas whose const is an ir_catalog id, governed by defined contracts and enforced by the "
             "registered solver of the stage that produces or consumes them; every positive witness validates and "
             f"{negatives} falsifying fixtures are each rejected under the semantic rule they name, every "
@@ -19497,6 +19506,2691 @@ def check_rc039(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-040 (scu-2026-12, Quantum-L9/.github#305, decision 305-Q1 = (a); lifecycle
+# phase 2, compilation contract). l9.schema/implementation-ir@2 is the
+# implementation-ir@1 contract plus the optional
+# interfaces.public_programmatic_surfaces, whose item shape is taken only from
+# the Cog W2 witness {id, capability_ref, contract_ref}, plus one exact-
+# preservation lowering rule. @1 stays byte-pinned. The dependency target
+# binding l9.binding/python-dependency-package@1 consumes v2 only, applies only
+# to the dependency product kind and refuses Gate realization. This proves the
+# declared contract and its registration; it claims no compiler realization
+# (phase 3 needs a producer run).
+IMPL_IR_V1 = "semantics/implementation_ir.schema.yaml"
+IMPL_IR_V2 = "semantics/implementation_ir_v2.schema.yaml"
+# Canonical-JSON sha256 of implementation_ir.schema.yaml as admitted (v3.28.0
+# lineage), unchanged through v3.49.0.
+IMPL_IR_V1_DIGEST = "3acfaf8a068a91d37513e6c2de30fb63b491c759c5e975ac0908ec5e3b953da2"
+IMPL_IR_PPS_ITEM = ["id", "capability_ref", "contract_ref"]
+IMPL_IR_PRESERVATION_RULE = (
+    "public_programmatic_surfaces_are_exactly_the_manifest_interfaces_public_programmatic_surfaces_"
+    "preserved_entry_for_entry_in_order_and_present_exactly_when_the_manifest_declares_them"
+)
+IMPL_IR_V2_TRANSITIONS = (
+    (
+        "l9.provider-binding-ir/v1",
+        "l9.implementation-ir/v2",
+        ["projection", "synthesis", "lowering"],
+        ["l9.port-ir/v1"],
+    ),
+    (
+        "l9.product-manifest-ir/v1",
+        "l9.implementation-ir/v2",
+        ["projection", "synthesis", "lowering"],
+        None,
+    ),
+    (
+        "l9.implementation-ir/v2",
+        "l9.target-ir/v1",
+        ["binding_selection", "lowering"],
+        None,
+    ),
+)
+IMPL_IR_PPS_KEYSET_RULE = (
+    "a_manifest_public_programmatic_surface_entry_lacking_id_capability_ref_or_contract_ref_"
+    "or_carrying_any_other_key_is_an_unresolved_realization_and_is_never_lowered_truncated_or_completed"
+)
+DEPENDENCY_BINDING = "l9.binding/python-dependency-package@1"
+PYPROJECT_BINDING = "l9.binding/repository-operations-pyproject@1"
+PYTHON_TECHNOLOGY_REF = "technology_capabilities.yaml#technologies[python]"
+# Cog W2 ProductTopology, relayed byte-exact by the Foundation CTO (316-WITNESS-1) from
+# Quantum-L9/l9-semantic-compiler-engine@fea45a69
+# docs/evidence/cog-rebirth-01/W2/run1/product/product-topology.yaml. A witness relay,
+# not admitted meaning.
+RC040_W2 = "ops/fixtures/python-dependency-package/w2-product-topology.yaml"
+RC040_W2_SHA256 = "ad01c86c32abc52767d72e96e6b05eefd7d42de01bea55f06b707379c328531d"
+
+
+def _rc040_expected_v2(v1: dict) -> dict:
+    """The v2 contract implied by v1, minus the free text (purpose, witness)."""
+    exp = copy.deepcopy(v1)
+    exp["artifact_id"] = "l9.schema/implementation-ir@2"
+    exp["successor_of"] = "l9.schema/implementation-ir@1"
+    _mapping(exp.get("canonical_source"))["artifact"] = (
+        "implementation_ir_v2.schema.yaml"
+    )
+    props = _mapping(exp.get("properties"))
+    _mapping(props.get("schema"))["const"] = "l9.implementation-ir/v2"
+    _mapping(_mapping(props.get("interfaces")).get("properties"))[
+        "public_programmatic_surfaces"
+    ] = {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "required": list(IMPL_IR_PPS_ITEM),
+            "properties": {
+                "id": {"type": "string"},
+                "capability_ref": {"type": "semantic_ref"},
+                "contract_ref": {"type": "semantic_ref"},
+            },
+        },
+    }
+    rules = list(_list(exp.get("semantic_rules")))
+    anchor = next(
+        (
+            i
+            for i, r in enumerate(rules)
+            if str(r).startswith("forbidden_actions_are_exactly")
+        ),
+        len(rules) - 1,
+    )
+    rules.insert(anchor + 1, IMPL_IR_PRESERVATION_RULE)
+    rules.insert(anchor + 2, IMPL_IR_PPS_KEYSET_RULE)
+    exp["semantic_rules"] = rules
+    exp.pop("purpose", None)
+    return exp
+
+
+# The declared selection form of python-dependency-package@1, pinned the way
+# _rc040_expected_v2 pins v2: every structural key and value, with the free-text
+# explanations (RC040_SELECTION_PROSE) required as non-empty strings instead.
+# Owners are declared as topology paths or as the Foundation itself; nothing
+# product-specific is pinned (operator D18=B).
+RC040_SELECTION_PROSE = {
+    (): ("rule",),
+    ("kind_exception",): ("protected_requirements_remain",),
+    ("gate_exposure",): ("protected_requirements_remain",),
+    ("python_ecosystem",): ("not_resolved_by_reason",),
+    ("distribution_form",): ("reason",),
+}
+RC040_SELECTION_FORM = {
+    "phase": "selection",
+    "product_kind": {
+        "path": "product.kind",
+        "selected_when": "equals dependency",
+        "otherwise": "refused",
+    },
+    "kind_exception": {
+        "path": "product.kind_exception_ref",
+        "selected_when": "absent",
+        "otherwise": "not_selected",
+    },
+    "gate_exposure": {
+        "grounded_in": "product_kinds.yaml#kinds.dependency.forbidden",
+        "forbidden": "implicit_gate_registration",
+        "selection_path": "none",
+        "carried_as": "unresolved_realization",
+    },
+    "python_ecosystem": {
+        "resolved_when_any": [
+            {
+                "path": "technology.language_constraints",
+                "contains": PYTHON_TECHNOLOGY_REF,
+            },
+            {"path": "build.target_binding_refs", "contains": DEPENDENCY_BINDING},
+        ],
+        "incompatible_when_any": [
+            {
+                "path": "technology.language_constraints",
+                "contains_a_technology_ref_other_than": PYTHON_TECHNOLOGY_REF,
+            },
+            {
+                "path": "build.target_binding_refs",
+                "contains_a_binding_other_than_this_one_whose_source_ir_is": "implementation_ir",
+            },
+        ],
+        "incompatible_result": "incompatible_until_resolved",
+        "otherwise": "unknown",
+        "unknown_code": "python_ecosystem_unresolved",
+        "unknown_owner": "identity.semantic_owner",
+        "not_resolved_by": [
+            "deployment.artifact_forms",
+            "deployment.deployment_unit",
+            "distribution.artifact_forms",
+            "consumption.public_entry_modes",
+        ],
+    },
+    "distribution_form": {
+        "status": "unknown",
+        "unknown_code": "artifact_form_vocabulary_unadmitted",
+        "unknown_owner": "Quantum-L9/.github",
+    },
+}
+# Selection clauses gated by a single declared path, evaluated in this order.
+RC040_PATH_CLAUSES = ("product_kind", "kind_exception")
+# Every selection key the evaluator reads; any other clause must be a carried one.
+RC040_SELECTION_VOCABULARY = (
+    "phase",
+    "rule",
+    *RC040_PATH_CLAUSES,
+    "python_ecosystem",
+    "distribution_form",
+)
+# A binding map key and the kind-exception protected requirement it realizes.
+RC040_MAP_REQUIREMENT = {
+    "installable_artifact": "installable_artifact",
+    "public_programmatic_surface": "public_programmatic_contract",
+}
+TECHNOLOGY_REF_PREFIX = "technology_capabilities.yaml#"
+# ProductTopology field types with no admitted vocabulary: evidence, never a predicate.
+RC040_FREE_STRING_TYPES = ("string", "string_list")
+
+
+def _rc040_dotted(doc: dict, path: str) -> Any:
+    node: Any = doc
+    for part in path.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def _rc040_binding(docs: dict[str, dict], binding_id: str) -> dict:
+    return next(
+        (
+            _mapping(b)
+            for b in _list(
+                _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
+            )
+            if _mapping(b).get("id") == binding_id
+        ),
+        {},
+    )
+
+
+def _rc040_selection_form_violations(sel: dict) -> list[str]:
+    """Where the declared selection departs from RC040_SELECTION_FORM."""
+    got = copy.deepcopy(sel)
+    bad = []
+    for where, keys in RC040_SELECTION_PROSE.items():
+        node = got
+        for part in where:
+            node = _mapping(node.get(part)) if isinstance(node, dict) else {}
+        for key in keys:
+            text = node.pop(key, None) if isinstance(node, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                bad.append(".".join((*where, key)))
+    for key in sorted(set(got) | set(RC040_SELECTION_FORM)):
+        if got.get(key) != RC040_SELECTION_FORM.get(key):
+            bad.append(key)
+    return bad
+
+
+def _rc040_condition(value: Any, condition: Any) -> bool | None:
+    """Closed vocabulary of a declared selected_when; None when undeclared."""
+    if condition == "absent":
+        return value is None
+    if condition == "absent_or_empty":
+        return value is None or value in ([], {}, "")
+    if isinstance(condition, str) and condition.startswith("equals "):
+        return value == condition[len("equals ") :]
+    return None
+
+
+def _rc040_predicate(
+    topology: dict, pred: dict, bindings: dict[str, dict]
+) -> bool | None:
+    """Closed vocabulary of a declared ecosystem predicate; None when undeclared."""
+    keys = set(pred) - {"path"}
+    if not isinstance(pred.get("path"), str) or len(keys) != 1:
+        return None
+    (op,) = keys
+    arg = pred[op]
+    items = [
+        x for x in _list(_rc040_dotted(topology, pred["path"])) if isinstance(x, str)
+    ]
+    if op == "contains":
+        return arg in items
+    if op == "contains_a_technology_ref_other_than":
+        return any(x.startswith(TECHNOLOGY_REF_PREFIX) and x != arg for x in items)
+    if op == "contains_a_binding_other_than_this_one_whose_source_ir_is":
+        return any(
+            x != DEPENDENCY_BINDING
+            and _mapping(bindings.get(x)).get("source_ir") == arg
+            for x in items
+        )
+    return None
+
+
+def _rc040_resolve_ref(docs: dict[str, dict], ref: Any) -> Any:
+    """Resolve an admitted 'file.yaml#dotted.path' reference; None when it does not."""
+    if not isinstance(ref, str) or ref.count("#") != 1:
+        return None
+    file, path = ref.split("#")
+    doc = docs.get(f"semantics/{file}")
+    return _rc040_dotted(doc, path) if isinstance(doc, dict) and path else None
+
+
+def _rc040_carried(
+    docs: dict[str, dict], binding: dict
+) -> tuple[list[str], str | None]:
+    """Requirements the declaration carries as unresolved realizations, never predicates.
+
+    Each carried clause must be grounded: its grounded_in resolves to an admitted list
+    of the binding's own product kind that contains its forbidden entry, it reads no
+    selection path, and it says why the requirement remains. Returns the carried
+    requirements and the first ungrounded clause, if any.
+    """
+    sel = _mapping(binding.get("selection"))
+    kind = _mapping(binding.get("applies_to")).get("product_kind")
+    carried = []
+    for name, clause in sel.items():
+        clause = _mapping(clause)
+        if "carried_as" not in clause:
+            continue
+        forbidden = clause.get("forbidden")
+        grounded = _rc040_resolve_ref(docs, clause.get("grounded_in"))
+        if (
+            clause.get("carried_as") != "unresolved_realization"
+            or clause.get("selection_path") != "none"
+            or "path" in clause
+            or "selected_when" in clause
+            or clause.get("grounded_in") != f"product_kinds.yaml#kinds.{kind}.forbidden"
+            or not isinstance(grounded, list)
+            or forbidden not in grounded
+            or not str(clause.get("protected_requirements_remain") or "").strip()
+        ):
+            return carried, name
+        carried.append(f"forbidden:{forbidden}")
+    return carried, None
+
+
+def _rc040_field_type(docs: dict[str, dict], path: Any) -> Any:
+    """The admitted ProductTopology field type of a dotted path; None if undeclared."""
+    if not isinstance(path, str) or path.count(".") != 1:
+        return None
+    section, field = path.split(".")
+    props = _mapping(
+        _mapping(docs.get("semantics/product_topology.schema.yaml")).get("properties")
+    )
+    return _mapping(_mapping(props.get(section)).get("fields")).get(field)
+
+
+def _rc040_ungrounded_path(sel: dict, docs: dict[str, dict]) -> str | None:
+    """First declared path not grounded in the admitted ProductTopology, if any.
+
+    Every path a selection clause or ecosystem predicate reads must be a declared
+    field that is not a free string; the ecosystem unknown owner must be a declared
+    semantic_ref field; the non-resolving evidence must be declared, non-empty and
+    consist only of free-string fields.
+    """
+    eco = _mapping(sel.get("python_ecosystem"))
+    reads = [_mapping(sel.get(n)).get("path") for n in RC040_PATH_CLAUSES if n in sel]
+    reads += [
+        _mapping(p).get("path")
+        for key in ("resolved_when_any", "incompatible_when_any")
+        for p in _list(eco.get(key))
+    ]
+    for path in reads:
+        if _rc040_field_type(docs, path) in (None, *RC040_FREE_STRING_TYPES):
+            return str(path)
+    if _rc040_field_type(docs, eco.get("unknown_owner")) != "semantic_ref":
+        return "python_ecosystem.unknown_owner"
+    banned = _list(eco.get("not_resolved_by"))
+    if not banned or any(
+        _rc040_field_type(docs, p) not in RC040_FREE_STRING_TYPES for p in banned
+    ):
+        return "python_ecosystem.not_resolved_by"
+    return None
+
+
+def _rc040_select(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
+    """Selection result plus the declaration's carried unresolved realizations.
+
+    Fails closed (result None) unless the declaration is a phase-1 selection whose
+    clauses are all in the evaluator's vocabulary and whose paths are grounded in
+    the admitted ProductTopology. A carried requirement is added to every outcome
+    that is not refused; an ungrounded carried clause fails closed.
+    """
+    binding = _rc040_binding(docs, DEPENDENCY_BINDING)
+    sel = _mapping(binding.get("selection"))
+    if sel.get("phase") != "selection":
+        return {
+            "result": None,
+            "code": "selection_phase_not_declared",
+            "unresolved": [],
+        }
+    ungrounded_path = _rc040_ungrounded_path(sel, docs)
+    if ungrounded_path:
+        return {
+            "result": None,
+            "code": f"selection_path_ungrounded:{ungrounded_path}",
+            "unresolved": [],
+        }
+    for name, clause in sel.items():
+        if name not in RC040_SELECTION_VOCABULARY and "carried_as" not in _mapping(
+            clause
+        ):
+            return {
+                "result": None,
+                "code": f"selection_clause_undeclared:{name}",
+                "unresolved": [],
+            }
+    got = _rc040_select_clauses(topology, docs)
+    carried, ungrounded = _rc040_carried(docs, binding)
+    if ungrounded:
+        return {"result": None, "code": f"{ungrounded}_ungrounded", "unresolved": []}
+    if got.get("result") not in (None, "refused"):
+        got["unresolved"] = list(got.get("unresolved") or []) + carried
+    return got
+
+
+def _rc040_select_clauses(topology: dict, docs: dict[str, dict]) -> dict[str, Any]:
+    """Evaluate python-dependency-package@1 selection (phase 1) from its declaration.
+
+    Every path, condition, result, code and owner is read from the binding's declared
+    selection block in its closed vocabulary; nothing is decided here that the
+    declaration does not say. An undeclared condition or a predicate reading a path
+    the declaration calls non-resolving yields result None (fail closed). Claims no
+    realization.
+    """
+    binding = _rc040_binding(docs, DEPENDENCY_BINDING)
+    bindings = {
+        _mapping(b).get("id"): _mapping(b)
+        for b in _list(
+            _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
+        )
+    }
+    kinds = _mapping(docs.get("semantics/product_kinds.yaml"))
+    protected = set(
+        _list(_mapping(kinds.get("kind_exception_model")).get("protected_requirements"))
+    )
+    maps = _mapping(binding.get("maps"))
+    mapped = sorted({RC040_MAP_REQUIREMENT.get(k) for k in maps} & protected)
+    sel = _mapping(binding.get("selection"))
+    out: dict[str, Any] = {"result": None, "code": None, "unresolved": []}
+    for name in RC040_PATH_CLAUSES:
+        if name not in sel:
+            continue
+        clause = _mapping(sel[name])
+        held = _rc040_condition(
+            _rc040_dotted(topology, str(clause.get("path"))),
+            clause.get("selected_when"),
+        )
+        if held is None:
+            return {**out, "code": f"{name}_condition_undeclared"}
+        if not held:
+            remain = (
+                mapped
+                if str(clause.get("protected_requirements_remain") or "").strip()
+                else []
+            )
+            return {
+                **out,
+                "result": clause.get("otherwise"),
+                "code": name,
+                "unresolved": remain,
+            }
+    eco = _mapping(sel.get("python_ecosystem"))
+    banned = set(_list(eco.get("not_resolved_by")))
+    resolving = [_mapping(p) for p in _list(eco.get("resolved_when_any"))]
+    incompatible = [_mapping(p) for p in _list(eco.get("incompatible_when_any"))]
+    if any(p.get("path") in banned for p in resolving + incompatible):
+        return {**out, "code": "python_ecosystem_reads_a_non_resolving_path"}
+    verdicts = [_rc040_predicate(topology, p, bindings) for p in incompatible]
+    if None in verdicts:
+        return {**out, "code": "python_ecosystem_predicate_undeclared"}
+    if any(verdicts):
+        return {
+            **out,
+            "result": eco.get("incompatible_result"),
+            "code": "python_ecosystem_incompatible",
+        }
+    verdicts = [_rc040_predicate(topology, p, bindings) for p in resolving]
+    if None in verdicts:
+        return {**out, "code": "python_ecosystem_predicate_undeclared"}
+    if not any(verdicts):
+        owner_path = eco.get("unknown_owner")
+        owner = (
+            _rc040_dotted(topology, owner_path) if isinstance(owner_path, str) else None
+        )
+        if not (isinstance(owner, str) and owner.strip()):
+            # A typed unknown has an owner; without one the evaluator fails closed
+            # rather than emit an ownerless UNKNOWN (audit F04-1).
+            return {**out, "code": "python_ecosystem_unknown_owner_unresolved"}
+        return {
+            **out,
+            "result": eco.get("otherwise"),
+            "code": eco.get("unknown_code"),
+            "owner": owner,
+            "unresolved": mapped,
+        }
+    unresolved = []
+    surfaces = _rc040_dotted(topology, "interfaces.public_programmatic_surfaces")
+    lowered = []
+    if not surfaces:
+        unresolved.append("public_programmatic_contract")
+    for entry in _list(surfaces):
+        e = _mapping(entry)
+        if set(e) != set(IMPL_IR_PPS_ITEM) or not all(
+            isinstance(e[k], str) and e[k] for k in IMPL_IR_PPS_ITEM
+        ):
+            unresolved.append(f"public_programmatic_surface:{e.get('id')}")
+        else:
+            lowered.append(e)
+    installable = maps.get("installable_artifact")
+    pyproject_rules = _list(_mapping(bindings.get(PYPROJECT_BINDING)).get("rules"))
+    if (
+        installable != PYPROJECT_BINDING
+        or "applies_only_when_python_ecosystem_is_resolved" not in pyproject_rules
+    ):
+        unresolved.append("installable_artifact")
+    dist = _mapping(sel.get("distribution_form"))
+    return {
+        **out,
+        "result": "selected",
+        "public_api_surface": lowered,
+        "installable_artifact": installable
+        if "installable_artifact" not in unresolved
+        else None,
+        "distribution_form": {
+            "status": dist.get("status"),
+            "code": dist.get("unknown_code"),
+            "owner": dist.get("unknown_owner"),
+        }
+        if dist
+        else None,
+        "unresolved": unresolved,
+    }
+
+
+def _rc040_selection_mutations(w2: dict) -> list[tuple[str, Any]]:
+    """Declaration weakenings RC-040 must reject (Quantum-L9/.github#316 audit)."""
+
+    def sel(d):
+        return _rc040_binding(d, DEPENDENCY_BINDING)["selection"]
+
+    def gate(d):
+        return sel(d)["gate_exposure"]
+
+    return [
+        ("phase changed", lambda d: sel(d).update(phase="realization")),
+        ("product_kind clause removed", lambda d: sel(d).pop("product_kind")),
+        (
+            "product_kind selected for service",
+            lambda d: sel(d)["product_kind"].update(selected_when="equals service"),
+        ),
+        (
+            "product_kind otherwise selected",
+            lambda d: sel(d)["product_kind"].update(otherwise="selected"),
+        ),
+        ("kind_exception clause removed", lambda d: sel(d).pop("kind_exception")),
+        (
+            "kind_exception otherwise selected",
+            lambda d: sel(d)["kind_exception"].update(otherwise="selected"),
+        ),
+        (
+            "protected requirements no longer kept",
+            lambda d: sel(d)["kind_exception"].pop("protected_requirements_remain"),
+        ),
+        ("gate_exposure clause removed", lambda d: sel(d).pop("gate_exposure")),
+        (
+            "gate_exposure made a predicate on interfaces.actions",
+            lambda d: gate(d).update(selection_path="interfaces.actions"),
+        ),
+        (
+            "ungrounded gate_actions predicate reinstated",
+            lambda d: sel(d).update(
+                gate_actions={
+                    "path": "interfaces.actions",
+                    "selected_when": "absent_or_empty",
+                    "otherwise": "refused",
+                }
+            ),
+        ),
+        (
+            "gate_exposure grounded outside the dependency kind's forbidden list",
+            lambda d: gate(d).update(
+                grounded_in="product_kinds.yaml#kind_exception_model.protected_prohibitions"
+            ),
+        ),
+        (
+            "gate_exposure names an entry the forbidden list lacks",
+            lambda d: gate(d).update(forbidden="gate_registration"),
+        ),
+        (
+            "gate_exposure no longer carried as unresolved",
+            lambda d: gate(d).update(carried_as="satisfied"),
+        ),
+        (
+            "gate_exposure protected requirement no longer kept",
+            lambda d: gate(d).pop("protected_requirements_remain"),
+        ),
+        (
+            "ecosystem resolved from a free string",
+            lambda d: sel(d)["python_ecosystem"]["resolved_when_any"].append(
+                {"path": "deployment.artifact_forms", "contains": "python_package"}
+            ),
+        ),
+        (
+            "ecosystem resolution clause removed",
+            lambda d: sel(d)["python_ecosystem"].pop("resolved_when_any"),
+        ),
+        (
+            "incompatibility clause removed",
+            lambda d: sel(d)["python_ecosystem"].pop("incompatible_when_any"),
+        ),
+        (
+            "incompatible result weakened to selected",
+            lambda d: sel(d)["python_ecosystem"].update(incompatible_result="selected"),
+        ),
+        (
+            "unknown ecosystem selected otherwise",
+            lambda d: sel(d)["python_ecosystem"].update(otherwise="selected"),
+        ),
+        (
+            "unknown code changed",
+            lambda d: sel(d)["python_ecosystem"].update(unknown_code="unknown"),
+        ),
+        (
+            "unknown owner a literal repository, not a declared path",
+            lambda d: sel(d)["python_ecosystem"].update(
+                unknown_owner=_rc040_dotted(w2, "identity.semantic_owner")
+            ),
+        ),
+        (
+            "free strings no longer declared non-resolving",
+            lambda d: sel(d)["python_ecosystem"].pop("not_resolved_by"),
+        ),
+        (
+            "distribution_form unknown removed",
+            lambda d: sel(d).pop("distribution_form"),
+        ),
+        (
+            "distribution_form owner changed",
+            lambda d: sel(d)["distribution_form"].update(
+                unknown_owner=_rc040_dotted(w2, "identity.semantic_owner")
+            ),
+        ),
+    ]
+
+
+# Ruling E-1: the dependency kind forbids implicit_gate_registration
+# (product_kinds.yaml:103); no admitted path makes declared interfaces.actions a refusal.
+RC040_GATE_RULE = "the_dependency_kinds_forbidden_implicit_gate_registration_stays_an_unresolved_realization_requirement_on_every_outcome_that_is_not_refused"
+RC040_UNGROUNDED_GATE_RULE = (
+    "a_manifest_declaring_inbound_gate_interface_actions_is_refused_and_never_lowered"
+)
+
+
+def _evaluate_rc040_selection(
+    w2: dict,
+    docs: dict[str, dict],
+    report: Report,
+    *,
+    pin: bool = True,
+    evaluate: bool = True,
+) -> int:
+    """Declared-form pin and witnesses evaluated from the declaration; returns witnesses.
+
+    pin and evaluate are independent: each negative case must be rejected by each.
+    """
+    binding = _rc040_binding(docs, DEPENDENCY_BINDING)
+    sel = _mapping(binding.get("selection"))
+    for where in _rc040_selection_form_violations(sel) if pin else []:
+        report.fail(
+            "RC-040",
+            "semantics/binding_catalog.yaml",
+            f"selection.{where}",
+            None,
+            "declared selection departs from its pinned form",
+        )
+    for rule in (
+        "installable_artifact_is_realized_only_through_exactly_l9_binding_repository_operations_pyproject_at_1_and_only_when_this_bindings_python_ecosystem_predicate_resolves_otherwise_it_is_an_unresolved_realization",
+        "selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance",
+    ):
+        if rule not in _list(binding.get("rules")):
+            report.fail(
+                "RC-040",
+                "semantics/binding_catalog.yaml",
+                DEPENDENCY_BINDING,
+                rule[:60],
+                "rule missing",
+            )
+
+    def w(fn=None):
+        d = copy.deepcopy(w2)
+        if fn:
+            fn(d)
+        return d
+
+    py = PYTHON_TECHNOLOGY_REF
+
+    def lang(*refs):
+        return lambda d: d.setdefault("technology", {}).update(
+            language_constraints=list(refs)
+        )
+
+    def both(*fns):
+        def go(d):
+            for f in fns:
+                f(d)
+
+        return go
+
+    def surface(**kv):
+        return lambda d: d["interfaces"]["public_programmatic_surfaces"][0].update(kv)
+
+    if not evaluate:
+        return 0
+    witness_entry = w2["interfaces"]["public_programmatic_surfaces"][0]
+    w2_owner = _rc040_dotted(w2, "identity.semantic_owner")
+    cases = [
+        (
+            "W2 as relayed: ecosystem unresolved",
+            w(),
+            {
+                "result": "unknown",
+                "code": "python_ecosystem_unresolved",
+                "owner": w2_owner,
+                "unresolved": [
+                    "installable_artifact",
+                    "public_programmatic_contract",
+                    "forbidden:implicit_gate_registration",
+                ],
+            },
+        ),
+        (
+            "W2 as relayed, semantic owner changed: the owner follows the declared path",
+            w(
+                lambda d: d["identity"].update(
+                    semantic_owner="Quantum-L9/witness-owner"
+                )
+            ),
+            {"result": "unknown", "owner": "Quantum-L9/witness-owner"},
+        ),
+        (
+            "W2 + free-string python evidence only: still unknown",
+            w(
+                lambda d: d.setdefault("deployment", {}).update(
+                    artifact_forms=["python_package"]
+                )
+            ),
+            {"result": "unknown", "code": "python_ecosystem_unresolved"},
+        ),
+        (
+            "W2 + python language constraint",
+            w(lang(py)),
+            {
+                "result": "selected",
+                "public_api_surface": [witness_entry],
+                "installable_artifact": PYPROJECT_BINDING,
+                "distribution_form": {
+                    "status": "unknown",
+                    "code": "artifact_form_vocabulary_unadmitted",
+                    "owner": "Quantum-L9/.github",
+                },
+                "unresolved": ["forbidden:implicit_gate_registration"],
+            },
+        ),
+        (
+            "W2 + explicit target binding",
+            w(lambda d: d["build"].update(target_binding_refs=[DEPENDENCY_BINDING])),
+            {
+                "result": "selected",
+                "unresolved": ["forbidden:implicit_gate_registration"],
+            },
+        ),
+        (
+            "non-Python language constraint",
+            w(lang("technology_capabilities.yaml#technologies[typescript]")),
+            {
+                "result": "incompatible_until_resolved",
+                "unresolved": ["forbidden:implicit_gate_registration"],
+            },
+        ),
+        (
+            "other implementation target binding",
+            w(
+                both(
+                    lang(py),
+                    lambda d: d["build"].update(
+                        target_binding_refs=["l9.binding/python-gate-node@1"]
+                    ),
+                )
+            ),
+            {"result": "incompatible_until_resolved"},
+        ),
+        (
+            "interface actions declared: not a Gate predicate, gate prohibition carried",
+            w(
+                both(
+                    lang(py),
+                    lambda d: d["interfaces"].update(
+                        actions=[{"action_ref": "l9.cognitive-runtime.action/x"}]
+                    ),
+                )
+            ),
+            {
+                "result": "selected",
+                "code": None,
+                "unresolved": ["forbidden:implicit_gate_registration"],
+            },
+        ),
+        (
+            "hosted-Memory exception keeps its requirements",
+            w(
+                both(
+                    lang(py),
+                    lambda d: d["product"].update(
+                        kind_exception_ref="l9.product-kind-exception/memory-hosted-service@1"
+                    ),
+                )
+            ),
+            {
+                "result": "not_selected",
+                "code": "kind_exception",
+                "unresolved": [
+                    "installable_artifact",
+                    "public_programmatic_contract",
+                    "forbidden:implicit_gate_registration",
+                ],
+            },
+        ),
+        (
+            "unresolved public API: contract_ref missing",
+            w(
+                both(
+                    lang(py),
+                    lambda d: d["interfaces"]["public_programmatic_surfaces"][0].pop(
+                        "contract_ref"
+                    ),
+                )
+            ),
+            {
+                "result": "selected",
+                "public_api_surface": [],
+                "unresolved": [
+                    "public_programmatic_surface:mission_demand",
+                    "forbidden:implicit_gate_registration",
+                ],
+            },
+        ),
+        (
+            "unresolved public API: undeclared key",
+            w(both(lang(py), surface(implementation_ref="src/x.py"))),
+            {
+                "result": "selected",
+                "public_api_surface": [],
+                "unresolved": [
+                    "public_programmatic_surface:mission_demand",
+                    "forbidden:implicit_gate_registration",
+                ],
+            },
+        ),
+        (
+            "no public API declared",
+            w(
+                both(
+                    lang(py),
+                    lambda d: d["interfaces"].pop("public_programmatic_surfaces"),
+                )
+            ),
+            {
+                "result": "selected",
+                "unresolved": [
+                    "public_programmatic_contract",
+                    "forbidden:implicit_gate_registration",
+                ],
+            },
+        ),
+        (
+            "node kind refused",
+            w(both(lang(py), lambda d: d["product"].update(kind="node"))),
+            {"result": "refused", "code": "product_kind", "unresolved": []},
+        ),
+        (
+            "service kind refused",
+            w(both(lang(py), lambda d: d["product"].update(kind="service"))),
+            {"result": "refused", "code": "product_kind", "unresolved": []},
+        ),
+    ]
+    for label, topo, want in cases:
+        got = _rc040_select(topo, docs)
+        bad = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
+        if bad:
+            report.fail(
+                "RC-040", RC040_W2, "selection witness", label, f"got/expected {bad}"
+            )
+    # installable_artifact must not resolve without the pyproject ecosystem rule
+    probe = copy.deepcopy(docs)
+    for b in _list(
+        _mapping(probe.get("semantics/binding_catalog.yaml")).get("bindings")
+    ):
+        if _mapping(b).get("id") == PYPROJECT_BINDING and (
+            "applies_only_when_python_ecosystem_is_resolved" in _list(b.get("rules"))
+        ):
+            b["rules"].remove("applies_only_when_python_ecosystem_is_resolved")
+    if "installable_artifact" not in _rc040_select(w(lang(py)), probe)["unresolved"]:
+        report.fail(
+            "RC-040",
+            "semantics/binding_catalog.yaml",
+            PYPROJECT_BINDING,
+            "ecosystem rule",
+            "installable_artifact resolved without the pyproject ecosystem rule",
+        )
+    return len(cases)
+
+
+def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> None:
+    """RC-040 selection clause: the declared selection, evaluated over the W2 relay."""
+    before = len(report.failures)
+    path = root / RC040_W2
+    if not path.is_file() or sha256_file(path) != RC040_W2_SHA256:
+        report.fail(
+            "RC-040",
+            RC040_W2,
+            "sha256",
+            None,
+            "W2 witness relay missing or not byte-exact",
+        )
+        return
+    w2 = yaml.safe_load(path.read_text(encoding="utf-8"))
+    witnesses = _evaluate_rc040_selection(w2, docs, report)
+    if len(report.failures) != before:
+        return
+    rejected = 0
+    for label, fn in _rc040_selection_mutations(w2):
+        d = copy.deepcopy(docs)
+        fn(d)
+        missed = []
+        for mode, flags in (
+            ("pinned form", {"evaluate": False}),
+            ("evaluation", {"pin": False}),
+        ):
+            probe = Report()
+            _evaluate_rc040_selection(w2, d, probe, **flags)
+            if not probe.failures:
+                missed.append(mode)
+        if missed:
+            report.fail(
+                "RC-040",
+                VALIDATOR_PATH,
+                "selection negative case",
+                label,
+                f"mutation was accepted by the {' and the '.join(missed)}",
+            )
+        else:
+            rejected += 1
+    if len(report.failures) == before:
+        report.ok(
+            "RC-040",
+            f"{DEPENDENCY_BINDING} selection (phase 1) is evaluated from its declared selection block (paths, "
+            "conditions, results, codes and owners, in a closed vocabulary; a predicate over a declared "
+            "non-resolving path fails closed) and the declaration is pinned to its expected form; over the "
+            f"byte-exact Cog W2 witness relay ({RC040_W2_SHA256[:12]}): W2 as relayed is a typed unknown "
+            "python_ecosystem_unresolved owned by its declared semantic owner (its python_package/python_api "
+            "strings are not admitted vocabulary); with a declared python language constraint or explicit target "
+            "binding it is selected, its public surface lowers exactly and installable_artifact resolves only "
+            f"through {PYPROJECT_BINDING}; Gate exposure is not a selection predicate: the dependency kind's forbidden "
+            "implicit_gate_registration is carried as an unresolved realization on every outcome not refused; "
+            f"{witnesses} witnesses hold; {rejected} selection-declaration negative "
+            "cases rejected, each by the pinned form and by the evaluation independently; no realization claimed",
+        )
+
+
+def _evaluate_rc040(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(IMPL_IR_V1))
+    v2 = _mapping(docs.get(IMPL_IR_V2))
+    if _rc034_digest(v1) != IMPL_IR_V1_DIGEST:
+        report.fail(
+            "RC-040",
+            IMPL_IR_V1,
+            "digest",
+            _rc034_digest(v1)[:16],
+            "implementation-ir@1 changed in place",
+        )
+    if not v2:
+        report.fail(
+            "RC-040",
+            IMPL_IR_V2,
+            "file",
+            None,
+            "implementation-ir@2 missing or unparsable",
+        )
+        return
+    got = copy.deepcopy(v2)
+    got.pop("purpose", None)
+    witness = _mapping(got.pop("witness", None))
+    for key in ("representation_loss", "source", "item_shape"):
+        if not str(witness.get(key) or "").strip():
+            report.fail(
+                "RC-040",
+                IMPL_IR_V2,
+                f"witness.{key}",
+                None,
+                "representation-loss witness incomplete",
+            )
+    expected = _rc040_expected_v2(v1)
+    if _rc034_digest(got) != _rc034_digest(expected):
+        diff = sorted(
+            k for k in set(got) | set(expected) if got.get(k) != expected.get(k)
+        )
+        report.fail(
+            "RC-040",
+            IMPL_IR_V2,
+            "contract",
+            diff,
+            "v2 must be v1 plus only the witness-derived public_programmatic_surfaces and its preservation rule",
+        )
+    required = _list(
+        _mapping(_mapping(v2.get("properties")).get("interfaces")).get("required")
+    )
+    if "public_programmatic_surfaces" in required:
+        report.fail(
+            "RC-040",
+            IMPL_IR_V2,
+            "interfaces.required",
+            required,
+            "public_programmatic_surfaces is optional",
+        )
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    if listed.count("implementation_ir_v2.schema.yaml") != 1:
+        report.fail(
+            "RC-040", IMPL_IR_V2, "artifact_schemas", None, "not listed exactly once"
+        )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
+    rec = [e for e in irs if e.get("id") == "l9.implementation-ir/v2"]
+    if len(rec) != 1 or rec[0].get("semantic_class") != "implementation_ir":
+        report.fail(
+            "RC-040",
+            "semantics/ir_catalog.yaml",
+            "irs",
+            "l9.implementation-ir/v2",
+            "exactly one implementation_ir record required",
+        )
+    transitions = [_mapping(t) for t in _list(catalog.get("allowed_transitions"))]
+    for src, dst, ops, extra in IMPL_IR_V2_TRANSITIONS:
+        hits = [
+            t
+            for t in transitions
+            if t.get("from") == src
+            and t.get("to") == dst
+            and t.get("operations") == ops
+            and t.get("requires_additional_inputs") == extra
+        ]
+        if len(hits) != 1:
+            report.fail(
+                "RC-040",
+                "semantics/ir_catalog.yaml",
+                "allowed_transitions",
+                f"{src} -> {dst}",
+                "transition missing or not exact",
+            )
+    v2_edges = [
+        t
+        for t in transitions
+        if "l9.implementation-ir/v2" in (t.get("from"), t.get("to"))
+    ]
+    if len(v2_edges) != len(IMPL_IR_V2_TRANSITIONS):
+        report.fail(
+            "RC-040",
+            "semantics/ir_catalog.yaml",
+            "allowed_transitions",
+            len(v2_edges),
+            "unexpected implementation-ir/v2 transition",
+        )
+    bindings = [
+        _mapping(b)
+        for b in _list(
+            _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
+        )
+    ]
+    found = [b for b in bindings if b.get("id") == DEPENDENCY_BINDING]
+    path = "semantics/binding_catalog.yaml"
+    if len(found) != 1:
+        report.fail(
+            "RC-040",
+            path,
+            "bindings",
+            DEPENDENCY_BINDING,
+            "exactly one record required",
+        )
+        return
+    b = found[0]
+    kinds = _list(
+        _mapping(
+            _mapping(docs.get("semantics/product_kinds.yaml")).get("catalog_status")
+        ).get("admitted_kinds")
+    )
+    target = _mapping(b.get("target"))
+    maps = _mapping(b.get("maps"))
+    rules = [str(r) for r in _list(b.get("rules"))]
+    checks = [
+        (
+            b.get("class") == "target"
+            and b.get("source_ir") == "implementation_ir"
+            and b.get("target_ir") == "target_ir",
+            "class/source_ir/target_ir",
+        ),
+        (
+            b.get("applies_to") == {"product_kind": "dependency"},
+            "applies_to must be exactly product_kind dependency",
+        ),
+        ("dependency" in kinds, "dependency is not an admitted product kind"),
+        (
+            target.get("technology") == "python"
+            and "transport_technology" not in target,
+            "python target with no transport technology",
+        ),
+        (
+            rules[:1]
+            == [
+                "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate"
+            ],
+            "first rule must bind v2",
+        ),
+        (
+            maps.get("public_programmatic_surface") == "package_public_api_surface",
+            "public surface map",
+        ),
+        (
+            not {
+                "composition_root",
+                "inbound_interface_action",
+                "consequential_operation",
+            }
+            & set(maps),
+            "no Gate or composition-root map",
+        ),
+        (
+            any(x.get("id") == maps.get("installable_artifact") for x in bindings),
+            "installable_artifact names no binding",
+        ),
+        (
+            RC040_GATE_RULE in rules,
+            "implicit_gate_registration kept as an unresolved realization requirement",
+        ),
+        (
+            RC040_UNGROUNDED_GATE_RULE not in rules,
+            (
+                "ungrounded inbound-gate-actions refusal (ruling E-1: product_kinds.yaml:103 "
+                "forbids implicit_gate_registration, not declaring interfaces.actions)"
+            ),
+        ),
+        (
+            "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity"
+            in rules,
+            "no Gate SDK emission",
+        ),
+        (
+            "unresolved_contract_port_adapter_or_implementation_ref_fails_closed"
+            in rules,
+            "fail-closed rule",
+        ),
+    ]
+    for ok, what in checks:
+        if not ok:
+            report.fail(
+                "RC-040",
+                path,
+                DEPENDENCY_BINDING,
+                what,
+                "dependency target binding contract violated",
+            )
+
+
+def check_rc040(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc040(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+
+    def pps(d):
+        return d[IMPL_IR_V2]["properties"]["interfaces"]["properties"][
+            "public_programmatic_surfaces"
+        ]["items"]
+
+    def binding(d):
+        return next(
+            b
+            for b in d["semantics/binding_catalog.yaml"]["bindings"]
+            if b.get("id") == DEPENDENCY_BINDING
+        )
+
+    cases = [
+        ("@1 edited in place", lambda d: d[IMPL_IR_V1]["semantic_rules"].append("x")),
+        (
+            "invented implementation_ref",
+            lambda d: pps(d)["properties"].update(
+                implementation_ref={"type": "string"}
+            ),
+        ),
+        ("item field dropped", lambda d: pps(d)["required"].remove("contract_ref")),
+        (
+            "made required",
+            lambda d: d[IMPL_IR_V2]["properties"]["interfaces"]["required"].append(
+                "public_programmatic_surfaces"
+            ),
+        ),
+        (
+            "preservation rule removed",
+            lambda d: d[IMPL_IR_V2]["semantic_rules"].remove(IMPL_IR_PRESERVATION_RULE),
+        ),
+        (
+            "v1 field changed in v2",
+            lambda d: d[IMPL_IR_V2]["required"].remove("adapters"),
+        ),
+        ("witness missing", lambda d: d[IMPL_IR_V2].pop("witness")),
+        (
+            "wrong const",
+            lambda d: d[IMPL_IR_V2]["properties"]["schema"].update(
+                const="l9.implementation-ir/v1"
+            ),
+        ),
+        (
+            "unlisted schema",
+            lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "artifact_schemas"
+            ].remove("implementation_ir_v2.schema.yaml"),
+        ),
+        (
+            "transition dropped",
+            lambda d: d["semantics/ir_catalog.yaml"]["allowed_transitions"].pop(),
+        ),
+        (
+            "grounded gate rule dropped",
+            lambda d: binding(d)["rules"].remove(RC040_GATE_RULE),
+        ),
+        (
+            "ungrounded inbound-gate-actions rule reinstated",
+            lambda d: binding(d)["rules"].append(RC040_UNGROUNDED_GATE_RULE),
+        ),
+        (
+            "binding applies to node",
+            lambda d: binding(d).update(applies_to={"product_kind": "node"}),
+        ),
+        (
+            "binding gains gate transport",
+            lambda d: binding(d)["target"].update(transport_technology="gate-sdk"),
+        ),
+        (
+            "binding composition root",
+            lambda d: binding(d)["maps"].update(composition_root="x"),
+        ),
+        ("binding consumes v1", lambda d: binding(d)["rules"].pop(0)),
+        (
+            "dependency kind unadmitted",
+            lambda d: d["semantics/product_kinds.yaml"]["catalog_status"][
+                "admitted_kinds"
+            ].remove("dependency"),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc040(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-040",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-040",
+            "implementation-ir@2 is @1 (byte-pinned) plus the witness-derived optional "
+            "interfaces.public_programmatic_surfaces {id, capability_ref, contract_ref} and its exact-preservation "
+            f"rule; {DEPENDENCY_BINDING} consumes v2 for product kind dependency only and refuses Gate realization "
+            f"(phase 2; no realization claimed); {rejected} negative cases rejected",
+        )
+
+
+# RC-041 (scu-2026-12, Quantum-L9/.github#306, decision OWN-1 (b); lifecycle
+# phase 1 declaration, phase 2 contract). l9.schema/harness-surface@2 is @1 plus
+# the optional data_files (product-relative paths the harness reads) and three
+# rules: one document-decidable path rule (RC-035 fixtures falsify it) and two
+# realization rules owned by the runner (existence, no symlink, outside the
+# harness root, raw-bytes sha256: phase 3) and the compiler (emit only declared
+# files: phase 2). No digest is declared, so the declaration never stands in for
+# phase-3 proof. @1 stays byte-pinned.
+HARNESS_V1 = "semantics/harness_surface.schema.yaml"
+HARNESS_V2 = "semantics/harness_surface_v2.schema.yaml"
+# Canonical-JSON sha256 of harness_surface.schema.yaml as admitted.
+HARNESS_V1_DIGEST = "a0c6ed8922cb845962e799835c824c5068d7b8c2a25b927a9e4668c453d5ce09"
+HARNESS_V2_RULES = (
+    "data_files_are_unique_repository_relative_posix_paths_that_name_a_file_and_never_escape_the_repository",
+    "every_data_file_names_an_existing_regular_product_file_that_is_not_a_symlink_lies_outside_the_harness_root_and_is_bound_by_the_sha256_of_its_raw_bytes_at_realization",
+    "only_declared_data_files_are_emitted_and_no_data_file_is_inferred",
+)
+HARNESS_V2_FREE_TEXT = ("purpose", "witness", "entries", "enforcement")
+
+
+def _rc041_expected(v1: dict) -> dict:
+    exp = copy.deepcopy(v1)
+    exp["artifact_id"] = "l9.schema/harness-surface@2"
+    exp["successor_of"] = "l9.schema/harness-surface@1"
+    _mapping(exp.get("canonical_source"))["artifact"] = "harness_surface_v2.schema.yaml"
+    props = _mapping(exp.get("properties"))
+    _mapping(props.get("schema"))["const"] = "l9.harness-surface/v2"
+    props["data_files"] = {"type": "array", "items": {"type": "string"}}
+    exp["semantic_rules"] = list(_list(exp.get("semantic_rules"))) + list(
+        HARNESS_V2_RULES
+    )
+    for key in HARNESS_V2_FREE_TEXT:
+        exp.pop(key, None)
+    return exp
+
+
+def _evaluate_rc041(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(HARNESS_V1))
+    v2 = _mapping(docs.get(HARNESS_V2))
+    if _rc034_digest(v1) != HARNESS_V1_DIGEST:
+        report.fail(
+            "RC-041",
+            HARNESS_V1,
+            "digest",
+            _rc034_digest(v1)[:16],
+            "harness-surface@1 changed in place",
+        )
+    if not v2:
+        report.fail(
+            "RC-041",
+            HARNESS_V2,
+            "file",
+            None,
+            "harness-surface@2 missing or unparsable",
+        )
+        return
+    witness = _mapping(v2.get("witness"))
+    for key in ("representation_loss", "source", "phases"):
+        if not str(witness.get(key) or "").strip():
+            report.fail(
+                "RC-041",
+                HARNESS_V2,
+                f"witness.{key}",
+                None,
+                "representation-loss witness incomplete",
+            )
+    if not str(_mapping(v2.get("entries")).get("data_files") or "").strip():
+        report.fail(
+            "RC-041",
+            HARNESS_V2,
+            "entries.data_files",
+            None,
+            "data_files entry undocumented",
+        )
+    got = copy.deepcopy(v2)
+    for key in HARNESS_V2_FREE_TEXT:
+        got.pop(key, None)
+    exp = _rc041_expected(v1)
+    if _rc034_digest(got) != _rc034_digest(exp):
+        diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+        report.fail(
+            "RC-041",
+            HARNESS_V2,
+            "contract",
+            diff,
+            "v2 must be v1 plus only the optional data_files and its three rules",
+        )
+    if _mapping(v1.get("entries")) != {
+        k: v for k, v in _mapping(v2.get("entries")).items() if k != "data_files"
+    }:
+        report.fail(
+            "RC-041", HARNESS_V2, "entries", None, "v1 entry documentation changed"
+        )
+    if "data_files" in _list(v2.get("required")):
+        report.fail("RC-041", HARNESS_V2, "required", None, "data_files is optional")
+    rec = [
+        _mapping(e)
+        for e in _list(_mapping(docs.get("semantics/ir_catalog.yaml")).get("irs"))
+        if _mapping(e).get("id") == "l9.harness-surface/v2"
+    ]
+    if len(rec) != 1 or rec[0].get("semantic_class") != "harness_surface":
+        report.fail(
+            "RC-041",
+            "semantics/ir_catalog.yaml",
+            "irs",
+            "l9.harness-surface/v2",
+            "exactly one harness_surface record required",
+        )
+
+
+def check_rc041(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc041(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+
+    cases = [
+        ("@1 edited in place", lambda d: d[HARNESS_V1]["semantic_rules"].append("x")),
+        (
+            "digest declared",
+            lambda d: d[HARNESS_V2]["properties"]["data_files"].update(
+                items={"type": "object", "required": ["path", "sha256"]}
+            ),
+        ),
+        ("made required", lambda d: d[HARNESS_V2]["required"].append("data_files")),
+        (
+            "realization rule dropped",
+            lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[1]),
+        ),
+        (
+            "inference allowed",
+            lambda d: d[HARNESS_V2]["semantic_rules"].remove(HARNESS_V2_RULES[2]),
+        ),
+        (
+            "v1 field changed",
+            lambda d: d[HARNESS_V2]["properties"]["harness_controls"]["items"][
+                "required"
+            ].remove("implementation_ref"),
+        ),
+        ("witness missing", lambda d: d[HARNESS_V2].pop("witness")),
+        (
+            "wrong const",
+            lambda d: d[HARNESS_V2]["properties"]["schema"].update(
+                const="l9.harness-surface/v1"
+            ),
+        ),
+        (
+            "ir record missing",
+            lambda d: d["semantics/ir_catalog.yaml"]["irs"].__setitem__(
+                slice(None),
+                [
+                    e
+                    for e in d["semantics/ir_catalog.yaml"]["irs"]
+                    if e.get("id") != "l9.harness-surface/v2"
+                ],
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc041(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-041",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-041",
+            "harness-surface@2 is @1 (byte-pinned) plus the optional data_files paths and three rules: the path rule "
+            "(RC-035 fixtures), runner-owned existence/symlink/harness-root/raw-bytes-digest binding (phase 3) and "
+            f"compiler-owned emission of only declared files (phase 2); no digest is declared; {rejected} negative "
+            "cases rejected",
+        )
+
+
+# RC-042 (scu-2026-12, Quantum-L9/.github#307, decision OWN-1 #307 (a); lifecycle
+# phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
+# seed (payload id l9.repository-semantics/v1) by the owner-governed grammar alone:
+# the compiler's validate_seed, which checks the payload id and six top-level keys and
+# nothing below them. The schema declares exactly those seven, all required, and
+# nothing nested: a requirement or type inferred from witness occurrence is forbidden
+# (operator audit SF-PR-AUDIT-2026-12-06-R2 F03, ruling A). The nested grammar is a
+# typed open item owned by the semantic owner. Two byte-pinned engine witnesses and
+# the vendored Quantum-L9/l9-state@354a177e specimen must be accepted. The schema
+# demands no realization evidence, and a valid seed is never proof of realized
+# projections.
+REPO_SPEC = "semantics/repository_spec.schema.yaml"
+REPO_SPEC_SOURCE = "l9.source/repository-spec-schema@1"
+REPO_SPEC_WITNESS_DIR = "ops/fixtures/repository-spec/witnesses"
+# sha256 of the raw bytes at Quantum-L9/l9-semantic-compiler-engine@fea45a69824713bb61d6c542436146b21f283752.
+REPO_SPEC_WITNESSES = {
+    "l9-semantic-compiler-engine.repository-spec.yaml": "7719302e833a5ce28220bbb4692802292d056900fc967f48698f1ad116227463",
+    "cog-rebirth-01-w2.repository-spec.yaml": "23a408eb203f3f2d1df125ec5cdb6f5e50c1838499d2f87419dbb75efcef2833",
+}
+# validate.py:375-384 (validate_seed, l9.repository-semantics/v1 branch), in order.
+REPO_SPEC_SEED_KEYS = [
+    "repository",
+    "product_binding",
+    "ownership",
+    "authority_order",
+    "repository_structure",
+    "projection_compilation",
+]
+REPO_SPEC_SPECIMEN_DIR = "ops/fixtures/repository-spec/specimens"
+# Quantum-L9/l9-state@354a177e repository-spec.yaml, vendored byte-exact: the F03
+# counterexample (its mission carries no statement) and a product-owned extension.
+REPO_SPEC_SPECIMENS = {
+    "l9-state-354a177e.repository-spec.yaml": "fbadf64dd7f0d0377e94722944a426d40926a812150318f7374f42064e5bcc4d",
+}
+REPO_SPEC_NESTED_GRAMMAR = {
+    "status": "undeclared",
+    "value_types": "undeclared",
+    "code": "repository_semantics_nested_grammar_undeclared",
+    "product_owned_extensions": "open",
+}
+# U-01 (Foundation CTO A38 Q1 (b)): product_ref's target is a typed open item, never a
+# constraint, because its only candidate citation (product_kinds.yaml:163) is scoped to
+# one kind exception and admits no general rule.
+REPO_SPEC_PRODUCT_REF_ITEM = {
+    "status": "open_item",
+    "constraint": "none",
+    "code": "repository_semantics_product_ref_target_undeclared",
+    "item": "product_ref = bound topology product id; nested grammar undeclared; owner "
+    "l9-semantic-compiler-engine; candidate citation product_kinds.yaml:163 is "
+    "exception-scoped and not admitting",
+    "owner": "Quantum-L9/l9-semantic-compiler-engine",
+}
+REPO_SPEC_PRODUCT_REF_RULE = "product_ref_equals_bound_topology_product_id"
+
+
+def _evaluate_rc042(
+    docs: dict[str, dict], raw: dict[str, bytes], report: Report
+) -> None:
+    def fail(field, why, value=None, path=REPO_SPEC):
+        report.fail("RC-042", path, field, value, why)
+
+    schema = _mapping(docs.get(REPO_SPEC))
+    if not schema:
+        fail("file", "repository-spec@1 missing or unparsable")
+        return
+    if schema.get("schema") != "l9.schema-definition/v1":
+        fail("schema", "not l9.schema-definition/v1", schema.get("schema"))
+    if schema.get("artifact_id") != "l9.schema/repository-spec@1":
+        fail(
+            "artifact_id",
+            "expected l9.schema/repository-spec@1",
+            schema.get("artifact_id"),
+        )
+    const = _mapping(_mapping(schema.get("properties")).get("schema")).get("const")
+    if const != "l9.repository-semantics/v1":
+        fail(
+            "properties.schema.const",
+            "payload id must stay l9.repository-semantics/v1",
+            const,
+        )
+    if _list(schema.get("required")) != ["schema"] + REPO_SPEC_SEED_KEYS:
+        fail(
+            "required",
+            "top level must require exactly schema plus the six keys validate_seed checks",
+            _list(schema.get("required")),
+        )
+    sources = [
+        _mapping(e)
+        for e in _list(
+            _mapping(docs.get("semantics/canonical_sources.yaml")).get("sources")
+        )
+        if _mapping(e).get("id") == REPO_SPEC_SOURCE
+    ]
+    if len(sources) != 1 or sources[0].get("path") != REPO_SPEC:
+        fail(
+            "sources",
+            "registered exactly once as " + REPO_SPEC_SOURCE,
+            len(sources),
+            "semantics/canonical_sources.yaml",
+        )
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("semantic_catalogs")
+    )
+    if listed.count("repository_spec.schema.yaml") != 1:
+        fail(
+            "requires.semantic_catalogs",
+            "listed exactly once",
+            None,
+            "semantics/generic_compiler_manifest.yaml",
+        )
+    witness = _mapping(schema.get("witness"))
+    for key in ("representation_loss", "source", "field_rule", "open_shapes", "phases"):
+        if not str(witness.get(key) or "").strip():
+            fail(f"witness.{key}", "witness incomplete")
+    if "UNKNOWN" not in str(
+        _mapping(schema.get("enforcement")).get("semantic_rules") or ""
+    ):
+        fail(
+            "enforcement.semantic_rules",
+            "no admitted solver: must stay an explicit UNKNOWN with an owner",
+        )
+    open_item = _mapping(witness.get("nested_grammar"))
+    for key, want in REPO_SPEC_NESTED_GRAMMAR.items():
+        if open_item.get(key) != want:
+            fail(
+                f"witness.nested_grammar.{key}",
+                "the nested grammar is a typed open item: undeclared, value types "
+                "undeclared, product-owned extensions open",
+                open_item.get(key),
+            )
+    if "compiler-engine" not in str(open_item.get("owner") or ""):
+        fail(
+            "witness.nested_grammar.owner",
+            "the open item is owned by the l9.repository-semantics/v1 semantic owner "
+            "(Quantum-L9/l9-semantic-compiler-engine)",
+            open_item.get("owner"),
+        )
+    product_ref = _mapping(witness.get("product_ref"))
+    for key, want in REPO_SPEC_PRODUCT_REF_ITEM.items():
+        if product_ref.get(key) != want:
+            fail(
+                f"witness.product_ref.{key}",
+                "U-01 is a typed open item (A38 Q1 (b)), not a constraint",
+                product_ref.get(key),
+            )
+    if any(
+        REPO_SPEC_PRODUCT_REF_RULE in str(r)
+        for r in _list(schema.get("semantic_rules"))
+    ):
+        fail(
+            "semantic_rules",
+            "the product_ref target has no admitted citation and is never a semantic rule",
+            REPO_SPEC_PRODUCT_REF_RULE,
+        )
+    props = _mapping(schema.get("properties"))
+    if sorted(props) != sorted(["schema", *REPO_SPEC_SEED_KEYS]):
+        fail(
+            "properties",
+            "declares exactly schema plus the six keys validate_seed checks; any other "
+            "field has no owner grammar and stays open",
+            sorted(props),
+        )
+    for key in REPO_SPEC_SEED_KEYS:
+        desc = _mapping(props.get(key))
+        if desc:
+            fail(
+                f"properties.{key}",
+                "a seed key carries no type and no nested constraint: validate_seed "
+                "checks its presence only (F03, ruling A as corrected)",
+                desc,
+            )
+    specimens = []
+    for root_dir, pinned in (
+        (REPO_SPEC_WITNESS_DIR, REPO_SPEC_WITNESSES),
+        (REPO_SPEC_SPECIMEN_DIR, REPO_SPEC_SPECIMENS),
+    ):
+        for name, digest in pinned.items():
+            path = f"{root_dir}/{name}"
+            data = raw.get(name)
+            if data is None or hashlib.sha256(data).hexdigest() != digest:
+                fail("sha256", "specimen bytes differ from the pinned blob", name, path)
+                continue
+            doc = yaml.safe_load(data.decode("utf-8"))
+            specimens.append(doc)
+            for msg in _rc042_shape(doc, schema):
+                fail("structure", f"specimen rejected: {msg}", name, path)
+    if len(specimens) != len(REPO_SPEC_WITNESSES) + len(REPO_SPEC_SPECIMENS):
+        return
+    # Behaviour: dropping any key validate_seed checks is rejected in every specimen;
+    # a mission without statement (l9-state@354a177e) and an undeclared extension are
+    # accepted.
+    for doc in specimens:
+        for key in REPO_SPEC_SEED_KEYS:
+            probe = copy.deepcopy(doc)
+            probe.pop(key)
+            if not _rc042_shape(probe, schema):
+                fail("required", f"a seed without {key} was accepted")
+    state = specimens[-1]
+    if "statement" in _mapping(state.get("mission")):
+        fail(
+            "mission.statement",
+            "the l9-state specimen is the F03 counterexample: its mission carries no "
+            "statement",
+        )
+    probe = copy.deepcopy(specimens[1])
+    probe["authority_order"] = {"not": "a list"}
+    probe["repository"] = ["not", "a", "mapping"]
+    if _rc042_shape(probe, schema):
+        fail(
+            "value_types",
+            "a seed key of another JSON type was rejected; the owner constrains "
+            "presence only",
+        )
+    probe = copy.deepcopy(specimens[1])
+    probe["node_runtime"] = {"engine": "any"}
+    probe.setdefault("mission", {}).pop("statement", None)
+    if _rc042_shape(probe, schema):
+        fail(
+            "open",
+            "an undeclared extension or a mission without statement was rejected",
+        )
+
+
+def _rc042_shape(doc, schema: dict) -> list[str]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import fixture_conformance_ir as fci
+    finally:
+        sys.path.pop(0)
+    return [msg for _, _, msg in fci._shape(doc, schema)]
+
+
+def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
+    raw = {}
+    for root_dir, pinned in (
+        (REPO_SPEC_WITNESS_DIR, REPO_SPEC_WITNESSES),
+        (REPO_SPEC_SPECIMEN_DIR, REPO_SPEC_SPECIMENS),
+    ):
+        for name in pinned:
+            try:
+                raw[name] = (root / root_dir / name).read_bytes()
+            except OSError:
+                pass
+    before = len(report.failures)
+    _evaluate_rc042(docs, raw, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        r = dict(raw)
+        fn(d, r)
+        return d, r
+
+    s = lambda d: d[REPO_SPEC]
+    p = lambda d: d[REPO_SPEC]["properties"]
+    cases = [
+        (
+            "payload id renamed",
+            lambda d, r: p(d)["schema"].update(const="l9.repository-spec/v1"),
+        ),
+        (
+            "beyond the compiler at top level",
+            lambda d, r: s(d)["required"].append("identity"),
+        ),
+        ("a compiler key optional", lambda d, r: s(d)["required"].remove("ownership")),
+        (
+            "invented field",
+            lambda d, r: p(d).__setitem__("deployment", {"type": "object"}),
+        ),
+        (
+            "F03: mission declared at the top level",
+            lambda d, r: p(d).__setitem__("mission", {"type": "object"}),
+        ),
+        (
+            "F03: a nested field declared",
+            lambda d, r: p(d)["repository"].__setitem__(
+                "properties", {"id": {"type": "string"}}
+            ),
+        ),
+        (
+            "F03: a nested field typed",
+            lambda d, r: p(d)["product_binding"].__setitem__(
+                "properties", {"topology": {"type": "object"}}
+            ),
+        ),
+        (
+            "F03: repository.id required (both witnesses carry it)",
+            lambda d, r: p(d)["repository"].setdefault("required", []).append("id"),
+        ),
+        (
+            "F03: a nested items shape declared",
+            lambda d, r: p(d)["authority_order"].__setitem__(
+                "items", {"type": "string"}
+            ),
+        ),
+        (
+            "a seed key undeclared",
+            lambda d, r: p(d).pop("ownership"),
+        ),
+        (
+            "authority_order typed object",
+            lambda d, r: p(d)["authority_order"].update(type="object"),
+        ),
+        (
+            "authority_order typed array",
+            lambda d, r: p(d)["authority_order"].update(type="array"),
+        ),
+        (
+            "repository typed object",
+            lambda d, r: p(d)["repository"].update(type="object"),
+        ),
+        (
+            "value types claimed declared",
+            lambda d, r: s(d)["witness"]["nested_grammar"].update(
+                value_types="declared"
+            ),
+        ),
+        (
+            "nested grammar claimed declared",
+            lambda d, r: s(d)["witness"]["nested_grammar"].update(status="declared"),
+        ),
+        (
+            "nested grammar ownerless",
+            lambda d, r: s(d)["witness"]["nested_grammar"].pop("owner"),
+        ),
+        (
+            "state specimen bytes altered",
+            lambda d, r: r.__setitem__(
+                next(iter(REPO_SPEC_SPECIMENS)),
+                r[next(iter(REPO_SPEC_SPECIMENS))] + b"\n",
+            ),
+        ),
+        (
+            "witness bytes altered",
+            lambda d, r: r.__setitem__(
+                next(iter(REPO_SPEC_WITNESSES)),
+                r[next(iter(REPO_SPEC_WITNESSES))] + b"\n",
+            ),
+        ),
+        (
+            "source unregistered",
+            lambda d, r: d["semantics/canonical_sources.yaml"]["sources"].__setitem__(
+                slice(None),
+                [
+                    e
+                    for e in d["semantics/canonical_sources.yaml"]["sources"]
+                    if e.get("id") != REPO_SPEC_SOURCE
+                ],
+            ),
+        ),
+        (
+            "not in the manifest",
+            lambda d, r: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "semantic_catalogs"
+            ].remove("repository_spec.schema.yaml"),
+        ),
+        (
+            "solver claimed",
+            lambda d, r: s(d)["enforcement"].update(
+                semantic_rules="repository-spec-validator/v1"
+            ),
+        ),
+        ("witness missing", lambda d, r: s(d).pop("witness")),
+        (
+            "product_ref open item missing",
+            lambda d, r: s(d)["witness"].pop("product_ref"),
+        ),
+        (
+            "product_ref promoted to a constraint",
+            lambda d, r: s(d)["witness"]["product_ref"].update(constraint="required"),
+        ),
+        (
+            "product_ref open item ownerless",
+            lambda d, r: s(d)["witness"]["product_ref"].pop("owner"),
+        ),
+        (
+            "product_ref citation claimed admitting",
+            lambda d, r: s(d)["witness"]["product_ref"].update(
+                item="product_ref = bound topology product id; admitted by "
+                "product_kinds.yaml:163"
+            ),
+        ),
+        (
+            "product_ref stated as a semantic rule",
+            lambda d, r: s(d)["semantic_rules"].append(REPO_SPEC_PRODUCT_REF_RULE),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc042(*m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-042",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-042",
+            "repository-spec@1 (payload l9.repository-semantics/v1) is the owner grammar and nothing else: "
+            "exactly schema plus the six top-level keys validate_seed checks, all required, presence only (no seed "
+            "key carries a type or a nested constraint; a value of any JSON type is accepted, F03 ruling A as "
+            "corrected); the nested grammar and the value types are a typed open item owned by the compiler engine; both byte-pinned engine witnesses and the "
+            "l9-state@354a177e specimen (mission without statement) are accepted and reject the loss of any seed "
+            "key; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
+            f"contract, no realization claimed); {rejected} negative cases rejected",
+        )
+
+
+# RC-043 (scu-2026-12, F1-closure-1; lifecycle phase 2 input contract).
+# l9.projection/auditor-execution@2 declares output l9.projection.auditor-execution/v2
+# and payload_validation source-class-dispatch@1, and auditor-execution has no
+# composition, so no pair render can declare that schema (candidate-only compiler
+# run CAND-A: UNRESOLVED_REFERENCE). A dispatch profile resolves its output through
+# a registered l9.source-class-payload-schema/v1 document whose top-level schema_id
+# equals output.schema (CAND-A2: an l9.schema-definition/v1 document cannot be
+# resolved that way). So l9.schema/auditor-execution-projection@2 is that document,
+# with one shape per profile source class in order, each bound to the class's
+# registered source, and each descriptor the mechanical translation of exactly
+# @1's constraints for that class's sections: no field, type or bound @1 lacks,
+# every object explicitly open. Its shape is @1's because @2's evaluated selection
+# equals @1's (RC-038). @1 stays pinned and keeps its own grammar. The document
+# carries no successor_of: the compiler refuses it on a registered dispatch
+# document (CAND-A3, registered_schema_fields_unsupported), and ADR-032's @2 pairs
+# (identity_assurance_projection_v2.schema.yaml among them) carry succession on the
+# profile's successor_of only, which RC-043 pins.
+AUDITOR_V2_SCHEMA_PATH = "semantics/auditor_execution_projection_v2.schema.yaml"
+AUDITOR_V2_PROFILE_ID = "l9.projection/auditor-execution@2"
+AUDITOR_V2_OUTPUT = "l9.projection.auditor-execution/v2"
+SOURCE_CLASS_PAYLOAD_SCHEMA = "l9.source-class-payload-schema/v1"
+SOURCE_CLASS_DISPATCH_PROTOCOL = {
+    "protocol": "l9.payload-validation/source-class-dispatch@1"
+}
+CANDIDATE_V2_DIALECT = "l9.schema-dialect/candidate-v2@1"
+# Canonical-JSON digest of auditor_execution_projection.schema.yaml as admitted (v3.47.0).
+AUDITOR_V1_SCHEMA_DIGEST = (
+    "6cdefc71e5df66437f76585ec9d0ea4bee1a72f443c1796e7651a6cd9752010e"
+)
+# candidate-v2 needs a typed `fields` entry for every key of an object
+# (CAND-A3: object_fields_not_mapping; schema_candidate_v2.py:45-46, :251-253,
+# :266-272 @ compiler 40a60d0). @1 declares no type for its required keys, so a
+# type is taken only from an ADMITTED declaration of the SAME records: the
+# invariants and contracts source shapes of
+# domain_contracts_conformance_projection_v2.schema.yaml (ADR-032 precedent;
+# lines of each `type:` at origin/main aa10386 below). The validator reads the
+# type from that document, never from this table. The authority_model keys
+# with no admitted same-record type are typed by operator decision D22W below.
+RC043_TYPE_PRECEDENT = (
+    "semantics/domain_contracts_conformance_projection_v2.schema.yaml"
+)
+RC043_PRECEDENT_TYPED_KEYS = {
+    "invariants": {"id": 228, "owner": 230, "scope": 232, "statement": 236},
+    "contracts": {
+        "id": 274,
+        "purpose": 348,
+        "scope": 352,
+        "guarantees": 272,
+        "forbidden": 270,
+    },
+}
+
+
+# Operator decision D22W (2026-12-07, relayed by the Foundation CTO): the one
+# field grammar of authority_model's sections, declared once here and reused by
+# every candidate-v2 consumer (RC-043 auditor-execution@2, RC-044
+# strategic-planner-value@2). candidate-v2 (vocabulary.yaml
+# strict_descriptor_dialect) has no keyword that references a shared declaration,
+# so each consumer repeats it and the validator proves the repetitions identical.
+# A typed key is never made required; @1 requiredness, cardinality, consts and
+# openness are preserved; every entry must match the exact values of
+# authority_model.yaml (D22W_SOURCE_PATH).
+D22W_SOURCE_PATH = "semantics/authority_model.yaml"
+D22W_FIELD_TYPES = {
+    "agent_authority": {"rules": "string_list"},
+    "human_authority": {"rules": "string_list"},
+    "escalation_rules": {
+        "authority_missing": "string",
+        "semantic_conflict": "string",
+        "unknown": "string",
+        "changed_candidate_after_decision": "string",
+    },
+    "admission_rules": {
+        "global_requirements": "string_list",
+        "candidate_generation_is_not_admission": "boolean",
+        "self_admission_without_target_class_authority_forbidden": "boolean",
+        "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it": "boolean",
+    },
+}
+
+
+def _d22w_value_has_type(value: object, kind: str) -> bool:
+    if kind == "string_list":
+        return isinstance(value, list) and all(isinstance(v, str) for v in value)
+    if kind == "boolean":
+        return isinstance(value, bool)
+    if kind == "string":
+        return isinstance(value, str)
+    return False
+
+
+def _d22w_source_gaps(docs: dict[str, dict]) -> list[str]:
+    """D22W must type exactly the keys authority_model.yaml carries, as their values are."""
+    source = _mapping(docs.get(D22W_SOURCE_PATH))
+    gaps = []
+    for section, fields in D22W_FIELD_TYPES.items():
+        values = _mapping(source.get(section))
+        if set(values) != set(fields):
+            gaps.append(
+                f"{section}: D22W keys {sorted(fields)} != source keys {sorted(values)}"
+            )
+        for key, kind in fields.items():
+            if key in values and not _d22w_value_has_type(values[key], kind):
+                gaps.append(f"{section}.{key}: source value is not {kind}")
+    return gaps
+
+
+def _d22w_normal_type(node: dict) -> object:
+    """A descriptor's type grammar alone: requiredness, cardinality and consts dropped,
+    an array of strings read as string_list."""
+    node = _mapping(node)
+    kind = node.get("type")
+    if kind == "array" and _mapping(node.get("items")).get("type") == "string":
+        return "string_list"
+    if kind == "object":
+        return {
+            "object": {
+                k: _d22w_normal_type(v) for k, v in _mapping(node.get("fields")).items()
+            }
+        }
+    return kind
+
+
+def _rc043_precedent_type(docs: dict[str, dict], section: str, key: str):
+    """The type the admitted precedent declares for key of one record in section."""
+    for shape in _list(_mapping(docs.get(RC043_TYPE_PRECEDENT)).get("source_shapes")):
+        shape = _mapping(shape)
+        if shape.get("source_class") == section:
+            items = _mapping(
+                _mapping(
+                    _mapping(_mapping(shape.get("descriptor")).get("fields")).get(
+                        section
+                    )
+                ).get("items")
+            )
+            return _mapping(_mapping(items.get("fields")).get(key)).get("type")
+    return None
+
+
+def _rc043_descriptor(node: dict) -> dict:
+    """Translate one @1 (l9.schema-definition/v1) node into candidate-v2, adding nothing."""
+    out: dict = {}
+    if "type" in node:
+        out["type"] = node["type"]
+    if node.get("type") == "object":
+        out["additional_properties"] = True
+        if "required" in node:
+            out["required"] = list(node["required"])
+        props = _mapping(node.get("properties"))
+        if props:
+            out["fields"] = {
+                k: _rc043_descriptor(_mapping(v)) for k, v in props.items()
+            }
+    if node.get("type") == "array" and "items" in node:
+        out["items"] = _rc043_descriptor(_mapping(node["items"]))
+    return out
+
+
+def _rc043_profile(docs: dict[str, dict]) -> dict:
+    profiles = _mapping(docs.get(PROFILES_PATH)).get("projection_profiles")
+    profiles = (
+        _list(_mapping(profiles).get("items"))
+        if isinstance(profiles, dict)
+        else _list(profiles)
+    )
+    found = [
+        _mapping(p) for p in profiles if _mapping(p).get("id") == AUDITOR_V2_PROFILE_ID
+    ]
+    return found[0] if len(found) == 1 else {}
+
+
+def _rc043_registered_source(docs: dict[str, dict], source_class: str) -> list:
+    artifact = _mapping(
+        _mapping(_mapping(docs.get(PROFILES_PATH)).get("source_classes")).get(
+            source_class
+        )
+    ).get("canonical_artifact")
+    return [
+        _mapping(e).get("id")
+        for e in _list(_mapping(docs.get(CANONICAL_SOURCES_PATH)).get("sources"))
+        if _mapping(e).get("path") == f"semantics/{artifact}"
+    ]
+
+
+def _rc043_expected(v1: dict, profile: dict, docs: dict[str, dict]) -> dict:
+    props = _mapping(v1.get("properties"))
+    sections = {
+        "invariants": ["invariants"],
+        "contracts": ["contracts"],
+        "authority_model": [
+            "agent_authority",
+            "human_authority",
+            "escalation_rules",
+            "admission_rules",
+        ],
+    }
+    shapes = []
+    for source_class in _mapping(profile.get("sources")):
+        refs = _rc043_registered_source(docs, source_class)
+        shapes.append(
+            {
+                "source_class": source_class,
+                "source_ref": refs[0] if len(refs) == 1 else None,
+                "descriptor": {
+                    "type": "object",
+                    "additional_properties": True,
+                    "fields": {
+                        name: _rc043_descriptor(_mapping(props.get(name)))
+                        for name in sections.get(source_class, [])
+                    },
+                },
+            }
+        )
+        if source_class == "authority_model":
+            for name, node in shapes[-1]["descriptor"]["fields"].items():
+                node["fields"] = {
+                    key: {"type": kind}
+                    for key, kind in D22W_FIELD_TYPES.get(name, {}).items()
+                }
+        typed = RC043_PRECEDENT_TYPED_KEYS.get(source_class, {})
+        if typed:
+            items = shapes[-1]["descriptor"]["fields"][source_class]["items"]
+            items["fields"] = {
+                key: {"type": _rc043_precedent_type(docs, source_class, key)}
+                for key in items.get("required", [])
+                if key in typed
+            }
+    return {
+        "canonical": True,
+        "schema": SOURCE_CLASS_PAYLOAD_SCHEMA,
+        "artifact_id": "l9.schema/auditor-execution-projection@2",
+        "authority": {"owner": "Quantum-L9/.github"},
+        "schema_id": AUDITOR_V2_OUTPUT,
+        "document_kind": "projection_payload_schema",
+        "payload_validation": SOURCE_CLASS_DISPATCH_PROTOCOL,
+        "descriptor_dialect": CANDIDATE_V2_DIALECT,
+        "governed_by": {"projection_profile_ref": AUDITOR_V2_PROFILE_ID},
+        "source_shapes": shapes,
+    }
+
+
+def _rc043_dispatch_resolution(docs: dict[str, dict], profile: dict) -> list[str]:
+    """The @2 profile resolves its output schema through source-class dispatch."""
+    gaps = []
+    if _mapping(profile.get("output")).get("schema") != AUDITOR_V2_OUTPUT:
+        gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare output {AUDITOR_V2_OUTPUT}")
+    if profile.get("payload_validation") != SOURCE_CLASS_DISPATCH_PROTOCOL:
+        gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare source-class dispatch")
+    if profile.get("successor_of") != "l9.projection/auditor-execution@1":
+        gaps.append(
+            f"{AUDITOR_V2_PROFILE_ID} must carry succession as successor_of its @1 "
+            "(ADR-032 places succession on the profile, not the dispatch document)"
+        )
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    name = AUDITOR_V2_SCHEMA_PATH.removeprefix("semantics/")
+    if listed.count(name) != 1:
+        gaps.append(f"{name} not listed exactly once in requires.artifact_schemas")
+    resolving = [
+        f
+        for f in listed
+        if _mapping(docs.get(f"semantics/{f}")).get("schema")
+        == SOURCE_CLASS_PAYLOAD_SCHEMA
+        and _mapping(docs.get(f"semantics/{f}")).get("schema_id")
+        == _mapping(profile.get("output")).get("schema")
+    ]
+    if resolving != [name]:
+        gaps.append(
+            f"output schema resolves through dispatch to {resolving}, not [{name}]"
+        )
+        return gaps
+    doc = _mapping(docs.get(AUDITOR_V2_SCHEMA_PATH))
+    if _mapping(doc.get("governed_by")) != {
+        "projection_profile_ref": AUDITOR_V2_PROFILE_ID
+    }:
+        gaps.append("the resolved schema is not governed by exactly the @2 profile")
+    if doc.get("payload_validation") != profile.get("payload_validation"):
+        gaps.append("the resolved schema does not declare the profile's protocol")
+    shapes = [_mapping(x) for x in _list(doc.get("source_shapes"))]
+    if [x.get("source_class") for x in shapes] != list(
+        _mapping(profile.get("sources"))
+    ):
+        gaps.append("source_shapes do not cover the profile's source classes in order")
+    for x in shapes:
+        if _rc043_registered_source(docs, str(x.get("source_class"))) != [
+            x.get("source_ref")
+        ]:
+            gaps.append(
+                f"source class {x.get('source_class')} is bound to {x.get('source_ref')}, "
+                "not its registered source"
+            )
+    return gaps
+
+
+def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(AUDITOR_SCHEMA_PATH))
+    v2 = _mapping(docs.get(AUDITOR_V2_SCHEMA_PATH))
+    if _rc034_digest(v1) != AUDITOR_V1_SCHEMA_DIGEST:
+        report.fail(
+            "RC-043",
+            AUDITOR_SCHEMA_PATH,
+            "digest",
+            _rc034_digest(v1)[:16],
+            "auditor-execution-projection@1 changed in place",
+        )
+    if not v2:
+        report.fail(
+            "RC-043",
+            AUDITOR_V2_SCHEMA_PATH,
+            "file",
+            None,
+            "auditor-execution-projection@2 missing or unparsable",
+        )
+        return
+    profile = _rc043_profile(docs)
+    if not profile:
+        report.fail(
+            "RC-043",
+            PROFILES_PATH,
+            AUDITOR_V2_PROFILE_ID,
+            None,
+            "not declared exactly once",
+        )
+        return
+    got = copy.deepcopy(v2)
+    purpose = str(got.pop("purpose", "") or "")
+    if AUDITOR_V2_PROFILE_ID not in purpose:
+        report.fail(
+            "RC-043",
+            AUDITOR_V2_SCHEMA_PATH,
+            "purpose",
+            None,
+            "purpose must name the governing profile @2",
+        )
+    exp = _rc043_expected(v1, profile, docs)
+    if _rc034_digest(got) != _rc034_digest(exp):
+        diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+        report.fail(
+            "RC-043",
+            AUDITOR_V2_SCHEMA_PATH,
+            "contract",
+            diff,
+            "@2 must be the source-class dispatch translation of exactly @1's constraints",
+        )
+    for gap in _rc043_dispatch_resolution(docs, profile):
+        report.fail("RC-043", AUDITOR_V2_SCHEMA_PATH, "dispatch", None, gap)
+    for gap in _d22w_source_gaps(docs):
+        report.fail("RC-043", D22W_SOURCE_PATH, "D22W", None, gap)
+
+
+def check_rc043(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc043(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+
+    v2 = lambda d: d[AUDITOR_V2_SCHEMA_PATH]
+    shape = lambda d, i: v2(d)["source_shapes"][i]
+    prof = lambda d: next(
+        p
+        for p in d[PROFILES_PATH]["projection_profiles"]
+        if p.get("id") == AUDITOR_V2_PROFILE_ID
+    )
+    am = lambda d, name: shape(d, 2)["descriptor"]["fields"][name]
+    cases = [
+        ("@1 edited in place", lambda d: d[AUDITOR_SCHEMA_PATH].update(purpose="x")),
+        (
+            "legacy l9.schema-definition/v1 form",
+            lambda d: v2(d).update(schema="l9.schema-definition/v1"),
+        ),
+        ("no top-level schema_id", lambda d: v2(d).pop("schema_id")),
+        (
+            "schema_id names v1",
+            lambda d: v2(d).update(schema_id="l9.projection.auditor-execution/v1"),
+        ),
+        ("protocol dropped", lambda d: v2(d).pop("payload_validation")),
+        ("profile protocol dropped", lambda d: prof(d).pop("payload_validation")),
+        (
+            "a constraint @1 lacks",
+            lambda d: shape(d, 0)["descriptor"]["fields"]["invariants"]["items"][
+                "required"
+            ].append("severity"),
+        ),
+        (
+            "a constraint of @1 dropped",
+            lambda d: shape(d, 1)["descriptor"]["fields"]["contracts"]["items"].pop(
+                "required"
+            ),
+        ),
+        ("source classes reordered", lambda d: v2(d)["source_shapes"].reverse()),
+        (
+            "wrong source_ref",
+            lambda d: shape(d, 2).update(source_ref="l9.source/contracts@1"),
+        ),
+        (
+            "governed by @1",
+            lambda d: v2(d)["governed_by"].update(
+                projection_profile_ref="l9.projection/auditor-execution@1"
+            ),
+        ),
+        (
+            "successor_of carried on the registered dispatch document",
+            lambda d: v2(d).update(successor_of=AUDITOR_SCHEMA_ARTIFACT_ID),
+        ),
+        (
+            "profile successor_of dropped",
+            lambda d: prof(d).pop("successor_of"),
+        ),
+        (
+            "purpose names @1 only",
+            lambda d: v2(d).update(
+                purpose="payload under l9.projection/auditor-execution@1"
+            ),
+        ),
+        (
+            "not in the manifest",
+            lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "artifact_schemas"
+            ].remove("auditor_execution_projection_v2.schema.yaml"),
+        ),
+        *[
+            (
+                f"precedent type of {section}.{key} replaced",
+                lambda d, section=section, key=key, i=i: shape(d, i)["descriptor"][
+                    "fields"
+                ][section]["items"]["fields"][key].update(type="boolean"),
+            )
+            for i, section in enumerate(("invariants", "contracts"))
+            for key in RC043_PRECEDENT_TYPED_KEYS[section]
+        ],
+        (
+            "D22W string_list: agent_authority.rules typed string",
+            lambda d: am(d, "agent_authority")["fields"]["rules"].update(type="string"),
+        ),
+        (
+            "D22W string: escalation_rules.unknown typed boolean",
+            lambda d: am(d, "escalation_rules")["fields"]["unknown"].update(
+                type="boolean"
+            ),
+        ),
+        (
+            "D22W boolean: admission_rules.candidate_generation_is_not_admission typed string",
+            lambda d: am(d, "admission_rules")["fields"][
+                "candidate_generation_is_not_admission"
+            ].update(type="string"),
+        ),
+        (
+            "D22W field dropped (escalation_rules.semantic_conflict)",
+            lambda d: am(d, "escalation_rules")["fields"].pop("semantic_conflict"),
+        ),
+        (
+            "D22W rule object flattened (admission_rules as string_list)",
+            lambda d: shape(d, 2)["descriptor"]["fields"].update(
+                admission_rules={"type": "string_list"}
+            ),
+        ),
+        (
+            "a D22W-typed key made required (human_authority adds none; escalation_rules.unknown)",
+            lambda d: am(d, "escalation_rules").update(required=["unknown"]),
+        ),
+        (
+            "the source no longer carries a D22W key",
+            lambda d: d[D22W_SOURCE_PATH]["escalation_rules"].pop("unknown"),
+        ),
+        (
+            "the source value contradicts its D22W type",
+            lambda d: d[D22W_SOURCE_PATH]["admission_rules"].update(
+                candidate_generation_is_not_admission="yes"
+            ),
+        ),
+        (
+            "the precedent's declared type differs",
+            lambda d: next(
+                x
+                for x in d[RC043_TYPE_PRECEDENT]["source_shapes"]
+                if x["source_class"] == "contracts"
+            )["descriptor"]["fields"]["contracts"]["items"]["fields"]["id"].update(
+                type="integer"
+            ),
+        ),
+        (
+            "a second schema claims the output",
+            lambda d: (
+                d.__setitem__("semantics/zz_dup.schema.yaml", copy.deepcopy(v2(d))),
+                d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                    "artifact_schemas"
+                ].append("zz_dup.schema.yaml"),
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc043(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-043",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-043",
+            "auditor-execution-projection@2 is an l9.source-class-payload-schema/v1 document (schema_id "
+            f"{AUDITOR_V2_OUTPUT}) that {AUDITOR_V2_PROFILE_ID} resolves through source-class dispatch: one "
+            "shape per source class in order, each bound to its registered source, each descriptor exactly @1's "
+            "constraints (pinned at its admitted digest) in candidate-v2, typed from the admitted precedent and, "
+            "for authority_model, from operator decision D22W (matching authority_model.yaml's values, no key made "
+            f"required); shape equal because @2's selection equals @1's (RC-038); {rejected} negative cases rejected",
+        )
+
+
+# RC-045 (scu-2026-12; surface-status lifecycle of identity-assurance, Foundation
+# audit F-AUD-02). Both identity-assurance@1 payload schemas pin every surface's
+# status to the const `current` (identity_assurance_projection.schema.yaml:695,
+# identity_assurance_composition.schema.yaml:867), but the surface registry
+# records claude-code-desktop and claude-code-ide as retired and
+# claude-code-mobile as superseded, so an @1 payload of the admitted registry
+# fails its own schema (ADR-041, ADR-045 finding; CAND-C bisect: passes at
+# b28d272d, fails at 08b2d072 / #275, v3.44.0). Those two @1 schemas are subject
+# items of the admitted v3.48.0 release (ADR-045, semantic tree
+# 13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3), so they are immutable: an in-place
+# revision makes the v3.48.0 admission verifier's subject_untouched fail. The
+# lifecycle is therefore expressed by the admitted successor pair (ADR-032):
+# l9.projection/identity-assurance@2 (successor_of @1, output
+# l9.projection.identity-assurance/v2) and l9.compose/identity-assurance@2,
+# whose registered v2 schemas type surfaces[].status as an unrestricted string.
+# Presence and the value set of a surface status are enforced where they are
+# owned, at the canonical source, by RC-014 (status in surface_statuses).
+# RC-045 pins: (1) the two @1 schemas are byte-identical to their v3.48.0
+# approved bytes; (2) the @2 successor pair exists, names its predecessor, and
+# its registered schemas admit every registered surface's status; (3) the
+# l9-identity-assurance consumer resolves to exactly one unsuperseded profile,
+# @2, and its composition to l9.compose/identity-assurance@2; (4) RC-014 rejects
+# a registry surface with no status or an undeclared status.
+IA_V1_APPROVED_SHA256 = {
+    "semantics/identity_assurance_projection.schema.yaml": (
+        "103c66ae5dc6fe25df51b40858a13b19ffcb1f6bea4a65f09339fff56c7e0aa8"
+    ),
+    "semantics/identity_assurance_composition.schema.yaml": (
+        "6f884174173bd56e717c1d8b16228ebd046951bc1bb1b393b8b4ab94938ff530"
+    ),
+}
+IA_V1_APPROVED_SUBJECT = (
+    "v3.48.0 semantic tree 13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3"
+)
+IA_CONSUMER = "l9-identity-assurance"
+IA_PREDECESSOR = "l9.projection/identity-assurance@1"
+IA_SUCCESSOR = "l9.projection/identity-assurance@2"
+IA_SUCCESSOR_OUTPUT = "l9.projection.identity-assurance/v2"
+IA_COMPOSE_SUCCESSOR = "l9.compose/identity-assurance@2"
+IA_COMPOSE_OUTPUT = "l9.composed-projection.identity-assurance/v2"
+IA_V2_SURFACE_SHAPES = (
+    (
+        "semantics/identity_assurance_projection_v2.schema.yaml",
+        ("projection_profile_ref", IA_SUCCESSOR),
+        IA_SUCCESSOR_OUTPUT,
+    ),
+    (
+        "semantics/identity_assurance_composition_v2.schema.yaml",
+        ("composition_profile_ref", IA_COMPOSE_SUCCESSOR),
+        IA_COMPOSE_OUTPUT,
+    ),
+)
+
+
+def _rc045_surface_status_descriptor(doc: dict) -> dict | None:
+    for shape in _list(_mapping(doc).get("source_shapes")):
+        if _mapping(shape).get("source_class") != "surface_registry":
+            continue
+        surfaces = _mapping(
+            _mapping(_mapping(shape).get("descriptor")).get("fields")
+        ).get("surfaces")
+        items = _mapping(_mapping(surfaces).get("items"))
+        return _mapping(_mapping(items.get("fields")).get("status"))
+    return None
+
+
+def _evaluate_rc045(
+    docs: dict[str, dict], v1_sha256: dict[str, str | None], report: Report
+) -> None:
+    for path, approved in IA_V1_APPROVED_SHA256.items():
+        actual = v1_sha256.get(path)
+        if actual != approved:
+            report.fail(
+                "RC-045",
+                path,
+                "sha256",
+                actual,
+                f"an approved predecessor is immutable: must hash to {approved}, its bytes "
+                f"in the {IA_V1_APPROVED_SUBJECT}",
+            )
+    profiles = [
+        _mapping(p)
+        for p in _list(_mapping(docs.get(PROFILES_PATH)).get("projection_profiles"))
+    ]
+    by_id: dict[object, list[dict]] = {}
+    for profile in profiles:
+        by_id.setdefault(profile.get("id"), []).append(profile)
+    successor = (by_id.get(IA_SUCCESSOR) or [{}])[0]
+    predecessor = (by_id.get(IA_PREDECESSOR) or [{}])[0]
+    if (
+        len(by_id.get(IA_SUCCESSOR, [])) != 1
+        or len(by_id.get(IA_PREDECESSOR, [])) != 1
+        or successor.get("successor_of") != IA_PREDECESSOR
+        or successor.get("consumer") != IA_CONSUMER
+        or predecessor.get("consumer") != IA_CONSUMER
+        or _mapping(successor.get("output")).get("schema") != IA_SUCCESSOR_OUTPUT
+    ):
+        report.fail(
+            "RC-045",
+            PROFILES_PATH,
+            f"projection_profiles[{IA_SUCCESSOR}]",
+            {k: successor.get(k) for k in ("successor_of", "consumer", "output")},
+            f"the successor must exist once, name {IA_PREDECESSOR} as successor_of, keep consumer "
+            f"{IA_CONSUMER} and output {IA_SUCCESSOR_OUTPUT}",
+        )
+    superseded = {p.get("successor_of") for p in profiles if p.get("successor_of")}
+    resolved = sorted(
+        str(p.get("id"))
+        for p in profiles
+        if p.get("consumer") == IA_CONSUMER and p.get("id") not in superseded
+    )
+    if resolved != [IA_SUCCESSOR]:
+        report.fail(
+            "RC-045",
+            PROFILES_PATH,
+            "projection_profiles.consumer_resolution",
+            {IA_CONSUMER: resolved},
+            f"consumer {IA_CONSUMER} must resolve to exactly one unsuperseded profile, {IA_SUCCESSOR}",
+        )
+    compositions = [
+        _mapping(c)
+        for c in _list(_mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles"))
+        if _mapping(_mapping(c).get("composes")).get("projection_profile") in resolved
+    ]
+    composition_ids = sorted(str(c.get("id")) for c in compositions)
+    if (
+        composition_ids != [IA_COMPOSE_SUCCESSOR]
+        or _mapping(compositions[0].get("output")).get("schema") != IA_COMPOSE_OUTPUT
+    ):
+        report.fail(
+            "RC-045",
+            COMPOSITION_PROFILES_PATH,
+            "profiles.consumer_resolution",
+            composition_ids,
+            f"the resolved profile must be composed by exactly {IA_COMPOSE_SUCCESSOR} with output "
+            f"{IA_COMPOSE_OUTPUT}",
+        )
+    registry = _mapping(docs.get(SURFACE_REGISTRY_PATH))
+    for path, (governing_key, governing_ref), schema_id in IA_V2_SURFACE_SHAPES:
+        doc = _mapping(docs.get(path))
+        if (
+            _mapping(doc.get("governed_by")).get(governing_key) != governing_ref
+            or doc.get("schema_id") != schema_id
+        ):
+            report.fail(
+                "RC-045",
+                path,
+                "governed_by/schema_id",
+                [doc.get("governed_by"), doc.get("schema_id")],
+                f"must be the registered {schema_id} governed by {governing_ref}",
+            )
+        status = _rc045_surface_status_descriptor(doc)
+        if status != {"type": "string"}:
+            report.fail(
+                "RC-045",
+                path,
+                "source_shapes[surface_registry].surfaces.items.fields.status",
+                status,
+                "the successor must type a surface status as an unrestricted string, so every status "
+                "the registry declares is admitted",
+            )
+            continue
+        for surface in _list(registry.get("surfaces")):
+            value = _mapping(surface).get("status")
+            if not isinstance(value, str):
+                report.fail(
+                    "RC-045",
+                    path,
+                    f"surface {_mapping(surface).get('id')}",
+                    value,
+                    "a registered surface's status fails the successor schema",
+                )
+    probe = Report()
+    _check_identity_registry(
+        "RC-014",
+        SURFACE_REGISTRY_PATH,
+        docs,
+        probe,
+        "surfaces",
+        "surface_statuses",
+        None,
+        SURFACE_FORBIDDEN_ENTRY_FIELDS,
+    )
+    for failure in probe.failures:
+        report.fail(
+            "RC-045",
+            SURFACE_REGISTRY_PATH,
+            "surfaces",
+            failure,
+            "the canonical source must keep every surface status present and declared (RC-014)",
+        )
+
+
+def check_rc045(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    v1_sha256 = {
+        path: (sha256_file(root / path) if (root / path).is_file() else None)
+        for path in IA_V1_APPROVED_SHA256
+    }
+    _evaluate_rc045(docs, v1_sha256, report)
+    if len(report.failures) != before:
+        return
+    paths = list(IA_V1_APPROVED_SHA256)
+
+    def profile(d: dict, ref: str) -> dict:
+        return next(
+            p for p in d[PROFILES_PATH]["projection_profiles"] if p.get("id") == ref
+        )
+
+    def compose(d: dict, ref: str) -> dict:
+        return next(
+            p for p in d[COMPOSITION_PROFILES_PATH]["profiles"] if p.get("id") == ref
+        )
+
+    def status(d: dict, i: int) -> dict:
+        found = _rc045_surface_status_descriptor(d[IA_V2_SURFACE_SHAPES[i][0]])
+        if found is None:
+            raise KeyError(IA_V2_SURFACE_SHAPES[i][0])
+        return found
+
+    def add_unsuperseded(d: dict) -> None:
+        extra = copy.deepcopy(profile(d, IA_SUCCESSOR))
+        extra["id"] = "l9.projection/identity-assurance@9"
+        extra.pop("successor_of")
+        d[PROFILES_PATH]["projection_profiles"].append(extra)
+
+    def surface(d: dict) -> dict:
+        return d[SURFACE_REGISTRY_PATH]["surfaces"][0]
+
+    cases = [
+        ("projection@1: bytes revised in place", {paths[0]: "0" * 64}, lambda d: None),
+        ("composition@1: bytes revised in place", {paths[1]: "0" * 64}, lambda d: None),
+        ("projection@1: file missing", {paths[0]: None}, lambda d: None),
+        (
+            "successor: successor_of dropped",
+            {},
+            lambda d: profile(d, IA_SUCCESSOR).pop("successor_of"),
+        ),
+        (
+            "successor: output schema changed",
+            {},
+            lambda d: profile(d, IA_SUCCESSOR).update(
+                output={"schema": "l9.projection.identity-assurance/v1"}
+            ),
+        ),
+        ("consumer: a second unsuperseded profile", {}, add_unsuperseded),
+        (
+            "consumer: composition rebound to @1",
+            {},
+            lambda d: compose(d, IA_COMPOSE_SUCCESSOR)["composes"].update(
+                projection_profile=IA_PREDECESSOR
+            ),
+        ),
+        (
+            "projection@2: status pinned to const current",
+            {},
+            lambda d: status(d, 0).update(const="current"),
+        ),
+        (
+            "composition@2: status narrowed to an enum",
+            {},
+            lambda d: status(d, 1).update(enum=["current"]),
+        ),
+        ("registry: a surface with no status", {}, lambda d: surface(d).pop("status")),
+        (
+            "registry: a surface with an undeclared status",
+            {},
+            lambda d: surface(d).update(status="deprecated"),
+        ),
+    ]
+    rejected = 0
+    for label, sha_override, fn in cases:
+        mutated = copy.deepcopy(docs)
+        fn(mutated)
+        probe = Report()
+        _evaluate_rc045(mutated, {**v1_sha256, **sha_override}, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-045",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        count = len(_list(_mapping(docs.get(SURFACE_REGISTRY_PATH)).get("surfaces")))
+        report.ok(
+            "RC-045",
+            f"identity-assurance@1 schemas keep their approved bytes ({IA_V1_APPROVED_SUBJECT}); "
+            f"consumer {IA_CONSUMER} resolves to {IA_SUCCESSOR} composed by {IA_COMPOSE_SUCCESSOR}, "
+            f"whose schemas admit all {count} registered surface statuses (retired and superseded "
+            f"included; presence and value set held by RC-014); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -19564,9 +22258,15 @@ def main(argv: list[str]) -> int:
     rc034_cases = check_rc034(docs, report)
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
+    check_rc045(root, docs, report)
     rc037_cases = check_rc037(docs, report)
     check_rc038(docs, report)
     check_rc039(docs, report)
+    check_rc040_selection(root, docs, report)
+    check_rc040(docs, report)
+    check_rc041(docs, report)
+    check_rc042(root, docs, report)
+    check_rc043(docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:

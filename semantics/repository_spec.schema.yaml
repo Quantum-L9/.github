@@ -1,0 +1,99 @@
+schema: l9.schema-definition/v1
+artifact_id: l9.schema/repository-spec@1
+canonical: true
+authority:
+  owner: Quantum-L9/.github
+  scope: l9_global_repository_spec_schema
+  authority_class: canonical
+canonical_source:
+  format: yaml
+  artifact: repository_spec.schema.yaml
+governed_by:
+  contracts:
+  - l9.contract/product-topology@1
+  - l9.contract/authority-boundary@1
+  - l9.contract/derived-artifact@1
+  - l9.contract/provenance-and-coordinate@1
+  - l9.contract/unknown-and-degradation@1
+purpose: Structural contract of l9.repository-semantics/v1, the RepositorySpec seed a product repository authors beside
+  its ProductTopology and WorkflowSpec. It holds repository-scoped semantics only, binds the exact ProductTopology it
+  inherits product meaning from, and declares which surfaces are authoritative and which are derived. It adds no
+  product meaning and grants no admission, merge, deployment or execution authority.
+witness:
+  representation_loss: The compiler already validates RepositorySpec seeds (payload id l9.repository-semantics/v1)
+    against an assumed shape that no admitted artifact defines, and product_topology.schema.yaml#product_file_resolution
+    resolves product file refs through a RepositorySpec whose schema it explicitly does not own. Without this schema the
+    seed has no canonical shape to compile against or to verify independently (Quantum-L9/.github#307).
+  source: Quantum-L9/l9-semantic-compiler-engine@fea45a69824713bb61d6c542436146b21f283752, which is origin/main and the
+    Cog W2 pin. repository-spec.yaml (git blob 5044da3b62fad46b7d4db01c7bdf6dfb91011f27, sha256
+    7719302e833a5ce28220bbb4692802292d056900fc967f48698f1ad116227463);
+    docs/evidence/cog-rebirth-01/W2/run1/product/repository-spec.yaml (git blob 0e0edc71cc05e07d48666b599af7c76001cb3350,
+    sha256 23a408eb203f3f2d1df125ec5cdb6f5e50c1838499d2f87419dbb75efcef2833);
+    src/l9_semantic_compiler/passes/validate.py lines 340-385 (file sha256
+    96173b3b52235a808d48bbc6a2e7af3c1229c35e80b4fe7ba21a63bb790eae83), validate_seed. Both witness files are vendored
+    byte-identical under ops/fixtures/repository-spec/witnesses/.
+  field_rule: The owner-governed grammar of l9.repository-semantics/v1 is the compiler's validate_seed
+    (validate.py:341-385 at fea45a69), which checks the payload id and the presence of the six top-level keys
+    repository, product_binding, ownership, authority_order, repository_structure and projection_compilation, and
+    nothing below them. It checks presence only (if k not in document), never a value type. This schema declares
+    exactly those seven, all required, and constrains the six by presence alone; none of them carries a type, and
+    nothing below them is declared, typed or required, because no owner grammar says anything there. A requirement
+    or type inferred from witness occurrence is forbidden (operator audit SF-PR-AUDIT-2026-12-06-R2 F03, ruling A as
+    corrected by the CTO at 05:16Z;
+    counterexample Quantum-L9/l9-state@354a177e, a mission without statement). Every other top-level field a
+    repository writes is an undeclared extension and stays open. The payload id stays l9.repository-semantics/v1,
+    the id both witnesses and the compiler use.
+  open_shapes: Everything below the six top-level keys, and every top-level field other than them, is open. Its
+    grammar, including the value type of each of the six keys, is the typed open item nested_grammar below, not a
+    constraint here.
+  nested_grammar:
+    status: undeclared
+    value_types: undeclared
+    code: repository_semantics_nested_grammar_undeclared
+    owner: the l9.repository-semantics/v1 semantic owner, Quantum-L9/l9-semantic-compiler-engine (validate_seed)
+    product_owned_extensions: open
+    rule: Declared here only when the owner writes it, at an exact coordinate. Two witnesses carrying a field is
+      occurrence and never a source; this schema does not invent a seventh field or a nested one.
+  product_ref:
+    status: open_item
+    constraint: none
+    code: repository_semantics_product_ref_target_undeclared
+    item: product_ref = bound topology product id; nested grammar undeclared; owner l9-semantic-compiler-engine;
+      candidate citation product_kinds.yaml:163 is exception-scoped and not admitting
+    owner: Quantum-L9/l9-semantic-compiler-engine
+    rule: U-01, Foundation CTO ruling A38 Q1 (b) under F-AUD-03 ruling A. product_binding.product_ref becomes a
+      constraint only with an admitted citation for that rule. The one candidate, product_kinds.yaml:163
+      subject_product_ref_equals_declared_product_id, is the kind_exception_model binding_requires entry,
+      admitted with v3.21.0 (acceb274), which is exception-scoped and not admitting, so no semantic rule is stated here.
+  phases: Phase 2 input contract. The compiler checks the structure when it consumes the seed. This schema demands no
+    realization evidence (no proof gate too early), and a structurally valid RepositorySpec is never proof that its
+    projections were realized or verified (no declaration as proof); that proof is phase 3, by a party other than the
+    producer.
+type: object
+required:
+- schema
+- repository
+- product_binding
+- ownership
+- authority_order
+- repository_structure
+- projection_compilation
+properties:
+  schema:
+    const: l9.repository-semantics/v1
+  repository: {}
+  product_binding: {}
+  ownership: {}
+  authority_order: {}
+  repository_structure: {}
+  projection_compilation: {}
+semantic_rules:
+- product_semantics_resolve_only_from_the_exactly_bound_product_topology_and_a_stale_or_mismatched_topology_binding_fails_closed
+- a_repository_spec_never_restates_or_reinterprets_product_semantics_as_independent_authority
+- derived_surfaces_are_never_semantic_authority_and_the_authoritative_source_wins_any_conflict_with_them
+enforcement:
+  structural: This schema, through the l9.schema-definition/v1 interpreter. Like the compiler's validate_seed, it
+    requires only the payload id and the presence of the six top-level keys, types none of them and declares
+    nothing below them; RC-042 checks that no seed key carries a type or a nested constraint.
+  semantic_rules: UNKNOWN. No admitted solver checks them. Owner of their realization check is
+    Quantum-L9/l9-semantic-compiler-engine (the compiler that consumes the seed). Both witnesses state all three.

@@ -30,6 +30,7 @@ requires:
   - receipt_catalog.yaml
   - semantic_dependency_model.yaml
   - product_topology.schema.yaml
+  - repository_spec.schema.yaml
   - requirement_model.yaml
   - resolution_model.yaml
   - capability_resolution.yaml
@@ -74,6 +75,7 @@ requires:
   - architecture_intelligence_composition.schema.yaml
   - coding_agent_execution_projection.schema.yaml
   - auditor_execution_projection.schema.yaml
+  - auditor_execution_projection_v2.schema.yaml
   - cursor_governance_operating_plane_v2_projection.schema.yaml
   - pr_audit_projection.schema.yaml
   - pr_audit_composition.schema.yaml
@@ -100,9 +102,11 @@ requires:
   - strategic_metacognition_projection.schema.yaml
   - strategic_planning_context_projection.schema.yaml
   - implementation_ir.schema.yaml
+  - implementation_ir_v2.schema.yaml
   - fixture_ir.schema.yaml
   - conformance_ir.schema.yaml
   - harness_surface.schema.yaml
+  - harness_surface_v2.schema.yaml
   - port_obligation_ir.schema.yaml
   - strategic_interaction_projection.schema.yaml
   - strategic_interaction_composition.schema.yaml
