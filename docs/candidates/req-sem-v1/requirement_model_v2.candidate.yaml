@@ -1,0 +1,469 @@
+document_kind: requirement_model_successor_candidate
+artifact_id: l9.candidate.req-sem-v1/requirement-model-successor@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+workstream: REQ-SEM (U-05, U-06), operator decision COG-SEMANTIC-REBIRTH-01
+predecessor: l9.requirement-model/global@1
+predecessor_path: semantics/requirement_model.yaml
+predecessor_sha256: 7865723e78b7f02817db9d5f54aedb1350cb08b45d42759c8bdafeba1320c7c2
+authority_revision: aa10386465ed4945be11b1ce4c37678c8219fd39
+census: docs/candidates/req-sem-v1/CENSUS.md
+# The predecessor file stays byte-identical. The successor is a new document. Its
+# requirement_classes are copied verbatim from semantics/requirement_model.yaml:24-53,
+# and its global_rules and closure_rules keep every @1 rule except closure rule :73,
+# which @2 replaces with the conditional canonicalization rules below (census R6-1).
+# No projection profile, source class, composition profile or consumer binding
+# selects @2: no consumer migrates and there is no implicit latest.
+proposed_path: semantics/requirement_model_v2.yaml
+proposed_registration:
+  canonical_sources:
+    id: l9.source/requirement-model@2
+    path: semantics/requirement_model_v2.yaml
+    format: yaml
+    canonical: true
+    projection_allowed: true
+    derivation_allowed: true
+  generic_compiler_manifest:
+    requires.semantic_catalogs: requirement_model_v2.yaml
+  unchanged:
+    - semantics/requirement_model.yaml
+    - semantics/contracts.yaml
+    - semantics/invariants.yaml
+    - semantics/resolution_model.yaml
+    - semantics/receipt_catalog.yaml
+    - semantics/ir_catalog.yaml
+    - semantics/solver_catalog.yaml
+    - semantics/compilation_profiles.yaml
+    - semantics/projection_profiles.yaml
+    - semantics/composition_profiles.yaml
+    - semantics/domain_consumer_bindings.yaml
+successor_document:
+  schema: l9.requirement-model/v2
+  artifact_id: l9.requirement-model/global@2
+  canonical: true
+  successor_of: l9.requirement-model/global@1
+  authority:
+    owner: Quantum-L9/.github
+    scope: l9_global_requirement_semantics
+    authority_class: canonical
+  canonical_source:
+    format: yaml
+    artifact: requirement_model_v2.yaml
+  governed_by:
+    contracts:
+      - l9.contract/requirement-resolution@1
+      - l9.contract/hard-constraint@1
+      - l9.contract/unknown-and-degradation@1
+      - l9.contract/evidence-and-receipt@1
+      - l9.contract/assurance-and-verification@1
+      - l9.contract/semantic-identity-and-compatibility@1
+      - l9.contract/provenance-and-coordinate@1
+      - l9.contract/capability-state@1
+      - l9.contract/validation-and-correctness@1
+  ownership:
+    quantum_l9_github:
+      - generic_requirement_semantics
+      - satisfaction_criterion_binding_semantics
+      - requirement_equivalence_constraints
+      - applicable_global_contracts_and_grammars
+    requirement_semantic_owner:
+      - specific_requirement_meaning
+      - applicable_satisfaction_criteria
+      - legitimate_equivalence_declarations
+    semantic_compiler:
+      - generic_typed_representation_realization
+      - deterministic_normalization_and_lowering
+      - dependency_and_provenance_preservation
+    independent_conformance:
+      - executable_verification
+      - independently_established_expected_results
+      - applicable_conformance_evidence
+    not_owned_here:
+      - mission_relative_satisfaction_evaluation
+      - verified_coverage_relation
+      - residual_demand
+      - demand_currentness_and_reevaluation
+      - domain_specific_satisfaction_criteria
+      - runtime_observations
+  global_rules:
+    # Inherited verbatim from requirement_model@1:17-23.
+    requirements_are_typed: true
+    requirements_preserve_source_provenance: true
+    hard_requirements_are_non_compensable: true
+    preferences_do_not_satisfy_hard_requirements: true
+    unresolved_requirements_remain_explicit: true
+    resolution_does_not_create_authority: true
+    provider_capability_is_not_semantic_requirement_ownership: true
+    # U-05 (census R5-1..R5-8).
+    satisfaction_is_established_only_through_the_owner_declared_criterion_at_its_exact_revision: true
+    capability_contract_or_receipt_reference_or_matching_identifier_alone_does_not_establish_satisfaction: true
+    unrelated_validation_success_does_not_establish_satisfaction: true
+    missing_evidence_is_never_refutation_unsat_or_incompatibility: true
+    unknown_applicability_of_a_requirement_remains_explicit: true
+    satisfaction_grants_no_admission_authorization_invocation_or_execution_authority: true
+    criteria_are_not_expressed_in_a_generic_expression_language: true
+    semantic_law_ir_common_operators_are_not_a_satisfaction_criterion_language: true
+    absence_of_evidence_is_never_evidence_of_absence: true
+    no_executable_code_or_model_reasoning_defines_canonical_satisfaction: true
+    # U-06 (census R6-1..R6-6).
+    equivalence_requires_an_applicable_owner_declaration_and_a_resolvable_verification_basis: true
+    canonicalization_collapses_only_proven_equivalent_requirements: true
+    canonicalization_preserves_every_origin_constraint_dependency_conflict_evidence_association_and_lineage: true
+    same_identity_conflict_is_reported_never_resolved_by_order: true
+    hardness_is_never_merged_by_maximum: true
+    subsumption_or_implication_is_not_equivalence: true
+    shared_evidence_or_a_shared_satisfying_witness_does_not_imply_equivalence: true
+    similarity_embedding_heuristic_or_model_based_merging_is_forbidden: true
+    canonicalization_digest_is_an_identity_aid_never_proof_of_equivalence: true
+    # Lifecycle phases (operator: declaration, applicability, closure, realization
+    # feasibility, fulfillment, independent verification and acceptance stay distinct).
+    requirement_closure_never_consumes_satisfaction_evaluation_records: true
+    acceptance_aggregation_reuses_the_hard_constraint_outcome_domain: true
+  requirement_classes:
+    # Verbatim from requirement_model@1:24-53.
+    semantic:
+      meaning: Required domain or L9 meaning that must be preserved.
+      default_hardness: hard
+    authority:
+      meaning: Required authority or admission condition.
+      default_hardness: hard
+    capability:
+      meaning: Required semantic capability or capability closure.
+      default_hardness: hard
+    interface:
+      meaning: Required semantic port or interface obligation.
+      default_hardness: hard
+    architecture:
+      meaning: Required structural guarantee or prohibited structure.
+      default_hardness: hard
+    technology:
+      meaning: Required realization property or declared technology constraint.
+      default_hardness: hard
+      note: Technology preferences are modeled separately as soft objectives.
+    conformance:
+      meaning: Required independently verifiable behavioral obligation.
+      default_hardness: hard
+    operational:
+      meaning: Required runtime, deployment, observability, or packaging property.
+      default_hardness: hard
+      note: Operational preferences are modeled separately as soft objectives.
+    objective:
+      meaning: Optimization objective evaluated only among feasible candidates.
+      default_hardness: soft
+  requirement_identity:
+    # Census R6-4. Operator: "If the same exact requirement identity carries
+    # conflicting material meaning, report the conflict; do not choose the first or
+    # last declaration."
+    identity: exact_requirement_id
+    origin_is_not_identity: true
+    material_content:
+      - class
+      - owner
+      - hardness
+      - scope
+      - satisfaction_criterion_binding
+      - depends_on
+      - conflicts_with
+      - priority
+    same_identity_identical_material_content: one_requirement_with_every_origin_preserved
+    same_identity_different_material_content: conflict
+    conflict_outcome_source: l9.contract/requirement-resolution@1#outcomes.ambiguous
+    conflict_record: resolution_model.yaml#resolution_record.conflict_refs
+  requirement_entry_contract:
+    required:
+      - id
+      - class
+      - source_ref
+      - owner
+      - hardness
+      - satisfaction_criterion_binding
+    optional:
+      - scope
+      - applicability_conditions
+      - depends_on
+      - conflicts_with
+      - priority
+    applicability_conditions_shape: applicability.condition_shape
+    # UG-2 (compiler-relayed, CAND-B): requirement-level conditional applicability,
+    # declared by the requirement owner; evaluated under the applicability domain below.
+    hardness_domain:
+      - hard
+      - soft
+  satisfaction_criterion_record:
+    # Census R5-2. The grammar is .github's; each record's meaning, revision and
+    # obligations belong to the requirement semantic owner.
+    semantic_owner: requirement_semantic_owner
+    required:
+      - id
+      - revision
+      - owner
+      - subject_class
+      - parameters
+      - evidence_obligations
+    optional:
+      - applicability_conditions
+      - successor_of
+    rules:
+      - criterion_identity_is_id_at_exact_revision
+      - criterion_revision_changes_only_by_successor_never_in_place
+      - parameters_are_named_and_each_names_a_resolvable_semantic_type
+      - evidence_obligations_are_non_empty
+      - every_evidence_obligation_is_required
+      - a_criterion_is_atomic_and_composes_no_other_criterion
+  evidence_obligation:
+    # Census R5-4. Reuses evidence-and-receipt@1 and the receipt kernel; adds no family.
+    required:
+      - id
+      - claim_class
+      - receipt_family_refs
+      - exact_subject_binding
+      - producer_independence
+      - currentness
+    optional:
+      - freshness_constraint
+    verifier:
+      # UG-3 (compiler-relayed, CAND-B). Admitted law defines the verifier only by
+      # capability: any party that can resolve the subject, criteria and evidence
+      # without relying only on the recorded verdict (contracts.yaml:241,
+      # receipt_catalog.yaml:82-85). No admitted shape names a trusted verifier set.
+      admitted_definition: any_independent_party_able_to_verify_from_the_verification_basis
+      producer_identity_confers_verifier_authority: false
+      declared_verifier_set: UNKNOWN
+      declared_verifier_set_owner: unassigned_ownership_table_names_none_compiler_excluded
+      declared_verifier_set_note: >-
+        Whether an obligation may restrict verification to a declared, trusted verifier
+        set (evidence authenticity) is missing meaning. The operator table assigns it to
+        no listed owner, and the compiler explicitly does not own evidence authenticity.
+        Until it is decided, no obligation names a verifier set, and a consumer's
+        assumed verifier set is not a witness of meaning.
+    rules:
+      - receipt_family_refs_name_families_registered_in_receipt_catalog
+      - exact_subject_binding_is_the_bound_subject_and_parameters_never_an_ambient_head_phase_or_flag
+      - producer_independence_excludes_the_subject_and_its_producer_as_sole_verification_basis
+      - currentness_is_evaluated_under_provenance_and_coordinate_at_1
+    obligation_outcome_source: l9.contract/evidence-and-receipt@1#outcomes
+  satisfaction_criterion_binding:
+    # Census R5-1, R5-3.
+    required:
+      - criterion_ref
+      - criterion_revision
+      - criterion_owner
+      - subject_binding
+      - parameter_bindings
+    rules:
+      - binding_names_one_criterion_at_one_exact_revision
+      - criterion_owner_equals_the_owner_declared_by_the_criterion_record
+      - every_required_criterion_parameter_is_bound_exactly_once
+      - unbound_or_unresolvable_parameter_leaves_satisfaction_unverified
+  applicability:
+    # Census R5-7.
+    condition_owner: requirement_semantic_owner
+    condition_shape:
+      required:
+        - id
+        - condition_ref
+    outcomes:
+      applicable: every_applicability_condition_resolves_and_holds
+      not_applicable: an_applicability_condition_resolves_and_does_not_hold
+      unresolved: an_applicability_condition_cannot_be_resolved
+    rules:
+      - a_criterion_without_applicability_conditions_applies_to_every_bound_subject
+      - a_requirement_without_applicability_conditions_applies_wherever_its_scope_applies
+      - a_requirement_applies_only_when_its_own_and_its_criterion_conditions_are_applicable
+      - unresolved_applicability_of_a_hard_requirement_is_never_reported_complete_or_not_applicable
+  satisfaction_evaluation_record:
+    # Census R5-5, R5-6. A record shape, not a receipt family. Phase 3 output,
+    # consumed only at phase 4 acceptance.
+    lifecycle_phase: independent_verification
+    consumed_at: acceptance
+    required:
+      - requirement_ref
+      - criterion_ref
+      - criterion_revision
+      - criterion_owner
+      - subject_binding
+      - parameter_bindings
+      - applicability
+      - obligation_results
+      - evidence_refs
+      - governing_coordinates
+      - provenance
+    optional:
+      - outcome
+      - conflict_refs
+      - unresolved_refs
+    outcome_source: l9.contract/assurance-and-verification@1#outcomes
+    outcome_rules:
+      - outcome_is_present_only_when_applicability_is_applicable
+      - supported_requires_every_obligation_attested_current_independent_and_establishing_the_criterion
+      - unsupported_requires_an_attested_current_independent_observation_refuting_the_criterion
+      - every_other_state_is_unverified
+      - attested_observations_that_both_establish_and_refute_leave_the_outcome_unverified_and_are_listed_in_conflict_refs
+      - a_failed_hard_requirement_is_not_compensated_by_any_soft_objective_or_other_requirement
+    authority:
+      grants_admission: false
+      grants_authorization: false
+      grants_invocability: false
+      grants_execution_authority: false
+  acceptance_aggregation:
+    # UG-1 (compiler-relayed, CAND-B): combine per-requirement satisfaction results into
+    # one overall acceptance result. Phase 4 (acceptance); never a closure input.
+    # Each decided case restates its admitted line; undecided cases are UNKNOWN, naming
+    # their owner, the reason they stay open, and the admitted line they are consistent
+    # with. No precedence is chosen. B07's interim precedence is not adopted.
+    # Partition: every hard case states all five facts about the closure through
+    # `condition` (true / false; `any_of` = at least one of the listed facts is true;
+    # an absent fact is unconstrained). The facts are: an applicable hard requirement
+    # is unsupported, one is unverified, one has unresolved applicability, a
+    # same-identity conflict is present (R6-4; requirement-resolution `ambiguous`,
+    # R:29, contracts.yaml:714), and at least one hard requirement is applicable.
+    # verify_candidate.py P3 enumerates every combination and proves that exactly one
+    # hard case matches each.
+    lifecycle_phase: acceptance
+    subject: the_complete_resolved_requirement_closure_for_one_bound_subject
+    outcome_source: l9.contract/hard-constraint@1#outcomes
+    # Frame contracts.yaml@aa10386; I = invariants.yaml, R = resolution_model.yaml,
+    # RM1 = requirement_model.yaml.
+    facts:
+      - unsupported
+      - unverified
+      - unresolved_applicability
+      - same_identity_conflict
+      - some_hard_requirement_applicable
+    cases:
+      - case: at_least_one_hard_requirement_applicable_every_applicable_one_supported_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: false, unverified: false, unresolved_applicability: false, same_identity_conflict: false, some_hard_requirement_applicable: true}
+        result: admissible
+        decided_by: [contracts.yaml:347, contracts.yaml:358]
+      - case: at_least_one_applicable_hard_requirement_unsupported_none_unverified_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: true, unverified: false, unresolved_applicability: false, same_identity_conflict: false}
+        result: inadmissible
+        decided_by: [contracts.yaml:351, contracts.yaml:359, RM1:19, I:93-99]
+      - case: none_unsupported_at_least_one_unverified_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: false, unverified: true, unresolved_applicability: false, same_identity_conflict: false}
+        result: unresolved
+        decided_by: [contracts.yaml:348, contracts.yaml:360, contracts.yaml:291, I:84-92]
+        note: an_unverified_applicable_hard_requirement_is_one_that_cannot_be_resolved_per_contracts_360
+      - case: at_least_one_unsupported_and_also_unverified_or_unresolved_applicability_or_same_identity_conflict
+        condition: {unsupported: true, any_of: [unverified, unresolved_applicability, same_identity_conflict]}
+        rule_ref: 2a
+        result: UNKNOWN
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: contracts_359_inadmissible_and_an_undecided_or_unresolved_condition_both_hold_and_no_admitted_line_orders_them
+        conservative_reason: acceptance_is_blocked_whichever_label_is_chosen
+        consistent_with: [contracts.yaml:351, I:84-92]
+      - case: none_unsupported_and_a_same_identity_conflict_present
+        condition: {unsupported: false, same_identity_conflict: true}
+        rule_ref: 2b
+        result: UNKNOWN
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: a_same_identity_conflict_is_requirement_resolution_ambiguous_per_R29_and_contracts_714_and_no_admitted_line_maps_ambiguous_into_a_hard_constraint_outcome
+        conservative_reason: a_conflicted_requirement_has_no_single_material_meaning_so_it_is_never_counted_supported
+        consistent_with: [R:29, I:84, I:84-92, contracts.yaml:325]
+      - case: none_unsupported_unresolved_applicability_present_and_no_same_identity_conflict
+        condition: {unsupported: false, unresolved_applicability: true, same_identity_conflict: false}
+        rule_ref: 2c
+        result: UNKNOWN
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: contracts_360_covers_only_applicable_constraints_and_applicability_here_is_itself_unknown
+        conservative_reason: unknown_applicability_is_never_coerced_to_not_applicable
+        consistent_with: [I:84-88]
+      - case: closure_complete_no_hard_requirement_applicable_all_applicability_resolved_and_no_same_identity_conflict
+        condition: {unsupported: false, unverified: false, unresolved_applicability: false, same_identity_conflict: false, some_hard_requirement_applicable: false}
+        rule_ref: 4
+        result: UNKNOWN
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: contracts_358_admissible_over_an_empty_applicable_set_is_vacuous_and_no_admitted_line_decides_whether_vacuous_satisfaction_counts
+        conservative_reason: an_empty_set_must_not_accidentally_establish_acceptance
+        consistent_with: [I:84-88]
+      - case: any_soft_requirement_outcome
+        result: does_not_change_the_hard_result
+        decided_by: [contracts.yaml:350, contracts.yaml:352, contracts.yaml:354-356, RM1:20]
+    rules:
+      - rule: every_per_requirement_outcome_unresolved_ref_and_conflict_ref_is_preserved_whatever_the_result
+        status: derived
+        decided_by: [I:84-92]
+      - rule: the_result_is_independent_of_requirement_order
+        rule_ref: 7
+        status: proposed
+        source: operator_REQ_SEM_witness_input_permutation_preserves_semantic_result
+        follows_from: cases_quantify_over_the_unordered_closure
+        follows_from_valid_because: every_case_condition_is_a_fact_about_the_set_and_the_partition_is_disjoint_and_complete_per_verify_candidate_P3
+        result_owner: requirement_semantic_authority_at_admission
+        undecided_because: no_admitted_line_states_order_independence_and_compiler_contract_35_determinism_treats_order_as_pinned_input
+    basis:
+      - contracts.yaml#l9.contract/hard-constraint@1.requires.acceptance_requires_all_applicable_hard_constraints_to_be_satisfied
+      - contracts.yaml#l9.contract/hard-constraint@1.guarantees.failed_hard_constraints_block_acceptance
+      - contracts.yaml#l9.contract/hard-constraint@1.requires.unresolved_hard_constraints_remain_unresolved
+      - contracts.yaml#l9.contract/hard-constraint@1.guarantees.soft_objectives_operate_only_within_the_admissible_region
+      - invariants.yaml#L9-UNKNOWN-001
+      - resolution_model.yaml#global_rules.all_resolvers_share_one_result_algebra
+    authority:
+      grants_admission: false
+      grants_authorization: false
+      grants_execution_authority: false
+  equivalence_declaration:
+    # Census R6-1, R6-2.
+    declarer: requirement_semantic_owner
+    required:
+      - id
+      - declarer
+      - member_requirement_refs
+      - representation_contract_ref
+      - representation_contract_revision
+      - verification_basis_ref
+    rules:
+      - members_are_at_least_two_distinct_requirement_identities
+      - declarer_is_the_requirement_semantic_owner_of_every_member
+      - representation_contract_is_owner_defined_and_preserves_every_material_distinction
+      - a_producer_or_compiler_assertion_is_not_a_declaration
+    verification_basis_class: UNKNOWN
+    verification_basis_class_owner: requirement_semantic_owner
+    verification_basis_class_note: >-
+      Whether the verification basis is declarative or executable is the requirement
+      semantic owner's decision (census section 9). Until it is decided, no declaration
+      establishes equivalence, and the members stay distinct.
+    equivalence_basis:
+      # Operator U-06: every dimension must be equal under the representation contract.
+      - resolved_semantic_identity_and_governing_authority
+      - requirement_class_and_subject
+      - scope_and_applicability_conditions
+      - satisfaction_criterion_and_bound_parameters
+      - hardness_and_priority
+      - evidence_obligations_and_freshness
+      - dependencies_and_conflict_relationships
+      - cardinality_independence_and_distinct_instance_obligations
+  canonical_requirement:
+    # Census R6-3. Derived entry produced only from an established equivalence.
+    derived: true
+    required:
+      - canonical_id
+      - member_requirement_refs
+      - origin_refs
+      - equivalence_declaration_ref
+      - depends_on
+      - conflicts_with
+      - evidence_obligation_refs
+    optional:
+      - canonicalization_digest
+    rules:
+      - origin_refs_is_the_union_of_every_member_source_ref
+      - depends_on_and_conflicts_with_are_the_union_over_members_with_lineage
+      - canonicalization_is_idempotent_and_independent_of_input_order
+      - without_established_equivalence_members_remain_distinct_requirements
+    rule_status:
+      canonicalization_is_idempotent_and_independent_of_input_order:
+        status: proposed
+        source: operator_REQ_SEM_witnesses_input_permutation_preserves_semantic_result_and_repeated_normalization_is_idempotent
+        result_owner: requirement_semantic_authority_at_admission
+  closure_rules:
+    # @1 closure rules :72, :74 and :75 verbatim; :73 is replaced by the U-06 rules.
+    - transitive_requirements_are_preserved
+    - conflicting_hard_requirements_produce_explicit_conflict_or_unsat
+    - soft_objectives_are_evaluated_only_after_hard_feasibility
+    - duplicate_declarations_of_one_identity_merge_only_when_material_content_is_identical
+    - distinct_identities_collapse_only_under_an_established_equivalence_declaration
+    - closure_inputs_are_declarations_criterion_bindings_and_applicability_conditions
+    - closure_never_waits_on_satisfaction_evidence
