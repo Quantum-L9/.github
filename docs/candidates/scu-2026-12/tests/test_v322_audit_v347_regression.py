@@ -55,6 +55,7 @@ class V347StillVerifies(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 timeout=600,
+                check=False,
             )
         result = json.loads(done.stdout)
         self.assertEqual(result.get("status"), "pass", result.get("gaps"))

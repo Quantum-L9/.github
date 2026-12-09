@@ -65,8 +65,9 @@ ProductTopology
 - ADR-042: Manus Host Admission and v3.45.0
 - ADR-043: Independent Audit Law and the Auditor Execution Projection
 - ADR-044: Admission of v3.47.0: the stage-provider-bindings@2 Successor
+- ADR-045: Admission of v3.48.0: the ChatGPT Actor and the chatgpt-web Surface
 
-ADR-001 through ADR-044 are the global semantic decisions. They live in this
+ADR-001 through ADR-045 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions

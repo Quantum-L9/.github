@@ -1,5 +1,5 @@
 # Semantic Foundation v3.48.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject.
+Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-045, 2026-12-06). Admission takes effect at the `main` commit that merges this record.
 ## What this release adds
 ChatGPT as its own canonical agent actor, distinct from Codex: actor `l9.actor-registry/global@1#chatgpt` and surface `l9.surface-registry/global@1#chatgpt-web` (the ChatGPT hosted web surface). The identity-assurance payload schemas admit both coordinates.
 ## Bounded delta
