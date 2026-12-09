@@ -22191,6 +22191,1287 @@ def check_rc045(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-044 (scu-2026-12, SPV2-DISPATCH-1 option (a); lifecycle phase 2 input
+# contract). l9.projection/strategic-planner-value@2 and
+# l9.compose/strategic-planner-value@2 (v3.49.0, RC-038) declare outputs
+# .../strategic-planner-value/v2 and source-class dispatch, so each output
+# resolves through a registered l9.source-class-payload-schema/v1 document whose
+# top-level schema_id equals output.schema. Each document is the candidate-v2
+# translation of exactly its @1 schema (pinned at its admitted digest), one shape
+# per profile source class in order, each bound to its registered source:
+# - projection: a class descriptor holds @1's properties for the sections the
+#   class's selectors name; composition: @1's namespace object for the class;
+# - @1 `properties` (and @1's own `fields` under terms, finding F-SPV-1) become
+#   `fields`; every object is explicitly open; const, enum, min_items and
+#   required are copied; no field, bound or required key is added;
+# - Foundation CTO rulings: the one invariants[].id enum gains exactly RC-038's
+#   declared delta (L9-DERIVED-001; min_items stays); a const/enum node @1 leaves
+#   untyped takes the type its declared scalar values entail (F-SPV-3; compiler
+#   schema_candidate_v2.py:251-253 @ 40a60d0 requires a type);
+# - an open object @1 declares without properties (contracts[].outcomes) stays
+#   without fields: UNKNOWN, operator question open (F-SPV-2).
+# @1 stays pinned and keeps its own grammar.
+SPV_PROJECTION_V1_PATH = "semantics/strategic_planner_value_projection.schema.yaml"
+SPV_COMPOSITION_V1_PATH = "semantics/strategic_planner_value_composition.schema.yaml"
+# Canonical-JSON digests of the admitted @1 schemas (v3.47.0).
+SPV_V1_DIGESTS = {
+    SPV_PROJECTION_V1_PATH: "cdcebfe47926d04389f15f5b03a6381cbe3c3cb75fd4564177861737c51f3d31",
+    SPV_COMPOSITION_V1_PATH: "a29daade350debf2c60493cc75a68e3db880a4178e78c380e55578c5c6a9e676",
+}
+SPV_PROJECTION_PROFILE = "l9.projection/strategic-planner-value@2"
+SPV_COMPOSITION_PROFILE = "l9.compose/strategic-planner-value@2"
+# path -> (artifact_id, schema_id, document_kind, governed_by, @1 path)
+SPV_V2_DOCUMENTS = {
+    "semantics/strategic_planner_value_projection_v2.schema.yaml": (
+        "l9.schema/strategic-planner-value-projection@2",
+        "l9.projection.strategic-planner-value/v2",
+        "projection_payload_schema",
+        {"projection_profile_ref": SPV_PROJECTION_PROFILE},
+        SPV_PROJECTION_V1_PATH,
+    ),
+    "semantics/strategic_planner_value_composition_v2.schema.yaml": (
+        "l9.schema/strategic-planner-value-composition@2",
+        "l9.composed-projection.strategic-planner-value/v2",
+        "composition_payload_schema",
+        {"composition_profile_ref": SPV_COMPOSITION_PROFILE},
+        SPV_COMPOSITION_V1_PATH,
+    ),
+}
+
+
+def _rc044_scalar_type(values: list) -> str | None:
+    """The one candidate-v2 type the declared const/enum values entail, or None.
+
+    Foundation CTO ruling (scu-2026-12): all strings -> string; all booleans ->
+    boolean; the single value null -> null. Integer-valued numbers are ambiguous
+    between integer and number, and a mixed set entails no one type: both are
+    UNKNOWN and stay untyped.
+    """
+    if not values:
+        return None
+    if all(isinstance(v, str) for v in values):
+        return "string"
+    if all(isinstance(v, bool) for v in values):
+        return "boolean"
+    if values == [None]:
+        return "null"
+    return None
+
+
+def _rc044_entailment_census(node: object, path: str, census: dict) -> None:
+    """Count the untyped const/enum @1 nodes a descriptor translates, by entailed class; list the UNKNOWN ones."""
+    if not isinstance(node, dict):
+        return
+    if node.get("type") is None and ("const" in node or "enum" in node):
+        values = [node["const"]] if "const" in node else _list(node.get("enum"))
+        kind = _rc044_scalar_type(values)
+        if kind is None:
+            census.setdefault("UNKNOWN", []).append(path)
+        else:
+            census[kind] = census.get(kind, 0) + 1
+    for key in ("properties", "fields"):
+        for name, child in _mapping(node.get(key)).items():
+            _rc044_entailment_census(child, f"{path}.{name}", census)
+    if "items" in node:
+        _rc044_entailment_census(node["items"], f"{path}[]", census)
+
+
+def _rc044_descriptor(node: dict) -> dict:
+    """Translate one @1 node into candidate-v2, adding only an entailed scalar type."""
+    out: dict = {}
+    kind = node.get("type")
+    if kind is None and ("const" in node or "enum" in node):
+        kind = _rc044_scalar_type(
+            [node["const"]] if "const" in node else _list(node.get("enum"))
+        )
+    if kind is not None:
+        out["type"] = kind
+    for key in ("const", "enum", "min_items"):
+        if key in node:
+            out[key] = copy.deepcopy(node[key])
+    if kind == "object":
+        out["additional_properties"] = True
+        if "required" in node:
+            out["required"] = list(node["required"])
+        members = _mapping(node.get("properties")) or _mapping(node.get("fields"))
+        if members:
+            out["fields"] = {
+                k: _rc044_descriptor(_mapping(v)) for k, v in members.items()
+            }
+    if kind == "array" and "items" in node:
+        out["items"] = _rc044_descriptor(_mapping(node["items"]))
+    return out
+
+
+def _rc044_profile(docs: dict[str, dict], composition: bool) -> dict:
+    if composition:
+        entries = _list(_mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles"))
+        wanted = SPV_COMPOSITION_PROFILE
+    else:
+        entries = _list(_mapping(docs.get(PROFILES_PATH)).get("projection_profiles"))
+        wanted = SPV_PROJECTION_PROFILE
+    found = [_mapping(p) for p in entries if _mapping(p).get("id") == wanted]
+    return found[0] if len(found) == 1 else {}
+
+
+def _rc044_sections(selectors: list) -> list[str]:
+    out: list[str] = []
+    for sel in selectors:
+        match = re.match(r"\$\.([A-Za-z_][A-Za-z0-9_]*)", str(sel))
+        if match and match.group(1) not in out:
+            out.append(match.group(1))
+    return out
+
+
+def _rc044_apply_delta(descriptor: dict, section_path: list[str]) -> None:
+    node = descriptor
+    for key in section_path:
+        node = _mapping(_mapping(node.get("fields")).get(key))
+    ident = _mapping(_mapping(_mapping(node.get("items")).get("fields")).get("id"))
+    delta = sorted(REFERENCE_CLOSURE_SUCCESSORS[SPV_PROJECTION_PROFILE][2])
+    if isinstance(ident.get("enum"), list):
+        ident["enum"].extend(x for x in delta if x not in ident["enum"])
+
+
+# CAND-A4 (e519a3d3…): @1 requires authority_classes.global_governance and
+# authority_classes.canonical.meaning but declares no descriptor for them. They are
+# typed from the admitted same-record grammar: the authority_model source shape of
+# l9.schema/domain-governance-projection@1 (admitted by ADR-033 at v3.36.0), read
+# from that document, never copied.
+SPV_SAME_RECORD_GRAMMAR = "semantics/domain_governance_projection.schema.yaml"
+
+
+def _rc044_grammar_root(docs: dict[str, dict]) -> dict:
+    for shape in _list(
+        _mapping(docs.get(SPV_SAME_RECORD_GRAMMAR)).get("source_shapes")
+    ):
+        if _mapping(shape).get("source_class") == "authority_model":
+            return _mapping(_mapping(shape).get("descriptor"))
+    return {}
+
+
+def _rc044_fill_required(node: dict, grammar: dict) -> None:
+    fields = _mapping(node.get("fields"))
+    gfields = _mapping(grammar.get("fields"))
+    for key in _list(node.get("required")):
+        if key not in fields and isinstance(gfields.get(key), dict):
+            node.setdefault("fields", {})[key] = copy.deepcopy(gfields[key])
+    for key, child in _mapping(node.get("fields")).items():
+        if isinstance(child, dict) and isinstance(gfields.get(key), dict):
+            _rc044_fill_required(child, gfields[key])
+
+
+def _rc044_apply_same_record_grammar(descriptor: dict, docs: dict[str, dict]) -> None:
+    node = _mapping(_mapping(descriptor.get("fields")).get("authority_classes"))
+    grammar = _mapping(
+        _mapping(_rc044_grammar_root(docs).get("fields")).get("authority_classes")
+    )
+    if node and grammar:
+        _rc044_fill_required(node, grammar)
+
+
+def _rc044_untyped_required(node: object, path: str, out: list[str]) -> None:
+    """Required keys with no field descriptor (the compiler's required_field_missing_descriptor)."""
+    if not isinstance(node, dict):
+        return
+    fields = _mapping(node.get("fields"))
+    for key in _list(node.get("required")):
+        if key not in fields:
+            out.append(f"{path}.{key}")
+    for key, child in fields.items():
+        _rc044_untyped_required(child, f"{path}.{key}", out)
+    if "items" in node:
+        _rc044_untyped_required(node["items"], f"{path}[]", out)
+
+
+# F-SPV-2 / D22W: contracts[].outcomes is a contract-local mapping from string keys
+# to string values, never a global enum or shared key set. Typed additional_properties
+# (a descriptor every key outside fields must satisfy) expresses exactly that.
+SPV_OUTCOMES_VALUES = {"type": "string"}
+
+
+def _rc044_apply_outcomes(descriptor: dict) -> None:
+    node = descriptor
+    if "contracts" in _mapping(node.get("fields")):
+        node = _mapping(node["fields"]["contracts"])
+    outcomes = _mapping(
+        _mapping(_mapping(node.get("items")).get("fields")).get("outcomes")
+    )
+    if outcomes.get("type") == "object" and not outcomes.get("fields"):
+        # exactly {type: object, fields: {}, additional_properties: {type: string}}
+        outcomes["fields"] = {}
+        outcomes["additional_properties"] = dict(SPV_OUTCOMES_VALUES)
+
+
+def _rc044_apply_d22w(descriptor: dict) -> None:
+    """Add the D22W-typed keys @1 leaves untyped; keep @1's own nodes (consts, cardinality)."""
+    for name, node in _mapping(descriptor.get("fields")).items():
+        if name in D22W_FIELD_TYPES and isinstance(node, dict):
+            fields = node.setdefault("fields", {})
+            for key, kind in D22W_FIELD_TYPES[name].items():
+                fields.setdefault(key, {"type": kind})
+
+
+def _rc044_d22w_identity_gaps(docs: dict[str, dict]) -> list[str]:
+    """Each D22W section a consumer carries has exactly the D22W type grammar, so every
+    consumer's repetition (auditor-execution@2, strategic-planner-value@2) is identical."""
+    declared = {
+        name: _rc034_digest(
+            _d22w_normal_type(
+                {"type": "object", "fields": {k: {"type": t} for k, t in keys.items()}}
+            )
+        )
+        for name, keys in D22W_FIELD_TYPES.items()
+    }
+    gaps = []
+    for path in (*SPV_V2_DOCUMENTS, AUDITOR_V2_SCHEMA_PATH):
+        for shape in _list(_mapping(docs.get(path)).get("source_shapes")):
+            if _mapping(shape).get("source_class") != "authority_model":
+                continue
+            fields = _mapping(_mapping(_mapping(shape).get("descriptor")).get("fields"))
+            for name, node in fields.items():
+                if name in declared and (
+                    _rc034_digest(_d22w_normal_type(node)) != declared[name]
+                ):
+                    gaps.append(f"{path}: {name} differs from the D22W grammar")
+    return gaps
+
+
+def _rc044_expected(docs: dict[str, dict], path: str) -> dict:
+    artifact_id, schema_id, kind, governed_by, v1_path = SPV_V2_DOCUMENTS[path]
+    v1 = _mapping(_mapping(docs.get(v1_path)).get("properties"))
+    projection = _rc044_profile(docs, composition=False)
+    shapes = []
+    for source_class, spec in _mapping(projection.get("sources")).items():
+        refs = _rc043_registered_source(docs, source_class)
+        if kind == "projection_payload_schema":
+            descriptor = {
+                "type": "object",
+                "additional_properties": True,
+                "fields": {
+                    name: _rc044_descriptor(_mapping(v1.get(name)))
+                    for name in _rc044_sections(_list(_mapping(spec).get("selectors")))
+                },
+            }
+        else:
+            descriptor = _rc044_descriptor(_mapping(v1.get(source_class)))
+        if source_class == "invariants":
+            _rc044_apply_delta(descriptor, ["invariants"])
+        if source_class == "authority_model":
+            _rc044_apply_d22w(descriptor)
+            _rc044_apply_same_record_grammar(descriptor, docs)
+        if source_class == "contracts":
+            _rc044_apply_outcomes(descriptor)
+        shapes.append(
+            {
+                "source_class": source_class,
+                "source_ref": refs[0] if len(refs) == 1 else None,
+                "descriptor": descriptor,
+            }
+        )
+    return {
+        "canonical": True,
+        "schema": SOURCE_CLASS_PAYLOAD_SCHEMA,
+        "artifact_id": artifact_id,
+        "authority": {"owner": "Quantum-L9/.github"},
+        "schema_id": schema_id,
+        "document_kind": kind,
+        "payload_validation": SOURCE_CLASS_DISPATCH_PROTOCOL,
+        "descriptor_dialect": CANDIDATE_V2_DIALECT,
+        "governed_by": governed_by,
+        "source_shapes": shapes,
+    }
+
+
+def _rc044_dispatch(docs: dict[str, dict], path: str) -> list[str]:
+    _, schema_id, kind, governed_by, _ = SPV_V2_DOCUMENTS[path]
+    composition = kind == "composition_payload_schema"
+    profile = _rc044_profile(docs, composition)
+    pid = SPV_COMPOSITION_PROFILE if composition else SPV_PROJECTION_PROFILE
+    gaps = []
+    if not profile:
+        return [f"{pid} not declared exactly once"]
+    if _mapping(profile.get("output")).get("schema") != schema_id:
+        gaps.append(f"{pid} must declare output {schema_id}")
+    if profile.get("payload_validation") != SOURCE_CLASS_DISPATCH_PROTOCOL:
+        gaps.append(f"{pid} must declare source-class dispatch")
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    name = path.removeprefix("semantics/")
+    if listed.count(name) != 1:
+        gaps.append(f"{name} not listed exactly once in requires.artifact_schemas")
+    resolving = [
+        f
+        for f in listed
+        if _mapping(docs.get(f"semantics/{f}")).get("schema")
+        == SOURCE_CLASS_PAYLOAD_SCHEMA
+        and _mapping(docs.get(f"semantics/{f}")).get("schema_id") == schema_id
+    ]
+    if resolving != [name]:
+        gaps.append(
+            f"{schema_id} resolves through dispatch to {resolving}, not [{name}]"
+        )
+    doc = _mapping(docs.get(path))
+    if _mapping(doc.get("governed_by")) != governed_by:
+        gaps.append(f"{name} is not governed by exactly {pid}")
+    return gaps
+
+
+def _evaluate_rc044(docs: dict[str, dict], report: Report) -> None:
+    for v1_path, digest in SPV_V1_DIGESTS.items():
+        if _rc034_digest(_mapping(docs.get(v1_path))) != digest:
+            report.fail("RC-044", v1_path, "digest", None, "@1 changed in place")
+    if not _rc044_profile(docs, composition=False):
+        report.fail(
+            "RC-044", PROFILES_PATH, SPV_PROJECTION_PROFILE, None, "not declared once"
+        )
+        return
+    for path in SPV_V2_DOCUMENTS:
+        doc = _mapping(docs.get(path))
+        if not doc:
+            report.fail("RC-044", path, "file", None, "missing or unparsable")
+            continue
+        got = copy.deepcopy(doc)
+        purpose = str(got.pop("purpose", "") or "")
+        if next(iter(SPV_V2_DOCUMENTS[path][3].values())) not in purpose:
+            report.fail(
+                "RC-044", path, "purpose", None, "must name the governing @2 profile"
+            )
+        exp = _rc044_expected(docs, path)
+        if _rc034_digest(got) != _rc034_digest(exp):
+            diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+            report.fail(
+                "RC-044",
+                path,
+                "contract",
+                diff,
+                "@2 must be the source-class dispatch translation of exactly @1 plus the rulings",
+            )
+        for gap in _rc044_dispatch(docs, path):
+            report.fail("RC-044", path, "dispatch", None, gap)
+        untyped: list[str] = []
+        for shape in _list(doc.get("source_shapes")):
+            _rc044_untyped_required(
+                _mapping(_mapping(shape).get("descriptor")),
+                str(_mapping(shape).get("source_class")),
+                untyped,
+            )
+        if untyped:
+            report.fail(
+                "RC-044",
+                path,
+                "required_field_missing_descriptor",
+                untyped,
+                "a required key has no field descriptor; type it from admitted grammar or report UNKNOWN",
+            )
+    for gap in _rc044_d22w_identity_gaps(docs):
+        report.fail("RC-044", D22W_SOURCE_PATH, "D22W identity", None, gap)
+
+
+def check_rc044(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc044(docs, report)
+    if len(report.failures) != before:
+        return
+    proj, comp = list(SPV_V2_DOCUMENTS)
+
+    def shape(d: dict, path: str, cls: str) -> dict:
+        return next(x for x in d[path]["source_shapes"] if x["source_class"] == cls)
+
+    def inv_id(d: dict, path: str) -> dict:
+        desc = shape(d, path, "invariants")["descriptor"]
+        return desc["fields"]["invariants"]["items"]["fields"]["id"]
+
+    def d22w_admission(d: dict, path: str) -> dict:
+        desc = shape(d, path, "authority_model")["descriptor"]
+        return desc["fields"]["admission_rules"]
+
+    def outcomes(d: dict, path: str) -> dict:
+        desc = shape(d, path, "contracts")["descriptor"]
+        return desc["fields"]["contracts"]["items"]["fields"]["outcomes"]
+
+    def auth_classes(d: dict, path: str) -> dict:
+        desc = shape(d, path, "authority_model")["descriptor"]
+        return desc["fields"]["authority_classes"]
+
+    def first_boolean(node: dict) -> dict:
+        if node.get("type") == "boolean" and "const" in node:
+            return node
+        children = list(_mapping(node.get("fields")).values())
+        if "items" in node:
+            children.append(node["items"])
+        for child in children:
+            found = first_boolean(_mapping(child))
+            if found:
+                return found
+        return {}
+
+    cases = [
+        (
+            "global_governance descriptor dropped",
+            lambda d: auth_classes(d, proj)["fields"].pop("global_governance"),
+        ),
+        (
+            "canonical.meaning descriptor dropped",
+            lambda d: auth_classes(d, comp)["fields"]["canonical"]["fields"].pop(
+                "meaning"
+            ),
+        ),
+        (
+            "canonical.meaning typed otherwise than the same-record grammar",
+            lambda d: auth_classes(d, proj)["fields"]["canonical"]["fields"].update(
+                meaning={"type": "boolean"}
+            ),
+        ),
+        (
+            "same-record grammar edited (roles typed string)",
+            lambda d: next(
+                x
+                for x in d[SPV_SAME_RECORD_GRAMMAR]["source_shapes"]
+                if x["source_class"] == "authority_model"
+            )["descriptor"]["fields"]["authority_classes"]["fields"][
+                "global_governance"
+            ]["fields"].update(roles={"type": "string"}),
+        ),
+        (
+            "projection @1 edited",
+            lambda d: d[SPV_PROJECTION_V1_PATH].update(purpose="x"),
+        ),
+        (
+            "composition @1 edited",
+            lambda d: d[SPV_COMPOSITION_V1_PATH].update(purpose="x"),
+        ),
+        (
+            "projection: delta omitted",
+            lambda d: inv_id(d, proj)["enum"].remove("L9-DERIVED-001"),
+        ),
+        (
+            "composition: delta omitted",
+            lambda d: inv_id(d, comp)["enum"].remove("L9-DERIVED-001"),
+        ),
+        (
+            "projection: extra id added",
+            lambda d: inv_id(d, proj)["enum"].append("L9-SCOPE-001"),
+        ),
+        (
+            "composition: extra id added",
+            lambda d: inv_id(d, comp)["enum"].append("L9-SCOPE-001"),
+        ),
+        (
+            "projection: non-string id type",
+            lambda d: inv_id(d, proj).update(type="integer"),
+        ),
+        ("composition: id type dropped", lambda d: inv_id(d, comp).pop("type")),
+        (
+            "projection: a boolean-entailed node typed string",
+            lambda d: next(
+                found
+                for x in d[proj]["source_shapes"]
+                if (found := first_boolean(x["descriptor"]))
+            ).update(type="string"),
+        ),
+        (
+            "projection: min_items raised to 13",
+            lambda d: shape(d, proj, "invariants")["descriptor"]["fields"][
+                "invariants"
+            ].update(min_items=13),
+        ),
+        (
+            "projection: outcomes turned into an enum (F-SPV-2)",
+            lambda d: outcomes(d, proj).update(enum=["met", "not_met"]),
+        ),
+        (
+            "composition: D22W boolean admission flag typed string",
+            lambda d: d22w_admission(d, comp)["fields"][
+                "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it"
+            ].update(type="string"),
+        ),
+        (
+            "projection: D22W admission flag dropped",
+            lambda d: d22w_admission(d, proj)["fields"].pop(
+                "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it"
+            ),
+        ),
+        (
+            "projection: D22W admission flag made required",
+            lambda d: d22w_admission(d, proj)["required"].append(
+                "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it"
+            ),
+        ),
+        (
+            "D22W repetition differs in auditor-execution@2 (global_requirements typed string)",
+            lambda d: next(
+                x
+                for x in d[AUDITOR_V2_SCHEMA_PATH]["source_shapes"]
+                if x["source_class"] == "authority_model"
+            )["descriptor"]["fields"]["admission_rules"]["fields"][
+                "global_requirements"
+            ].update(type="string"),
+        ),
+        (
+            "projection: a type invented for outcomes (F-SPV-2)",
+            lambda d: outcomes(d, proj).update(fields={"x": {"type": "string"}}),
+        ),
+        (
+            "outcomes left an untyped open object",
+            lambda d: outcomes(d, proj).update(additional_properties=True),
+        ),
+        (
+            "outcomes values typed boolean",
+            lambda d: outcomes(d, proj).update(
+                additional_properties={"type": "boolean"}
+            ),
+        ),
+        (
+            "legacy schema-definition form",
+            lambda d: d[proj].update(schema="l9.schema-definition/v1"),
+        ),
+        (
+            "schema_id names v1",
+            lambda d: d[comp].update(
+                schema_id="l9.composed-projection.strategic-planner-value/v1"
+            ),
+        ),
+        ("protocol dropped", lambda d: d[proj].pop("payload_validation")),
+        (
+            "successor_of on the dispatch document",
+            lambda d: d[proj].update(
+                successor_of="l9.schema/strategic-planner-value-projection@1"
+            ),
+        ),
+        ("source classes reordered", lambda d: d[comp]["source_shapes"].reverse()),
+        (
+            "wrong source_ref",
+            lambda d: shape(d, proj, "contracts").update(
+                source_ref="l9.source/invariants@1"
+            ),
+        ),
+        (
+            "governed by @1",
+            lambda d: d[comp]["governed_by"].update(
+                composition_profile_ref="l9.compose/strategic-planner-value@1"
+            ),
+        ),
+        (
+            "not in the manifest",
+            lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "artifact_schemas"
+            ].remove(comp.removeprefix("semantics/")),
+        ),
+        (
+            "a second schema claims the output",
+            lambda d: (
+                d.__setitem__("semantics/zz_dup.schema.yaml", copy.deepcopy(d[proj])),
+                d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                    "artifact_schemas"
+                ].append("zz_dup.schema.yaml"),
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        mutated = copy.deepcopy(docs)
+        fn(mutated)
+        probe = Report()
+        _evaluate_rc044(mutated, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-044",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    # The ruling itself, one case per entailment class plus the ambiguous ones:
+    # a descriptor claiming any other type than the one derived is refused.
+    entailment = [
+        ("string class typed integer", {"enum": ["a", "b"]}, "integer"),
+        ("boolean class typed string", {"const": True}, "string"),
+        ("null class typed string", {"const": None}, "string"),
+        ("ambiguous integer values typed integer", {"enum": [1, 2]}, "integer"),
+        ("ambiguous mixed values typed string", {"enum": ["a", True]}, "string"),
+    ]
+    for label, node, claimed in entailment:
+        derived = _rc044_descriptor(node)
+        if derived.get("type") != claimed:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-044",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    census: dict = {}
+    projection = _rc044_profile(docs, composition=False)
+    for _, _, kind, _, v1_path in SPV_V2_DOCUMENTS.values():
+        v1 = _mapping(_mapping(docs.get(v1_path)).get("properties"))
+        for source_class, spec in _mapping(projection.get("sources")).items():
+            names = (
+                _rc044_sections(_list(_mapping(spec).get("selectors")))
+                if kind == "projection_payload_schema"
+                else [source_class]
+            )
+            for name in names:
+                _rc044_entailment_census(v1.get(name), f"{v1_path}#$.{name}", census)
+    unknown = census.pop("UNKNOWN", [])
+    classes = ", ".join(f"{k} {census[k]}" for k in sorted(census)) or "none"
+    if len(report.failures) == before:
+        report.ok(
+            "RC-044",
+            "strategic-planner-value projection@2 and composition@2 are l9.source-class-payload-schema/v1 "
+            "documents its @2 profiles resolve through source-class dispatch: each the candidate-v2 translation "
+            "of exactly its @1 (pinned), plus RC-038's declared delta in the one invariant id enum and the scalar "
+            f"type each untyped const/enum entails (entailed nodes over both documents: {classes}; UNKNOWN "
+            f"ambiguous nodes: {len(unknown)}{': ' + ', '.join(unknown) if unknown else ''}); "
+            f"admission_rules carries D22W's grammar identically to auditor-execution@2; contracts[].outcomes stays "
+            f"open (candidate-v2 has no value descriptor); {rejected} negative cases rejected",
+        )
+
+
+# RC-046 (scu-2026-12, Quantum-L9/.github#307 WorkflowSpec authority, RG-07;
+# lifecycle phase 2 input contract). The compiler already consumes
+# l9.schema/workflow-spec@1 and l9.workflow-calculus/global@1 from its
+# assumed_admitted_bundle (Quantum-L9/l9-semantic-compiler-engine@289ef236,
+# authority/admitted/semantic-compiler-foundation/semantics/, assumption_basis
+# explicit_user_instruction). Those bytes are a witness only, vendored
+# byte-identical under ops/fixtures/workflow-spec/witnesses/. The candidate
+# canonical sources adopt them verbatim, so the lock's assumed digests equal the
+# candidate's and nothing the compiler consumes changes. RC-046 pins the witness,
+# the adoption, the identities and registration, keeps the phase guards (a
+# workflow definition, success or receipt is never execution authority or
+# admission), and requires every stated rule to carry a recorded disposition:
+# none has an admitted solver, so each stays UNKNOWN with the compiler as owner.
+WORKFLOW_SPEC = "semantics/workflow_spec.schema.yaml"
+WORKFLOW_CALCULUS = "semantics/workflow_calculus.yaml"
+WORKFLOW_WITNESS_DIR = "ops/fixtures/workflow-spec/witnesses"
+# sha256 of the raw bytes at l9-semantic-compiler-engine@289ef2366a7401459b5bb95fea433f3991310664.
+WORKFLOW_WITNESSES = {
+    WORKFLOW_CALCULUS: (
+        "workflow_calculus.yaml",
+        "a0094d1bb0242dc7b24ebe332bd18a813ba9953012e70890f618f9009690a0c6",
+    ),
+    WORKFLOW_SPEC: (
+        "workflow_spec.schema.yaml",
+        "547e6e3bc1438c46da6dc57848c8c6d111989148b83721f16fb9aa22f941b644",
+    ),
+}
+WORKFLOW_IDENTITY = {
+    WORKFLOW_CALCULUS: (
+        "l9.source/workflow-calculus@1",
+        "l9.workflow-calculus/v1",
+        "l9.workflow-calculus/global@1",
+    ),
+    WORKFLOW_SPEC: (
+        "l9.source/workflow-spec-schema@1",
+        "l9.schema-definition/v1",
+        "l9.schema/workflow-spec@1",
+    ),
+}
+WORKFLOW_PAYLOAD = "l9.workflow-spec/v1"
+# Positive instance witness: the engine's own WorkflowSpec (repository root
+# workflow-spec.yaml at 289ef236), which the compiler's validate-seeds accepts.
+WORKFLOW_INSTANCE = "l9-semantic-compiler-engine.workflow-spec.yaml"
+WORKFLOW_INSTANCE_SHA256 = (
+    "b3b95a0a8467be34752b847bfe09cdab51d5e709e0ff625463797beb25413f2b"
+)
+# Phase guards: declaration, success and receipts are never authority or admission.
+WORKFLOW_PHASE_GUARDS = {
+    WORKFLOW_CALCULUS: (
+        ("rules",),
+        [
+            "workflow_definition_does_not_grant_execution_authority",
+            "workflow_success_does_not_imply_semantic_admission",
+            "step_implementation_does_not_define_step_correctness",
+        ],
+    ),
+    WORKFLOW_SPEC: (
+        ("semantic_rules",),
+        [
+            "workflow_spec_is_scoped_semantics_not_global_authority",
+            "workflow_receipts_are_evidence_not_execution_authority",
+        ],
+    ),
+}
+# Every stated rule, with its disposition: no admitted solver evaluates any of
+# them, so each is UNKNOWN, owner the compiler that consumes WorkflowSpecs.
+WORKFLOW_RULE_DISPOSITIONS = {
+    WORKFLOW_CALCULUS: {
+        ("rules",): [
+            "workflow_definition_does_not_grant_execution_authority",
+            "workflow_success_does_not_imply_semantic_admission",
+            "step_implementation_does_not_define_step_correctness",
+            "missing_required_input_remains_blocking_or_unknown_per_workflow_contract",
+            "workflow_specialization_may_narrow_but_not_weaken_applicable_global_semantics",
+        ],
+        ("recovery", "generic_rules"): [
+            "interruption_does_not_rewrite_completed_history",
+            "continuation_requires_current_predecessor_evidence_when_the_workflow_contract_requires_it",
+            "stale_predecessor_evidence_must_not_be_consumed",
+            "recovery_frontier_is_evidence_derived_not_authority_creating",
+        ],
+    },
+    WORKFLOW_SPEC: {
+        ("semantic_rules",): [
+            "workflow_spec_is_scoped_semantics_not_global_authority",
+            "calculus_ref_must_resolve",
+            "material_unknowns_remain_explicit",
+            "blank_or_omitted_values_must_not_be_silently_defaulted",
+            "workflow_receipts_are_evidence_not_execution_authority",
+            "workflow_specific_rules_must_not_be_globalized_implicitly",
+        ],
+    },
+}
+WORKFLOW_RULE_OWNER = "Quantum-L9/l9-semantic-compiler-engine"
+
+
+def _rc046_at(doc: object, path: tuple) -> object:
+    for seg in path:
+        doc = _mapping(doc).get(seg)
+    return doc
+
+
+def _evaluate_rc046(
+    docs: dict[str, dict], raw: dict[str, bytes], report: Report
+) -> None:
+    def fail(path, field, why, value=None):
+        report.fail("RC-046", path, field, value, why)
+
+    sources = _mapping(docs.get("semantics/canonical_sources.yaml")).get("sources")
+    by_id = {e.get("id"): e for e in _list(sources) if isinstance(e, dict)}
+    catalogs = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("semantic_catalogs")
+    )
+    artifact_ids: dict[str, list[str]] = {}
+    for p, d in docs.items():
+        if p.startswith("semantics/") and isinstance(d, dict):
+            aid = d.get("artifact_id")
+            if isinstance(aid, str):
+                artifact_ids.setdefault(aid, []).append(p)
+
+    for path, (name, digest) in WORKFLOW_WITNESSES.items():
+        witness = raw.get("witness:" + name)
+        if witness is None:
+            fail(f"{WORKFLOW_WITNESS_DIR}/{name}", "witness", "witness file missing")
+            continue
+        actual = hashlib.sha256(witness).hexdigest()
+        if actual != digest:
+            fail(
+                f"{WORKFLOW_WITNESS_DIR}/{name}",
+                "sha256",
+                f"witness bytes differ from the engine's at 289ef236 ({digest})",
+                actual,
+            )
+        if raw.get(path) != witness:
+            fail(path, "bytes", "candidate source is not byte-identical to its witness")
+        doc = _mapping(docs.get(path))
+        source_id, schema, artifact_id = WORKFLOW_IDENTITY[path]
+        if doc.get("schema") != schema:
+            fail(path, "schema", f"expected {schema}", doc.get("schema"))
+        if doc.get("artifact_id") != artifact_id:
+            fail(path, "artifact_id", f"expected {artifact_id}", doc.get("artifact_id"))
+        if artifact_ids.get(artifact_id, []) != [path]:
+            fail(
+                path,
+                "artifact_id",
+                "artifact id must be declared by exactly this source",
+                artifact_ids.get(artifact_id),
+            )
+        if _mapping(doc.get("authority")).get("owner") != "Quantum-L9/.github":
+            fail(path, "authority.owner", "owner must be Quantum-L9/.github")
+        entry = _mapping(by_id.get(source_id))
+        want = {
+            "path": path,
+            "format": "yaml",
+            "canonical": True,
+            "projection_allowed": True,
+            "derivation_allowed": False,
+        }
+        got = {k: entry.get(k) for k in want}
+        if got != want:
+            fail(
+                "semantics/canonical_sources.yaml",
+                source_id,
+                f"registration must be exactly {want}",
+                got,
+            )
+        if catalogs.count(path.removeprefix("semantics/")) != 1:
+            fail(
+                "semantics/generic_compiler_manifest.yaml",
+                "requires.semantic_catalogs",
+                f"{path} must be listed exactly once",
+            )
+        guard_path, guards = WORKFLOW_PHASE_GUARDS[path]
+        stated = _list(_rc046_at(doc, guard_path))
+        for g in guards:
+            if g not in stated:
+                fail(path, ".".join(guard_path), f"phase guard {g} missing")
+        for rule_path, recorded in WORKFLOW_RULE_DISPOSITIONS[path].items():
+            stated = _list(_rc046_at(doc, rule_path))
+            if stated != recorded:
+                fail(
+                    path,
+                    ".".join(rule_path),
+                    "stated rules differ from the recorded UNKNOWN dispositions "
+                    f"(owner {WORKFLOW_RULE_OWNER}); record a disposition for each rule",
+                    stated,
+                )
+
+    spec = _mapping(docs.get(WORKFLOW_SPEC))
+    instance_path = f"{WORKFLOW_WITNESS_DIR}/{WORKFLOW_INSTANCE}"
+    data = raw.get("witness:" + WORKFLOW_INSTANCE)
+    if data is None or hashlib.sha256(data).hexdigest() != WORKFLOW_INSTANCE_SHA256:
+        fail(
+            instance_path,
+            "sha256",
+            "instance witness bytes differ from the engine's at 289ef236",
+        )
+    else:
+        instance = yaml.safe_load(data.decode("utf-8"))
+        for msg in _rc042_shape(instance, spec):
+            fail(instance_path, "structure", f"instance witness rejected: {msg}")
+        # calculus_ref_must_resolve, witnessed for this instance only; no general solver.
+        ref = _mapping(_mapping(instance).get("workflow")).get("calculus_ref")
+        if not artifact_ids.get(ref):
+            fail(
+                instance_path,
+                "workflow.calculus_ref",
+                "instance names a calculus no canonical source declares",
+                ref,
+            )
+        for key in _list(spec.get("required")):
+            probe = copy.deepcopy(instance)
+            _mapping(probe).pop(key, None)
+            if not _rc042_shape(probe, spec):
+                fail(
+                    WORKFLOW_SPEC, "required", f"an instance without {key} was accepted"
+                )
+    spec = _mapping(docs.get(WORKFLOW_SPEC))
+    props = _mapping(spec.get("properties"))
+    if _mapping(props.get("schema")).get("const") != WORKFLOW_PAYLOAD:
+        fail(WORKFLOW_SPEC, "properties.schema.const", f"expected {WORKFLOW_PAYLOAD}")
+    if "calculus_ref" not in _list(_mapping(props.get("workflow")).get("required")):
+        fail(
+            WORKFLOW_SPEC,
+            "properties.workflow.required",
+            "a WorkflowSpec must name its calculus (calculus_ref)",
+        )
+
+
+def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
+    raw: dict[str, bytes] = {}
+    try:
+        raw["witness:" + WORKFLOW_INSTANCE] = (
+            root / WORKFLOW_WITNESS_DIR / WORKFLOW_INSTANCE
+        ).read_bytes()
+    except OSError:
+        pass
+    for path, (name, _digest) in WORKFLOW_WITNESSES.items():
+        for key, file in (
+            ("witness:" + name, root / WORKFLOW_WITNESS_DIR / name),
+            (path, root / path),
+        ):
+            try:
+                raw[key] = file.read_bytes()
+            except OSError:
+                pass
+    before = len(report.failures)
+    _evaluate_rc046(docs, raw, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        r = dict(raw)
+        fn(d, r)
+        return d, r
+
+    c = lambda d: d[WORKFLOW_CALCULUS]
+    s = lambda d: d[WORKFLOW_SPEC]
+    srcs = lambda d: d["semantics/canonical_sources.yaml"]["sources"]
+
+    def unregister(source_id):
+        return lambda d, r: srcs(d).__setitem__(
+            slice(None), [e for e in srcs(d) if e.get("id") != source_id]
+        )
+
+    def reg(source_id, **kw):
+        return lambda d, r: next(e for e in srcs(d) if e.get("id") == source_id).update(
+            **kw
+        )
+
+    cases = [
+        (
+            "calculus witness bytes altered",
+            lambda d, r: r.__setitem__(
+                "witness:workflow_calculus.yaml",
+                r["witness:workflow_calculus.yaml"] + b"\n",
+            ),
+        ),
+        (
+            "schema witness missing",
+            lambda d, r: r.pop("witness:workflow_spec.schema.yaml"),
+        ),
+        (
+            "candidate calculus diverges from witness",
+            lambda d, r: r.__setitem__(
+                WORKFLOW_CALCULUS, r[WORKFLOW_CALCULUS] + b"# x\n"
+            ),
+        ),
+        (
+            "candidate schema diverges from witness",
+            lambda d, r: r.__setitem__(WORKFLOW_SPEC, r[WORKFLOW_SPEC] + b"# x\n"),
+        ),
+        (
+            "instance witness bytes altered",
+            lambda d, r: r.__setitem__(
+                "witness:" + WORKFLOW_INSTANCE,
+                r["witness:" + WORKFLOW_INSTANCE] + b"\n",
+            ),
+        ),
+        (
+            "instance witness missing",
+            lambda d, r: r.pop("witness:" + WORKFLOW_INSTANCE),
+        ),
+        (
+            "schema demands a field the instance lacks",
+            lambda d, r: s(d)["properties"]["workflow"]["required"].append(
+                "owner_team"
+            ),
+        ),
+        (
+            "schema types a field the instance carries otherwise",
+            lambda d, r: s(d)["properties"]["passes"].update(type="object"),
+        ),
+        (
+            "instance calculus unresolvable",
+            lambda d, r: c(d).update(artifact_id="l9.workflow-calculus/other@1"),
+        ),
+        (
+            "calculus artifact id renamed",
+            lambda d, r: c(d).update(artifact_id="l9.workflow-calculus/global@2"),
+        ),
+        (
+            "schema artifact id declared twice",
+            lambda d, r: d.__setitem__(
+                "semantics/x_dup.yaml", {"artifact_id": "l9.schema/workflow-spec@1"}
+            ),
+        ),
+        (
+            "payload id renamed",
+            lambda d, r: s(d)["properties"]["schema"].update(
+                const="l9.workflow-spec/v2"
+            ),
+        ),
+        (
+            "calculus_ref optional",
+            lambda d, r: s(d)["properties"]["workflow"]["required"].remove(
+                "calculus_ref"
+            ),
+        ),
+        (
+            "owner changed",
+            lambda d, r: c(d)["authority"].update(
+                owner="Quantum-L9/l9-semantic-compiler-engine"
+            ),
+        ),
+        ("calculus unregistered", unregister("l9.source/workflow-calculus@1")),
+        ("schema unregistered", unregister("l9.source/workflow-spec-schema@1")),
+        (
+            "schema derivation allowed",
+            reg("l9.source/workflow-spec-schema@1", derivation_allowed=True),
+        ),
+        (
+            "registered at another path",
+            reg("l9.source/workflow-calculus@1", path="semantics/workflow.yaml"),
+        ),
+        (
+            "not in the manifest",
+            lambda d, r: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "semantic_catalogs"
+            ].remove("workflow_calculus.yaml"),
+        ),
+        (
+            "no-execution-authority guard dropped",
+            lambda d, r: c(d)["rules"].remove(
+                "workflow_definition_does_not_grant_execution_authority"
+            ),
+        ),
+        (
+            "success-is-not-admission guard dropped",
+            lambda d, r: c(d)["rules"].remove(
+                "workflow_success_does_not_imply_semantic_admission"
+            ),
+        ),
+        (
+            "receipts-are-evidence guard dropped",
+            lambda d, r: s(d)["semantic_rules"].remove(
+                "workflow_receipts_are_evidence_not_execution_authority"
+            ),
+        ),
+        (
+            "rule added without a disposition",
+            lambda d, r: s(d)["semantic_rules"].append(
+                "workflow_success_admits_outputs"
+            ),
+        ),
+        (
+            "recovery rule without a disposition",
+            lambda d, r: c(d)["recovery"]["generic_rules"].append(
+                "recovery_frontier_grants_continuation_authority"
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc046(*m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-046",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-046",
+            "workflow-spec@1 (payload l9.workflow-spec/v1) and workflow-calculus/global@1 are byte-identical "
+            "to the compiler's byte-pinned assumed_admitted_bundle witness (engine 289ef236); the engine's own WorkflowSpec "
+            "(byte-pinned instance witness) passes the schema and its calculus_ref resolves; registered once "
+            "as canonical non-derivable sources owned by Quantum-L9/.github and listed in the compiler manifest; "
+            "the phase guards stand (a definition, success or receipt is never execution authority or "
+            "admission); every stated rule carries a recorded UNKNOWN disposition, owner the compiler "
+            f"(phase 2 input contract, no realization claimed); {rejected} negative cases rejected",
+        )
+
+
+# RC-047 (scu-2026-12, RG-09; lifecycle phase 1/2 input contract, document-
+# decidable). implementation_ir@1 and @2 carry unresolved[].result as an enum
+# copied from resolution_model.yaml#result_domain minus `resolved` (semantic rule
+# each_unresolved_entry_result_is_the_resolution_model_result_...). The compiler
+# keeps a private copy of the same set (UNRESOLVED_RESULTS, implementation.py:47
+# at engine 081c9739), read by the implementation-IR rule and provider
+# compatibility. RC-047 binds both copies to the admitted domain: the expected
+# set is read from resolution_model.yaml, never restated here. No admitted file
+# is edited and no realization is claimed. Typed UNKNOWNs: requirement classes
+# and hardness have no consumer yet; the admitted product-topology-ir/v1 ->
+# requirement-ir/v1 transition (ir_catalog.yaml) has no execution witness
+# (owner: the compiler).
+RC047_RESOLUTION = "semantics/resolution_model.yaml"
+RC047_RESOLVED = "resolved"
+RC047_SCHEMAS = (
+    "semantics/implementation_ir.schema.yaml",
+    "semantics/implementation_ir_v2.schema.yaml",
+)
+RC047_WITNESS_DIR = "ops/fixtures/result-domain/witnesses"
+RC047_WITNESS = "l9-semantic-compiler-engine.implementation.py-L42-50.txt"
+# sha256 of implementation.py:42-50 at engine 081c9739 (file sha256 f978e565…,
+# 59128 bytes, verified by the compiler lane; identical at 289ef236).
+RC047_WITNESS_SHA256 = (
+    "d3209e5b9365aeb94d255b6fbd3dab42199cbd918998cf2ca6471410a45b61fc"
+)
+RC047_WITNESS_NAME = "UNRESOLVED_RESULTS"
+
+
+def _rc047_witness_tuple(data: bytes):
+    import ast
+
+    try:
+        tree = ast.parse(data.decode("utf-8"))
+    except (SyntaxError, UnicodeDecodeError):
+        return None
+    for node in tree.body:
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == RC047_WITNESS_NAME
+        ):
+            try:
+                value = ast.literal_eval(node.value)
+            except ValueError:
+                return None
+            return list(value) if isinstance(value, tuple) else None
+    return None
+
+
+def _evaluate_rc047(docs: dict[str, dict], raw: bytes | None, report: Report) -> None:
+    def fail(path, field, why, value=None):
+        report.fail("RC-047", path, field, value, why)
+
+    domain = list(_mapping(_mapping(docs.get(RC047_RESOLUTION)).get("result_domain")))
+    if RC047_RESOLVED not in domain or len(domain) < 2:
+        fail(
+            RC047_RESOLUTION,
+            "result_domain",
+            "must declare `resolved` and at least one non-resolved result",
+            domain,
+        )
+        return
+    expected = [r for r in domain if r != RC047_RESOLVED]
+    for path in RC047_SCHEMAS:
+        entry = _mapping(
+            _mapping(
+                _mapping(
+                    _mapping(_mapping(docs.get(path)).get("properties")).get(
+                        "unresolved"
+                    )
+                ).get("items")
+            ).get("properties")
+        ).get("result")
+        enum = _list(_mapping(entry).get("enum"))
+        if enum != expected:
+            fail(
+                path,
+                "properties.unresolved.items.properties.result.enum",
+                "must equal resolution_model result_domain minus resolved, in order",
+                enum,
+            )
+    if raw is None or hashlib.sha256(raw).hexdigest() != RC047_WITNESS_SHA256:
+        fail(
+            f"{RC047_WITNESS_DIR}/{RC047_WITNESS}",
+            "sha256",
+            "witness bytes differ from the relayed excerpt",
+        )
+        return
+    _rc047_check_witness_tuple(docs, raw, report)
+
+
+def _rc047_check_witness_tuple(
+    docs: dict[str, dict], raw: bytes, report: Report
+) -> None:
+    """The compiler's private copy equals result_domain minus resolved, as a set."""
+    domain = list(_mapping(_mapping(docs.get(RC047_RESOLUTION)).get("result_domain")))
+    expected = {r for r in domain if r != RC047_RESOLVED}
+    observed = _rc047_witness_tuple(raw)
+    if observed is None or set(observed) != expected or len(observed) != len(expected):
+        report.fail(
+            "RC-047",
+            f"{RC047_WITNESS_DIR}/{RC047_WITNESS}",
+            RC047_WITNESS_NAME,
+            observed,
+            "compiler copy differs from result_domain minus resolved (a finding for the compiler lane)",
+        )
+
+
+def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
+    try:
+        raw = (root / RC047_WITNESS_DIR / RC047_WITNESS).read_bytes()
+    except OSError:
+        raw = None
+    before = len(report.failures)
+    _evaluate_rc047(docs, raw, report)
+    if len(report.failures) != before:
+        return
+
+    def enum_of(d, path):
+        return d[path]["properties"]["unresolved"]["items"]["properties"]["result"][
+            "enum"
+        ]
+
+    v1, v2 = RC047_SCHEMAS
+    rd = lambda d: d[RC047_RESOLUTION]["result_domain"]
+    cases = [
+        ("v1 enum loses a result", lambda d, r: (enum_of(d, v1).remove("unsat"), r)[1]),
+        ("v2 enum loses a result", lambda d, r: (enum_of(d, v2).remove("unsat"), r)[1]),
+        (
+            "v1 enum gains an undeclared result",
+            lambda d, r: (enum_of(d, v1).append("blocked"), r)[1],
+        ),
+        (
+            "v2 enum gains an undeclared result",
+            lambda d, r: (enum_of(d, v2).append("blocked"), r)[1],
+        ),
+        (
+            "v1 enum admits resolved",
+            lambda d, r: (enum_of(d, v1).append(RC047_RESOLVED), r)[1],
+        ),
+        (
+            "v2 enum admits resolved",
+            lambda d, r: (enum_of(d, v2).append(RC047_RESOLVED), r)[1],
+        ),
+        ("v1 enum reordered", lambda d, r: (enum_of(d, v1).reverse(), r)[1]),
+        (
+            "result_domain gains a result",
+            lambda d, r: (rd(d).__setitem__("deferred", "x"), r)[1],
+        ),
+        (
+            "result_domain loses a result",
+            lambda d, r: (rd(d).pop("ambiguous"), r)[1],
+        ),
+        (
+            "result_domain loses resolved",
+            lambda d, r: (rd(d).pop(RC047_RESOLVED), r)[1],
+        ),
+        ("witness bytes altered", lambda d, r: r + b"\n"),
+        ("witness missing", lambda d, r: None),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        d = copy.deepcopy(docs)
+        r = fn(d, raw)
+        probe = Report()
+        _evaluate_rc047(d, r, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-047",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    # The witness tuple drifting is checked on parsed bytes, so it is proven with
+    # a substituted excerpt whose digest is recomputed for the probe only.
+    for label, text in (
+        ("witness copy loses a result", '"unresolved", "incompatible", "unsat"'),
+        (
+            "witness copy admits resolved",
+            '"resolved", "unresolved", "incompatible", "unsat", "ambiguous"',
+        ),
+    ):
+        old = '"unresolved", "incompatible", "unsat", "ambiguous"'
+        drifted = raw.replace(old.encode(), text.encode(), 1)
+        probe = Report()
+        _rc047_check_witness_tuple(docs, drifted, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-047",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-047",
+            "implementation_ir@1 and @2 unresolved[].result equal resolution_model result_domain minus resolved "
+            "(read, not restated), and the compiler's relayed private copy (UNRESOLVED_RESULTS, implementation.py:47 "
+            "at engine 081c9739, excerpt byte-pinned) equals it; requirement classes and hardness have no consumer "
+            "(UNKNOWN); the product-topology-ir to requirement-ir transition is admitted but no witness shows the "
+            f"compiler performing it (UNKNOWN, owner compiler); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -22267,6 +23548,9 @@ def main(argv: list[str]) -> int:
     check_rc041(docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)
+    check_rc044(docs, report)
+    check_rc046(root, docs, report)
+    check_rc047(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:

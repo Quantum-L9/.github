@@ -1,0 +1,9 @@
+IMPLEMENTATION_IR_SCHEMA = "l9.implementation-ir/v1"
+COMPILATION_PROFILE = "l9.compilation/product-build@1"
+STAGE = "implementation"
+DISPOSITIONS = ("generable", "bound", "unresolved")
+# resolution_model.yaml result_domain minus `resolved`.
+UNRESOLVED_RESULTS = ("unresolved", "incompatible", "unsat", "ambiguous")
+COMPOSITION_ROOT_MAP = "composition_root"
+_PORT_GROUPS = ("inbound", "outbound", "extension")
+_COORDINATE_SEPARATOR = "::"
