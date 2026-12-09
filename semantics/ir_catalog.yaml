@@ -40,6 +40,11 @@ irs:
 - id: l9.harness-surface/v1
   semantic_class: harness_surface
   purpose: Product-authored declaration of the harness controls and harness observations a product exposes to its conformance harness, each bound to a verified implementation_ref; bound by raw-bytes digest from ProductTopology conformance.harness_surface_ref and consumed by the fixtures stage. It declares no Gate action and is never semantic authority.
+- id: l9.harness-surface/v2
+  semantic_class: harness_surface
+  purpose: l9.harness-surface/v1 plus the optional data_files, the product-relative paths of the product files its
+    conformance harness reads (schema l9.schema/harness-surface@2). Each file is bound by raw-bytes sha256 at
+    realization. It declares no Gate action and is never semantic authority.
 - id: l9.architecture-ir/v1
   semantic_class: architecture_ir
   purpose: Validated architecture representation synthesized from admitted semantic obligations, constraints, applicable
@@ -61,6 +66,11 @@ irs:
   semantic_class: implementation_ir
   purpose: Implementation representation synthesized/lowered from ports, provider bindings, conformance obligations,
     and implementation constraints.
+- id: l9.implementation-ir/v2
+  semantic_class: implementation_ir
+  purpose: Implementation representation l9.implementation-ir/v1 plus the public programmatic surfaces of a dependency
+    product, preserved exactly from the resolved manifest (schema l9.schema/implementation-ir@2). It adds no product
+    meaning.
 - id: l9.target-ir/v1
   semantic_class: target_ir
   purpose: Concrete target representation immediately preceding deterministic rendering into final artifacts.
@@ -239,6 +249,25 @@ allowed_transitions:
   - synthesis
   requires_additional_inputs:
   - l9.architecture-ir/v1
+- from: l9.provider-binding-ir/v1
+  to: l9.implementation-ir/v2
+  operations:
+  - projection
+  - synthesis
+  - lowering
+  requires_additional_inputs:
+  - l9.port-ir/v1
+- from: l9.product-manifest-ir/v1
+  to: l9.implementation-ir/v2
+  operations:
+  - projection
+  - synthesis
+  - lowering
+- from: l9.implementation-ir/v2
+  to: l9.target-ir/v1
+  operations:
+  - binding_selection
+  - lowering
 
 abstraction_rules:
 - ir_must_have_defined_semantics
