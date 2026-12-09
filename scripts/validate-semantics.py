@@ -6063,7 +6063,7 @@ RC023_REPOSITORY_COUNT = 60
 # Pinned lifecycle per pinned id; every pinned id not named here is `current`.
 # golden-repo is archived on GitHub, and an archived repository is registered
 # retired (organization_completeness.archived_repository_lifecycle).
-# l9-original-repo is retired by the repository owner's decision (v3.56.0): it
+# l9-original-repo is retired by the repository owner's decision (v3.57.0): it
 # is no longer a current operational source. Its id, coordinate and class are
 # unchanged and it stays registered (removed entries are retained as retired).
 RC023_REPOSITORY_LIFECYCLES = {
