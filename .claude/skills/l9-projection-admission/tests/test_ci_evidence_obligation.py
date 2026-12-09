@@ -1628,6 +1628,349 @@ class RecordedFixture(_CI):
         self.assertTrue(result["recorded"])
 
 
+# --------------------------------------------------------------------------------------
+# FND-EVIDENCE: the suite obligation is met by Core's Analyze receipt
+# (`l9.core-analyze-receipt/v3`, l9-ci-core docs/analyze-receipt.md), never by a
+# Foundation-built format. Core's receipt carries the test-id universe
+# CI_COLLECTION_UNVERIFIED waits for: the expected tests Core derives from the tested
+# revision under the repository's declared `test_roots`. A receipt satisfies the suite only
+# when it is an artifact of the bound run, names exactly the bound run's coordinates, passes
+# all five of Core's obligations, proves collection complete with nothing skipped, partial
+# or deselected, and its expected set covers every candidate test module of the suite.
+
+MATRIX = "org-semgrep"
+
+
+def receipt_files(
+    tested,
+    run_id,
+    attempt=1,
+    event="push",
+    base=None,
+    suite_tests=("test_example.py::test_x",),
+    other_tests=("ops/tests/test_other.py::test_y",),
+    **overrides,
+):
+    """A passing Core artifact: the receipt and the raw reports it names, hashed."""
+    tests = sorted([f"{SUITE}/{t}" for t in suite_tests] + list(other_tests))
+    files_list = sorted({t.split("::", 1)[0] for t in tests})
+    expected = {
+        "schema": cac.CORE_EXPECTED_SCHEMA,
+        "revision": tested,
+        "root": "",
+        "scope": {"action": "full", "paths": None},
+        "rules": {},
+        "files": files_list,
+        "tests": tests,
+        "missing": [],
+        "uncovered_roots": [],
+        "empty_roots": [],
+    }
+    members = {
+        "expected-tests.json": json.dumps(expected, indent=2, sort_keys=True) + "\n",
+        "phases.json": json.dumps({"phases": []}) + "\n",
+        "test-scope.json": json.dumps({"action": "full"}) + "\n",
+        "pytest-sessions-test.jsonl": json.dumps({"role": "session", "items": tests}) + "\n",
+    }
+
+    def attach(name):
+        data = members[name].encode()
+        return {"file": name, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+
+    counts = {
+        "status": "known",
+        "reason": None,
+        "sessions": 1,
+        "partial": False,
+        "collected": len(tests),
+        "executed": len(tests),
+        "passed": len(tests),
+        "failed": 0,
+        "errored": 0,
+        "skipped": 0,
+        "deselected": 0,
+    }
+    receipt = {
+        "schema": cac.CORE_RECEIPT_SCHEMA,
+        "repository": cac.REPOSITORY,
+        "run_id": run_id,
+        "run_attempt": attempt,
+        "job": "analyze",
+        "matrix_id": MATRIX,
+        "event": event,
+        "tested_revision": tested,
+        "requested_revision": tested,
+        "base": {"sha": base, "source": "pull_request.base.sha" if base else None, "reason": None},
+        "core_sha": CI_CORE_SHA,
+        "workflow_path": "Quantum-L9/l9-ci-core/.github/workflows/org-ci.yml",
+        "workflow_blob": CI_BLOB,
+        "class": "code",
+        "mode": "required",
+        "selected_suite": {
+            "action": "full",
+            "phase": "test",
+            "scope_mode": "full",
+            "selected_files": None,
+            "total_files": len(files_list),
+            "reason": None,
+        },
+        "phases": [
+            {
+                "phase": "test",
+                "status": "pass",
+                "report": "pytest-sessions-test.jsonl",
+                "counts": counts,
+                "raw_report": attach("pytest-sessions-test.jsonl"),
+            }
+        ],
+        "phases_reason": None,
+        "completeness": {
+            "status": "complete",
+            "reason": None,
+            "phase": "test",
+            "scope": "full",
+            "expected": len(tests),
+            "collected": len(tests),
+            "missing": 0,
+            "missing_sample": [],
+            "complete": True,
+            "partial": False,
+            "declared_roots": [f"{SUITE}/**", "ops/tests/**"],
+            "uncovered_roots": [],
+            "empty_roots": [],
+        },
+        "obligations": [
+            {"id": i, "status": "satisfied", "detail": "ok"} for i in cac.CORE_OBLIGATIONS
+        ],
+        "verdict": {
+            "result": "pass",
+            "job_status": "success",
+            "repository_verification": "pass",
+            "verification_outcome": "success",
+            "contract_mode": "required",
+            "failure_kind": None,
+        },
+        "raw_report": {
+            "phases": attach("phases.json"),
+            "test_scope": attach("test-scope.json"),
+            "expected_tests": attach("expected-tests.json"),
+        },
+        "errors": [],
+    }
+    for path, value in overrides.items():
+        target = receipt
+        keys = path.split("__")
+        for key in keys[:-1]:
+            target = target[key] if not isinstance(target, list) else target[int(key)]
+        if isinstance(target, list):
+            target[int(keys[-1])] = value
+        else:
+            target[keys[-1]] = value
+    members[cac.CORE_RECEIPT_FILE] = json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+    return members
+
+
+class CoreReceiptConsumption(_CI):
+    """FND-EVIDENCE: the bound run's Core receipt is the one way the suite is satisfied."""
+
+    # The suite fixture and helpers only; the parent classes' tests run in their own module.
+    SUITE = SUITE
+    wire = ExecutedScope.wire
+    suite = SuiteArtifactEvidence.suite
+
+    def receipt_evidence(self, files=None, name=None, **kwargs):
+        self.wire()
+        evidence = ci_evidence(self.repo.root)
+        run = evidence["run"]
+        files = files or receipt_files(run["head_sha"], run["id"], **kwargs)
+        return with_artifact(
+            evidence,
+            files,
+            name=name or f"{cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}",
+        )
+
+    def outcome(self, evidence):
+        report, suite = self.suite(evidence)
+        return report, suite
+
+    def assert_suite(self, evidence, status, needle=None):
+        report, suite = self.outcome(evidence)
+        self.assertEqual(suite["status"], status, suite["reasons"])
+        if needle:
+            self.assertIn(needle, " ".join(suite["reasons"]))
+        if status != "satisfied":
+            self.assertNotEqual(report["verdict"], "RELEASED_CANDIDATE")
+        return report, suite
+
+    # The positive control: a real, complete, passing receipt satisfies the suite.
+    def test_complete_receipt_satisfies_the_suite(self):
+        report, suite = self.assert_suite(
+            self.receipt_evidence(), "satisfied", "collected every one of 2 expected tests"
+        )
+        self.assertNotIn("ci_suite:l9-projection-admission", report["unresolved_obligations"])
+        verdicts = suite["artifact_evidence"]["core_receipt_verdicts"]
+        self.assertEqual([v["status"] for v in verdicts], ["satisfied"])
+
+    def test_pull_request_receipt_binds_the_merge_and_base(self):
+        self.wire()
+        main = self.main()
+        evidence = ci_evidence(self.repo.root, merge_of=main)
+        run = evidence["run"]
+        tested = evidence["tested_revision"]["sha"]
+        files = receipt_files(tested, run["id"], event="pull_request", base=main)
+        name = f"{cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}"
+        _, suite = self.suite(with_artifact(evidence, files, name=name))
+        self.assertEqual(suite["status"], "satisfied", suite["reasons"])
+        stale = receipt_files(tested, run["id"], event="pull_request", base="0" * 40)
+        evidence = ci_evidence(self.repo.root, merge_of=main)
+        _, suite = self.suite(with_artifact(evidence, stale, name=name))
+        self.assertEqual(suite["status"], "not_satisfied", suite["reasons"])
+        self.assertIn("base.sha", " ".join(suite["reasons"]))
+
+    # Stale or mismatched subject and coordinates: not_satisfied.
+    def test_receipt_for_another_revision(self):
+        self.assert_suite(
+            self.receipt_evidence(tested_revision="1" * 40), "not_satisfied", "tested_revision"
+        )
+
+    def test_receipt_for_another_run_attempt(self):
+        self.assert_suite(self.receipt_evidence(run_attempt=2), "not_satisfied", "run_attempt")
+
+    def test_receipt_for_another_repository(self):
+        self.assert_suite(
+            self.receipt_evidence(repository="Quantum-L9/other"), "not_satisfied", "repository"
+        )
+
+    def test_receipt_for_another_core_commit(self):
+        self.assert_suite(self.receipt_evidence(core_sha="2" * 40), "not_satisfied", "core_sha")
+
+    def test_receipt_for_another_workflow_blob(self):
+        self.assert_suite(
+            self.receipt_evidence(workflow_blob="3" * 40), "not_satisfied", "workflow_blob"
+        )
+
+    def test_artifact_named_for_another_run(self):
+        self.assert_suite(
+            self.receipt_evidence(name=f"{cac.CORE_RECEIPT_ARTIFACT}1-1-{MATRIX}"),
+            "not_satisfied",
+            "is not of run",
+        )
+
+    # Incomplete or unknown evidence: unresolved, never satisfied.
+    def test_unknown_completeness(self):
+        self.assert_suite(
+            self.receipt_evidence(
+                completeness__complete="unknown", completeness__status="unknown"
+            ),
+            "unresolved",
+            "does not prove collection complete",
+        )
+
+    def test_missing_expected_tests(self):
+        self.assert_suite(
+            self.receipt_evidence(completeness__missing=1), "unresolved", "collection complete"
+        )
+
+    def test_no_declared_roots(self):
+        self.assert_suite(
+            self.receipt_evidence(completeness__declared_roots=None),
+            "unresolved",
+            "collection complete",
+        )
+
+    def test_scoped_run(self):
+        self.assert_suite(
+            self.receipt_evidence(completeness__scope="scoped"), "unresolved", "collection"
+        )
+
+    def test_verdict_incomplete(self):
+        self.assert_suite(
+            self.receipt_evidence(verdict__result="incomplete"), "unresolved", "incomplete"
+        )
+
+    def test_obligation_unknown(self):
+        self.assert_suite(
+            self.receipt_evidence(obligations__3={"id": "collection_complete", "status": "unknown", "detail": "x"}),
+            "unresolved",
+            "collection_complete unknown",
+        )
+
+    def test_skipped_tests_do_not_satisfy(self):
+        self.assert_suite(
+            self.receipt_evidence(phases__0__counts__skipped=3), "unresolved", "skipped 3"
+        )
+
+    def test_suite_outside_the_declared_roots(self):
+        self.assert_suite(
+            self.receipt_evidence(suite_tests=()), "unresolved", "holds no test under"
+        )
+
+    def test_candidate_module_outside_the_expected_set(self):
+        self.wire()
+        self.repo.write(f"{SUITE}/test_more.py", "def test_m():\n    pass\n")
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "a second suite module")
+        evidence = ci_evidence(self.repo.root)
+        run = evidence["run"]
+        files = receipt_files(run["head_sha"], run["id"])
+        name = f"{cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}"
+        _, suite = self.suite(with_artifact(evidence, files, name=name))
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertIn("test_more.py", " ".join(suite["reasons"]))
+
+    def test_older_schema_is_not_consumed(self):
+        self.assert_suite(
+            self.receipt_evidence(schema="l9.core-analyze-receipt/v2"), "unresolved", "/v3"
+        )
+
+    # Failure: not_satisfied.
+    def test_failed_run(self):
+        self.assert_suite(
+            self.receipt_evidence(
+                verdict__result="fail",
+                obligations__4={"id": "tests_passed", "status": "unsatisfied", "detail": "1 failed"},
+            ),
+            "not_satisfied",
+            "failed",
+        )
+
+    # Manipulated evidence: unresolved.
+    def test_tampered_attachment(self):
+        self.wire()
+        evidence = ci_evidence(self.repo.root)
+        run = evidence["run"]
+        files = receipt_files(run["head_sha"], run["id"])
+        files["expected-tests.json"] = files["expected-tests.json"].replace(
+            '"missing": []', '"missing": [] '
+        )
+        name = f"{cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}"
+        _, suite = self.suite(with_artifact(evidence, files, name=name))
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+        self.assertIn("does not hash", " ".join(suite["reasons"]))
+
+    def test_receipt_missing_from_its_artifact(self):
+        self.wire()
+        evidence = ci_evidence(self.repo.root)
+        run = evidence["run"]
+        files = receipt_files(run["head_sha"], run["id"])
+        del files[cac.CORE_RECEIPT_FILE]
+        name = f"{cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}"
+        _, suite = self.suite(with_artifact(evidence, files, name=name))
+        self.assertEqual(suite["status"], "unresolved", suite["reasons"])
+
+    def test_two_receipts_for_one_attempt(self):
+        evidence = self.receipt_evidence()
+        record = copy.deepcopy(evidence["test_artifacts"][0])
+        record["artifact"]["id"] += 1
+        evidence["test_artifacts"].append(record)
+        self.assert_suite(evidence, "unresolved", "2 Core receipts")
+
+    def test_receipt_artifact_with_a_wrong_digest_is_a_defect(self):
+        evidence = self.receipt_evidence()
+        evidence["test_artifacts"][0]["artifact"]["digest"] = "sha256:" + "0" * 64
+        self.assert_suite(evidence, "unresolved")
+
+
 if __name__ == "__main__":
     import unittest
 
