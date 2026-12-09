@@ -17,6 +17,7 @@ import json
 import random
 import subprocess
 import sys
+import unittest
 import zipfile
 from pathlib import Path
 
@@ -2139,7 +2140,7 @@ class CoreReceiptConsumption(_CI):
         def scoped(receipt):
             receipt["selected_suite"].update(action="scoped", scope_mode="scoped")
 
-        self.assert_mutations([("scoped", scoped)], "l9-ci-core#486")
+        self.assert_mutations([("scoped", scoped)], "not the full suite")
 
     def test_a_phase_without_its_measuring_report_is_unresolved(self):
         def detach(receipt):
@@ -2161,6 +2162,108 @@ class CoreReceiptConsumption(_CI):
             ],
             "receipt structure",
         )  # fmt: skip
+
+    # Re-audit 2026-12-09 (F333-04..06): Core's phase contract. The measured phase may
+    # be an earlier one (validate); the final phase must pass too, the selected scope
+    # binds only the final phase, and a phase's collected items may exceed the expected
+    # identities it covers.
+    @staticmethod
+    def measured_earlier(final_status="pass", action="full"):
+        def mutate(receipt):
+            measured = dict(receipt["phases"][0], phase="validate")
+            final = dict(receipt["phases"][0], phase="test", status=final_status)
+            receipt["phases"] = [measured, final]
+            receipt["completeness"]["phase"] = "validate"
+            receipt["selected_suite"].update(action=action, scope_mode=action)
+
+        return mutate
+
+    def test_a_failed_final_phase_is_not_satisfied(self):
+        self.wire()
+        evidence = self.mutated_evidence(self.measured_earlier(final_status="fail"))
+        self.assert_suite(evidence, "not_satisfied", "final phase 'test' failed")
+
+    def test_a_final_phase_that_did_not_pass_is_unresolved(self):
+        self.assert_mutations(
+            [(s, self.measured_earlier(final_status=s)) for s in ("not_run", "unknown")],
+            "final phase 'test'",
+        )
+
+    def test_an_earlier_full_measurement_with_a_scoped_final_phase_is_satisfied(self):
+        self.wire()
+        evidence = self.mutated_evidence(self.measured_earlier(action="scoped"))
+        self.assert_suite(evidence, "satisfied", "validate phase collected every one")
+
+    def test_more_collected_items_than_expected_identities_is_satisfied(self):
+        self.wire()
+
+        def extra(receipt):
+            counts = receipt["phases"][0]["counts"]
+            counts.update(
+                collected=counts["collected"] + 1,
+                executed=counts["executed"] + 1,
+                passed=counts["passed"] + 1,
+            )
+
+        self.assert_suite(self.mutated_evidence(extra), "satisfied")
+
+    def test_fewer_collected_items_than_expected_identities_is_unresolved(self):
+        def fewer(receipt):
+            receipt["phases"][0]["counts"]["collected"] -= 1
+
+        self.assert_mutations([("fewer", fewer)], "contradicts itself")
+
+
+class ContradictionsOutweighAReceipt(unittest.TestCase):
+    """F333-03: contradicting accounts of the suite stay unresolved beside a receipt;
+    absent or incomplete legacy reports do not weigh against it."""
+
+    RECEIPT = ("satisfied", ["one accepted Core receipt"])
+    MODULE = f"{SUITE}/test_example.py"
+
+    def report(self, source, cases, collected=None):
+        return {
+            "source": source,
+            "cases": cases,
+            "failed_collectors": [],
+            "collected": collected,
+            "deselected": 0,
+            "collector_modules": [self.MODULE],
+            "exitcode": 0,
+        }
+
+    def combined(self, reports, log=None, receipts=None):
+        found = {"reports": reports, "artifacts": [], "defects": []}
+        verdict = cac._suite_verdict(SUITE, found, log, [self.MODULE])
+        return cac._combine_suite_verdicts(
+            verdict, [self.RECEIPT] if receipts is None else receipts, []
+        )
+
+    def test_contradictory_reports_stay_unresolved(self):
+        a, b = f"{self.MODULE}::test_a", f"{self.MODULE}::test_b"
+        status, reasons = self.combined(
+            [self.report("one", {a: "passed"}), self.report("two", {b: "passed"})]
+        )
+        self.assertEqual(status, "unresolved", reasons)
+        self.assertIn(cac.CI_CONTRADICTORY, " ".join(reasons))
+
+    def test_a_report_contradicting_the_bound_log_stays_unresolved(self):
+        a, b = f"{self.MODULE}::test_a", f"{self.MODULE}::test_b"
+        status, reasons = self.combined(
+            [self.report("one", {a: "passed"})], log={"nodes": {b: "passed"}}
+        )
+        self.assertEqual(status, "unresolved", reasons)
+        self.assertIn(cac.CI_CONTRADICTORY, " ".join(reasons))
+
+    def test_absent_or_incomplete_legacy_reports_do_not_block_a_receipt(self):
+        a = f"{self.MODULE}::test_a"
+        self.assertEqual(self.combined([])[0], "satisfied")
+        self.assertEqual(self.combined([self.report("junit", {a: "passed"})])[0], "satisfied")
+
+    def test_a_failure_still_wins(self):
+        a = f"{self.MODULE}::test_a"
+        status, _ = self.combined([self.report("one", {a: "failed"})])
+        self.assertEqual(status, "not_satisfied")
 
 
 if __name__ == "__main__":

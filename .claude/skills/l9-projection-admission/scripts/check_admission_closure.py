@@ -173,6 +173,9 @@ CI_SUITES: dict[str, str] = {
     "l9-projection-admission": ".claude/skills/l9-projection-admission/tests",
 }
 CI_NOT_EXECUTED = "not executed in any CI"
+#: Marks a reason whose accounts of one suite execution disagree. A contradiction is
+#: never overridden by a Core receipt: it stays unresolved.
+CI_CONTRADICTORY = "(contradictory)"
 # The typed reason every full-suite claim carries until a test-id universe from outside
 # the result report is trusted (Core#447): the claim can then never be satisfied.
 CI_COLLECTION_UNVERIFIED = (
@@ -3120,7 +3123,7 @@ def _suite_verdict(
         return "unresolved", [
             (
                 f"the result reports disagree on the tests or outcomes under {path} "
-                "(contradictory)"
+                f"{CI_CONTRADICTORY}"
             )
         ]
     cases = accounts[0]
@@ -3130,7 +3133,7 @@ def _suite_verdict(
         return "unresolved", [
             (
                 f"the bound job log and the result artifact disagree on {disagree[:5]} "
-                "(contradictory)"
+                f"{CI_CONTRADICTORY}"
             )
         ]
     # N1/N2: completeness needs a collection reference.
@@ -3545,15 +3548,6 @@ def core_receipt_verdict(
                 f"{completeness.get('status')!r} ({completeness.get('reason')})"
             )
         ]
-    suite = receipt["selected_suite"]
-    if suite["action"] != "full":
-        return "unresolved", [
-            (
-                f"Core's receipt selected a {suite['action']!r} suite while its "
-                "completeness claims a full one; which phase the selected suite "
-                "describes is an open producer contract question (l9-ci-core#486)"
-            )
-        ]
     test_phase = completeness.get("phase")
     named = [p for p in receipt["phases"] if p["phase"] == test_phase]
     if len(named) != 1:
@@ -3561,11 +3555,31 @@ def core_receipt_verdict(
             f"Core's receipt records phase {test_phase!r} {len(named)} time(s), not once"
         ]
     phase = named[0]
-    if phase["status"] == "fail":
-        return "not_satisfied", [f"Core's receipt reports phase {test_phase!r} failed"]
-    if phase["status"] != "pass":
+    # Core's tests_passed: the measured phase and the final phase must both pass
+    # (l9-ci-core tools/analyze_receipt.py _tests_passed).
+    final = receipt["phases"][-1]
+    for role, judged in (("measured", phase), ("final", final)):
+        if judged["status"] == "fail":
+            return "not_satisfied", [
+                f"Core's receipt reports the {role} phase {judged['phase']!r} failed"
+            ]
+    for role, judged in (("measured", phase), ("final", final)):
+        if judged["status"] != "pass":
+            return "unresolved", [
+                (
+                    f"Core's receipt reports the {role} phase {judged['phase']!r} "
+                    f"{judged['status']!r}, not 'pass'"
+                )
+            ]
+    # Core's scope decides only the final phase; an earlier phase always runs whole.
+    # A measured final phase must therefore have been selected in full.
+    suite = receipt["selected_suite"]
+    if phase is final and suite["action"] != "full":
         return "unresolved", [
-            f"Core's receipt reports phase {test_phase!r} {phase['status']!r}, not 'pass'"
+            (
+                f"Core's receipt measured the final phase {test_phase!r}, which ran a "
+                f"{suite['action']!r} selection, not the full suite"
+            )
         ]
     if phase.get("report") is None or phase.get("raw_report") is None:
         return "unresolved", [
@@ -3602,10 +3616,13 @@ def core_receipt_verdict(
             f"completeness collected {completeness['collected']} is not expected "
             f"{completeness['expected']} minus missing {completeness['missing']}"
         )
-    if counts["collected"] != completeness["collected"]:
+    # completeness.collected counts expected identities found; the phase's collected
+    # counts session items, which may hold more (parametrized or extra tests), never
+    # fewer.
+    if counts["collected"] < completeness["collected"]:
         contradictions.append(
-            f"phase collected {counts['collected']} test(s), but completeness says "
-            f"{completeness['collected']}"
+            f"phase collected {counts['collected']} item(s), fewer than the "
+            f"{completeness['collected']} expected tests completeness says it collected"
         )
     if counts["executed"] != counts["passed"]:
         contradictions.append(
@@ -3708,6 +3725,11 @@ def _combine_suite_verdicts(
         return "unresolved", [
             f"the bound run supplied defective evidence: {d}" for d in defects
         ]
+    # Absent or merely incomplete legacy reports do not weigh against a receipt; accounts
+    # that contradict each other or the bound log do.
+    contradictions = [r for r in report_verdict[1] if r.endswith(CI_CONTRADICTORY)]
+    if contradictions:
+        return "unresolved", contradictions
     satisfied = [v for v in receipt_verdicts if v[0] == "satisfied"]
     if len(receipt_verdicts) == 1 and satisfied:
         return satisfied[0]
