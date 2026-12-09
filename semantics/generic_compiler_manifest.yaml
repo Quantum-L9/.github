@@ -31,6 +31,8 @@ requires:
   - semantic_dependency_model.yaml
   - product_topology.schema.yaml
   - repository_spec.schema.yaml
+  - workflow_spec.schema.yaml
+  - workflow_calculus.yaml
   - requirement_model.yaml
   - resolution_model.yaml
   - capability_resolution.yaml
@@ -75,6 +77,9 @@ requires:
   - architecture_intelligence_composition.schema.yaml
   - coding_agent_execution_projection.schema.yaml
   - auditor_execution_projection.schema.yaml
+  - auditor_execution_projection_v2.schema.yaml
+  - strategic_planner_value_projection_v2.schema.yaml
+  - strategic_planner_value_composition_v2.schema.yaml
   - cursor_governance_operating_plane_v2_projection.schema.yaml
   - pr_audit_projection.schema.yaml
   - pr_audit_composition.schema.yaml

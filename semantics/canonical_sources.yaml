@@ -138,6 +138,18 @@ sources:
   canonical: true
   projection_allowed: true
   derivation_allowed: false
+- id: l9.source/workflow-spec-schema@1
+  path: semantics/workflow_spec.schema.yaml
+  format: yaml
+  canonical: true
+  projection_allowed: true
+  derivation_allowed: false
+- id: l9.source/workflow-calculus@1
+  path: semantics/workflow_calculus.yaml
+  format: yaml
+  canonical: true
+  projection_allowed: true
+  derivation_allowed: false
 - id: l9.source/requirement-model@1
   path: semantics/requirement_model.yaml
   format: yaml
