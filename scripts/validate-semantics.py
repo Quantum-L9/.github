@@ -21368,6 +21368,303 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-045 (scu-2026-12; surface-status lifecycle of identity-assurance, Foundation
+# audit F-AUD-02). Both identity-assurance@1 payload schemas pin every surface's
+# status to the const `current` (identity_assurance_projection.schema.yaml:695,
+# identity_assurance_composition.schema.yaml:867), but the surface registry
+# records claude-code-desktop and claude-code-ide as retired and
+# claude-code-mobile as superseded, so an @1 payload of the admitted registry
+# fails its own schema (ADR-041, ADR-045 finding; CAND-C bisect: passes at
+# b28d272d, fails at 08b2d072 / #275, v3.44.0). Those two @1 schemas are subject
+# items of the admitted v3.48.0 release (ADR-045, semantic tree
+# 13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3), so they are immutable: an in-place
+# revision makes the v3.48.0 admission verifier's subject_untouched fail. The
+# lifecycle is therefore expressed by the admitted successor pair (ADR-032):
+# l9.projection/identity-assurance@2 (successor_of @1, output
+# l9.projection.identity-assurance/v2) and l9.compose/identity-assurance@2,
+# whose registered v2 schemas type surfaces[].status as an unrestricted string.
+# Presence and the value set of a surface status are enforced where they are
+# owned, at the canonical source, by RC-014 (status in surface_statuses).
+# RC-045 pins: (1) the two @1 schemas are byte-identical to their v3.48.0
+# approved bytes; (2) the @2 successor pair exists, names its predecessor, and
+# its registered schemas admit every registered surface's status; (3) the
+# l9-identity-assurance consumer resolves to exactly one unsuperseded profile,
+# @2, and its composition to l9.compose/identity-assurance@2; (4) RC-014 rejects
+# a registry surface with no status or an undeclared status.
+IA_V1_APPROVED_SHA256 = {
+    "semantics/identity_assurance_projection.schema.yaml": (
+        "103c66ae5dc6fe25df51b40858a13b19ffcb1f6bea4a65f09339fff56c7e0aa8"
+    ),
+    "semantics/identity_assurance_composition.schema.yaml": (
+        "6f884174173bd56e717c1d8b16228ebd046951bc1bb1b393b8b4ab94938ff530"
+    ),
+}
+IA_V1_APPROVED_SUBJECT = (
+    "v3.48.0 semantic tree 13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3"
+)
+IA_CONSUMER = "l9-identity-assurance"
+IA_PREDECESSOR = "l9.projection/identity-assurance@1"
+IA_SUCCESSOR = "l9.projection/identity-assurance@2"
+IA_SUCCESSOR_OUTPUT = "l9.projection.identity-assurance/v2"
+IA_COMPOSE_SUCCESSOR = "l9.compose/identity-assurance@2"
+IA_COMPOSE_OUTPUT = "l9.composed-projection.identity-assurance/v2"
+IA_V2_SURFACE_SHAPES = (
+    (
+        "semantics/identity_assurance_projection_v2.schema.yaml",
+        ("projection_profile_ref", IA_SUCCESSOR),
+        IA_SUCCESSOR_OUTPUT,
+    ),
+    (
+        "semantics/identity_assurance_composition_v2.schema.yaml",
+        ("composition_profile_ref", IA_COMPOSE_SUCCESSOR),
+        IA_COMPOSE_OUTPUT,
+    ),
+)
+
+
+def _rc045_surface_status_descriptor(doc: dict) -> dict | None:
+    for shape in _list(_mapping(doc).get("source_shapes")):
+        if _mapping(shape).get("source_class") != "surface_registry":
+            continue
+        surfaces = _mapping(
+            _mapping(_mapping(shape).get("descriptor")).get("fields")
+        ).get("surfaces")
+        items = _mapping(_mapping(surfaces).get("items"))
+        return _mapping(_mapping(items.get("fields")).get("status"))
+    return None
+
+
+def _evaluate_rc045(
+    docs: dict[str, dict], v1_sha256: dict[str, str | None], report: Report
+) -> None:
+    for path, approved in IA_V1_APPROVED_SHA256.items():
+        actual = v1_sha256.get(path)
+        if actual != approved:
+            report.fail(
+                "RC-045",
+                path,
+                "sha256",
+                actual,
+                f"an approved predecessor is immutable: must hash to {approved}, its bytes "
+                f"in the {IA_V1_APPROVED_SUBJECT}",
+            )
+    profiles = [
+        _mapping(p)
+        for p in _list(_mapping(docs.get(PROFILES_PATH)).get("projection_profiles"))
+    ]
+    by_id: dict[object, list[dict]] = {}
+    for profile in profiles:
+        by_id.setdefault(profile.get("id"), []).append(profile)
+    successor = (by_id.get(IA_SUCCESSOR) or [{}])[0]
+    predecessor = (by_id.get(IA_PREDECESSOR) or [{}])[0]
+    if (
+        len(by_id.get(IA_SUCCESSOR, [])) != 1
+        or len(by_id.get(IA_PREDECESSOR, [])) != 1
+        or successor.get("successor_of") != IA_PREDECESSOR
+        or successor.get("consumer") != IA_CONSUMER
+        or predecessor.get("consumer") != IA_CONSUMER
+        or _mapping(successor.get("output")).get("schema") != IA_SUCCESSOR_OUTPUT
+    ):
+        report.fail(
+            "RC-045",
+            PROFILES_PATH,
+            f"projection_profiles[{IA_SUCCESSOR}]",
+            {k: successor.get(k) for k in ("successor_of", "consumer", "output")},
+            f"the successor must exist once, name {IA_PREDECESSOR} as successor_of, keep consumer "
+            f"{IA_CONSUMER} and output {IA_SUCCESSOR_OUTPUT}",
+        )
+    superseded = {p.get("successor_of") for p in profiles if p.get("successor_of")}
+    resolved = sorted(
+        str(p.get("id"))
+        for p in profiles
+        if p.get("consumer") == IA_CONSUMER and p.get("id") not in superseded
+    )
+    if resolved != [IA_SUCCESSOR]:
+        report.fail(
+            "RC-045",
+            PROFILES_PATH,
+            "projection_profiles.consumer_resolution",
+            {IA_CONSUMER: resolved},
+            f"consumer {IA_CONSUMER} must resolve to exactly one unsuperseded profile, {IA_SUCCESSOR}",
+        )
+    compositions = [
+        _mapping(c)
+        for c in _list(_mapping(docs.get(COMPOSITION_PROFILES_PATH)).get("profiles"))
+        if _mapping(_mapping(c).get("composes")).get("projection_profile") in resolved
+    ]
+    composition_ids = sorted(str(c.get("id")) for c in compositions)
+    if (
+        composition_ids != [IA_COMPOSE_SUCCESSOR]
+        or _mapping(compositions[0].get("output")).get("schema") != IA_COMPOSE_OUTPUT
+    ):
+        report.fail(
+            "RC-045",
+            COMPOSITION_PROFILES_PATH,
+            "profiles.consumer_resolution",
+            composition_ids,
+            f"the resolved profile must be composed by exactly {IA_COMPOSE_SUCCESSOR} with output "
+            f"{IA_COMPOSE_OUTPUT}",
+        )
+    registry = _mapping(docs.get(SURFACE_REGISTRY_PATH))
+    for path, (governing_key, governing_ref), schema_id in IA_V2_SURFACE_SHAPES:
+        doc = _mapping(docs.get(path))
+        if (
+            _mapping(doc.get("governed_by")).get(governing_key) != governing_ref
+            or doc.get("schema_id") != schema_id
+        ):
+            report.fail(
+                "RC-045",
+                path,
+                "governed_by/schema_id",
+                [doc.get("governed_by"), doc.get("schema_id")],
+                f"must be the registered {schema_id} governed by {governing_ref}",
+            )
+        status = _rc045_surface_status_descriptor(doc)
+        if status != {"type": "string"}:
+            report.fail(
+                "RC-045",
+                path,
+                "source_shapes[surface_registry].surfaces.items.fields.status",
+                status,
+                "the successor must type a surface status as an unrestricted string, so every status "
+                "the registry declares is admitted",
+            )
+            continue
+        for surface in _list(registry.get("surfaces")):
+            value = _mapping(surface).get("status")
+            if not isinstance(value, str):
+                report.fail(
+                    "RC-045",
+                    path,
+                    f"surface {_mapping(surface).get('id')}",
+                    value,
+                    "a registered surface's status fails the successor schema",
+                )
+    probe = Report()
+    _check_identity_registry(
+        "RC-014",
+        SURFACE_REGISTRY_PATH,
+        docs,
+        probe,
+        "surfaces",
+        "surface_statuses",
+        None,
+        SURFACE_FORBIDDEN_ENTRY_FIELDS,
+    )
+    for failure in probe.failures:
+        report.fail(
+            "RC-045",
+            SURFACE_REGISTRY_PATH,
+            "surfaces",
+            failure,
+            "the canonical source must keep every surface status present and declared (RC-014)",
+        )
+
+
+def check_rc045(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    v1_sha256 = {
+        path: (sha256_file(root / path) if (root / path).is_file() else None)
+        for path in IA_V1_APPROVED_SHA256
+    }
+    _evaluate_rc045(docs, v1_sha256, report)
+    if len(report.failures) != before:
+        return
+    paths = list(IA_V1_APPROVED_SHA256)
+
+    def profile(d: dict, ref: str) -> dict:
+        return next(
+            p for p in d[PROFILES_PATH]["projection_profiles"] if p.get("id") == ref
+        )
+
+    def compose(d: dict, ref: str) -> dict:
+        return next(
+            p for p in d[COMPOSITION_PROFILES_PATH]["profiles"] if p.get("id") == ref
+        )
+
+    def status(d: dict, i: int) -> dict:
+        found = _rc045_surface_status_descriptor(d[IA_V2_SURFACE_SHAPES[i][0]])
+        if found is None:
+            raise KeyError(IA_V2_SURFACE_SHAPES[i][0])
+        return found
+
+    def add_unsuperseded(d: dict) -> None:
+        extra = copy.deepcopy(profile(d, IA_SUCCESSOR))
+        extra["id"] = "l9.projection/identity-assurance@9"
+        extra.pop("successor_of")
+        d[PROFILES_PATH]["projection_profiles"].append(extra)
+
+    def surface(d: dict) -> dict:
+        return d[SURFACE_REGISTRY_PATH]["surfaces"][0]
+
+    cases = [
+        ("projection@1: bytes revised in place", {paths[0]: "0" * 64}, lambda d: None),
+        ("composition@1: bytes revised in place", {paths[1]: "0" * 64}, lambda d: None),
+        ("projection@1: file missing", {paths[0]: None}, lambda d: None),
+        (
+            "successor: successor_of dropped",
+            {},
+            lambda d: profile(d, IA_SUCCESSOR).pop("successor_of"),
+        ),
+        (
+            "successor: output schema changed",
+            {},
+            lambda d: profile(d, IA_SUCCESSOR).update(
+                output={"schema": "l9.projection.identity-assurance/v1"}
+            ),
+        ),
+        ("consumer: a second unsuperseded profile", {}, add_unsuperseded),
+        (
+            "consumer: composition rebound to @1",
+            {},
+            lambda d: compose(d, IA_COMPOSE_SUCCESSOR)["composes"].update(
+                projection_profile=IA_PREDECESSOR
+            ),
+        ),
+        (
+            "projection@2: status pinned to const current",
+            {},
+            lambda d: status(d, 0).update(const="current"),
+        ),
+        (
+            "composition@2: status narrowed to an enum",
+            {},
+            lambda d: status(d, 1).update(enum=["current"]),
+        ),
+        ("registry: a surface with no status", {}, lambda d: surface(d).pop("status")),
+        (
+            "registry: a surface with an undeclared status",
+            {},
+            lambda d: surface(d).update(status="deprecated"),
+        ),
+    ]
+    rejected = 0
+    for label, sha_override, fn in cases:
+        mutated = copy.deepcopy(docs)
+        fn(mutated)
+        probe = Report()
+        _evaluate_rc045(mutated, {**v1_sha256, **sha_override}, probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-045",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        count = len(_list(_mapping(docs.get(SURFACE_REGISTRY_PATH)).get("surfaces")))
+        report.ok(
+            "RC-045",
+            f"identity-assurance@1 schemas keep their approved bytes ({IA_V1_APPROVED_SUBJECT}); "
+            f"consumer {IA_CONSUMER} resolves to {IA_SUCCESSOR} composed by {IA_COMPOSE_SUCCESSOR}, "
+            f"whose schemas admit all {count} registered surface statuses (retired and superseded "
+            f"included; presence and value set held by RC-014); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -21435,6 +21732,7 @@ def main(argv: list[str]) -> int:
     rc034_cases = check_rc034(docs, report)
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
+    check_rc045(root, docs, report)
     rc037_cases = check_rc037(docs, report)
     check_rc038(docs, report)
     check_rc039(docs, report)
