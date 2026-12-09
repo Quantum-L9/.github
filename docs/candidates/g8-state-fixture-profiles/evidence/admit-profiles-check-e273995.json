@@ -1,0 +1,80 @@
+{
+  "admissible": [],
+  "gaps": [
+    {
+      "code": "underspecified",
+      "conformance_class": "core",
+      "detail": "U-AS-CORE-2 (class_assignment): The archetype requirements below are not assigned to any conformance class by governing semantics; none is included in this profile.",
+      "profile_ref": "l9.fixture-profile/authoritative-state-core@1",
+      "resolution_requires": null,
+      "unknown_id": "U-AS-CORE-2",
+      "unknown_kind": "class_assignment"
+    },
+    {
+      "code": "underspecified",
+      "conformance_class": "core",
+      "detail": "U-AS-CORE-3 (product_fixture_sets): No product-declared fixture set for this archetype/class is known to l9-conformance (State topology profile_refs is empty per coordinator; not independently read).",
+      "profile_ref": "l9.fixture-profile/authoritative-state-core@1",
+      "resolution_requires": "product-declared fixture set references with digests",
+      "unknown_id": "U-AS-CORE-3",
+      "unknown_kind": "product_fixture_sets"
+    },
+    {
+      "code": "underspecified",
+      "conformance_class": "capability",
+      "detail": "U-AS-CAPABILITY-2 (class_assignment): The archetype requirements below are not assigned to any conformance class by governing semantics; none is included in this profile.",
+      "profile_ref": "l9.fixture-profile/authoritative-state-capability@1",
+      "resolution_requires": null,
+      "unknown_id": "U-AS-CAPABILITY-2",
+      "unknown_kind": "class_assignment"
+    },
+    {
+      "code": "underspecified",
+      "conformance_class": "capability",
+      "detail": "U-AS-CAPABILITY-3 (product_fixture_sets): No product-declared fixture set for this archetype/class is known to l9-conformance (State topology profile_refs is empty per coordinator; not independently read).",
+      "profile_ref": "l9.fixture-profile/authoritative-state-capability@1",
+      "resolution_requires": "product-declared fixture set references with digests",
+      "unknown_id": "U-AS-CAPABILITY-3",
+      "unknown_kind": "product_fixture_sets"
+    },
+    {
+      "code": "underspecified",
+      "conformance_class": "runtime",
+      "detail": "U-AS-RUNTIME-2 (class_assignment): The archetype requirements below are not assigned to any conformance class by governing semantics; none is included in this profile.",
+      "profile_ref": "l9.fixture-profile/authoritative-state-runtime@1",
+      "resolution_requires": null,
+      "unknown_id": "U-AS-RUNTIME-2",
+      "unknown_kind": "class_assignment"
+    },
+    {
+      "code": "underspecified",
+      "conformance_class": "runtime",
+      "detail": "U-AS-RUNTIME-3 (product_fixture_sets): No product-declared fixture set for this archetype/class is known to l9-conformance (State topology profile_refs is empty per coordinator; not independently read).",
+      "profile_ref": "l9.fixture-profile/authoritative-state-runtime@1",
+      "resolution_requires": "product-declared fixture set references with digests",
+      "unknown_id": "U-AS-RUNTIME-3",
+      "unknown_kind": "product_fixture_sets"
+    },
+    {
+      "code": "underspecified",
+      "conformance_class": "adapter",
+      "detail": "U-AS-ADAPTER-2 (class_assignment): The archetype requirements below are not assigned to any conformance class by governing semantics; none is included in this profile.",
+      "profile_ref": "l9.fixture-profile/authoritative-state-adapter@1",
+      "resolution_requires": null,
+      "unknown_id": "U-AS-ADAPTER-2",
+      "unknown_kind": "class_assignment"
+    },
+    {
+      "code": "underspecified",
+      "conformance_class": "adapter",
+      "detail": "U-AS-ADAPTER-3 (product_fixture_sets): No product-declared fixture set for this archetype/class is known to l9-conformance (State topology profile_refs is empty per coordinator; not independently read).",
+      "profile_ref": "l9.fixture-profile/authoritative-state-adapter@1",
+      "resolution_requires": "product-declared fixture set references with digests",
+      "unknown_id": "U-AS-ADAPTER-3",
+      "unknown_kind": "product_fixture_sets"
+    }
+  ],
+  "present": [],
+  "product_ref": "l9.state",
+  "status": "refused"
+}
