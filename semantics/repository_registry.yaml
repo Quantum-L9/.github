@@ -189,7 +189,7 @@ repositories:
       provider: github
       organization: Quantum-L9
       repository: L9_Original_Repo
-    lifecycle: current
+    lifecycle: retired
     class_ref: l9.repository-class/l9@1
   - id: l9-assurance
     coordinate:

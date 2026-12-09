@@ -6063,7 +6063,13 @@ RC023_REPOSITORY_COUNT = 60
 # Pinned lifecycle per pinned id; every pinned id not named here is `current`.
 # golden-repo is archived on GitHub, and an archived repository is registered
 # retired (organization_completeness.archived_repository_lifecycle).
-RC023_REPOSITORY_LIFECYCLES = {"golden-repo": "retired"}
+# l9-original-repo is retired by the repository owner's decision (v3.56.0): it
+# is no longer a current operational source. Its id, coordinate and class are
+# unchanged and it stays registered (removed entries are retained as retired).
+RC023_REPOSITORY_LIFECYCLES = {
+    "golden-repo": "retired",
+    "l9-original-repo": "retired",
+}
 # Ids registered before the folding rule existed whose repository name does
 # not fold to them. `.github` folds to no valid id at all. Every other entry,
 # pinned, factory-born or organization-admitted, has id == fold(name).
