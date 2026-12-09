@@ -54,7 +54,7 @@ A passing plan or verify step never leads automatically to apply. Technical qual
 
 | # | Stage | What happens | Gate |
 | --- | --- | --- | --- |
-| 1 | DISCOVER | Resolve the admitted base, then compute the complete subject from the exact base→candidate diff. | `discover_admission_subject.py --write-subject subject.json` |
+| 1 | DISCOVER | Resolve the admitted base (the verified approved semantic subject of the highest verified admitted release, never its admission commit's `semantics/`), then compute the complete subject from the exact base→candidate diff. | `discover_admission_subject.py --write-subject subject.json` |
 | 2 | RECONCILE | Review the discovery. Check ownership, irreducibility, compatibility and every listed revision. Declare each intended revision in `revisions`. Resolve every `required_dependencies` entry. | `discover_admission_subject.py --declared subject.json` exits 0 |
 | 3 | PREPARE | On a fresh branch from freshly fetched `origin/main` in an isolated worktree, add each item to every surface in `references/registration-surfaces.md`, then rebind the digest cascade. | `--require registered` |
 | 4 | QUALIFY | Run `make validate check test`, the native validator, the payload schemas and a rehearsal producer run with negative controls. | `--require registered` (qualification is reported) |
