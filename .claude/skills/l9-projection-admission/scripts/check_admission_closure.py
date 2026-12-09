@@ -1,7 +1,8 @@
 """Admission-closure gate for new Quantum-L9/.github semantics.
 
 Walks one subject (new invariants, vocabulary terms, contracts, canonical sources, source
-classes, projection profiles, composition profiles, payload schemas) up a fixed ladder and
+classes, projection profiles, composition profiles, payload schemas, compiler artifacts) up
+a fixed ladder and
 reports the highest rung every lower rung supports:
 
   INCOMPLETE          a subject item is missing from a registration surface at HEAD, a
@@ -82,6 +83,7 @@ ITEM_KINDS = (
     "projection_profiles",
     "composition_profiles",
     "schemas",
+    "compiler_artifacts",
 )
 # The ledger file that holds each kind of item; a release must cover it at current bytes.
 KIND_LEDGER = {
@@ -93,7 +95,27 @@ KIND_LEDGER = {
     "projection_profiles": "projection_profiles.yaml",
     "composition_profiles": "composition_profiles.yaml",
     "schemas": "generic_compiler_manifest.yaml",
+    "compiler_artifacts": "generic_compiler_manifest.yaml",
 }
+# Compiler artifacts: the canonical compiler catalogs and contracts the generic compiler
+# manifest registers (`requires.compiler_catalogs`, `requires.contracts`), plus the manifest
+# itself. Each is identified by the `artifact_id` its file declares. They are not canonical
+# sources (no projection), so a file the source registry already holds is left to that kind.
+COMPILER_MANIFEST = "generic_compiler_manifest.yaml"
+COMPILER_REGISTRY_LISTS = ("compiler_catalogs", "contracts")
+# Collections a compiler artifact hosts as identities of other kinds, or as registrations;
+# they are removed from its record so registering an identity does not redefine its host.
+COMPILER_ARTIFACT_HOSTED = {
+    "composition_profiles.yaml": (("profiles",),),
+    COMPILER_MANIFEST: (
+        ("requires", "semantic_catalogs"),
+        ("requires", "artifact_schemas"),
+        ("requires", "compiler_catalogs"),
+        ("requires", "contracts"),
+    ),
+}
+# A successor keeps its predecessor's identity family and raises its version.
+ARTIFACT_VERSION = re.compile(r"^(?P<family>[^@\s]+)@(?P<version>[1-9]\d*)$")
 RELEASES = "docs/semantic-foundation"
 VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # A release README's status line. Both labels are in use on main:
@@ -639,9 +661,112 @@ def _class_artifacts(tree: Tree) -> dict[str, str]:
     }
 
 
+def strip_paths(
+    document: dict[str, Any], paths: tuple[tuple[str, ...], ...]
+) -> dict[str, Any]:
+    """A copy of `document` with each nested key path removed."""
+    doc = copy.deepcopy(document)
+    for path in paths:
+        node: Any = doc
+        for key in path[:-1]:
+            node = node.get(key) if isinstance(node, dict) else None
+        if isinstance(node, dict):
+            node.pop(path[-1], None)
+    return doc
+
+
+def compiler_artifact_record(name: str, doc: dict[str, Any]) -> dict[str, Any]:
+    """What a compiler artifact means: its document without the identities it hosts."""
+    return strip_paths(doc, COMPILER_ARTIFACT_HOSTED.get(name, ()))
+
+
+def compiler_artifact_registry(tree: Tree) -> dict[str, Any]:
+    """Compiler artifacts by declared `artifact_id`, and every ambiguity in the registry.
+
+    The registry is the manifest itself (when it declares an artifact_id) and every file in
+    its `requires.compiler_catalogs` and `requires.contracts`. A file listed twice, listed
+    but absent, or declaring no artifact_id, and an id two files declare, are problems; an
+    ambiguous id is left out of `files`, so every lookup of it fails.
+    """
+    manifest = tree.yaml_or_empty(f"semantics/{COMPILER_MANIFEST}")
+    requires = manifest.get("requires") or {}
+    sources = {
+        e.get("path") for e in source_registry(tree)[0].values() if isinstance(e, dict)
+    }
+    listed: list[str] = []
+    for key in COMPILER_REGISTRY_LISTS:
+        listed += [n for n in requires.get(key) or [] if isinstance(n, str)]
+    problems = [
+        f"compiler artifact registry: {n} is listed {listed.count(n)} times"
+        for n in sorted({n for n in listed if listed.count(n) > 1})
+    ]
+    docs: dict[str, dict[str, Any]] = {}
+    ids: dict[str, list[str]] = {}
+    if isinstance(manifest.get("artifact_id"), str):
+        docs[COMPILER_MANIFEST] = manifest
+        ids.setdefault(manifest["artifact_id"], []).append(COMPILER_MANIFEST)
+    for name in dict.fromkeys(listed):
+        rel = f"semantics/{name}"
+        if rel in sources or name == COMPILER_MANIFEST:
+            continue
+        data = tree.read(rel)
+        if data is None:
+            problems.append(f"compiler artifact registry: {rel} is listed but absent")
+            continue
+        doc = parse_yaml_mapping(data, f"{tree.label()}:{rel}")
+        ident = doc.get("artifact_id")
+        if not _nonempty_str(ident):
+            problems.append(
+                f"compiler artifact registry: {rel} declares no artifact_id"
+            )
+            continue
+        docs[name] = doc
+        ids.setdefault(ident, []).append(name)
+    for ident, names in sorted(ids.items()):
+        if len(names) > 1:
+            problems.append(
+                f"compiler artifact registry: artifact_id {ident} is declared by "
+                f"{sorted(names)}"
+            )
+    return {
+        "files": {i: n[0] for i, n in ids.items() if len(n) == 1},
+        "docs": docs,
+        "problems": problems,
+    }
+
+
+def artifact_inputs(doc: Any) -> list[str]:
+    """Every `*.yaml` file a compiler artifact names under its `inputs`, in order."""
+    found: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+        elif isinstance(value, str) and value.endswith(".yaml"):
+            found.append(value)
+
+    walk((doc or {}).get("inputs") if isinstance(doc, dict) else None)
+    return list(dict.fromkeys(found))
+
+
+def uses_reference_closure(profile: Any) -> bool:
+    """A profile selecting with the l9.selector/v2 reference_closure triple."""
+    sources = profile.get("sources") if isinstance(profile, dict) else None
+    return any(
+        selector == REFERENCE_CLOSURE_SELECTOR
+        for spec in (sources or {}).values()
+        if isinstance(spec, dict)
+        for selector in spec.get("selectors") or []
+    )
+
+
 def subject_files(tree: Tree, subject: dict[str, list[str]]) -> list[str]:
     """Every semantics/ file whose bytes carry a subject item."""
-    files = {f"semantics/{KIND_LEDGER[k]}" for k in ITEM_KINDS if subject[k]}
+    files = {f"semantics/{KIND_LEDGER[k]}" for k in ITEM_KINDS if subject.get(k)}
     files |= {f"semantics/{name}" for name in subject["schemas"]}
     sources = _sources(tree)
     for ref in subject["canonical_sources"]:
@@ -649,6 +774,13 @@ def subject_files(tree: Tree, subject: dict[str, list[str]]) -> list[str]:
             files.add(sources[ref]["path"])
     artifacts = _class_artifacts(tree)
     files |= {artifacts[c] for c in subject["source_classes"] if c in artifacts}
+    if subject.get("compiler_artifacts"):
+        compilers = compiler_artifact_registry(tree)["files"]
+        files |= {
+            f"semantics/{compilers[i]}"
+            for i in subject["compiler_artifacts"]
+            if i in compilers
+        }
     return sorted(files)
 
 
@@ -717,6 +849,13 @@ class Registration:
         self.forbidden_defs = set((forbidden.get("definitions") or {}).keys())
         # Registry ambiguity blocks every subject: resolution by position is not resolution.
         self.gaps += source_problems + self.schemas["problems"]
+
+    @property
+    def compilers(self) -> dict[str, Any]:
+        """The compiler artifact registry, read on first use only."""
+        if not hasattr(self, "_compilers"):
+            self._compilers = compiler_artifact_registry(self.tree)
+        return self._compilers
 
     # ------------------------------------------------------------------ helpers
 
@@ -930,6 +1069,8 @@ class Registration:
             sources = {}
         for cls, spec in sources.items():
             self._profile_source(who, cls, spec, sources)
+        if uses_reference_closure(profile):
+            self.reference_closure_model(who)
         self.payload_validation(
             who, profile, "projection", self.output_schema(who, profile)
         )
@@ -960,6 +1101,78 @@ class Registration:
                 self.gaps.append(
                     f"{who}: a successor keeps its predecessor's class and consumer "
                     "(PROJECTION-014)"
+                )
+
+    def reference_closure_model(self, who: str) -> None:
+        """A reference_closure selector depends on the registered l9.selector/v2 model."""
+        name = Path(REFERENCE_CLOSURE_MODEL).name
+        found = [i for i, n in self.compilers["files"].items() if n == name]
+        if len(found) != 1:
+            self.gaps.append(
+                f"{who}: selects with reference_closure, but {name} is not one registered "
+                "compiler artifact (generic_compiler_manifest.yaml compiler_catalogs)"
+            )
+            return
+        self.records[f"dep:compiler_artifact:{found[0]}"] = compiler_artifact_record(
+            name, self.compilers["docs"][name]
+        )
+
+    def compiler_artifact(self, ident: str) -> None:
+        """A compiler catalog or contract the generic compiler manifest registers."""
+        who = f"compiler artifact {ident}"
+        files, docs = self.compilers["files"], self.compilers["docs"]
+        name = files.get(ident)
+        if name is None:
+            self.gaps.append(
+                f"{who}: not declared by exactly one file the generic compiler manifest "
+                "registers (itself, requires.compiler_catalogs, requires.contracts)"
+            )
+            return
+        doc = docs[name]
+        self.records[f"compiler_artifact:{ident}"] = compiler_artifact_record(name, doc)
+        if doc.get("canonical") is not True:
+            self.gaps.append(f"{who}: {name} is not canonical: true")
+        if (doc.get("authority") or {}).get("owner") != REPOSITORY:
+            self.gaps.append(f"{who}: {name} authority.owner is not {REPOSITORY}")
+        predecessor = doc.get("successor_of")
+        if predecessor is not None:
+            prior = files.get(predecessor) if isinstance(predecessor, str) else None
+            mine = ARTIFACT_VERSION.match(ident)
+            theirs = ARTIFACT_VERSION.match(predecessor) if prior else None
+            if prior is None:
+                self.gaps.append(
+                    f"{who}: successor_of {predecessor} is not one registered compiler "
+                    "artifact"
+                )
+            else:
+                self.records[f"dep:compiler_artifact:{predecessor}"] = (
+                    compiler_artifact_record(prior, docs[prior])
+                )
+                if not (
+                    mine
+                    and theirs
+                    and mine["family"] == theirs["family"]
+                    and int(mine["version"]) > int(theirs["version"])
+                ):
+                    self.gaps.append(
+                        f"{who}: a successor keeps the identity family of "
+                        f"{predecessor} and raises its version"
+                    )
+        by_name = {n: i for i, n in files.items()}
+        for ref in artifact_inputs(doc):
+            rel = f"semantics/{ref}"
+            if ref in by_name:
+                self.records[f"dep:compiler_artifact:{by_name[ref]}"] = (
+                    compiler_artifact_record(ref, docs[ref])
+                )
+            elif any(e.get("path") == rel for e in self.sources.values()) or (
+                ref == "canonical_sources.yaml"
+            ):
+                self.dependency_file(rel)
+            else:
+                self.gaps.append(
+                    f"{who}: input {ref} is neither a registered compiler artifact nor a "
+                    "registered canonical source"
                 )
 
     def _profile_source(
@@ -1313,6 +1526,11 @@ class Registration:
             self.composition_profile(ref)
         for name in self.subject["schemas"]:
             self.schema(name)
+        if self.subject.get("compiler_artifacts"):
+            # An ambiguous registry blocks every compiler artifact: no resolution by position.
+            self.gaps += self.compilers["problems"]
+            for ident in self.subject["compiler_artifacts"]:
+                self.compiler_artifact(ident)
         return {
             "status": "pass" if not self.gaps else "fail",
             "gaps": self.gaps,

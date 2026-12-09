@@ -1,8 +1,8 @@
 """Deterministic admission-subject discovery and closure for Quantum-L9/.github semantics.
 
-Compares an exact candidate tree with the admitted base and computes, for the eight kinds the
+Compares an exact candidate tree with the admitted base and computes, for the nine kinds the
 skill admits (invariants, vocabulary terms, contracts, canonical sources, source classes,
-projection profiles, composition profiles, payload schemas):
+projection profiles, composition profiles, payload schemas, compiler artifacts):
 
   identities                  new, changed, removed and unchanged identities per kind
   admission_subjects          new or changed identities: what an owner decision must cover
@@ -31,7 +31,6 @@ Exit codes: 0 closure passes, 1 it fails, 2 UNRESOLVED.
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import re
 import sys
@@ -52,6 +51,7 @@ REVISION_KINDS = (
     "canonical_sources",
     "source_classes",
     "schemas",
+    "compiler_artifacts",
 )
 # Collections a registered source hosts as identities of their own kind; they are removed
 # from the source's residual content so an added invariant is not also a changed ledger.
@@ -62,14 +62,12 @@ HOSTED = {
     "projection_profiles.yaml": ("source_classes", "projection_profiles"),
 }
 # Registry files that are not themselves registered sources, and the parts of each that are
-# identities; anything else in them that changes is outside the eight kinds.
+# identities; anything else in them that changes is outside the admission kinds. A host that
+# is itself a registered compiler artifact is censused as one instead (its record drops the
+# same collections, cac.COMPILER_ARTIFACT_HOSTED), so its residue is not compared twice.
 REGISTRY_HOSTS = {
     "canonical_sources.yaml": (("sources",),),
-    "composition_profiles.yaml": (("profiles",),),
-    "generic_compiler_manifest.yaml": (
-        ("requires", "artifact_schemas"),
-        ("requires", "semantic_catalogs"),
-    ),
+    **cac.COMPILER_ARTIFACT_HOSTED,
 }
 
 
@@ -147,17 +145,7 @@ def named_admitted_base(repo: Path, main: cac.Tree, version: str) -> dict[str, A
 # --------------------------------------------------------------------------- census
 
 
-def _strip(
-    document: dict[str, Any], paths: tuple[tuple[str, ...], ...]
-) -> dict[str, Any]:
-    doc = copy.deepcopy(document)
-    for path in paths:
-        node: Any = doc
-        for key in path[:-1]:
-            node = node.get(key) if isinstance(node, dict) else None
-        if isinstance(node, dict):
-            node.pop(path[-1], None)
-    return doc
+_strip = cac.strip_paths
 
 
 # Inside a `derivation` block, only these leaves are derived coordinates (the digest
@@ -238,7 +226,7 @@ def _by_id(entries: Any, kind: str, problems: list[str]) -> dict[str, Any]:
 
 
 class Census:
-    """Every identity of the eight kinds in one tree (an absent tree is empty)."""
+    """Every identity of the admission kinds in one tree (an absent tree is empty)."""
 
     def __init__(self, tree: cac.Tree | None) -> None:
         self.tree = tree
@@ -249,6 +237,7 @@ class Census:
         self.derivations: dict[str, dict[str, Any]] = {}
         self.registry_residue: dict[str, Any] = {}
         self.other_files: dict[str, str] = {}
+        self.compiler_files: dict[str, str] = {}
         if tree is not None:
             self._read(tree)
 
@@ -297,7 +286,18 @@ class Census:
         for const, names in registry["consts"].items():
             if len(names) == 1:
                 self.schema_consts[const] = names[0]
+        compilers = cac.compiler_artifact_registry(tree)
+        self.problems += compilers["problems"]
+        for ident, name in compilers["files"].items():
+            record = cac.compiler_artifact_record(name, compilers["docs"][name])
+            items["compiler_artifacts"][ident] = _without_derivation(record)
+            self.compiler_files[name] = ident
+            self.derivations[f"semantics/{name}"] = _derivations(
+                compilers["docs"][name]
+            )
         for name, paths in REGISTRY_HOSTS.items():
+            if name in self.compiler_files:
+                continue
             self.registry_residue[name] = cac.digest(
                 _strip(y(f"semantics/{name}"), paths)
             )
@@ -305,6 +305,7 @@ class Census:
             set(self.source_paths)
             | {f"semantics/{n}" for n in items["schemas"]}
             | {f"semantics/{n}" for n in REGISTRY_HOSTS}
+            | {f"semantics/{n}" for n in compilers["docs"]}
         )
         for name in tree.listdir("semantics"):
             rel = f"semantics/{name}"
@@ -344,6 +345,11 @@ class Census:
                 deps += [("source_classes", c) for c in record.get("sources") or {}]
                 if isinstance(record.get("successor_of"), str):
                     deps.append(("projection_profiles", record["successor_of"]))
+                if cac.uses_reference_closure(record):
+                    model = Path(cac.REFERENCE_CLOSURE_MODEL).name
+                    deps.append(
+                        ("compiler_artifacts", self.compiler_files.get(model, model))
+                    )
             else:
                 composes = (record.get("composes") or {}).get("projection_profile")
                 if isinstance(composes, str):
@@ -351,6 +357,17 @@ class Census:
             schema = (record.get("output") or {}).get("schema")
             if isinstance(schema, str):
                 deps.append(("schemas", self.schema_consts.get(schema, schema)))
+        elif kind == "compiler_artifacts":
+            if isinstance(record.get("successor_of"), str):
+                deps.append(("compiler_artifacts", record["successor_of"]))
+            for name in cac.artifact_inputs(record):
+                path = f"semantics/{name}"
+                if name in self.compiler_files:
+                    deps.append(("compiler_artifacts", self.compiler_files[name]))
+                elif path in self.source_paths:
+                    deps.append(("canonical_sources", self.source_paths[path]))
+                elif name not in REGISTRY_HOSTS:
+                    deps.append(("compiler_artifacts", name))
         elif kind == "schemas" and self.tree is not None:
             doc = (cac.schema_registry(self.tree)["docs"]).get(ident) or {}
             governed = doc.get("governed_by")
@@ -423,6 +440,13 @@ def discover(repo: Path, base: cac.Tree | None, candidate: cac.Tree) -> dict[str
         }
         for i in subjects["projection_profiles"]
         if isinstance(after.items["projection_profiles"][i].get("successor_of"), str)
+    ] + [
+        {
+            "compiler_artifact": i,
+            "successor_of": after.items["compiler_artifacts"][i]["successor_of"],
+        }
+        for i in identities["compiler_artifacts"]["new"]
+        if isinstance(after.items["compiler_artifacts"][i].get("successor_of"), str)
     ]
     dependencies = []
     subject_keys = {_key(k, i) for k in cac.ITEM_KINDS for i in subjects[k]}
@@ -463,7 +487,7 @@ def discover(repo: Path, base: cac.Tree | None, candidate: cac.Tree) -> dict[str
         and base is not None
     )
     gaps += [
-        f"{rel}: changed outside the eight admission kinds; this skill cannot admit it"
+        f"{rel}: changed outside the admission kinds; this skill cannot admit it"
         for rel in unclassified
     ]
     return {

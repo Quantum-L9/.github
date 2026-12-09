@@ -37,6 +37,9 @@ v3.34.0 is the first case: ADR-031 has no target-class row.
 | `projection_profiles` | `projection_profiles.yaml#projection_profiles[].id` | the profile |
 | `composition_profiles` | `composition_profiles.yaml#profiles[].id` | the profile |
 | `schemas` | each file in `generic_compiler_manifest.yaml#requires.artifact_schemas` | its bytes |
+| `compiler_artifacts` | the `artifact_id` declared by `generic_compiler_manifest.yaml` itself and by each file in its `requires.compiler_catalogs` and `requires.contracts` (a file the source registry holds stays a canonical source) | the document without the collections it hosts: `composition_profiles.yaml#profiles`, and the manifest's four registration lists (`semantic_catalogs`, `artifact_schemas`, `compiler_catalogs`, `contracts`) |
+
+Registering an identity in the manifest's lists therefore never redefines the manifest; a change to anything else in it (`capabilities`, `does_not_own`, `requires.canonical_sources`, ...) does.
 
 A source's **residual content** is its YAML with two parts removed: every derivation *coordinate* (a key ending in `sha256`, `digest` or `_count` under a `derivation` block), and the collections it hosts as identities of their own kind. Those collections are `invariants`, `terms`, `contracts`, and `source_classes` plus `projection_profiles`.
 
@@ -50,10 +53,10 @@ As a result, adding an invariant makes the invariant a subject, not `invariants.
 | `identities.<kind>` | `new`, `changed` and `removed` lists, and an `unchanged` count |
 | `admission_subjects.<kind>` | `new` + `changed`: what the owner decision must cover |
 | `revisions` | Changed identities whose meaning is redefined, as `<kind>:<id>` (see below) |
-| `superseded` | New profiles declaring `successor_of` |
+| `superseded` | New profiles, and new compiler artifacts, declaring `successor_of` |
 | `required_dependencies[]` | `{subject, dependency, state}`. `state` is `admitted` (present at the base and not a subject), `subject` or `missing`. |
 | `changed_derived_coordinates[]` | `{file, path}` of each derivation coordinate leaf whose value changed |
-| `unclassified_changes[]` | Changed `semantics/` files that no kind accounts for, such as a compiler contract file or the non-identity part of a registry host. This skill cannot admit them. |
+| `unclassified_changes[]` | Changed `semantics/` files that no kind accounts for, such as a compiler file the manifest does not register or the non-identity part of a registry host. This skill cannot admit them. |
 | `status`, `gaps` | `fail` on a census ambiguity, a removed identity, an admitted profile edited in place, a missing dependency or an unclassified change |
 
 ### Dependency graph
@@ -66,10 +69,12 @@ As a result, adding an invariant makes the invariant a subject, not `invariants.
 | projection profile | each selected source class; the schema declaring its `output.schema`; its `successor_of` profile |
 | composition profile | the projection profile it composes; its output schema |
 | payload schema | the profile(s) in its `governed_by` |
+| projection profile using the `l9.selector/v2` reference_closure selector | the compiler artifact `selector_model_v2.yaml` declares |
+| compiler artifact | its `successor_of` artifact; every `*.yaml` its `inputs` names, as a compiler artifact or canonical source (`canonical_sources.yaml`, the registry, is not an identity) |
 
 ### Revisions
 
-A changed identity of these kinds redefines admitted meaning: invariant, vocabulary term, contract, source class, payload schema, and canonical source when its *registry entry* changes. The subject must declare each one in `revisions`, or the change is a silent reinterpretation.
+A changed identity of these kinds redefines admitted meaning: invariant, vocabulary term, contract, source class, payload schema, compiler artifact, and canonical source when its *registry entry* changes. The subject must declare each one in `revisions`, or the change is a silent reinterpretation.
 
 A change to a model ledger's residual content is a subject but needs no revision entry. Its items are reviewed as subjects, and the approved tree binds its bytes. Profiles are never revisions: an admitted profile version is immutable (PROJECTION-013), so a change needs `@N+1`.
 
@@ -82,6 +87,7 @@ A change to a model ledger's residual content is a subject but needs no revision
   "invariants": [], "vocabulary_terms": [], "contracts": [], "canonical_sources": [],
   "source_classes": [], "projection_profiles": [], "composition_profiles": [],
   "schemas": ["<bare filename under semantics/>"],
+  "compiler_artifacts": ["<artifact_id the file declares>"],
   "revisions": ["<kind>:<id>, also listed under that kind"]
 }
 ```
