@@ -8,7 +8,7 @@ It does not execute, lint, test, scan, or remediate code.
 
 | Concern | Owner | This repo's role |
 | --- | --- | --- |
-| Test execution, lint, typecheck, code scanning | `l9-ci-core` (`org-ci.yml`, organization required workflow) and `l9-ci-sdk` | none. The `on-org-update` seed category fails closed. |
+| Test execution, lint, typecheck, code scanning | `l9-ci-core` (`org-ci.yml`, organization required workflow) and `l9-ci-sdk` | none. The `on-org-update` seed category fails closed. Scope rule: the root `docs/` is never generic code-quality scope ([ADR 0021](adr/0021-documentation-is-not-code-quality-scope.md)); security scanning and explicit validators keep it. |
 | CI failure diagnosis | `l9-ci-debt-resolver` | none |
 | CI debt measurement | `l9-ci-debt-intelligence` | consume as a link, never recompute |
 | PR and issue description quality | **this repo** | advisory gates |
