@@ -496,12 +496,27 @@ def main() -> int:
                 "INFO P6 consumers the integration base changed since "
                 f"authority_revision (not this branch): {', '.join(drifted)}"
             )
-        merge_base = git("merge-base", args.base, "HEAD")
-        if merge_base.returncode != 0:
+        # The base is a caller-supplied ref: resolve it to a commit SHA first, never
+        # letting it reach git as an option.
+        base_ref = args.base
+        resolved = (
+            git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+            if not base_ref.startswith("-")
+            else None
+        )
+        base_commit = (
+            resolved.stdout.strip() if resolved and resolved.returncode == 0 else ""
+        )
+        merge_base = (
+            git("merge-base", base_commit, "HEAD")
+            if re.fullmatch(r"[0-9a-f]{40,64}", base_commit)
+            else None
+        )
+        if merge_base is None or merge_base.returncode != 0:
             check(
                 False,
                 "P6 this branch's diff is measurable",
-                f"no merge base with {args.base!r}: {merge_base.stderr.strip()}",
+                f"no merge base with {base_ref!r}",
             )
         else:
             base_sha = merge_base.stdout.strip()
