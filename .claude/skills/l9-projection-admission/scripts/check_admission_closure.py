@@ -3217,6 +3217,9 @@ CORE_RECEIPT_KEYS = (
     "workflow_blob", "class", "mode", "selected_suite", "phases", "phases_reason",
     "completeness", "obligations", "verdict", "raw_report", "errors",
 )  # fmt: skip
+CORE_PHASE_STATUSES = ("pass", "fail", "not_run", "unknown")
+CORE_SUITE_ACTIONS = ("full", "scoped", "none", "not_run", "unknown")
+CORE_RAW_REPORT_KEYS = ("phases", "test_scope", "expected_tests")
 CORE_COUNT_FIELDS = (
     "collected",
     "executed",
@@ -3290,9 +3293,18 @@ def core_receipt_structure_defects(receipt: dict[str, Any]) -> list[str]:
             out.append(f"{key} is not a positive integer")
     if receipt["base"] is not None and not isinstance(receipt["base"], dict):
         out.append("base is neither an object nor null")
+    if not _is_str_list(receipt["errors"]):
+        out.append("errors is not a list of strings")
+    suite = receipt["selected_suite"]
+    if not isinstance(suite, dict) or suite.get("action") not in CORE_SUITE_ACTIONS:
+        out.append(f"selected_suite.action is not one of {list(CORE_SUITE_ACTIONS)}")
     raw = receipt["raw_report"]
     if not isinstance(raw, dict):
         out.append("raw_report is not an object")
+    elif sorted(raw) != sorted(CORE_RAW_REPORT_KEYS):
+        out.append(
+            f"raw_report has members {sorted(raw)}, not {list(CORE_RAW_REPORT_KEYS)}"
+        )
     else:
         for key, attachment in raw.items():
             out += _attachment_defects(f"raw_report.{key}", attachment)
@@ -3304,8 +3316,15 @@ def core_receipt_structure_defects(receipt: dict[str, Any]) -> list[str]:
             if not isinstance(phase, dict) or not isinstance(phase.get("phase"), str):
                 out.append(f"phases[{n}] is not a named phase")
                 continue
-            if not isinstance(phase.get("status"), str):
-                out.append(f"phases[{n}].status is not a string")
+            if phase.get("status") not in CORE_PHASE_STATUSES:
+                out.append(
+                    f"phases[{n}].status {phase.get('status')!r} is not one of "
+                    f"{list(CORE_PHASE_STATUSES)}"
+                )
+            if phase.get("report") is not None and not isinstance(
+                phase.get("report"), str
+            ):
+                out.append(f"phases[{n}].report is neither a file name nor null")
             out += _counts_defects(f"phases[{n}].counts", phase.get("counts"))
             out += _attachment_defects(
                 f"phases[{n}].raw_report", phase.get("raw_report")
@@ -3319,10 +3338,13 @@ def core_receipt_structure_defects(receipt: dict[str, Any]) -> list[str]:
         for o in obligations
     ):
         out.append("obligations are not a list of {id, status, detail} strings")
-    if not isinstance(receipt["verdict"], dict) or not isinstance(
-        receipt["verdict"].get("result"), str
-    ):
+    verdict = receipt["verdict"]
+    if not isinstance(verdict, dict) or not isinstance(verdict.get("result"), str):
         out.append("verdict.result is not a string")
+    elif verdict.get("job_status") is not None and not isinstance(
+        verdict.get("job_status"), str
+    ):
+        out.append("verdict.job_status is neither a string nor null")
     completeness = receipt["completeness"]
     if not isinstance(completeness, dict):
         out.append("completeness is not an object")
@@ -3484,6 +3506,15 @@ def core_receipt_verdict(
         for o in obligations
         if o.get("status") != "satisfied"
     ]
+    job_status = _ci_field(receipt, "verdict", "job_status")
+    if job_status == "failure":
+        return "not_satisfied", [
+            f"Core's receipt reports the job failed (job_status {job_status!r})"
+        ]
+    if job_status != "success":
+        return "unresolved", [
+            f"Core's receipt reports job_status {job_status!r}, not 'success'"
+        ]
     if result == "fail" or any(
         o["id"] == "tests_passed" and o.get("status") == "unsatisfied"
         for o in obligations
@@ -3514,11 +3545,35 @@ def core_receipt_verdict(
                 f"{completeness.get('status')!r} ({completeness.get('reason')})"
             )
         ]
+    suite = receipt["selected_suite"]
+    if suite["action"] != "full":
+        return "unresolved", [
+            (
+                f"Core's receipt selected a {suite['action']!r} suite while its "
+                "completeness claims a full one; which phase the selected suite "
+                "describes is an open producer contract question (l9-ci-core#486)"
+            )
+        ]
     test_phase = completeness.get("phase")
-    phase = next(
-        (p for p in receipt.get("phases") or [] if _ci_field(p, "phase") == test_phase),
-        None,
-    )
+    named = [p for p in receipt["phases"] if p["phase"] == test_phase]
+    if len(named) != 1:
+        return "unresolved", [
+            f"Core's receipt records phase {test_phase!r} {len(named)} time(s), not once"
+        ]
+    phase = named[0]
+    if phase["status"] == "fail":
+        return "not_satisfied", [f"Core's receipt reports phase {test_phase!r} failed"]
+    if phase["status"] != "pass":
+        return "unresolved", [
+            f"Core's receipt reports phase {test_phase!r} {phase['status']!r}, not 'pass'"
+        ]
+    if phase.get("report") is None or phase.get("raw_report") is None:
+        return "unresolved", [
+            (
+                f"phase {test_phase!r} attaches no measuring report: its counts "
+                "cannot be checked against the bytes they came from"
+            )
+        ]
     counts = _ci_field(phase, "counts")
     if not isinstance(counts, dict) or counts.get("status") != "known":
         return "unresolved", [f"the counts of phase {test_phase!r} are not known"]
@@ -3546,6 +3601,11 @@ def core_receipt_verdict(
         contradictions.append(
             f"completeness collected {completeness['collected']} is not expected "
             f"{completeness['expected']} minus missing {completeness['missing']}"
+        )
+    if counts["collected"] != completeness["collected"]:
+        contradictions.append(
+            f"phase collected {counts['collected']} test(s), but completeness says "
+            f"{completeness['collected']}"
         )
     if counts["executed"] != counts["passed"]:
         contradictions.append(

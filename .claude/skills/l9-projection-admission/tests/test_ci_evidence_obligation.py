@@ -2084,6 +2084,84 @@ class CoreReceiptConsumption(_CI):
 
         self.assert_suite(self.mutated_evidence(mutate), "unresolved", "sha256 and size")
 
+    # Supplemental audit 2026-12-09 (F333-01, F333-02, Q333-03): phase status, the
+    # job's status, the phase's own collected count, duplicate phases, the selected
+    # suite, the measuring report, the errors list and raw_report's required members.
+    def test_a_failed_phase_or_job_is_not_satisfied(self):
+        self.wire()
+        cases = [
+            ("phase failed", lambda r: r["phases"][0].__setitem__("status", "fail"),
+             "phase 'test' failed"),
+            ("job failed", lambda r: r["verdict"].__setitem__("job_status", "failure"),
+             "job failed"),
+        ]  # fmt: skip
+        for label, mutate, needle in cases:
+            with self.subTest(label):
+                self.assert_suite(self.mutated_evidence(mutate), "not_satisfied", needle)
+
+    def test_a_phase_that_did_not_pass_is_unresolved(self):
+        def status(value):
+            return lambda r: r["phases"][0].__setitem__("status", value)
+
+        self.assert_mutations(
+            [("not run", status("not_run")), ("unknown", status("unknown"))],
+            "not 'pass'",
+        )
+
+    def test_a_phase_status_outside_core_schema_is_unresolved(self):
+        self.assert_mutations(
+            [("bogus", lambda r: r["phases"][0].__setitem__("status", "bogus"))],
+            "receipt structure",
+        )
+
+    def test_a_job_status_other_than_success_is_unresolved(self):
+        self.assert_mutations(
+            [
+                ("cancelled", lambda r: r["verdict"].__setitem__("job_status", "cancelled")),
+                ("null", lambda r: r["verdict"].__setitem__("job_status", None)),
+            ],
+            "not 'success'",
+        )
+
+    def test_a_duplicated_measuring_phase_is_unresolved(self):
+        def duplicate(receipt):
+            receipt["phases"].append(dict(receipt["phases"][0], status="fail"))
+
+        self.assert_mutations([("duplicate", duplicate)], "2 time(s), not once")
+
+    def test_a_phase_collecting_other_than_completeness_is_unresolved(self):
+        self.assert_mutations(
+            [("zero", lambda r: r["phases"][0]["counts"].__setitem__("collected", 0))],
+            "contradicts itself",
+        )
+
+    def test_a_scoped_selected_suite_is_unresolved(self):
+        def scoped(receipt):
+            receipt["selected_suite"].update(action="scoped", scope_mode="scoped")
+
+        self.assert_mutations([("scoped", scoped)], "l9-ci-core#486")
+
+    def test_a_phase_without_its_measuring_report_is_unresolved(self):
+        def detach(receipt):
+            receipt["phases"][0].update(report=None, raw_report=None)
+
+        self.assert_mutations([("no report", detach)], "no measuring report")
+
+    def test_schema_required_members_are_enforced(self):
+        self.assert_mutations(
+            [
+                ("errors an integer", lambda r: r.__setitem__("errors", 7)),
+                ("errors not strings", lambda r: r.__setitem__("errors", [1])),
+                ("raw_report lacks phases", lambda r: r["raw_report"].pop("phases")),
+                ("raw_report extra member",
+                 lambda r: r["raw_report"].__setitem__("other", None)),
+                ("selected_suite null", lambda r: r.__setitem__("selected_suite", None)),
+                ("job_status an integer",
+                 lambda r: r["verdict"].__setitem__("job_status", 0)),
+            ],
+            "receipt structure",
+        )  # fmt: skip
+
 
 if __name__ == "__main__":
     import unittest
