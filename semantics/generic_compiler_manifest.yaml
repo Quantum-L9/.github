@@ -100,6 +100,7 @@ requires:
   - strategic_metacognition_projection.schema.yaml
   - strategic_planning_context_projection.schema.yaml
   - implementation_ir.schema.yaml
+  - implementation_ir_v2.schema.yaml
   - fixture_ir.schema.yaml
   - conformance_ir.schema.yaml
   - harness_surface.schema.yaml
