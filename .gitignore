@@ -30,3 +30,7 @@
 __pycache__/
 *.pyc
 *.pyo
+# The pinned semantic compiler Central Core checks out from
+# .l9/external-checkout.json for the projection-admission real-compiler tests
+# (RealRepository). A read-only build input at an exact revision, not source.
+/l9-semantic-compiler-engine/
