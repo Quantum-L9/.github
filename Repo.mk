@@ -68,9 +68,8 @@ repo-check: ## Static check: SHA-pin audit runs once in repo-validate
 # tests need full history, which repo-validate (an earlier phase) fetched; a shallow
 # checkout here fails those tests loudly rather than fetching.
 repo-test: ## The starter suite (ops/validate-starters.sh) and the projection-admission tests; needs `make setup` and `make validate` first
-	@set -euo pipefail; $(USE_VENV) \
-	bash ops/validate-starters.sh; \
-	python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
+	@$(USE_VENV) bash ops/validate-starters.sh
+	@$(USE_VENV) python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
 
 # ─── One-Shot Activation ─────────────────────────────────────────────────────
 activate: ## Run full activation (secret scanning, rulesets, labels, seed, preflight)
