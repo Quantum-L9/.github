@@ -31,6 +31,8 @@ requires:
   - semantic_dependency_model.yaml
   - product_topology.schema.yaml
   - repository_spec.schema.yaml
+  - workflow_spec.schema.yaml
+  - workflow_calculus.yaml
   - requirement_model.yaml
   - resolution_model.yaml
   - capability_resolution.yaml
