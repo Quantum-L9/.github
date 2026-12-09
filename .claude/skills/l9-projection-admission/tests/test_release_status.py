@@ -262,5 +262,64 @@ class RealTree(unittest.TestCase):
             self.assertEqual(base["release"], "v3.44.0", base)
 
 
+# A main commit after the v3.48.0 admission record (#335) merged. The v3.49.0 candidate
+# (#315) merged before it, so the v3.48.0 admission commit 575ed15 carries v3.49.0's
+# unadmitted semantics/; ADR-045 approves the tree of 62055483 only.
+PINNED_V3_48_MAIN = "fd9b3b90e6df972c5e860bfb6f86b633179cf3b0"
+V3_48_ADMISSION = "575ed15e534530ae9f94af3b50fbdd37a12535dc"
+V3_48_SUBJECT = "62055483679ba84c9dc94a375a351f70e01a5939"
+V3_48_TREE = "13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3"
+
+
+class RealApprovedSubjectBase(unittest.TestCase):
+    """ADR-045 on this repository: the base is v3.48.0's approved subject, not 575ed15."""
+
+    def setUp(self) -> None:
+        present = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(REPO),
+                "cat-file",
+                "-e",
+                f"{PINNED_V3_48_MAIN}^{{commit}}",
+            ],
+            capture_output=True,
+            check=False,
+        )
+        if present.returncode != 0:
+            raise AssertionError(
+                f"{PINNED_V3_48_MAIN} must be fetched with full history for this check"
+            )
+        self.main = cac.Tree(REPO, PINNED_V3_48_MAIN)
+
+    def test_named_and_automatic_bases_measure_from_the_approved_subject(self) -> None:
+        candidate = cac.Tree(REPO, PINNED_V3_48_MAIN)
+        for base in (
+            das.named_admitted_base(REPO, self.main, "v3.48.0"),
+            das.admitted_base(REPO, self.main),
+        ):
+            self.assertEqual(
+                (base["release"], base["admission_commit"], base["subject_commit"]),
+                ("v3.48.0", V3_48_ADMISSION, V3_48_SUBJECT),
+            )
+            self.assertEqual(base["admitted_semantics_tree"], V3_48_TREE)
+            found = das.discover(REPO, base["tree"], candidate)
+            self.assertEqual(
+                found["identities"]["projection_profiles"]["new"],
+                [
+                    "l9.projection/auditor-execution@2",
+                    "l9.projection/strategic-planner-value@2",
+                ],
+            )
+            self.assertEqual(
+                found["identities"]["composition_profiles"]["new"],
+                ["l9.compose/strategic-planner-value@2"],
+            )
+            self.assertIn(
+                "port_obligation_ir.schema.yaml", found["identities"]["schemas"]["new"]
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

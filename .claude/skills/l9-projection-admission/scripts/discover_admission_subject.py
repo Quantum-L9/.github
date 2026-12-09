@@ -13,8 +13,10 @@ projection profiles, composition profiles, payload schemas):
   changed_derived_coordinates derivation digests and counts that changed (the digest cascade)
   unclassified_changes        changed semantics files no admission kind accounts for
 
-It is read-only. The admitted base defaults to the commit that admitted the highest release
-on main whose admission evidence verifies (`--base admitted`); any exact ref may be given.
+It is read-only. The admitted base defaults to the verified approved semantic subject of the
+highest release on main whose admission evidence verifies (`--base admitted`): `semantics/`
+of the commit carrying the tree its ADR approves, never the admission commit's own
+`semantics/` when a later candidate merged first. Any exact ref may be given.
 
 A reviewed scope declaration (`--declared subject.json`) is then checked against the
 discovery: an omitted subject, an undeclared revision, a declared revision that changes
@@ -77,10 +79,12 @@ REGISTRY_HOSTS = {
 
 
 def admitted_base(repo: Path, main: cac.Tree) -> dict[str, Any]:
-    """The admission commit of the highest release on main whose admission verifies.
+    """The approved subject of the highest release on main whose admission verifies.
 
     The base is what owners have admitted: a release record nominates it, and only
     `verify_admission_evidence.release_admission` (history plus decision binding) accepts it.
+    The tree measured from is that release's verified approved semantic subject
+    (`_approved_subject`), not its admission commit's `semantics/`.
     No admitted release means an empty base: every identity is new.
     """
     import verify_admission_evidence as evidence  # local: it imports check_admission_closure
@@ -92,30 +96,60 @@ def admitted_base(repo: Path, main: cac.Tree) -> dict[str, Any]:
         if cac.accepted_adr(main, version) is None:
             tried.append({"release": version, "reason": "no ADR accepts this version"})
             continue
-        proof = evidence.release_admission(repo, main, version)
+        proof = evidence._admission_proof(repo, main, version)
         if proof["status"] != "pass":
             tried.append({"release": version, "reason": "; ".join(proof["gaps"])})
             continue
-        commit = proof["admission_commit"]
         return {
             "release": version,
-            "admission_commit": commit,
+            "admission_commit": proof["admission_commit"],
             "adr": proof["adr"],
-            "tree": cac.Tree(repo, commit),
+            **_approved_subject(repo, main, version, proof),
             "tried": tried,
         }
     return {"release": None, "admission_commit": None, "tree": None, "tried": tried}
 
 
+def _approved_subject(
+    repo: Path, main: cac.Tree, version: str, proof: dict[str, Any]
+) -> dict[str, Any]:
+    """The verified approved semantic subject of an admitted release, as the base tree.
+
+    A release admits the `semantics/` tree its decision record approves, not whatever
+    `semantics/` its admission commit carries: when a successor candidate merged to main
+    before the admission record did, the admission commit also holds that successor's
+    unadmitted meaning, and measuring from it would hide the successor's identities. The
+    tree is resolved by the verifier's own resolver
+    (`verify_admission_evidence._predecessor_subject`): `semantics/` from the approved
+    subject commit, everything else from the admission commit. A subject that does not
+    resolve is UNRESOLVED; the admission commit is never used in its place.
+    """
+    import verify_admission_evidence as evidence  # local: it imports check_admission_closure
+
+    tree, _, refusal, _ = evidence._predecessor_subject(repo, main, version)
+    if tree is None:
+        raise cac.InputError(
+            f"admitted base {version}: its approved semantic subject does not resolve "
+            f"({refusal}); the admission commit is not measured from in its place"
+        )
+    return {
+        "subject_commit": proof.get("subject_commit"),
+        "admitted_semantics_tree": proof.get("admitted_semantics_tree"),
+        "tree": tree,
+    }
+
+
 def named_admitted_base(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
-    """The admission commit of one named release, with its evidence gaps on the record.
+    """The approved subject of one named release, with its evidence gaps on the record.
 
     For a release main admitted whose decision record predates a verifier requirement:
     `admitted_base` skips it, which measures from an older base and pulls that release's
     own admitted identities into the subject. Naming it is bounded: the release must be
     ADMITTED on main by a flipping commit, it must not be older than the base
     `admitted_base` verifies, and every gap the verifier finds stays in
-    `verification_gaps`. Nothing is waived; it is only measured from.
+    `verification_gaps`. Nothing is waived; it is only measured from. As for
+    `admitted_base`, the tree is its verified approved semantic subject, and a subject that
+    does not resolve is UNRESOLVED.
     """
     import verify_admission_evidence as evidence  # local: it imports check_admission_closure
 
@@ -127,7 +161,7 @@ def named_admitted_base(repo: Path, main: cac.Tree, version: str) -> dict[str, A
         raise cac.InputError(
             f"{version} is older than the verified admitted base {floor}; name a newer one"
         )
-    proof = evidence.release_admission(repo, main, version)
+    proof = evidence._admission_proof(repo, main, version)
     commit = proof["admission_commit"]
     if commit is None:
         raise cac.InputError(
@@ -137,7 +171,7 @@ def named_admitted_base(repo: Path, main: cac.Tree, version: str) -> dict[str, A
         "release": version,
         "admission_commit": commit,
         "adr": proof["adr"],
-        "tree": cac.Tree(repo, commit),
+        **_approved_subject(repo, main, version, proof),
         "named": True,
         "verified_base": floor,
         "verification_gaps": proof["gaps"],
@@ -469,6 +503,10 @@ def discover(repo: Path, base: cac.Tree | None, candidate: cac.Tree) -> dict[str
     return {
         "schema": CLOSURE_SCHEMA,
         "base": base.ref if base is not None else None,
+        # The commit whose semantics/ the base census read (the approved subject commit).
+        "base_semantics": (
+            getattr(base, "subject", base).ref if base is not None else None
+        ),
         "candidate": candidate.ref or "WORKTREE",
         "identities": identities,
         "admission_subjects": subjects,
