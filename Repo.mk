@@ -62,14 +62,8 @@ repo-check: ## Static check: SHA-pin audit runs once in repo-validate
 # interpreter and the composer; without them ops/validate-starters.sh names
 # what is missing and fails closed. (One suite still downloads a schema with
 # curl: ops/test-render-coderabbit.js, owned by #287.)
-# The projection-admission suite runs here, in the test phase, through `python -m unittest`:
-# Core's Analyze receipt measures collection completeness on the test phase only, and its
-# unittest hook (CORE-UNITTEST-HOOK) records a `-m unittest` session. Its release-history
-# tests need full history, which repo-validate (an earlier phase) fetched; a shallow
-# checkout here fails those tests loudly rather than fetching.
-repo-test: ## The starter suite (ops/validate-starters.sh) and the projection-admission tests; needs `make setup` and `make validate` first
+repo-test: ## The starter suite (ops/validate-starters.sh), its only run; needs `make setup` first
 	@$(USE_VENV) bash ops/validate-starters.sh
-	@$(USE_VENV) python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
 
 # ─── One-Shot Activation ─────────────────────────────────────────────────────
 activate: ## Run full activation (secret scanning, rulesets, labels, seed, preflight)
@@ -79,7 +73,7 @@ activate: ## Run full activation (secret scanning, rulesets, labels, seed, prefl
 preflight: ## Run preflight health check (read-only)
 	@bash scripts/preflight.sh
 
-repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure; unshallow history for the test phase (no starter suite)
+repo-validate: repo-setup ## Validate SHA pins, semantic-foundation closure and the projection-admission tests (no starter suite)
 	@set -euo pipefail; $(USE_VENV) \
 	bash ops/audit-sha-pins.sh; \
 	if python3 -c 'import yaml' >/dev/null 2>&1; then \
@@ -91,9 +85,10 @@ repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure; 
 	fi; \
 	"$$PY" scripts/validate-semantics.py; \
 	if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
-	  echo "repo-validate: shallow checkout; fetching full history for the release-history tests (make test)"; \
+	  echo "repo-validate: shallow checkout; fetching full history for the release-history tests"; \
 	  git fetch --quiet --unshallow origin; \
-	fi
+	fi; \
+	"$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests
 
 # ─── Fan-out Operations ──────────────────────────────────────────────────────
 sync-labels: ## Sync org label taxonomy to one repo (REPO=owner/name)
