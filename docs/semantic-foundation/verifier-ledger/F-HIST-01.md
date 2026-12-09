@@ -107,3 +107,39 @@ Measured against `main` `0203266`, with the scripts of this branch:
 - **v3.48.0 on #335's landing model.** This is a local squash of #335 onto `main`, `cef640fc15aef025bc396f47329f2d273d246b4f`, with no ref. Status is `pass`, criterion (iii) is `applied` with nothing unadmitted, and the subject digest is unchanged.
 
 Future decisions should bind a structured subject list instead of prose. See `docs/candidates/structured-admission-subject/README.md` (CANDIDATE).
+
+## Requalification against the full release history at `main` `2dc0210` (2026-12-09)
+
+The verifier at #336's head `8c79e10` (main `2dc0210` merged) was run, read-only, against every release directory from v3.28.0 to v3.55.0. It measured each release as the predecessor of a hypothetical next admission: its admission commit, approved subject, unadmitted identities (criterion (iii)) and attribution gaps. The admission regression suite (`test_admission_evidence.py`) passes on the same head: 101 tests OK.
+
+| Release | Measured | Subject identities | Unadmitted keys | Attribution gaps | Findings |
+|---|---|---|---|---|---|
+| v3.28.0 | yes | 591 | 14 | 37 | 0 |
+| v3.29.0 – v3.31.0 | refused: no admission commit on main | | | | |
+| v3.32.0 | yes | 620 | 19 | 33 | 0 |
+| v3.33.0 | yes | 642 | 19 | 33 | 0 |
+| v3.34.0 | yes | 643 | 19 | 33 | 1 |
+| v3.35.0 | yes | 664 | 19 | 33 | 0 |
+| v3.36.0 | yes | 732 | 19 | 34 | 0 |
+| v3.37.0 | yes | 735 | 19 | 34 | 0 |
+| v3.38.0 | yes | 741 | 19 | 34 | 0 |
+| v3.39.0 | yes | 747 | 19 | 34 | 1 |
+| v3.40.0 – v3.43.0 | refused: no admission commit on main (candidate status) | | | | |
+| v3.44.0 | yes | 750 | 19 | 18 | 0 |
+| v3.45.0 | yes | 750 | 19 | 17 | 1 |
+| v3.46.0 | yes | 762 | 19 | 7 | 0 |
+| v3.47.0 | yes | 765 | 19 | 6 | 0 |
+| v3.48.0 | yes | 765 | 19 | 0 | 0 |
+| v3.49.0 – v3.55.0 | refused: no admission commit on main (candidate status) | | | | |
+
+Every refusal is correct: each refused release reads as a candidate in its own README, and the verifier does not measure a predecessor that was never admitted.
+
+The unadmitted set is stable. v3.28.0 carries the 14 keys of identities 1–7 (one `source_class:` and one `source_class_file:` key each). v3.32.0 adds five: `schema:implementation_ir.schema.yaml`, `source_file:l9.source/architecture-patterns@1`, `source_file:l9.source/semantic-dependency-model@1`, `source_class_file:architecture_patterns` and `source_class_file:semantic_dependency_model`. The same 19 keys persist unchanged through v3.48.0, matching the ten identities above. No later release adds or clears one.
+
+Three findings concern the decision records of admitted releases, not the verifier. They are recorded here and left unrepaired: admitted records are immutable, and their admission status stands (Q1 = R1):
+
+- v3.34.0, ADR-031: "the subject table does not name the target authority class" (its G-bullets name the admitted contract; see the F-AUD-01e row above).
+- v3.39.0, ADR-036: "names candidate 3f9b90a6a980, which does not carry the approved semantics/ tree".
+- v3.45.0, ADR-042: "the decision record carries no decision reference".
+
+A future admission whose predecessor is one of these releases inherits the finding as evidence, not as a refusal. Whether to amend any of them by a successor decision is the owner's call.
