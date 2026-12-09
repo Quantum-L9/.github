@@ -89,11 +89,18 @@ def _status_paragraph(text: str) -> str:
     return ""
 
 
-def _names(text: str, name: str) -> bool:
-    """`name` occurs as a whole identifier: not inside a longer id, path or file name."""
+def _name_at(text: str, name: str) -> int | None:
+    """Where `name` first occurs as a whole identifier: not inside a longer id, path or
+    file name. None when it does not."""
     inner = r"A-Za-z0-9_@/"
     pattern = rf"(?<![{inner}.-]){re.escape(name)}(?![{inner}-])(?!\.[A-Za-z0-9])"
-    return re.search(pattern, text) is not None
+    found = re.search(pattern, text)
+    return found.start() if found else None
+
+
+def _names(text: str, name: str) -> bool:
+    """`name` occurs as a whole identifier: not inside a longer id, path or file name."""
+    return _name_at(text, name) is not None
 
 
 def _admitted_block(text: str) -> str:
@@ -111,6 +118,381 @@ def _admitted_block(text: str) -> str:
                 block.append(follow)
             return "\n".join(block)
     return ""
+
+
+def _decision_g_bullets(text: str) -> str:
+    """The owner-decision bullets of the G<n> layout (ADR-030, ADR-031).
+
+    Those ADRs carry no "Admitted definitions" list: each owner decision is a numbered
+    bullet labelled `**G<n> — …**` under the `## Decision` heading, and names its subject
+    by exact id there. Only such bullets count; an unlabelled bullet ("Not in this
+    release") and a G-labelled bullet in any other section do not.
+    """
+    bullets: list[str] = []
+    in_decision = False
+    current: list[str] | None = None
+    for line in text.splitlines():
+        if line.startswith("#"):
+            in_decision = re.match(r"^##\s+Decision\b", line) is not None
+            current = None
+            continue
+        if not in_decision:
+            continue
+        if re.match(r"^\d+\.\s", line):
+            current = [] if re.match(r"^\d+\.\s+\*\*G\d+\b", line) else None
+            if current is not None:
+                bullets.append("")
+        if current is not None:
+            bullets[-1] += line + "\n"
+    return "".join(bullets)
+
+
+_NUMBER_WORDS = {
+    word: value
+    for value, word in enumerate(
+        [
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+            "twenty",
+        ]
+    )
+}
+_COUNTED_TERMS = re.compile(
+    r"^\s*[-*]\s+(?P<count>\w+)\s+vocabulary terms in `semantics/vocabulary\.yaml`",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+_G_COUNTED_TERMS = re.compile(
+    r"(?<![\w-])(?P<count>\w+)\s+vocabulary terms\b", re.IGNORECASE
+)
+_SCHEMA_MENTION = re.compile(
+    r"(?P<before>(?:[\w-]+\s+){0,4})payload schema(?P<plural>s)?\b", re.IGNORECASE
+)
+_NEGATION = re.compile(
+    r"\b(?:no|not|neither|nor|none|except|exclude[sd]?|excluding|without)\b|n't\b",
+    re.IGNORECASE,
+)
+# The members of _NEGATION that exclude rather than negate (F-336-Q3-2a, A56a).
+_EXCLUSION = frozenset(
+    {"except", "exclude", "excludes", "excluded", "excluding", "without"}
+)
+# The forms of "exclude", which refuse an identity wherever they stand in its clause
+# (F-336-Q3-2b).
+_EXCLUDE_FORMS = frozenset({"exclude", "excludes", "excluded"})
+_ADMITTING = re.compile(r"\badmit(?:s|ted|ting)?\b", re.IGNORECASE)
+# The admission family a negation refuses with in the Admitted-definitions block
+# (F-336-Q3-2b): an admitting verb, admission, release, include and part of.
+_ADMISSION_FAMILY = re.compile(
+    rf"{_ADMITTING.pattern}|\badmission\b|\brelease\b|\binclud(?:e|es|ed)\b|\bpart of\b",
+    re.IGNORECASE,
+)
+# A sentence ends at . ! ? ; (optionally closing a **bold** span) before whitespace, or
+# at a line break: "**G1 — `X` (KEEP).** No admitted ..." is two sentences.
+_SENTENCE_END = re.compile(r"(?<=[.!?;])(?:\*\*)?\s+|\n")
+_CODE_SPAN = re.compile(r"`[^`\n]*`")
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in _SENTENCE_END.split(text) if s.strip()]
+
+
+def _negates(sentence: str) -> bool:
+    """The sentence carries a negation or exclusion (F-336-Q3-1, F-336-Q3-2).
+
+    Code spans are names, not prose: `l9.no-op/none@1` negates nothing.
+    """
+    return _NEGATION.search(_CODE_SPAN.sub(" ", sentence)) is not None
+
+
+def _refuses(clause: str, at: int, explicit: bool) -> bool:
+    """The clause naming an identity at offset `at` refuses it.
+
+    explicit=False (a G<n> bullet, which must itself admit): any negation or exclusion
+    in the clause refuses. explicit=True (the Admitted-definitions block, admitting by
+    its heading): only an explicit refusal does: an exclusion word before the identity
+    ("All admitted except `X`"); a form of "exclude" anywhere after it ("`X` (excluded)");
+    or a negation together with a word of the admission family ("`X` is not admitted",
+    "`X` is not part of this release"). A negation about another property of the change
+    ("retired with no successor") or "without" after the identity refuses nothing
+    (F-336-Q3-2a, F-336-Q3-2b).
+
+    Code spans are names, not prose: `l9.no-op/none@1` negates nothing.
+    """
+    prose = _CODE_SPAN.sub(lambda m: " " * len(m.group()), clause)
+    words = list(_NEGATION.finditer(prose))
+    if not explicit:
+        return bool(words)
+    for word in words:
+        token = word.group().lower()
+        if token in _EXCLUSION:
+            if word.start() < at or token in _EXCLUDE_FORMS:
+                return True
+        elif _ADMISSION_FAMILY.search(prose):
+            return True
+    return False
+
+
+def _naming(readers: list[tuple[str, bool]], names: set[str]) -> tuple[str | None, str]:
+    """How the decision names an identity through any of `names`, clause by clause.
+
+    `readers` pairs each decision block with its refusal rule (`_refuses`). Returns
+    ("covered", "") when it is named and no naming clause refuses it; ("negated",
+    clause) when any does: unresolved, never covered; (None, "") when it is not named.
+    """
+    named = False
+    for block, explicit in readers:
+        for clause in _sentences(block):
+            found = [a for a in (_name_at(clause, n) for n in names) if a is not None]
+            if not found:
+                continue
+            if _refuses(clause, min(found), explicit):
+                return "negated", " ".join(clause.split())
+            named = True
+    return ("covered", "") if named else (None, "")
+
+
+def _schema_description(g_bullets: str, changed: int) -> tuple[str | None, str]:
+    """How the G<n> bullets describe payload schemas: ("cover", ""), ("unresolved",
+    reason) or (None, "") when no sentence admits payload schemas by description.
+
+    Read sentence by sentence (F-336-Q3-1). A description covers only on an affirmative
+    admitting statement ("... payload schemas ... are the admitted descriptors"). Any
+    sentence that mentions payload schemas together with a negation or exclusion (no,
+    not, neither, nor, none, except, excluding, without) makes it unresolved. A stated
+    number of schemas must equal the changed-schema delta; the singular states one.
+    """
+    reasons: list[str] = []
+    admitting = False
+    for sentence in _sentences(g_bullets):
+        mentions = list(_SCHEMA_MENTION.finditer(sentence))
+        if not mentions:
+            continue
+        text = " ".join(sentence.split())
+        if _negates(sentence):
+            reasons.append(
+                f"the decision negates or excludes payload schemas: {text!r}"
+            )
+            continue
+        if not _ADMITTING.search(sentence):
+            continue
+        admitting = True
+        for mention in mentions:
+            stated = 1 if not mention.group("plural") else None
+            for word in mention.group("before").split():
+                value = _count_value(word)
+                if value is not None:
+                    stated = value
+            if stated is not None and stated != changed:
+                reasons.append(
+                    f"the decision describes {stated} payload schema(s), but the "
+                    f"approved tree changes {changed}"
+                )
+    if reasons:
+        return "unresolved", "; ".join(reasons)
+    return ("cover", "") if admitting else (None, "")
+
+
+_IDENTIFIER_KEY = re.compile(r"[_\-/.@]")
+
+
+def _count_value(word: str) -> int | None:
+    word = word.lower()
+    return int(word) if word.isdigit() else _NUMBER_WORDS.get(word)
+
+
+def _changed_terms(prior: cac.Tree | None, at: cac.Tree) -> set[str]:
+    """Vocabulary terms new or different in `at` against `prior`."""
+    now = at.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
+    before = (
+        prior.yaml_or_empty("semantics/vocabulary.yaml").get("terms") or {}
+        if prior is not None
+        else {}
+    )
+    return {t for t, v in now.items() if cac.digest(before.get(t)) != cac.digest(v)}
+
+
+def _changed_schemas(prior: cac.Tree | None, at: cac.Tree) -> set[str]:
+    """Payload schema files under `semantics/` whose bytes are new or different."""
+    return {
+        name
+        for name in at.listdir("semantics")
+        if name.endswith(".schema.yaml")
+        and (prior.read(f"semantics/{name}") if prior is not None else None)
+        != at.read(f"semantics/{name}")
+    }
+
+
+def _changed_entries(before: Any, after: Any) -> list[str] | None:
+    """The identifiers of every entry `after` adds or changes against `before`.
+
+    A list of mappings is keyed by `id`; a mapping recurses into changed values and names
+    an added key. None when a change cannot be attributed to a named entry: an entry or
+    key removed, a scalar changed, a list without ids changed, or an added key that is
+    not identifier-like (it contains none of `_ - / . @`).
+    """
+    if cac.digest(before) == cac.digest(after):
+        return []
+    if isinstance(before, dict) and isinstance(after, dict):
+        found: list[str] = []
+        if set(before) - set(after):
+            return None
+        for key, value in after.items():
+            if key not in before:
+                if not isinstance(key, str) or not _IDENTIFIER_KEY.search(key):
+                    return None
+                found.append(key)
+                continue
+            inner = _changed_entries(before[key], value)
+            if inner is None:
+                return None
+            found += inner
+        return found
+    if isinstance(before, list) and isinstance(after, list):
+
+        def by_id(items: list[Any]) -> dict[str, Any] | None:
+            keyed = {i.get("id"): i for i in items if isinstance(i, dict)}
+            if len(keyed) != len(items) or not all(isinstance(k, str) for k in keyed):
+                return None
+            return keyed
+
+        old, new = by_id(before), by_id(after)
+        if old is None or new is None or set(old) - set(new):
+            return None
+        return [k for k, v in new.items() if cac.digest(old.get(k)) != cac.digest(v)]
+    return None
+
+
+def _decision_coverage(
+    text: str,
+    keys: list[str],
+    at: cac.Tree,
+    prior: cac.Tree | None,
+    subject: dict[str, list[str]],
+    verified: bool,
+) -> tuple[set[str], dict[str, str]]:
+    """(covered, unresolved) for the `keys` a release introduced, read from its ADR.
+
+    `at` is the release's approved subject tree, `prior` the state it is measured from.
+    A key is covered when the admitted-definitions block or a G<n> decision bullet names
+    it, or a name covering it (`_covering_names`). Operator Q3 (13:50Z) adds naming the
+    decision determines unambiguously, recognised only when the approved tree is
+    verified (`verified`) and only from G<n> decision bullets:
+
+    - a count: "<N> vocabulary terms" covers the terms changed in the approved tree
+      delta when N equals their number. The admitted-definitions count (ADR-029) is
+      read as before, without the gate. More than one count statement, or a count
+      that differs from the delta, leaves the uncovered terms unresolved;
+    - a description (`_schema_description`): an affirmative admitting sentence about
+      "payload schemas" covers every payload schema changed in the delta; the
+      singular covers the one changed schema. A negation or exclusion, or a stated
+      number that differs from the delta, is unresolved;
+    - a ledger file: its `source_file:` key is covered when every entry the delta adds
+      or changes in it is named; a removal or unattributable change covers nothing.
+
+    Every name is read clause by clause (`_naming`): an identity a clause refuses is
+    unresolved, in either reader (F-336-Q3-2). A G<n> bullet refuses on any negation or
+    exclusion; the Admitted-definitions block only on an explicit refusal (F-336-Q3-2a).
+    Ambiguity is unresolved, never covered.
+    """
+    admitted = _admitted_block(text)
+    g_bullets = _decision_g_bullets(text)
+    readers = [(admitted, True), (g_bullets, False)]
+    covered: set[str] = set()
+    unresolved: dict[str, str] = {}
+    pending: list[str] = []
+    negated: dict[str, str] = {}
+    for key in keys:
+        status, sentence = _naming(readers, _covering_names(key, at, prior, subject))
+        if status == "covered":
+            covered.add(key)
+        elif status == "negated":
+            negated[key] = f"the decision refuses it: {sentence!r}"
+        else:
+            pending.append(key)
+
+    statements = list(_COUNTED_TERMS.findall(admitted))
+    if verified:
+        statements += _G_COUNTED_TERMS.findall(g_bullets)
+    terms = [k for k in pending if k.startswith("term:")]
+    if statements and terms:
+        changed = _changed_terms(prior, at)
+        count = _count_value(statements[0]) if len(statements) == 1 else None
+        if len(statements) != 1:
+            reason = f"the decision states {len(statements)} vocabulary-term counts"
+        elif count is None:
+            reason = f"the decision's term count {statements[0]!r} cannot be read"
+        elif count != len(changed):
+            reason = (
+                f"the decision counts {count} vocabulary terms, but the approved tree "
+                f"changes {len(changed)}"
+            )
+        else:
+            reason = ""
+        for key in terms:
+            if reason:
+                unresolved[key] = reason
+            elif key.partition(":")[2] in changed:
+                covered.add(key)
+
+    if verified:
+        schemas = [k for k in pending if k.startswith("schema:")]
+        changed_schemas = _changed_schemas(prior, at) if schemas else set()
+        verdict, reason = (
+            _schema_description(g_bullets, len(changed_schemas))
+            if schemas
+            else (None, "")
+        )
+        for key in schemas:
+            if key.partition(":")[2] not in changed_schemas:
+                continue
+            if verdict == "cover":
+                covered.add(key)
+            elif verdict == "unresolved":
+                unresolved[key] = reason
+
+        reg = cac.Registration(at, subject)
+        for key in pending:
+            if not key.startswith("source_file:") or key in covered:
+                continue
+            path = (reg.sources.get(key.partition(":")[2]) or {}).get("path")
+            if not isinstance(path, str) or prior is None:
+                continue
+            old, new = prior.read(path), at.read(path)
+            if old is None or new is None:
+                continue
+            try:
+                entries = _changed_entries(cac.load_yaml(old), cac.load_yaml(new))
+            except Exception:  # noqa: BLE001 - an unreadable ledger covers nothing
+                entries = None
+            if not entries:
+                continue
+            naming = [_naming(readers, {e}) for e in entries]
+            refused = [sentence for status, sentence in naming if status == "negated"]
+            if refused:
+                unresolved[key] = f"the decision refuses a change in it: {refused[0]!r}"
+            elif all(status == "covered" for status, _ in naming):
+                covered.add(key)
+    unresolved = {k: v for k, v in unresolved.items() if k not in covered}
+    return covered - set(negated), {**unresolved, **negated}
 
 
 def _later_commits(repo: Path, commit: str, main: str, path: str) -> list[str]:
@@ -171,6 +553,30 @@ def _changed_semantics(repo: Path, older: str, newer: str) -> list[tuple[str, st
     ]
 
 
+def _chain_break(
+    repo: Path, at: cac.Tree, path: str, value: str, named: dict[str, str]
+) -> str | None:
+    """Why successors hashing `path` at different bytes are not an ordered chain."""
+    order = sorted(named, key=cac.version_key)
+    if named[order[-1]] != value:
+        return f"the highest, {order[-1]}, does not hash its current bytes"
+    for v in order[:-1]:
+        own = cac.git_out(
+            repo,
+            "log",
+            "-1",
+            "--format=%H",
+            at.ref or "HEAD",
+            "--",
+            f"{cac.RELEASES}/{v}/HASHES.sha256",
+        )
+        data = cac.Tree(repo, own).read(path) if own else None
+        if data is None or cac.sha_bytes(data) != named[v]:
+            where = own[:12] if own else "none"
+            return f"{v} does not hash the bytes at its own candidate commit {where}"
+    return None
+
+
 def _successor_accounted(
     repo: Path, at: cac.Tree, version: str, subject_commit: str
 ) -> list[str]:
@@ -182,7 +588,11 @@ def _successor_accounted(
       - a successor whose status is not CANDIDATE (missing README, not admitted, or any
         other form) accounts for nothing;
       - a successor whose HASHES.sha256 is missing or malformed accounts for nothing;
-      - a change hashed by more than one successor at different bytes is ambiguous;
+      - a change hashed by more than one successor at different bytes is accounted for
+        only as an ordered chain (F-AUD-01d): the highest-versioned of them hashes the
+        current bytes, and each lower one hashes the bytes at its own candidate commit
+        (the last commit up to the admission commit writing its HASHES.sha256);
+        otherwise it is ambiguous;
       - a deleted file, or a change that is not an addition or modification (type change,
         unmerged), is never accounted for: no successor record can hash it.
     """
@@ -244,11 +654,14 @@ def _successor_accounted(
             if f"./{path}" in recorded[v]
         }
         if len(set(named.values())) > 1:
-            gaps.append(
-                f"{path} changed after candidate {subject_commit[:12]} and successor "
-                f"releases {sorted(named)} hash it at different bytes; the accounting is "
-                "ambiguous"
-            )
+            broken = _chain_break(repo, at, path, value, named)
+            if broken:
+                gaps.append(
+                    f"{path} changed after candidate {subject_commit[:12]} and successor "
+                    f"releases {sorted(named, key=cac.version_key)} hash it at different "
+                    f"bytes without forming an ordered chain ({broken}); the accounting "
+                    "is ambiguous"
+                )
         elif value not in named.values():
             gaps.append(
                 f"{path} changed after candidate {subject_commit[:12]} and no unadmitted "
@@ -422,81 +835,101 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
     return done()
 
 
+_PROOFS: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+
+def _admission_proof(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
+    """`release_admission` of an earlier release, memoised per repository and main commit."""
+    if main.ref is None:
+        return release_admission(repo, main, version)
+    key = (str(repo), main.ref, version)
+    if key not in _PROOFS:
+        _PROOFS[key] = release_admission(repo, main, version)
+    return _PROOFS[key]
+
+
 def _predecessor_subject(
     repo: Path, main: cac.Tree, prior: str
-) -> tuple[cac.Tree | None, str | None, str | None]:
+) -> tuple[cac.Tree | None, str | None, str | None, list[str]]:
     """The verified approved semantic subject of an admitted predecessor.
 
-    Returns (tree, admission commit, refusal). The tree reads `semantics/` from the
-    predecessor's approved subject commit and everything else from its admission commit.
-    The physical admission commit's `semantics/` is never the subject when a successor
-    candidate landed before the predecessor was admitted: it would carry that successor's
-    unadmitted meaning as if the predecessor had admitted it.
+    Returns (tree, admission commit, refusal, findings). The tree reads `semantics/` from
+    the predecessor's approved subject commit and everything else from its admission
+    commit. The physical admission commit's `semantics/` is never the subject when a
+    successor candidate landed before the predecessor was admitted: it would carry that
+    successor's unadmitted meaning as if the predecessor had admitted it.
 
-    The subject is verified when the predecessor's ADR binds an approved `semantics/` tree,
-    exactly one commit carrying that tree resolves (the admission commit, or the newest
-    named candidate preceding it), and, when that is a candidate, every later `semantics/`
-    change at the admission commit is accounted for by a successor candidate.
+    The predecessor is refused (F-AUD-01b) only when
+      (i) its approved subject does not resolve uniquely to one commit and tree: its ADR
+          binds no approved `semantics/` tree, no commit carrying that tree resolves (the
+          admission commit, or the newest named candidate preceding it), or, when that is
+          a candidate, a later `semantics/` change at the admission commit is not
+          accounted for by a successor candidate; or
+      (ii) its release inventory fails at that subject tree: the record does not cover the
+          tree its ADR binds (an ADR binding the physical tree of a commit that also
+          carries a successor's meaning is caught here).
+    Every other gap in the predecessor's own evidence (a named candidate that does not
+    carry the approved tree while the approved tree is the admission tree, a missing
+    target class or decision reference) is returned as a finding and reported, never
+    refused: it does not change the state the successor is measured from.
     """
-    proof = release_admission(repo, main, prior)
+    proof = _admission_proof(repo, main, prior)
     commit = proof.get("admission_commit")
     approved = proof.get("admitted_semantics_tree")
     subject_commit = proof.get("subject_commit")
+    findings = [f"predecessor {prior}: {gap}" for gap in proof.get("gaps", [])]
+
+    def refuse(reason: str) -> tuple[None, str | None, str, list[str]]:
+        return None, commit, f"predecessor {prior}: {reason}", findings
+
     if not commit:
-        return None, None, f"predecessor {prior} has no admission commit on main"
+        return refuse("no admission commit on main")
     if not approved:
-        return (
-            None,
-            commit,
-            f"predecessor {prior}: its decision record binds no approved semantics/ tree",
-        )
+        return refuse("its decision record binds no approved semantics/ tree")
     if not subject_commit:
-        return (
-            None,
-            commit,
-            (
-                f"predecessor {prior}: no commit carrying its approved semantics/ tree "
-                f"{approved[:12]} resolves"
-            ),
+        return refuse(
+            f"no commit carrying its approved semantics/ tree {approved[:12]} resolves"
         )
     carried = cac.run_git(repo, "rev-parse", f"{subject_commit}:semantics")
     if carried.returncode != 0 or carried.stdout.strip() != approved:
-        return (
-            None,
-            commit,
-            (
-                f"predecessor {prior}: subject commit {subject_commit[:12]} does not carry "
-                f"its approved semantics/ tree {approved[:12]}"
-            ),
+        return refuse(
+            f"subject commit {subject_commit[:12]} does not carry its approved "
+            f"semantics/ tree {approved[:12]}"
         )
+    tree: cac.Tree
     if subject_commit == commit:
-        return cac.Tree(repo, commit), commit, None
-    unaccounted = _successor_accounted(
-        repo, cac.Tree(repo, commit), prior, subject_commit
-    )
-    if unaccounted:
-        return (
-            None,
-            commit,
-            (
-                f"predecessor {prior}: its approved subject is not separable from its "
-                f"admission commit: {unaccounted[0]}"
-            ),
+        tree = cac.Tree(repo, commit)
+    else:
+        unaccounted = _successor_accounted(
+            repo, cac.Tree(repo, commit), prior, subject_commit
         )
-    return _SubjectTree(repo, commit, subject_commit), commit, None
+        if unaccounted:
+            return refuse(
+                "its approved subject is not separable from its admission commit: "
+                f"{unaccounted[0]}"
+            )
+        tree = _SubjectTree(repo, commit, subject_commit)
+    inventory = cac.release_inventory(tree, prior)
+    if inventory["status"] != "pass":
+        return refuse(
+            "its release inventory fails at its approved subject tree "
+            f"{approved[:12]}: {inventory['gaps'][0] if inventory['gaps'] else 'fail'}"
+        )
+    return tree, commit, None, findings
 
 
 def _predecessor_state(
     repo: Path, main: cac.Tree, version: str, commit: str
-) -> tuple[str | None, str | None, cac.Tree | None, str | None]:
+) -> tuple[str | None, str | None, cac.Tree | None, str | None, list[str]]:
     """The state this release's delta is measured from.
 
-    Returns (predecessor release, its admission commit, the state tree, refusal). The state
-    is the verified approved semantic subject of the highest *admitted* release below
-    `version` (`_predecessor_subject`), so neither an unadmitted candidate in between nor a
-    successor that landed before the predecessor was admitted can stand in for admitted
-    law. The admission commit is kept for decision metadata, ancestry and provenance only.
-    A predecessor whose subject cannot be resolved yields a refusal, never a fallback.
+    Returns (predecessor release, its admission commit, the state tree, refusal,
+    findings). The state is the verified approved semantic subject of the highest
+    *admitted* release below `version` (`_predecessor_subject`), so neither an unadmitted
+    candidate in between nor a successor that landed before the predecessor was admitted
+    can stand in for admitted law. The admission commit is kept for decision metadata,
+    ancestry and provenance only. A predecessor refused under F-AUD-01b yields a refusal,
+    never a fallback; its other findings are reported.
 
     Only when no lower release was admitted (the first admission under this record shape,
     v3.28.0 here) is it the last commit, up to `commit`, that recorded the release directly
@@ -509,15 +942,17 @@ def _predecessor_state(
     ]
     for prior in reversed(older):
         if cac.release_status(main, prior) == "ADMITTED":
-            tree, prior_commit, refusal = _predecessor_subject(repo, main, prior)
-            return prior, prior_commit, tree, refusal
+            tree, prior_commit, refusal, findings = _predecessor_subject(
+                repo, main, prior
+            )
+            return prior, prior_commit, tree, refusal, findings
     if not older:
-        return None, None, None, None
+        return None, None, None, None, []
     prior = older[-1]
     last = cac.git_out(
         repo, "log", "-1", "--format=%H", commit, "--", f"{cac.RELEASES}/{prior}"
     )
-    return prior, last or None, cac.Tree(repo, last) if last else None, None
+    return prior, last or None, cac.Tree(repo, last) if last else None, None, []
 
 
 def _introduced(
@@ -539,6 +974,121 @@ def _introduced(
         if not key.startswith("dep:")
         and cac.digest(prior_records.get(key)) != cac.digest(value)
     )
+
+
+# F-AUD-01c (criterion iii) applies to admissions recorded after this main commit only
+# (Q1 = R1): an admission at or before it keeps the status it was verified with.
+CRITERION_III_AFTER = "0203266d336ec8a1b4fa89374f87d16fec74eecc"
+
+
+def _criterion_iii_applies(repo: Path, commit: str) -> bool:
+    known = cac.run_git(repo, "cat-file", "-e", f"{CRITERION_III_AFTER}^{{commit}}")
+    return known.returncode != 0 or not _is_ancestor(repo, commit, CRITERION_III_AFTER)
+
+
+def _admitted_states(
+    repo: Path, main: cac.Tree, version: str
+) -> list[tuple[str, cac.Tree | None, str | None]]:
+    """(label, subject tree, refusal), ascending: the pre-record baseline, then the
+    verified approved subject of each release admitted below `version`.
+
+    The baseline is the state the first admitted release was measured from (the last
+    commit recording the release directly below it: v3.27.0 for v3.28.0 here).
+    """
+    admitted = [
+        v
+        for v in cac.release_versions(main)
+        if cac.version_key(v) < cac.version_key(version)
+        and cac.release_status(main, v) == "ADMITTED"
+    ]
+    if not admitted:
+        return []
+    first = admitted[0]
+    first_commit = cac.admission_commit(repo, main.ref or "HEAD", first)
+    base_label, base_tree = None, None
+    if first_commit:
+        base_label, _, base_tree, _, _ = _predecessor_state(
+            repo, main, first, first_commit
+        )
+    states: list[tuple[str, cac.Tree | None, str | None]] = [
+        (f"baseline {base_label}" if base_label else "baseline", base_tree, None)
+    ]
+    for v in admitted:
+        tree, _, refusal, _ = _predecessor_subject(repo, main, v)
+        states.append((v, tree, refusal))
+    return states
+
+
+def _adr_admits(
+    repo: Path,
+    main: cac.Tree,
+    release: str,
+    key: str,
+    at: cac.Tree,
+    prior: cac.Tree | None,
+    subject: dict[str, list[str]],
+) -> bool:
+    """The admitted ADR of `release`, which introduced `key`, names it."""
+    proof = _admission_proof(repo, main, release)
+    commit, adr = proof.get("admission_commit"), proof.get("adr")
+    if not commit or not adr:
+        return False
+    text = (cac.Tree(repo, commit).read(f"docs/adr/{adr}") or b"").decode(
+        "utf-8", "replace"
+    )
+    verified = bool(
+        proof.get("subject_commit") and proof.get("admitted_semantics_tree")
+    )
+    covered, _ = _decision_coverage(text, [key], at, prior, subject, verified)
+    return key in covered
+
+
+def _unadmitted_in_predecessor(
+    repo: Path,
+    main: cac.Tree,
+    version: str,
+    subject: dict[str, list[str]],
+    records: dict[str, Any],
+    introduced: list[str],
+) -> tuple[list[str], list[str]]:
+    """Criterion (iii): subject identities the predecessor carries but never admitted.
+
+    An identity unchanged against the predecessor's subject counts as already admitted
+    only when (a) its record value already existed at the pre-record baseline, or (b) the
+    admitted release that introduced that value has an ADR naming it. Otherwise this
+    release introduced it. Returns (identities, gaps); a gap is an identity whose
+    introducing release cannot be attributed because a release on the way is refused.
+    """
+    states = _admitted_states(repo, main, version)
+    if not states:
+        return [], []
+    held = [
+        cac.registration(tree, subject)["records"] if tree is not None else {}
+        for _, tree, _ in states
+    ]
+    found: list[str] = []
+    gaps: list[str] = []
+    for key in sorted(records):
+        if key.startswith("dep:") or key in introduced:
+            continue
+        value = cac.digest(records[key])
+        start = len(states)
+        while start > 0 and cac.digest(held[start - 1].get(key)) == value:
+            start -= 1
+        if start == 0:
+            continue  # (a) present at the baseline
+        refused = [r for _, _, r in states[start - 1 :] if r]
+        if refused or start == len(states):
+            gaps.append(
+                f"{version}: cannot attribute {key} to the admitted release that "
+                f"introduced it: {refused[0] if refused else 'no admitted state'}"
+            )
+            continue
+        label, tree, _ = states[start]
+        assert tree is not None
+        if not _adr_admits(repo, main, label, key, tree, states[start - 1][1], subject):
+            found.append(key)
+    return found, gaps
 
 
 def _profiles(tree: cac.Tree | None) -> dict[str, Any]:
@@ -612,8 +1162,7 @@ def decision_scope(
     commit = proof["admission_commit"]
     at = cac.Tree(repo, commit)
     text = (at.read(f"docs/adr/{proof['adr']}") or b"").decode("utf-8", "replace")
-    block = _admitted_block(text)
-    prior, prior_commit, prior_tree, refusal = _predecessor_state(
+    prior, prior_commit, prior_tree, refusal, findings = _predecessor_state(
         repo, main, version, commit
     )
     if refusal is not None:
@@ -628,17 +1177,40 @@ def decision_scope(
             "introduced": [],
             "predecessor_release": prior,
             "predecessor_admission_commit": prior_commit,
+            "predecessor_findings": findings,
+            "criterion_iii": "not_applicable",
+            "unadmitted_in_predecessor": [],
             "decision_scope": [],
             "subject_digest": cac.digest(records),
         }
     introduced = _introduced(prior_tree, subject, records)
-    gaps = [
-        f"{proof['adr']}: its admitted definitions do not name {key}, which {version} "
-        "introduced; the decision does not cover it"
-        for key in introduced
-        if not any(
-            _names(block, n) for n in _covering_names(key, at, prior_tree, subject)
+    unadmitted: list[str] = []
+    attribution: list[str] = []
+    criterion_iii = "not_applicable"
+    if _criterion_iii_applies(repo, commit):
+        criterion_iii = "applied"
+        unadmitted, attribution = _unadmitted_in_predecessor(
+            repo, main, version, subject, records, introduced
         )
+        introduced = sorted({*introduced, *unadmitted})
+    subject_commit = proof.get("subject_commit")
+    verified = bool(subject_commit and proof.get("admitted_semantics_tree"))
+    approved: cac.Tree = at
+    if verified and subject_commit != commit:
+        approved = _SubjectTree(repo, commit, subject_commit)
+    covered, unresolved = _decision_coverage(
+        text, introduced, approved, prior_tree, subject, verified
+    )
+    gaps = attribution + [
+        (
+            f"{proof['adr']}: {key}, which {version} introduced, is unresolved: "
+            f"{unresolved[key]}"
+            if key in unresolved
+            else f"{proof['adr']}: its admitted definitions do not name {key}, which "
+            f"{version} introduced; the decision does not cover it"
+        )
+        for key in introduced
+        if key not in covered
     ]
     return {
         "status": "pass" if not gaps else "fail",
@@ -646,6 +1218,9 @@ def decision_scope(
         "introduced": introduced,
         "predecessor_release": prior,
         "predecessor_admission_commit": prior_commit,
+        "predecessor_findings": findings,
+        "criterion_iii": criterion_iii,
+        "unadmitted_in_predecessor": unadmitted,
         "decision_scope": sorted({k.partition(":")[2] for k in introduced}),
         "subject_digest": cac.digest(records),
     }
