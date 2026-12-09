@@ -13,7 +13,9 @@ A release admits its whole approved `semantics/` tree, so its subject must name 
 
 ## The admitted base
 
-`--base admitted` is the default. It resolves to the commit that admitted the highest release on main whose admission evidence verifies (`references/admission-lifecycle.md`). A status line alone does not select the base.
+`--base admitted` is the default. It selects the highest release on main whose admission evidence verifies (`references/admission-lifecycle.md`). A status line alone does not select the base.
+
+The base is that release's **verified approved semantic subject**, not its admission commit. A release admits the `semantics/` tree its ADR approves. When a later candidate merged to main before the admission record did, the admission commit's `semantics/` also carries that candidate's unadmitted meaning; measured from there, its identities would look admitted and drop out of the next subject. v3.48.0 is the first case: ADR-045 approves tree `13fc1cf…`, the `semantics/` of `6205548…`, while the admission commit `575ed15…` already carries the v3.49.0 candidate. The base tree reads `semantics/` from the approved subject commit and everything else from the admission commit, resolved by the verifier's own resolver (`verify_admission_evidence._predecessor_subject`), so discovery, the closure gate and the verifier measure from the same state. The report names `admitted_base.subject_commit` and `admitted_base.admitted_semantics_tree`, and `base_semantics` is the commit whose `semantics/` the base census read. If the approved subject does not resolve (no approved tree bound, no commit carrying it, a later `semantics/` change no successor accounts for, or an inventory that fails there), the result is `UNRESOLVED`; the admission commit is never measured from in its place.
 
 If no release verifies, the base is empty and every identity is new. Any exact ref may be given with `--base <ref>`. The candidate is the working tree, or `--candidate <ref>`. The report names both resolved commits.
 
@@ -22,6 +24,7 @@ If no release verifies, the base is empty and every identity is new. Any exact r
 - the release must be `ADMITTED` on main, by a commit that flips it;
 - it must not be older than the base the default verifies;
 - every gap the verifier finds stays in the report as `admitted_base.verification_gaps`.
+- its approved semantic subject must resolve, exactly as for the default; otherwise `UNRESOLVED`.
 
 v3.34.0 is the first case: ADR-031 has no target-class row.
 

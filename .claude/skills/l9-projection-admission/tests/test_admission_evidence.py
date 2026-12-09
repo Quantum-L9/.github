@@ -677,6 +677,133 @@ class PredecessorApprovedSubject(_PredecessorChain):
         self.assert_refused("not separable from its admission commit")
 
 
+class DiscoveryFromApprovedSubject(_PredecessorChain):
+    """Discovery and the closure gate measure from the admitted base's approved subject.
+
+    The ADR-045 shape: v1.1.0 is admitted with approved tree T after the v1.2.0 candidate
+    introducing X merged to main, so the v1.1.0 admission commit's semantics/ is not T.
+    Measured from that commit, X looks admitted and disappears from the v1.2.0 subject.
+    """
+
+    def physical_base_hides_x(self):
+        found = das.discover(
+            self.repo.root,
+            cac.Tree(self.repo.root, self.v11_admission),
+            cac.Tree(self.repo.root),
+        )
+        return X_SOURCE not in found["admission_subjects"]["canonical_sources"]
+
+    def assert_measures_from_approved_subject(self, base):
+        self.assertEqual(base["release"], "v1.1.0")
+        self.assertEqual(base["admission_commit"], self.v11_admission)
+        self.assertEqual(base["subject_commit"], self.v11_candidate)
+        self.assertEqual(base["admitted_semantics_tree"], self.v11_approved)
+        self.assertIsNone(base["tree"].read("semantics/y_successor.yaml"))
+        found = das.discover(self.repo.root, base["tree"], cac.Tree(self.repo.root))
+        self.assertEqual(
+            found["identities"]["canonical_sources"]["new"], [X_SOURCE], found
+        )
+        self.assertEqual(found["base_semantics"], self.v11_candidate)
+
+    def test_fixture_admission_commit_carries_the_unadmitted_successor(self):
+        self.admit_v11()
+        self.assertTrue(self.x_in_physical_v11_admission())
+        self.assertTrue(self.physical_base_hides_x())
+
+    def test_automatic_base_reports_the_successor_identity_as_new(self):
+        self.admit_v11()
+        self.assert_measures_from_approved_subject(
+            das.admitted_base(self.repo.root, self.main())
+        )
+
+    def test_named_base_reports_the_successor_identity_as_new(self):
+        self.admit_v11()
+        base = das.named_admitted_base(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(base["verification_gaps"], [])
+        self.assert_measures_from_approved_subject(base)
+
+    def test_command_line_bases_agree_with_the_approved_subject_commit(self):
+        self.admit_v11()
+        reports = []
+        for extra in (
+            [],
+            ["--admitted-base", "v1.1.0"],
+            ["--base", self.v11_candidate],
+        ):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                das.main(["--checkout", str(self.repo.root), *extra])
+            reports.append(json.loads(out.getvalue()))
+        for report in reports:
+            self.assertEqual(
+                report["identities"]["canonical_sources"]["new"], [X_SOURCE], report
+            )
+        self.assertEqual(
+            reports[0]["admitted_base"]["subject_commit"], self.v11_candidate
+        )
+        self.assertEqual(reports[0]["identities"], reports[2]["identities"])
+        self.assertEqual(reports[1]["identities"], reports[2]["identities"])
+
+    def candidate_v12_with_invariant(self):
+        self.admit_v11()
+        self.repo.write(
+            "semantics/invariants.yaml",
+            self.repo.read("semantics/invariants.yaml")
+            + "- id: L9-Y-002\n  statement: y holds\n  scope: global\n  owner: o\n",
+        )
+        self.candidate("v1.2.0")
+
+    def test_closure_gate_requires_the_successor_identity_in_the_subject(self):
+        self.candidate_v12_with_invariant()
+        for named in (None, "v1.1.0"):
+            report = self.verdict(
+                self.subject(invariants=["L9-Y-002"]), admitted_base_version=named
+            )
+            self.assertEqual(report["verdict"], "REGISTERED", report.get("scope"))
+            self.assertEqual(
+                report["admitted_base"]["subject_commit"], self.v11_candidate
+            )
+            self.assertIn(
+                f"scope closure: canonical_sources:{X_SOURCE} is new or changed since "
+                "the admitted base but omitted from the subject",
+                report["scope"]["gaps"],
+            )
+            complete = self.verdict(
+                self.subject(invariants=["L9-Y-002"], canonical_sources=[X_SOURCE]),
+                admitted_base_version=named,
+            )
+            self.assertEqual(
+                complete["verdict"], "RELEASED_CANDIDATE", complete.get("scope")
+            )
+
+    def test_unresolvable_approved_subject_is_unresolved_not_the_admission_commit(
+        self,
+    ):
+        # The ADR binds the approved tree but names no commit carrying it.
+        self.admit_v11(name_candidate=False)
+        with self.assertRaisesRegex(cac.InputError, "does not resolve"):
+            das.named_admitted_base(self.repo.root, self.main(), "v1.1.0")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = das.main(
+                ["--checkout", str(self.repo.root), "--admitted-base", "v1.1.0"]
+            )
+        self.assertEqual(
+            (code, json.loads(out.getvalue())["status"]), (2, "UNRESOLVED")
+        )
+
+    def test_verified_base_with_unresolvable_subject_is_unresolved(self):
+        self.admit_v11()
+        refusal = (None, self.v11_admission, "predecessor v1.1.0: forced", [])
+        with (
+            unittest.mock.patch.object(
+                vae, "_predecessor_subject", return_value=refusal
+            ),
+            self.assertRaisesRegex(cac.InputError, "does not resolve"),
+        ):
+            das.admitted_base(self.repo.root, self.main())
+
+
 class PredecessorRefusalRule(_PredecessorChain):
     """F-AUD-01b: which predecessor failures refuse a successor's measurement.
 
