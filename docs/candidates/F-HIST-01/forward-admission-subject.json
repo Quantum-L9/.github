@@ -1,0 +1,28 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "F-HIST-01 forward-admission candidate subject (CANDIDATE, not admitted). Exactly the ten identities introduced unnamed at v3.28.0/v3.32.0 and never admitted: seven strategic source classes, l9.source/architecture-patterns@1, l9.source/semantic-dependency-model@1 and implementation_ir.schema.yaml. architecture_patterns and semantic_dependency_model appear under source_classes because their class file records (source_class_file) belong to identities 8 and 9. Basis: .github main 0203266d336ec8a1b4fa89374f87d16fec74eecc. See README.md.",
+  "invariants": [],
+  "vocabulary_terms": [],
+  "contracts": [],
+  "canonical_sources": [
+    "l9.source/architecture-patterns@1",
+    "l9.source/semantic-dependency-model@1"
+  ],
+  "source_classes": [
+    "strategic_cognition_model",
+    "strategic_plan_model",
+    "strategic_plan_graph_schema",
+    "affected_strategic_closure_schema",
+    "strategic_planning_episode_schema",
+    "strategic_plan_revision_candidate_schema",
+    "strategic_plan_metacognitive_analysis_schema",
+    "architecture_patterns",
+    "semantic_dependency_model"
+  ],
+  "projection_profiles": [],
+  "composition_profiles": [],
+  "schemas": [
+    "implementation_ir.schema.yaml"
+  ],
+  "revisions": []
+}
