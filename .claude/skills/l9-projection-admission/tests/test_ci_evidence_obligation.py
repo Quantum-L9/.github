@@ -1970,6 +1970,120 @@ class CoreReceiptConsumption(_CI):
         evidence["test_artifacts"][0]["artifact"]["digest"] = "sha256:" + "0" * 64
         self.assert_suite(evidence, "unresolved")
 
+    # Adversarial receipts: missing, mistyped and self-contradicting fields (audit 2026-12-09).
+    def mutated_evidence(self, mutate):
+        """A complete, passing artifact whose receipt JSON ``mutate`` then edits in place.
+        The test wires the repository once (``wire``) before calling this."""
+        evidence = ci_evidence(self.repo.root)
+        run = evidence["run"]
+        files = receipt_files(run["head_sha"], run["id"])
+        receipt = json.loads(files[cac.CORE_RECEIPT_FILE])
+        mutate(receipt)
+        files[cac.CORE_RECEIPT_FILE] = json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+        return with_artifact(
+            evidence, files, name=f"{cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}"
+        )
+
+    def assert_mutations(self, cases, needle):
+        self.wire()
+        for label, mutate in cases:
+            with self.subTest(label):
+                self.assert_suite(self.mutated_evidence(mutate), "unresolved", needle)
+
+    def test_missing_fields_are_unresolved(self):
+        def drop(*path):
+            def mutate(receipt):
+                target = receipt
+                for key in path[:-1]:
+                    target = target[key]
+                del target[path[-1]]
+
+            return mutate
+
+        self.assert_mutations(
+            [
+                ("no completeness", drop("completeness")),
+                ("no raw_report", drop("raw_report")),
+                ("no obligations", drop("obligations")),
+                ("no failed count", drop("phases", 0, "counts", "failed")),
+                ("no skipped count", drop("phases", 0, "counts", "skipped")),
+                ("no completeness.missing", drop("completeness", "missing")),
+            ],
+            "receipt structure",
+        )
+
+    def test_mistyped_fields_are_unresolved_not_crashes(self):
+        def put(value, *path):
+            def mutate(receipt):
+                target = receipt
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] = value
+
+            return mutate
+
+        self.assert_mutations(
+            [
+                # Each of these once reached an unchecked .values() / .get() or a
+                # truthiness test that read a missing count as zero.
+                ("raw_report a list", put([], "raw_report")),
+                ("raw_report a string", put("x", "raw_report")),
+                ("phases an object", put({}, "phases")),
+                ("a phase not an object", put("test", "phases", 0)),
+                ("failed null", put(None, "phases", 0, "counts", "failed")),
+                ("errored false", put(False, "phases", 0, "counts", "errored")),
+                ("skipped a string", put("0", "phases", 0, "counts", "skipped")),
+                ("partial null", put(None, "phases", 0, "counts", "partial")),
+                ("deselected negative", put(-1, "phases", 0, "counts", "deselected")),
+                ("obligations a string", put("ok", "obligations")),
+                ("verdict null", put(None, "verdict")),
+                ("completeness a list", put([], "completeness")),
+                ("completeness.missing null", put(None, "completeness", "missing")),
+                ("declared_roots a string", put("**", "completeness", "declared_roots")),
+                ("run_id a string", put("1", "run_id")),
+                ("attachment sha256 not hex", put("z" * 64, "raw_report", "phases", "sha256")),
+                ("attachment bytes a string", put("1", "raw_report", "phases", "bytes")),
+            ],
+            "receipt structure",
+        )
+
+    def test_self_contradicting_receipts_are_unresolved(self):
+        def edit(**changes):
+            def mutate(receipt):
+                for path, value in changes.items():
+                    target = receipt
+                    keys = path.split("__")
+                    for key in keys[:-1]:
+                        target = target[int(key)] if isinstance(target, list) else target[key]
+                    target[keys[-1]] = value
+
+            return mutate
+
+        self.assert_mutations(
+            [
+                ("collected is not expected minus missing", edit(completeness__collected=1)),
+                ("executed is not passed", edit(phases__0__counts__executed=99)),
+                ("passed fewer than collected", edit(phases__0__counts__passed=1,
+                                                     phases__0__counts__executed=1)),
+            ],
+            "contradicts itself",
+        )
+        # The receipt's expected count must be the attached expected set's size.
+        inflated = edit(
+            completeness__expected=3, completeness__collected=3,
+            phases__0__counts__collected=3, phases__0__counts__executed=3,
+            phases__0__counts__passed=3,
+        )  # fmt: skip
+        self.assert_suite(self.mutated_evidence(inflated), "unresolved", "receipt says 3")
+
+    def test_an_attachment_of_another_size_is_unresolved(self):
+        self.wire()
+
+        def mutate(receipt):
+            receipt["raw_report"]["expected_tests"]["bytes"] += 1
+
+        self.assert_suite(self.mutated_evidence(mutate), "unresolved", "sha256 and size")
+
 
 if __name__ == "__main__":
     import unittest

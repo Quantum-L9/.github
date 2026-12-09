@@ -3209,6 +3209,155 @@ def _root_id(root: Any, test_id: str) -> str:
     return f"{prefix}{test_id}"
 
 
+_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+#: Every top-level key Core's receipt schema requires (.l9/core-analyze-receipt.schema.json).
+CORE_RECEIPT_KEYS = (
+    "schema", "repository", "run_id", "run_attempt", "job", "matrix_id", "event",
+    "tested_revision", "requested_revision", "base", "core_sha", "workflow_path",
+    "workflow_blob", "class", "mode", "selected_suite", "phases", "phases_reason",
+    "completeness", "obligations", "verdict", "raw_report", "errors",
+)  # fmt: skip
+CORE_COUNT_FIELDS = (
+    "collected",
+    "executed",
+    "passed",
+    "failed",
+    "errored",
+    "skipped",
+    "deselected",
+)
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_str_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _attachment_defects(where: str, attachment: Any) -> list[str]:
+    if attachment is None:
+        return []
+    if not isinstance(attachment, dict):
+        return [f"{where} is not an attachment object"]
+    out = []
+    if not isinstance(attachment.get("file"), str) or not attachment["file"]:
+        out.append(f"{where}.file is not a file name")
+    if not isinstance(attachment.get("sha256"), str) or not _SHA256_HEX.match(
+        attachment["sha256"]
+    ):
+        out.append(f"{where}.sha256 is not a sha256")
+    if not _is_count(attachment.get("bytes")):
+        out.append(f"{where}.bytes is not a byte count")
+    return out
+
+
+def _counts_defects(where: str, counts: Any) -> list[str]:
+    if not isinstance(counts, dict):
+        return [f"{where} is not an object"]
+    missing = [k for k in ("status", "partial", *CORE_COUNT_FIELDS) if k not in counts]
+    if missing:
+        return [f"{where} lacks {missing}"]
+    if counts["status"] == "unknown":
+        return []
+    if counts["status"] != "known":
+        return [f"{where}.status {counts['status']!r} is neither known nor unknown"]
+    out = [
+        f"{where}.{k} is not a count"
+        for k in CORE_COUNT_FIELDS
+        if not _is_count(counts[k])
+    ]
+    if not isinstance(counts["partial"], bool):
+        out.append(f"{where}.partial is not a boolean")
+    return out
+
+
+def core_receipt_structure_defects(receipt: dict[str, Any]) -> list[str]:
+    """The receipt's shape, as Core's schema fixes it, for every field this consumer reads.
+
+    A field of the wrong type is a defect here, before any value is trusted: nothing
+    downstream calls a method on, or reads truthiness of, a value this did not type."""
+    out = [f"lacks {k}" for k in CORE_RECEIPT_KEYS if k not in receipt]
+    if out:
+        return out
+    for key in ("repository", "event", "tested_revision", "core_sha", "workflow_path",
+                "workflow_blob", "matrix_id"):  # fmt: skip
+        if not isinstance(receipt[key], str):
+            out.append(f"{key} is not a string")
+    for key in ("run_id", "run_attempt"):
+        if not _is_count(receipt[key]):
+            out.append(f"{key} is not a positive integer")
+    if receipt["base"] is not None and not isinstance(receipt["base"], dict):
+        out.append("base is neither an object nor null")
+    raw = receipt["raw_report"]
+    if not isinstance(raw, dict):
+        out.append("raw_report is not an object")
+    else:
+        for key, attachment in raw.items():
+            out += _attachment_defects(f"raw_report.{key}", attachment)
+    phases = receipt["phases"]
+    if not isinstance(phases, list):
+        out.append("phases is not a list")
+    else:
+        for n, phase in enumerate(phases):
+            if not isinstance(phase, dict) or not isinstance(phase.get("phase"), str):
+                out.append(f"phases[{n}] is not a named phase")
+                continue
+            if not isinstance(phase.get("status"), str):
+                out.append(f"phases[{n}].status is not a string")
+            out += _counts_defects(f"phases[{n}].counts", phase.get("counts"))
+            out += _attachment_defects(
+                f"phases[{n}].raw_report", phase.get("raw_report")
+            )
+    obligations = receipt["obligations"]
+    if not isinstance(obligations, list) or not all(
+        isinstance(o, dict)
+        and isinstance(o.get("id"), str)
+        and isinstance(o.get("status"), str)
+        and isinstance(o.get("detail"), str)
+        for o in obligations
+    ):
+        out.append("obligations are not a list of {id, status, detail} strings")
+    if not isinstance(receipt["verdict"], dict) or not isinstance(
+        receipt["verdict"].get("result"), str
+    ):
+        out.append("verdict.result is not a string")
+    completeness = receipt["completeness"]
+    if not isinstance(completeness, dict):
+        out.append("completeness is not an object")
+    else:
+        for key in ("status", "phase", "scope", "complete", "partial", "expected",
+                    "collected", "missing", "declared_roots", "uncovered_roots"):  # fmt: skip
+            if key not in completeness:
+                out.append(f"completeness lacks {key}")
+        if completeness.get("status") == "complete":
+            for key in ("expected", "collected", "missing"):
+                if not _is_count(completeness.get(key)):
+                    out.append(f"completeness.{key} is not a count")
+            for key in ("declared_roots", "uncovered_roots"):
+                value = completeness.get(key)
+                if value is not None and not _is_str_list(value):
+                    out.append(
+                        f"completeness.{key} is neither a list of strings nor null"
+                    )
+            if not isinstance(completeness.get("phase"), str):
+                out.append("completeness.phase is not a phase name")
+    return out
+
+
+def _expected_defects(expected: dict[str, Any]) -> list[str]:
+    out = []
+    for key in ("files", "tests", "missing"):
+        if not _is_str_list(expected.get(key)):
+            out.append(f"{key} is not a list of strings")
+    if not isinstance(expected.get("revision"), str):
+        out.append("revision is not a string")
+    if expected.get("root") is not None and not isinstance(expected.get("root"), str):
+        out.append("root is neither a path nor null")
+    return out
+
+
 def core_receipt_verdict(
     entry: dict[str, Any],
     ci: dict[str, Any],
@@ -3233,11 +3382,15 @@ def core_receipt_verdict(
     binding = ci.get("binding") or {}
     contents: dict[str, str] = entry["files"]
     name = str(entry["artifact"].get("name") or "")
-    prefix = f"{CORE_RECEIPT_ARTIFACT}{binding.get('run_id')}-{binding.get('run_attempt')}-"
+    prefix = (
+        f"{CORE_RECEIPT_ARTIFACT}{binding.get('run_id')}-{binding.get('run_attempt')}-"
+    )
     if not name.startswith(prefix):
         return "not_satisfied", [
-            f"Core receipt artifact {name!r} is not of run {binding.get('run_id')} "
-            f"attempt {binding.get('run_attempt')}"
+            (
+                f"Core receipt artifact {name!r} is not of run {binding.get('run_id')} "
+                f"attempt {binding.get('run_attempt')}"
+            )
         ]
     raw = contents.get(CORE_RECEIPT_FILE)
     if raw is None:
@@ -3248,8 +3401,16 @@ def core_receipt_verdict(
         return "unresolved", [f"{CORE_RECEIPT_FILE} is not JSON {_exc(exc)}"]
     if not isinstance(receipt, dict) or receipt.get("schema") != CORE_RECEIPT_SCHEMA:
         return "unresolved", [
-            f"{CORE_RECEIPT_FILE} is not a {CORE_RECEIPT_SCHEMA} receipt "
-            f"(schema {_ci_field(receipt, 'schema')!r})"
+            (
+                f"{CORE_RECEIPT_FILE} is not a {CORE_RECEIPT_SCHEMA} receipt "
+                f"(schema {_ci_field(receipt, 'schema')!r})"
+            )
+        ]
+    shape = core_receipt_structure_defects(receipt)
+    if shape:
+        return "unresolved", [
+            f"{CORE_RECEIPT_FILE} does not have Core's receipt structure: "
+            + "; ".join(shape[:8])
         ]
     # Subject and coordinates: the receipt must describe exactly the bound run.
     expected_coordinates = (
@@ -3271,7 +3432,9 @@ def core_receipt_verdict(
         workflow_path == binding.get("workflow_path")
         or workflow_path.endswith(f"/{binding.get('workflow_path')}")
     ):
-        wrong.append(f"workflow_path {workflow_path!r}, bound {binding.get('workflow_path')!r}")
+        wrong.append(
+            f"workflow_path {workflow_path!r}, bound {binding.get('workflow_path')!r}"
+        )
     if binding.get("base_revision") is not None:
         base = _ci_field(receipt, "base", "sha")
         if base != binding["base_revision"]:
@@ -3286,8 +3449,8 @@ def core_receipt_verdict(
     attachments = [
         a
         for a in [
-            *(_ci_field(receipt, "raw_report") or {}).values(),
-            *(p.get("raw_report") for p in receipt.get("phases") or [] if isinstance(p, dict)),
+            *receipt["raw_report"].values(),
+            *(p.get("raw_report") for p in receipt["phases"]),
         ]
         if a is not None
     ]
@@ -3297,10 +3460,15 @@ def core_receipt_verdict(
         member = attachment.get("file")
         text = contents.get(str(member))
         if text is None:
-            return "unresolved", [f"the Core receipt's attachment {member!r} is not in the artifact"]
-        if _sha256_text(text) != attachment.get("sha256"):
             return "unresolved", [
-                f"the Core receipt's attachment {member!r} does not hash to its sha256"
+                f"the Core receipt's attachment {member!r} is not in the artifact"
+            ]
+        if (
+            _sha256_text(text) != attachment["sha256"]
+            or len(text.encode("utf-8")) != attachment["bytes"]
+        ):
+            return "unresolved", [
+                f"the Core receipt's attachment {member!r} does not hash to its sha256 and size"
             ]
     # Verdict and obligations: Core's own judgement, every obligation satisfied.
     result = _ci_field(receipt, "verdict", "result")
@@ -3308,14 +3476,17 @@ def core_receipt_verdict(
     if not isinstance(obligations, list) or [
         _ci_field(o, "id") for o in obligations
     ] != list(CORE_OBLIGATIONS):
-        return "unresolved", ["the Core receipt's obligations are not Core's five, in order"]
+        return "unresolved", [
+            "the Core receipt's obligations are not Core's five, in order"
+        ]
     open_obligations = [
         f"{o['id']} {o.get('status')}: {o.get('detail')}"
         for o in obligations
         if o.get("status") != "satisfied"
     ]
     if result == "fail" or any(
-        o["id"] == "tests_passed" and o.get("status") == "unsatisfied" for o in obligations
+        o["id"] == "tests_passed" and o.get("status") == "unsatisfied"
+        for o in obligations
     ):
         return "not_satisfied", [
             f"Core's receipt reports the run failed ({result}): "
@@ -3323,7 +3494,8 @@ def core_receipt_verdict(
         ]
     if result != "pass" or open_obligations:
         return "unresolved", [
-            f"Core's receipt verdict is {result!r}: " + ("; ".join(open_obligations) or "")
+            f"Core's receipt verdict is {result!r}: "
+            + ("; ".join(open_obligations) or "")
         ]
     # Completeness: Core proved the run collected every expected test.
     completeness = receipt.get("completeness") or {}
@@ -3337,27 +3509,57 @@ def core_receipt_verdict(
         or not completeness.get("declared_roots")
     ):
         return "unresolved", [
-            "Core's receipt does not prove collection complete: "
-            f"{completeness.get('status')!r} ({completeness.get('reason')})"
+            (
+                "Core's receipt does not prove collection complete: "
+                f"{completeness.get('status')!r} ({completeness.get('reason')})"
+            )
         ]
     test_phase = completeness.get("phase")
     phase = next(
         (p for p in receipt.get("phases") or [] if _ci_field(p, "phase") == test_phase),
         None,
     )
-    counts = _ci_field(phase, "counts") or {}
-    if counts.get("status") != "known":
+    counts = _ci_field(phase, "counts")
+    if not isinstance(counts, dict) or counts.get("status") != "known":
         return "unresolved", [f"the counts of phase {test_phase!r} are not known"]
-    if counts.get("failed") or counts.get("errored"):
+    if counts["failed"] != 0 or counts["errored"] != 0:
         return "not_satisfied", [
-            f"phase {test_phase!r} failed {counts.get('failed')} and errored "
-            f"{counts.get('errored')} test(s)"
+            (
+                f"phase {test_phase!r} failed {counts.get('failed')} and errored "
+                f"{counts.get('errored')} test(s)"
+            )
         ]
-    if counts.get("partial") or counts.get("skipped") or counts.get("deselected"):
+    if (
+        counts["partial"] is not False
+        or counts["skipped"] != 0
+        or counts["deselected"] != 0
+    ):
         return "unresolved", [
-            f"phase {test_phase!r} is partial ({counts.get('partial')}), skipped "
-            f"{counts.get('skipped')} and deselected {counts.get('deselected')} test(s): "
-            "not every expected test executed and passed"
+            (
+                f"phase {test_phase!r} is partial ({counts.get('partial')}), skipped "
+                f"{counts.get('skipped')} and deselected {counts.get('deselected')} test(s): "
+                "not every expected test executed and passed"
+            )
+        ]
+    contradictions = []
+    if completeness["collected"] != completeness["expected"] - completeness["missing"]:
+        contradictions.append(
+            f"completeness collected {completeness['collected']} is not expected "
+            f"{completeness['expected']} minus missing {completeness['missing']}"
+        )
+    if counts["executed"] != counts["passed"]:
+        contradictions.append(
+            f"phase executed {counts['executed']} but passed {counts['passed']} with no "
+            "failure, error or skip"
+        )
+    if counts["passed"] < completeness["collected"]:
+        contradictions.append(
+            f"phase passed {counts['passed']} test(s), fewer than the "
+            f"{completeness['collected']} it is said to have collected"
+        )
+    if contradictions:
+        return "unresolved", [
+            "Core's receipt contradicts itself: " + "; ".join(contradictions)
         ]
     # The suite inside Core's expected universe.
     expected_text = contents.get(
@@ -3368,31 +3570,56 @@ def core_receipt_verdict(
     except json.JSONDecodeError:
         expected = None
     if not isinstance(expected, dict) or expected.get("schema") != CORE_EXPECTED_SCHEMA:
-        return "unresolved", [f"no readable {CORE_EXPECTED_SCHEMA} record in the artifact"]
+        return "unresolved", [
+            f"no readable {CORE_EXPECTED_SCHEMA} record in the artifact"
+        ]
+    expected_shape = _expected_defects(expected)
+    if expected_shape:
+        return "unresolved", [
+            f"the {CORE_EXPECTED_SCHEMA} record is malformed: "
+            + "; ".join(expected_shape)
+        ]
+    if len(set(expected["tests"])) != completeness["expected"]:
+        return "unresolved", [
+            (
+                f"Core's expected set holds {len(set(expected['tests']))} test(s), but the "
+                f"receipt says {completeness['expected']}"
+            )
+        ]
     if expected.get("revision") != binding.get("tested_revision"):
         return "not_satisfied", [
-            f"Core's expected set is for {expected.get('revision')!r}, "
-            f"not the tested revision {binding.get('tested_revision')!r}"
+            (
+                f"Core's expected set is for {expected.get('revision')!r}, "
+                f"not the tested revision {binding.get('tested_revision')!r}"
+            )
         ]
     if expected.get("missing"):
-        return "unresolved", [f"Core's expected set lists missing tests {expected['missing'][:5]}"]
+        return "unresolved", [
+            f"Core's expected set lists missing tests {expected['missing'][:5]}"
+        ]
     root = expected.get("root")
-    expected_files = {_root_id(root, f) for f in expected.get("files") or []}
+    expected_files = {_root_id(root, f) for f in expected["files"]}
     under = sorted(
-        t for t in (_root_id(root, t) for t in expected.get("tests") or []) if _under(t, path)
+        t for t in (_root_id(root, t) for t in expected["tests"]) if _under(t, path)
     )
     if not under:
         return "unresolved", [
-            f"Core's expected set holds no test under {path}: the suite is outside "
-            f"the declared test roots {completeness.get('declared_roots')}"
+            (
+                f"Core's expected set holds no test under {path}: the suite is outside "
+                f"the declared test roots {completeness.get('declared_roots')}"
+            )
         ]
     if files is None:
-        return "unresolved", [f"the candidate's test modules under {path} cannot be listed"]
+        return "unresolved", [
+            f"the candidate's test modules under {path} cannot be listed"
+        ]
     outside = sorted(set(files) - expected_files)
     if outside:
         return "unresolved", [
-            f"candidate test modules under {path} are outside Core's expected set: "
-            f"{outside[:5]}"
+            (
+                f"candidate test modules under {path} are outside Core's expected set: "
+                f"{outside[:5]}"
+            )
         ]
     return "satisfied", [
         (
@@ -3412,7 +3639,9 @@ def _combine_suite_verdicts(
     """A failure anywhere wins; a defect or a contradicting receipt leaves it unresolved;
     satisfied needs exactly one Core receipt that proves it and nothing against it."""
     every = [report_verdict, *receipt_verdicts]
-    failed = [r for status, reasons in every if status == "not_satisfied" for r in reasons]
+    failed = [
+        r for status, reasons in every if status == "not_satisfied" for r in reasons
+    ]
     if failed:
         return "not_satisfied", failed
     if defects:
@@ -3424,8 +3653,10 @@ def _combine_suite_verdicts(
         return satisfied[0]
     if len(receipt_verdicts) > 1:
         return "unresolved", [
-            f"{len(receipt_verdicts)} Core receipts for one run attempt: "
-            "the run is not one unambiguous record"
+            (
+                f"{len(receipt_verdicts)} Core receipts for one run attempt: "
+                "the run is not one unambiguous record"
+            )
         ]
     reasons = list(report_verdict[1])
     for _, why in receipt_verdicts:
