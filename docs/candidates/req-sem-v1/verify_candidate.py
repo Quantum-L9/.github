@@ -18,15 +18,25 @@ Checks:
       temporary copy with a rehearsal release record, passes
       scripts/validate-semantics.py with zero FAIL lines.
   P6  blast radius: the rehearsal changes exactly the declared files; every other
-      semantics file, after the rehearsal, equals its admitted blob at
-      authority_revision (not the rehearsal's own copy); and this branch changes
-      nothing under semantics/, scripts/, generated/ or workflows.
+      @1 consumer, after the rehearsal, equals its committed blob at HEAD (read from
+      git, not the rehearsal's own copy); and this branch, measured from its merge
+      base with the integration base, changes nothing under semantics/, scripts/,
+      generated/ or workflows.
+      Historical provenance stays bound to authority_revision: P1 pins the
+      predecessor's bytes there, and P6 fails if a requirement-model source the
+      successor inherits (requirement_model.yaml, resolution_model.yaml) moved since.
+      Other consumers that the integration base changed since authority_revision are
+      listed as INFO, not attributed to this branch.
 
-    python3 docs/candidates/req-sem-v1/verify_candidate.py
+    python3 docs/candidates/req-sem-v1/verify_candidate.py [--base REF]
+
+--base names the integration base (default origin/main). Without it resolvable the
+branch's own diff is unknown and P6 fails closed.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import itertools
 import re
@@ -43,6 +53,9 @@ LANE = ROOT / "docs/candidates/req-sem-v1"
 CANDIDATE = LANE / "requirement_model_v2.candidate.yaml"
 V1 = "semantics/requirement_model.yaml"
 REHEARSAL_RELEASE = "v99.0.0-rehearsal"
+#: The requirement-model sources the successor inherits; they must not have moved since
+#: authority_revision, whatever else the integration base changed.
+INHERITED = ("requirement_model.yaml", "resolution_model.yaml")
 
 failures: list[str] = []
 
@@ -69,7 +82,16 @@ def contract_outcomes(contracts: dict) -> dict[str, dict]:
     return {c["id"]: c.get("outcomes") or {} for c in contracts["contracts"]}
 
 
+def git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=False
+    )
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--base", default="origin/main")
+    args = parser.parse_args()
     cand = load(CANDIDATE)
     succ = cand["successor_document"]
     v1 = load(ROOT / V1)
@@ -448,38 +470,58 @@ def main() -> int:
         print(
             f"INFO P6 consumers of @1 coordinates: {len(consumers)}: {', '.join(consumers)}"
         )
-        # Independent of the copy: compare against the admitted blobs at the
-        # authority revision, so the check is not true by construction.
+        # Independent of the copy: compare against the committed blobs at HEAD, so
+        # the check is not true by construction and holds on the current base.
         for n in untouched:
-            admitted = git_show(rev, f"semantics/{n}")
+            committed = git_show("HEAD", f"semantics/{n}")
             check(
-                after[n] == admitted,
-                f"P6 consumer {n} byte-identical to authority_revision after rehearsal",
+                after[n] == committed,
+                f"P6 consumer {n} byte-identical to HEAD after rehearsal",
             )
-        tracked = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(ROOT),
+        # Historical provenance: the inherited sources still carry authority_revision's
+        # bytes; other consumers' drift belongs to the integration base, not the branch.
+        for n in INHERITED:
+            check(
+                git_show("HEAD", f"semantics/{n}") == git_show(rev, f"semantics/{n}"),
+                f"P6 inherited source {n} unchanged since authority_revision",
+            )
+        drifted = [
+            n
+            for n in untouched
+            if n not in INHERITED
+            and git_show("HEAD", f"semantics/{n}") != git_show(rev, f"semantics/{n}")
+        ]
+        if drifted:
+            print(
+                "INFO P6 consumers the integration base changed since "
+                f"authority_revision (not this branch): {', '.join(drifted)}"
+            )
+        merge_base = git("merge-base", args.base, "HEAD")
+        if merge_base.returncode != 0:
+            check(
+                False,
+                "P6 this branch's diff is measurable",
+                f"no merge base with {args.base!r}: {merge_base.stderr.strip()}",
+            )
+        else:
+            base_sha = merge_base.stdout.strip()
+            tracked = git(
                 "diff",
                 "--name-only",
-                rev,
+                base_sha,
                 "HEAD",
                 "--",
                 "semantics",
                 "scripts",
                 "generated",
                 ".github/workflows",
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.split()
-        check(
-            not tracked,
-            "P6 this branch changes nothing under semantics/scripts/generated/workflows",
-            str(tracked),
-        )
+            )
+            changed_paths = tracked.stdout.split()
+            check(
+                tracked.returncode == 0 and not changed_paths,
+                "P6 this branch changes nothing under semantics/scripts/generated/workflows",
+                f"since merge base {base_sha[:12]} with {args.base}: {changed_paths}",
+            )
 
     print(f"RESULT {'PASS' if not failures else 'FAIL'} ({len(failures)} failing)")
     return 0 if not failures else 1
