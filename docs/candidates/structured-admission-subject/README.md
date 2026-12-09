@@ -14,7 +14,7 @@ An admitting ADR names its subject in prose. The verifier (`.claude/skills/l9-pr
 
 Counts and descriptions are recognised only when the approved `semantics/` tree is verified and the text matches exactly one set of identities in that tree's delta. Anything else is unresolved (operator Q3). That works, but prose has failed before:
 
-- Five v3.33.0 and v3.34.0 identities were named by exact id in G<n> bullets, yet the verifier that read only "Admitted definitions" missed them. Those were verifier defects. `docs/semantic-foundation/verifier-ledger/F-HIST-01.md` records them.
+- Five v3.33.0 and v3.34.0 identities were named by exact id in G<n> bullets, yet the verifier that read only "Admitted definitions" missed them. Those were verifier defects. `docs/verifier-ledger/F-HIST-01.md` records them.
 - Ten identities (F-HIST-01) were carried into admitted trees without any decision naming them.
 
 ## Proposed rule
