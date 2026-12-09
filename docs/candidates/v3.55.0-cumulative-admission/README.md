@@ -121,8 +121,8 @@ Prepared 2026-12-09 against `Quantum-L9/.github` main `d5e38fdcffb104ede3a98fadc
 | `make validate` | 522 tests OK, 1 skipped |
 | `make check` | pass |
 | Criterion (iii) | 19 keys, all F-HIST-01, no extras |
-| CI full suite | UNRESOLVED: no Core run exists for main (section 6) |
-| Downstream (rehearsal producer) | NOT RUN |
+| CI full suite | evaluated on this PR's own Core run (section 6) |
+| Downstream (candidate rehearsal, `rehearsal/RECEIPT.md`) | compiler: both @2 profiles and the composition pass, the replay is byte-identical, and all negative controls are rejected. Gate verifier: `fail` on the 2 `invariants@1` closure artifacts because the verifier has no `reference_closure` evaluator. An independent recomputation matches. Candidate evidence only; downstream usability is UNKNOWN until activation. |
 
 ## 6. CI evidence
 
@@ -134,29 +134,30 @@ Core (`Analyze (central Core)`) runs only on pull_request events, so main `d5e38
 |---|---|---|
 | #305 Dependency realization | yes, semantics only | v3.50.0: `implementation-ir@2`, `l9.binding/python-dependency-package@1`, `ir_catalog` transitions. The issue stays open for compiler v2 emission and Cog's admitted Python ecosystem. |
 | #306 harness-surface v2 | yes | v3.51.0: `harness_surface_v2.schema.yaml` |
-| #304 fixture-context idempotency | no, tracked separately | `fixture_ir.schema.yaml` is unchanged; issue #304 stays open |
-| G8 fixture-profile | no, tracked separately | product-side: Quantum-L9/l9-state#6 |
+| #304 fixture-context idempotency | no, tracked separately | `fixture_ir.schema.yaml` is unchanged; candidate #346; issue #304 stays open |
+| G8 authoritative-state fixture profiles | no, tracked separately | Foundation admits the four profiles (candidate #347); downstream rebinds and qualifies State (Quantum-L9/l9-state#6) |
 
 ## 8. Unresolved limitations (recorded in the ADR, not resolved by admission)
 
-- **Unresolvable declarations.** `l9.compose/strategic-planner-value@2` declares `required_provenance` with 4 fields that compiler 0.10.0 has no criterion for. That profile stays non-PASS downstream.
-- **Gaps carried from the release records:**
-  - v3.49.0: `port_obligation_ir` has no qualified solver.
-  - v3.50.0: implementation-ir@2 is not realized; `python_ecosystem_unresolved`; `artifact_form_vocabulary_unadmitted`.
-  - v3.51.0: `data_files` is not consumed.
-  - v3.52.0: the seed check is not bound.
-  - v3.55.0: the engine lock still records the workflow bindings as assumed.
-- **Downstream usability.** UNKNOWN until a qualified rehearsal producer run.
+ADR-046.proposed.md, section "Unresolved, not admitted as resolved", holds the full list. It is read against compiler `main` `2a8fc06` (0.20.0) and distinguishes three things: whether an implementation exists, whether it is activated on admitted inputs, and whether its realization is independently qualified. The key points:
+
+- Implementation IR v2 emission (#138) and Dependency selection (#142) exist behind pending-admission gates. Neither is activated, because the compiler pin is still `575ed15e` (v3.48.0). Neither is qualified: the gated build refuses the compiler's own `dependency` product.
+- The compiler evaluates `required_provenance` (0.20.0). The earlier "0.10.0 has no criterion" wording was stale gate-script vocabulary.
+- Prerequisites for activation:
+  - the `calculus_ref` divergence: compiler #157 relaxed it in the compiler's copy, while the admitted bytes keep it required;
+  - the workflow bindings (#323);
+  - the gate's downstream verifier learning `reference_closure`.
+- Outstanding obligations after admission: #305, #306/G1-D, #304/G3 and G8, as in the ADR table.
 
 ## 9. After the decision
 
-1. Open the admission PR through `make pr`. It carries:
+1. Finalize in this same PR (#345). It carries:
    - ADR-046, Accepted, quoting your decision;
    - the v3.55.0 status lines, ADR count and HASHES re-cut;
    - the F-HIST-01 ledger closure.
-2. Pass that PR's Core run to the gate as `--ci-evidence`, and confirm RELEASED_CANDIDATE with CI satisfied.
+2. Pass the final head's Core run to the gate as `--ci-evidence`, and confirm RELEASED_CANDIDATE with CI satisfied.
 3. You merge it.
-4. Downstream: switch the compiler's lock from `assumed_admitted_bundle` to v3.55.0, then the rehearsal producer run.
+4. Downstream: clear the activation prerequisites, switch the compiler's lock from `assumed_admitted_bundle` to v3.55.0, then run the producer over admitted inputs.
 
 ## 10. Proposed ADR-046
 
