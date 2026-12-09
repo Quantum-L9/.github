@@ -157,13 +157,18 @@ try {
 	assert.strictEqual(def.name, "default");
 	assert.match(def.resolved_from, /no marker/);
 
-	const unknown = resolveProfile(doc, "does-not-exist");
-	assert.strictEqual(
-		unknown.name,
-		"default",
-		"unknown class falls back, never widens",
+	// INTENDED FIX (CG-ARC-01-BIRTH B1, finding c): the old assertion here
+	// required an unknown class to fall back to `default` and called that
+	// "never widens". `default` is the WIDEST payload, so the fallback widened
+	// exactly what a typo meant to narrow. A named class that is not defined
+	// now throws in every mode (profile_resolution.unknown_class_defaults:
+	// false); the strict-mode assertion below is unchanged.
+	assert.strictEqual(doc.profile_resolution.unknown_class_defaults, false);
+	assert.throws(
+		() => resolveProfile(doc, "does-not-exist"),
+		/unknown repo class does-not-exist/,
+		"an unknown class never falls back to the widest payload",
 	);
-	assert.match(unknown.resolved_from, /unknown class does-not-exist/);
 	assert.throws(
 		() => resolveProfile(doc, "does-not-exist", { strict: true }),
 		/unknown repo class/,
@@ -879,6 +884,584 @@ try {
 	console.log("ok: a forbidden dest throws; an inherited dest drops");
 } finally {
 	process.chdir(origCwd);
+}
+
+// ── CG-ARC-01-BIRTH B1: one resolved distribution policy ─────────────────────
+// The seed decisions live in policies/repo-classes.yml; the JavaScript only
+// executes them. Positive and negative cases for the policy, the marker
+// contract, operator-override reconciliation, the birth-obligation states and
+// the documents that state the policy.
+{
+	const { validateDistributionPolicy, parseMarker } = require(
+		"./repo-class-profile.js",
+	);
+	const B = require("./build-seed-payload.js");
+	const doc = loadRepoClasses(fs);
+	const clone = () => structuredClone(doc);
+
+	// ── one owner: the JS constants are derived from the policy ────────────
+	const dests = (cat) => doc.seed_categories[cat].destinations.map((d) => d.dest);
+	assert.deepStrictEqual(
+		[...B.DEFAULT_CATEGORIES],
+		doc.classes[doc.default_class].seed_categories,
+		"`all` is the default class's categories, owned by the policy",
+	);
+	assert.deepStrictEqual([...B.OPT_IN_CATEGORIES], ["labels"]);
+	assert.deepStrictEqual(
+		[...B.RETIRED_CATEGORIES],
+		Object.keys(doc.retired_seed_categories),
+	);
+	assert.deepStrictEqual(
+		[...B.ALL_CATEGORIES].sort(byName),
+		Object.keys(doc.seed_categories).sort(byName),
+		"every active category is selectable; no category exists only in JS",
+	);
+	assert.deepStrictEqual(
+		[...B.COMMUNITY_HEALTH_MATERIALIZED],
+		dests("community-health"),
+	);
+	assert.deepStrictEqual([...B.PR_TEMPLATES_MATERIALIZED], dests("pr-templates"));
+	assert.deepStrictEqual(
+		[...B.ISSUE_TEMPLATES_MATERIALIZED],
+		dests("issue-templates"),
+	);
+	assert.deepStrictEqual(
+		[...B.MANAGED_SEED_PATHS],
+		[".github/CODEOWNERS", ".github/dependabot.yml"],
+	);
+	assert.strictEqual(B.MANAGED_OPT_OUT_MARKER, ".l9/no-sync");
+	console.log(
+		"ok: categories, destinations, the managed set and the opt-out marker are derived from the policy",
+	);
+
+	// ── plan equivalence (executable) ──────────────────────────────────────
+	// A frozen copy of the category switch build-seed-payload.js carried at
+	// .github@aa10386, before the decisions moved into the policy. For every
+	// class, every explicit category and three repository shapes, the
+	// policy-driven builder must emit the same destinations, in the same
+	// order, with the same bytes. A difference here is a plan change and must
+	// be named as an intended fix, never absorbed.
+	{
+		const { renderDependabot } = require("./render-dependabot.js");
+		const { renderCoderabbit } = require("./render-coderabbit.js");
+		const read = (f) => fs.readFileSync(f, "utf8");
+		const legacy = (cats, repository, repoShape) => {
+			const out = {};
+			for (const cat of cats) {
+				switch (cat) {
+					case "codeowners":
+						out[".github/CODEOWNERS"] = read("policies/CODEOWNERS");
+						break;
+					case "dependabot":
+						out[".github/dependabot.yml"] = renderDependabot({ fs, shape: repoShape });
+						break;
+					case "coderabbit":
+						out[".coderabbit.yaml"] = renderCoderabbit({ fs });
+						break;
+					case "governance":
+						out[".github/workflows/governance.yml"] = read("policies/governance-caller.yml");
+						break;
+					case "labels":
+						out[".github/labels.yml"] = read(".github/labels.yml");
+						break;
+					case "community-health":
+						out["SECURITY.md"] = B.applyRepoPlaceholders(read("SECURITY.md"), repository);
+						break;
+					case "issue-templates":
+						for (const f of [
+							".github/ISSUE_TEMPLATE/1-bug.yml",
+							".github/ISSUE_TEMPLATE/2-feature.yml",
+							".github/ISSUE_TEMPLATE/3-task.yml",
+							".github/ISSUE_TEMPLATE/4-incident.yml",
+							".github/ISSUE_TEMPLATE/ci-failure.yml",
+							".github/ISSUE_TEMPLATE/gov-violation.yml",
+							".github/ISSUE_TEMPLATE/config.yml",
+						])
+							out[f] = B.applyRepoPlaceholders(read(f), repository);
+						break;
+					case "pr-templates":
+						for (const f of [
+							".github/pull_request_template.md",
+							".github/PULL_REQUEST_TEMPLATE/release.md",
+						])
+							out[f] = read(f);
+						break;
+					default:
+						throw new Error(`legacy switch has no category ${cat}`);
+				}
+			}
+			return out;
+		};
+		const shapes = [
+			shapeFromRoot({ names: [] }),
+			shapeFromRoot({ names: ["package.json"] }),
+			shapeFromRoot({
+				names: ["uv.lock", "pyproject.toml", ".pre-commit-config.yaml"],
+				pyprojectText: '[project]\nname = "x"\n',
+			}),
+		];
+		const repo = "Quantum-L9/plan-equivalence";
+		let compared = 0;
+		for (const shape of shapes) {
+			for (const cat of B.ALL_CATEGORIES) {
+				const want = legacy([cat], repo, shape);
+				const got = B.buildSeedPayload({ fs, categories: [cat], repository: repo, repoShape: shape });
+				assert.deepStrictEqual(Object.keys(got), Object.keys(want), `category ${cat}: destinations`);
+				assert.deepStrictEqual(got, want, `category ${cat}: bytes`);
+				compared += 1;
+			}
+			for (const name of Object.keys(doc.classes)) {
+				const profile = resolveProfile(doc, name);
+				const want = legacy(profile.seed_categories, repo, shape);
+				applyProfile(want, profile);
+				const got = B.buildSeedPayload({ fs, profile, repository: repo, repoShape: shape });
+				assert.deepStrictEqual(Object.keys(got), Object.keys(want), `class ${name}: destinations`);
+				assert.deepStrictEqual(got, want, `class ${name}: bytes`);
+				compared += 1;
+			}
+		}
+		assert.strictEqual(compared, 3 * (B.ALL_CATEGORIES.length + Object.keys(doc.classes).length));
+		console.log(
+			`ok: plan equivalence — ${compared} class/category × shape plans are byte-identical to the pre-policy switch (.github@aa10386)`,
+		);
+	}
+
+	// ── policy validation: negative cases ──────────────────────────────────
+	const rejects = (mutate, re, why) => {
+		const d = clone();
+		mutate(d);
+		assert.throws(() => validateDistributionPolicy(d, "policy"), re, why);
+	};
+	assert.doesNotThrow(() => validateDistributionPolicy(clone(), "policy"));
+	rejects(
+		(d) => d.classes.default.seed_categories.push("nope"),
+		/class default names undefined seed category nope/,
+		"a class cannot name a category the catalog does not define",
+	);
+	rejects(
+		(d) => {
+			d.seed_categories.labels.destinations[0].dest = ".github/CODEOWNERS";
+		},
+		/\.github\/CODEOWNERS is written by both codeowners and labels/,
+		"one destination, one category",
+	);
+	rejects(
+		(d) => {
+			d.seed_categories.codeowners.destinations[0].render = "dependabot";
+		},
+		/exactly one of source or render/,
+		"one owner of a destination's bytes",
+	);
+	rejects(
+		(d) => {
+			delete d.seed_categories.codeowners.destinations[0].source;
+		},
+		/exactly one of source or render/,
+	);
+	rejects(
+		(d) => {
+			d.seed_categories.governance.destinations[0].realization = "overwrite";
+		},
+		/unknown realization overwrite/,
+		"no realization outside managed / missing_only",
+	);
+	rejects(
+		(d) => {
+			d.seed_categories.governance.destinations[0].transform = "eval";
+		},
+		/unknown transform eval/,
+	);
+	rejects(
+		(d) => {
+			d.retired_seed_categories.labels = "x";
+		},
+		/labels is both active and retired/,
+	);
+	rejects(
+		(d) => {
+			d.profile_resolution.unknown_class_defaults = true;
+		},
+		/unknown_class_defaults must be false/,
+		"the policy cannot re-enable the silent default",
+	);
+	rejects(
+		(d) => {
+			d.profile_resolution.precedence = [
+				"operator_override",
+				"marker",
+				"overrides",
+				"default_class",
+			];
+		},
+		/precedence must be marker > operator_override/,
+		"an operator override never outranks the repository's declaration",
+	);
+	rejects(
+		(d) => {
+			d.profile_resolution.operator_override.grants_authority = true;
+		},
+		/must not grant authority/,
+	);
+	rejects((d) => {
+		delete d.surfaces.materialize.realizations.managed.opt_out_marker;
+	}, /opt_out_marker/);
+	rejects((d) => {
+		d.birth_obligations.states = [];
+	}, /birth_obligations declares no states/);
+	console.log(
+		"ok: policy validation refuses undefined categories, double writers, double owners, unknown realizations/transforms, re-enabled defaults and reordered precedence",
+	);
+
+	// ── marker contract ────────────────────────────────────────────────────
+	const contract = doc.profile_resolution.marker;
+	const full =
+		"schema: l9.org-birth-profile-marker/v1\nprofile: non_constellation_python\nauthority: Quantum-L9/.github\n";
+	assert.deepStrictEqual(parseMarker(full, contract), {
+		profile: "non_constellation_python",
+		error: null,
+	});
+	// AUDIT PIN (#319 criterion 4): no marker .github@aa10386 refused may
+	// resolve. Frozen copy of aa10386's parseClassMarker; a null there was a
+	// refusal ("declares no parseable profile").
+	const parseClassMarkerAa10386 = (t) => {
+		if (typeof t !== "string" || !t.trim()) return null;
+		const m = /^profile:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/m.exec(t);
+		return m ? m[1] : null;
+	};
+	const refusedAtAa10386 = {
+		"trailing comment": "profile: self_governed # note\n",
+		"trailing comment, quoted": "profile: 'self_governed' # note\n",
+		empty: "",
+		"nested profile": "x:\n  profile: self_governed\n",
+		"no profile": "schema: l9.org-birth-profile-marker/v1\n",
+		"text after value": "profile: self_governed extra\n",
+	};
+	for (const [label, text] of Object.entries(refusedAtAa10386)) {
+		assert.strictEqual(parseClassMarkerAa10386(text), null, `${label}: aa10386 refused`);
+		const res = classForRepo(doc, "x", text);
+		assert.strictEqual(res.name, null, `${label}: still refused`);
+		assert.strictEqual(res.outcome, "refused", `${label}: outcome refused`);
+		assert.strictEqual(parseClassMarker(text), null, `${label}: parseClassMarker null`);
+	}
+	// And every marker aa10386 resolved still resolves to the same class.
+	for (const text of [
+		"profile: self_governed\n",
+		"profile: self_governed \t\n",
+		"profile: 'self_governed'\n",
+		'profile: "self_governed"\n',
+		"profile: self_governed\r\n",
+		"# header\nschema: l9.org-birth-profile-marker/v1\nprofile: default\n",
+	]) {
+		assert.strictEqual(classForRepo(doc, "x", text).name, parseClassMarkerAa10386(text));
+	}
+	// INTENDED FIX (finding b): Node read the FIRST `profile:` and
+	// yaml.safe_load the LAST, so one marker named two classes.
+	const dup = "profile: self_governed\nprofile: default\n";
+	assert.match(parseMarker(dup, contract).error, /profile more than once/);
+	// F05 (#319 audit): YAML reads `profile`, `"profile"`, `'profile'` and
+	// `profile ` as one key, so every spelling counts toward the duplicate.
+	const spellings = ["profile", '"profile"', "'profile'", "profile ", '"profile" '];
+	for (const a of spellings) {
+		for (const b of spellings) {
+			const t = `${a}: default\n${b}: non_constellation_python\n`;
+			const res = parseMarker(t, contract);
+			assert.strictEqual(res.profile, null, `refused: ${JSON.stringify(t)}`);
+			assert.match(res.error, /profile more than once/, JSON.stringify(t));
+			assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused");
+		}
+	}
+	for (const t of [
+		"schema: l9.org-birth-profile-marker/v1\n\"schema\": l9.org-birth-profile-marker/v1\nprofile: default\n",
+		"profile: default\nauthority : Quantum-L9/.github\n'authority': Quantum-L9/.github\n",
+	]) {
+		assert.match(parseMarker(t, contract).error, /more than once/, JSON.stringify(t));
+	}
+	// A quoted contract key is still checked against the contract.
+	assert.match(
+		parseMarker('profile: default\n"schema": x/v9\n', contract).error,
+		/declares schema x\/v9/,
+	);
+	// aa10386 read only the bare spelling: a profile declared only quoted or
+	// padded stays refused, never resolved.
+	for (const t of ['"profile": default\n', "'profile': default\n", "profile : default\n"]) {
+		assert.strictEqual(parseClassMarkerAa10386(t), null);
+		assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused", JSON.stringify(t));
+	}
+	// F05-b (#319 audit): key forms this reader cannot match to YAML's
+	// reading refuse rather than being skipped — YAML reads these as `profile`
+	// (or, without a blank, as no mapping at all).
+	const unreadable = {
+		"hex escape": ['profile: default\n"\\x70rofile": non_constellation_python\n', /double-quoted key with an escape/],
+		"unicode escape": ['profile: default\n"pro\\u0066ile": non_constellation_python\n', /double-quoted key with an escape/],
+		"long unicode escape": ['profile: default\n"\\U00000070rofile": non_constellation_python\n', /double-quoted key with an escape/],
+		"escape first": ['"\\x70rofile": non_constellation_python\nprofile: default\n', /double-quoted key with an escape/],
+		"explicit key": ["profile: default\n? profile\n: non_constellation_python\n", /explicit \(\?\) key/],
+		"explicit quoted key": ['profile: default\n? "profile"\n: non_constellation_python\n', /explicit \(\?\) key/],
+		"tagged key": ["profile: default\n!!str profile: non_constellation_python\n", /tagged, anchored or aliased key/],
+		"anchored key": ["profile: default\n&a profile: non_constellation_python\n", /tagged, anchored or aliased key/],
+		"no blank after colon": ["profile:default\n", /profile with no blank after the colon/],
+		"schema with no blank": ["schema:l9.org-birth-profile-marker/v1\nprofile: default\n", /schema with no blank after the colon/],
+	};
+	for (const [label, [t, why]] of Object.entries(unreadable)) {
+		const res = parseMarker(t, contract);
+		assert.strictEqual(res.profile, null, `${label}: refused`);
+		assert.match(res.error, why, label);
+		assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused", label);
+	}
+	// An escaped double-quoted key refuses even when it is not a contract key:
+	// the reader cannot tell what it decodes to.
+	assert.strictEqual(parseMarker('"x\\y": 1\nprofile: default\n', contract).profile, null);
+	// A space after the colon and CRLF still read.
+	for (const t of ["profile: default\n", "profile:  default  \n", "profile: default\r\n"]) {
+		assert.strictEqual(parseMarker(t, contract).profile, "default", JSON.stringify(t));
+	}
+	// DECLARED KIND 5 (#319 CTO ruling 06:16Z): a tab separating a contract key
+	// from its value. aa10386 resolved it; PyYAML rejects the document.
+	for (const t of ["profile:\tdefault\n", "profile:\tself_governed \t\n", "profile: default\nschema:\tl9.org-birth-profile-marker/v1\n"]) {
+		assert.match(parseMarker(t, contract).error, /with a tab after the colon/, JSON.stringify(t));
+		assert.strictEqual(classForRepo(doc, "x", t).outcome, "refused");
+	}
+	assert.strictEqual(parseClassMarkerAa10386("profile:\tdefault\n"), "default");
+	// DECLARED KIND 6: any line YAML would not read as an entry of one block
+	// mapping (a non-contract key with no blank after its colon invalidates
+	// the whole document). aa10386 read `profile` past all of these.
+	const notAMapping = {
+		"non-contract key, no blank": "born_at:2026-08-27T01:24:34+00:00\nprofile: default\n",
+		"plain scalar line": "garbage\nprofile: default\n",
+		"value holding ': '": "note: a: b\nprofile: default\n",
+		"flow mapping value": "x: {a: 1}\nprofile: default\n",
+		"block scalar": "x: |\n  text\nprofile: default\n",
+		"top-level sequence item": "- a\nprofile: default\n",
+		"tab indentation": "birth:\n\tt: 1\nprofile: default\n",
+		"inconsistent indentation": "birth:\n  a: 1\n   b: 2\nprofile: default\n",
+		"indent without a parent": "profile: default\n  x: 1\n",
+		"unterminated quote": "profile: 'default\"\n",
+		"second document": "profile: default\n---\nx: 1\n",
+		"two leading document markers": "---\n---\nprofile: default\n",
+		"tab after non-contract key": "x:\t1\nprofile: default\n",
+	};
+	for (const [label, t] of Object.entries(notAMapping)) {
+		const res = parseMarker(t, contract);
+		assert.strictEqual(res.profile, null, `${label}: refused`);
+		assert.match(res.error, /would not read as a mapping entry/, label);
+	}
+	// DECLARED KIND 7 (#319 audit F05-c): quotes around the profile must be
+	// one matched pair. aa10386 read `default'` as `default`; YAML reads the
+	// plain scalar `default'`.
+	for (const t of ["profile: default'\n", 'profile: default"\n', "profile: 'default\"\n", "schema: l9.org-birth-profile-marker/v1\nprofile: self_governed'\n", "profile: \"self_governed\n"]) {
+		assert.strictEqual(parseMarker(t, contract).profile, null, JSON.stringify(t));
+	}
+	assert.strictEqual(parseMarker("profile: default'\n", contract).error, "declares profile with an unmatched quote");
+	// DECLARED KIND 8: a plain profile that YAML 1.1 types is not a string to
+	// yaml.safe_load, so it refuses. Quoted, it is a string and reads.
+	for (const [v, type] of Object.entries({ null: "null", Null: "null", NULL: "null", true: "bool", False: "bool", yes: "bool", No: "bool", on: "bool", OFF: "bool", 123: "int", "-1": "int", "017": "int", "0x1F": "int", "0b101": "int", "1_0": "int", "0": "int", "2001-12-14": "date" })) {
+		const res = parseMarker(`profile: ${v}\n`, contract);
+		assert.strictEqual(res.profile, null, v);
+		assert.strictEqual(res.error, `declares profile as a YAML ${type}, not a string`, v);
+		assert.strictEqual(parseMarker(`profile: '${v}'\n`, contract).profile, v, `'${v}' is a string`);
+	}
+	// Plain values PyYAML 1.1 leaves as strings still read.
+	for (const v of ["default", "self_governed", "08", "1e3", "y", "n", "Yes-no", "2001-12-1x", "non_constellation_python"]) {
+		assert.strictEqual(parseMarker(`profile: ${v}\n`, contract).profile, v, v);
+	}
+	// Live org marker shapes (header comments, contract keys, a nested
+	// `birth:` block, timestamps and SHAs) still resolve.
+	for (const [t, want] of [
+		["# Organization birth profile marker.\n#\n# comment: with colon\nschema: l9.org-birth-profile-marker/v1\nprofile: non_constellation_python\nauthority: Quantum-L9/.github\nrepository: Quantum-L9/l9-observability-core\ntemplate_sha: 496fa88ef517eb73d096c02f81dde088a0442b59\norg_profile_sha: 01b8531f122fee6b39876a6752e3fe4ce6a61674\nborn_at: 2026-08-27T01:24:34+00:00\n", "non_constellation_python"],
+		["# header\nschema: l9.org-birth-profile-marker/v1\nprofile: org_seeded_self_governed\nauthority: Quantum-L9/.github\nrepository: Quantum-L9/l9-state\nbirth:\n  template_repository: Quantum-L9/l9-repo-template\n  template_sha: 923ae91457ea5fb1d0099bbf2a6b4128a7eb42bb\n  template_version: 2.3.0\n  org_policy_sha: 77587b7421b2e7cfad391e5036f531d8b5833e2b\n  born_at: 2026-11-15T16:14:16+00:00\n", "org_seeded_self_governed"],
+		["---\nprofile: default\nlist:\n  - a\n  - 'b'\n", "default"],
+	]) {
+		assert.strictEqual(parseMarker(t, contract).profile, want, JSON.stringify(t).slice(0, 60));
+	}
+	// Nested keys are not marker keys in any spelling.
+	assert.strictEqual(
+		parseMarker('profile: default\nbirth:\n  "profile": self_governed\n', contract).profile,
+		"default",
+	);
+	assert.strictEqual(parseClassMarker(dup), null);
+	assert.match(
+		classForRepo(doc, "x", dup).error,
+		/is present but declares profile more than once/,
+	);
+	assert.strictEqual(classForRepo(doc, "x", dup).outcome, "refused");
+	assert.match(
+		classForRepo(doc, "x", "schema: l9.org-birth-profile-marker/v9\nprofile: default\n").error,
+		/declares schema l9\.org-birth-profile-marker\/v9, expected l9\.org-birth-profile-marker\/v1/,
+	);
+	assert.match(
+		classForRepo(doc, "x", "profile: default\nauthority: someone-else/.github\n").error,
+		/declares authority someone-else\/\.github, expected Quantum-L9\/\.github/,
+	);
+	assert.strictEqual(
+		classForRepo(doc, "x", "profile: default\nauthority: someone-else/.github\n").name,
+		null,
+		"a refused marker never yields a class",
+	);
+	assert.strictEqual(classForRepo(doc, "x", full).outcome, "resolved");
+	console.log(
+		"ok: the marker contract refuses a duplicated key, a foreign schema and a foreign authority",
+	);
+
+	// ── outcomes and operator-override reconciliation ──────────────────────
+	const sg = "profile: self_governed\n";
+	let r = classForRepo(doc, "x", null, { markerError: "403" });
+	assert.deepStrictEqual(
+		[r.name, r.outcome],
+		[null, "unresolved"],
+		"an unreadable marker is unresolved, never absent",
+	);
+	assert.match(r.error, /unreadable \(403\)/);
+	r = classForRepo(doc, "l9-ci-core", null, { markerError: "500", operatorClass: "default" });
+	assert.strictEqual(r.outcome, "unresolved", "an override cannot paper over an unread marker");
+	r = classForRepo(doc, "x", null, { operatorClass: "self_governed" });
+	assert.deepStrictEqual(
+		[r.name, r.source, r.outcome],
+		["self_governed", "operator input", "resolved"],
+	);
+	r = classForRepo(doc, "l9-ci-core", null, { operatorClass: "default" });
+	assert.deepStrictEqual(
+		[r.name, r.source],
+		["default", "operator input"],
+		"with no marker, the operator override outranks the org override map",
+	);
+	r = classForRepo(doc, "x", sg, { operatorClass: "self_governed" });
+	assert.deepStrictEqual([r.name, r.source, r.outcome], ["self_governed", "marker", "resolved"]);
+	r = classForRepo(doc, "x", sg, { operatorClass: "default" });
+	assert.deepStrictEqual(
+		[r.name, r.outcome],
+		[null, "refused"],
+		"an override cannot widen a repository that declared self_governed",
+	);
+	assert.match(r.error, /operator override default disagrees with .* class self_governed/);
+	r = classForRepo(doc, "x", null, { operatorClass: "defualt" });
+	assert.deepStrictEqual([r.name, r.outcome], [null, "refused"]);
+	assert.match(r.error, /operator override names unknown class defualt/);
+	r = classForRepo(doc, "x", null);
+	assert.deepStrictEqual([r.name, r.source, r.outcome], [null, "default", "resolved"]);
+	console.log(
+		"ok: resolution outcomes — unreadable is unresolved; an operator override must be defined, never overrules a marker, never covers an unread one",
+	);
+
+	// ── birth obligations map onto lifecycles.distribution ─────────────────
+	// The same pinned PyYAML reader the governance report uses for semantics/.
+	const { execFileSync } = require("node:child_process");
+	const { pythonYamlParser } = require("./governance-report.js");
+	const readYaml = (p) => pythonYamlParser(execFileSync)(fs.readFileSync(p));
+	const stages = readYaml("semantics/lifecycle.yaml").lifecycles.distribution
+		.stages;
+	assert.ok(stages.length > 0, "lifecycles.distribution declares stages");
+	const states = doc.birth_obligations.states;
+	assert.deepStrictEqual(
+		states.map((s) => s.state),
+		["planned", "created", "remote_applied", "proposed", "reconciled", "conformance_verified"],
+	);
+	for (const s of states) {
+		assert.ok(
+			s.distribution_stage === null || stages.includes(s.distribution_stage),
+			`${s.state} maps to unknown distribution stage ${s.distribution_stage}`,
+		);
+		assert.ok(typeof s.evidence === "string" && s.evidence, `${s.state} names its evidence`);
+	}
+	const stageOf = Object.fromEntries(states.map((s) => [s.state, s.distribution_stage]));
+	assert.notStrictEqual(stageOf.proposed, stageOf.reconciled, "proposed is not reconciled");
+	assert.strictEqual(stageOf.reconciled, "reconciled");
+	assert.strictEqual(
+		stageOf.conformance_verified,
+		null,
+		"conformance is not a distribution stage: a distribution receipt never stands in for it",
+	);
+	for (const rule of [
+		"planned_is_not_distributed",
+		"proposed_is_not_reconciled",
+		"reconciled_is_not_conformance_verified",
+		"forbid_in_the_plan_is_not_reconciliation_of_existing_repositories",
+		"dry_run_claims_nothing_about_the_repository",
+	]) {
+		assert.ok(doc.birth_obligations.rules.includes(rule), rule);
+	}
+	console.log(
+		"ok: birth obligations separate planned, proposed, reconciled and conformance-verified, on lifecycles.distribution stages",
+	);
+
+	// ── orthogonality: no ProductKind / RepositoryClass conflation ─────────
+	const foreign = {
+		kinds: Object.keys(readYaml("semantics/product_kinds.yaml").kinds || {}),
+		classes:
+			readYaml("semantics/repository_classes.yaml").catalog_status
+				?.admitted_classes || [],
+	};
+	assert.ok(foreign.kinds.length && foreign.classes.length, "both catalogs read");
+	for (const name of Object.keys(doc.classes)) {
+		assert.ok(!foreign.kinds.includes(name), `birth profile ${name} is not a ProductKind`);
+		assert.ok(!foreign.classes.includes(name), `birth profile ${name} is not a RepositoryClass`);
+	}
+	assert.strictEqual(doc.ownership.does_not_own.product_kind, "semantics/product_kinds.yaml");
+	assert.strictEqual(
+		doc.ownership.does_not_own.repository_class,
+		"semantics/repository_classes.yaml",
+	);
+	console.log("ok: no birth profile shares a name with a ProductKind or a RepositoryClass");
+
+	// ── forbidden destinations are never emitted by any class ──────────────
+	const shape = shapeFromRoot({ names: [] });
+	for (const name of Object.keys(doc.classes)) {
+		const profile = resolveProfile(doc, name);
+		const payload = B.buildSeedPayload({ fs, profile, repository: "Quantum-L9/x", repoShape: shape });
+		for (const dest of Object.keys(payload)) {
+			assert.strictEqual(matchPattern(profile.forbid, dest), null, `${name} emits forbidden ${dest}`);
+		}
+	}
+	console.log("ok: no class's payload emits a destination its class forbids");
+
+	// ── the documents state the policy ─────────────────────────────────────
+	const births = fs.readFileSync("docs/REPO_BIRTH_PROFILES.md", "utf8");
+	const dist = fs.readFileSync("docs/DISTRIBUTION.md", "utf8");
+	const tick = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+	for (const [name, cls] of Object.entries(doc.classes)) {
+		const row = births.split("\n").find((l) => l.startsWith(`| \`${name}\` |`));
+		assert.ok(row, `REPO_BIRTH_PROFILES.md has a class row for ${name}`);
+		const cells = row.split(" | ");
+		const listed = tick(cells[2]).filter((t) => Object.hasOwn(doc.seed_categories, t));
+		assert.deepStrictEqual(
+			listed,
+			cls.seed_categories,
+			`REPO_BIRTH_PROFILES.md lists ${name}'s seed_categories exactly`,
+		);
+		// Every non-org-CI forbid path is named in the row (finding: the doc
+		// omitted biome.json / .biomeignore).
+		for (const f of cls.forbid) {
+			if (/^\.github\/(workflows|governance|codeql)|^\.l9\/ci-pin$|^scripts\/sync_ci_from_pack\.py$|^requirements-consumer-ci\.txt$/.test(f)) continue;
+			assert.ok(tick(cells[4] || "").includes(f), `REPO_BIRTH_PROFILES.md row ${name} names forbid ${f}`);
+		}
+	}
+	const osgCount = B.classSeedPaths({ fs, profile: resolveProfile(doc, "org_seeded_self_governed") }).length;
+	assert.ok(
+		births.includes(`Its ${osgCount} destinations are`),
+		`REPO_BIRTH_PROFILES.md states org_seeded_self_governed's ${osgCount} destinations`,
+	);
+	assert.match(births, /\*\*marker > operator override > overrides > default_class\*\*/);
+	assert.doesNotMatch(births, /\*\*marker > overrides > default_class\*\*/);
+	for (const d of B.MANAGED_SEED_PATHS) {
+		assert.ok(dist.includes(`\`${d}\``), `DISTRIBUTION.md names managed ${d}`);
+	}
+	for (const cat of Object.keys(doc.seed_categories)) {
+		for (const d of doc.seed_categories[cat].destinations) {
+			const named = d.dest.startsWith(".github/ISSUE_TEMPLATE/")
+				? dist.includes(`\`${d.dest.split("/").pop()}\``)
+				: dist.includes(`\`${d.dest}\``);
+			assert.ok(named, `DISTRIBUTION.md names destination ${d.dest}`);
+		}
+	}
+	for (const retired of B.RETIRED_CATEGORIES) {
+		assert.ok(dist.includes(`\`${retired}\``), `DISTRIBUTION.md names retired ${retired}`);
+	}
+	// INTENDED FIX (finding f): .github/CODEOWNERS is seeded whatever the root.
+	assert.doesNotMatch(dist, /skipped when the consumer already has a root `CODEOWNERS`/);
+	assert.doesNotMatch(dist, /Every Monday the\s+sweep opens/, "the weekly cron is disabled");
+	assert.doesNotMatch(dist, /This repository is private/, "this repository is public");
+	console.log(
+		"ok: REPO_BIRTH_PROFILES.md and DISTRIBUTION.md are validated against the policy (categories, forbids, counts, precedence, destinations, managed set)",
+	);
 }
 
 // ── enforce-policies.yml: class reads fail closed (GAR G9, V18) ─────────────

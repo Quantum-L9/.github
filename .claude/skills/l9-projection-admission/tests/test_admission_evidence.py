@@ -3,8 +3,11 @@
 import contextlib
 import io
 import json
+import re
+import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import ClassVar
 
@@ -12,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_admission_closure as cac
+import discover_admission_subject as das
 import verify_admission_evidence as vae
 from test_check_admission_closure import (
     ADMITTED,
@@ -462,8 +466,8 @@ MANIFEST_WITH_X = (
 )
 
 
-class PredecessorApprovedSubject(_Fixture):
-    """F-AUD-01: a release's delta is measured from its predecessor's approved subject.
+class _PredecessorChain(_Fixture):
+    """Fixture chain for predecessor measurement (F-AUD-01, F-AUD-01b, F-AUD-01c).
 
     Three sequential admissions with an intervening candidate:
       v1.0.0 admitted; v1.1.0 cut, excluding X (`l9.source/y-successor@1`); the v1.2.0
@@ -482,8 +486,21 @@ class PredecessorApprovedSubject(_Fixture):
         "canonical_sources": [X_SOURCE],
     }
 
-    def admit_v11(self, *, tree_cell=None, name_candidate=True, before_admission=None):
-        """v1.1.0 admitted after the v1.2.0 candidate carrying X landed first."""
+    def admit_v11(
+        self,
+        *,
+        tree_cell=None,
+        name_candidate=True,
+        before_admission=None,
+        binds_physical=False,
+        inventoried=False,
+    ):
+        """v1.1.0 admitted after the v1.2.0 candidate carrying X landed first.
+
+        `binds_physical`: ADR-002 binds the physical admission tree, which carries X,
+        instead of the approved candidate tree. `inventoried`: the v1.1.0 record is also
+        re-cut over that physical tree, so its inventory verifies there.
+        """
         repo = self.repo
         repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
         repo.release("v1.1.0", CANDIDATE)
@@ -496,6 +513,8 @@ class PredecessorApprovedSubject(_Fixture):
         repo.write("semantics/generic_compiler_manifest.yaml", MANIFEST_WITH_X)
         repo.release("v1.2.0", CANDIDATE)
         repo.commit("candidate v1.2.0 introduces X and lands first")
+        if binds_physical:
+            tree_cell = repo.git("rev-parse", "HEAD:semantics")
         repo.adr(
             2,
             "v1.1.0",
@@ -505,6 +524,12 @@ class PredecessorApprovedSubject(_Fixture):
                 f"{approved}` (candidate `{candidate}`)" if name_candidate else approved
             ),
         )
+        if inventoried:
+            repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+            self.v11_admission = repo.commit("admit v1.1.0 over the physical tree")
+            self.v11_candidate = candidate
+            self.v11_approved = approved
+            return
         later = {
             p.name: p.read_bytes() for p in (repo.root / "semantics").glob("*.yaml")
         }
@@ -563,6 +588,10 @@ class PredecessorApprovedSubject(_Fixture):
         ).split()
         return "y_successor.yaml" in listing
 
+
+class PredecessorApprovedSubject(_PredecessorChain):
+    """F-AUD-01: a release's delta is measured from its predecessor's approved subject."""
+
     def test_w1_predecessor_admission_with_successor_landed_first_succeeds(self):
         self.admit_v11()
         self.assertTrue(self.x_in_physical_v11_admission(), "fixture: X not landed")
@@ -582,7 +611,7 @@ class PredecessorApprovedSubject(_Fixture):
     ):
         self.admit_v11()
         self.admit_v12([X_SOURCE])
-        prior, prior_commit, tree, refusal = vae._predecessor_state(
+        prior, prior_commit, tree, refusal, _ = vae._predecessor_state(
             self.repo.root, self.main(), "v1.2.0", self.v12_admission
         )
         self.assertIsNone(refusal)
@@ -646,6 +675,150 @@ class PredecessorApprovedSubject(_Fixture):
 
         self.admit_v11(before_admission=stray)
         self.assert_refused("not separable from its admission commit")
+
+
+class PredecessorRefusalRule(_PredecessorChain):
+    """F-AUD-01b: which predecessor failures refuse a successor's measurement.
+
+    Refused only when (i) the predecessor's approved subject does not resolve to one
+    commit and tree, or (ii) its release inventory fails at that subject tree. Any other
+    failure of the predecessor's own evidence is reported, never refused.
+    """
+
+    def test_b_binds_physical_is_refused_via_inventory(self):
+        # ADR-002 binds the physical tree carrying X; its record hashes the candidate
+        # tree, so the inventory fails at the subject tree (ii).
+        self.admit_v11(binds_physical=True)
+        own = vae.release_admission(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(own["subject_commit"], self.v11_admission)
+        self.admit_v12([X_SOURCE])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "fail")
+        gaps = "\n".join(scope["gaps"])
+        self.assertIn("v1.2.0: refused: predecessor v1.1.0", gaps)
+        self.assertIn("inventory", gaps)
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (1, "fail"))
+
+    def chain(self, **adr):
+        """v1.0.0, then v1.1.0 admitted in place (shaped by `adr`), then v1.2.0 adding X."""
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.admit("v1.1.0", 2, ["l9.source/x-model@1"], **adr)
+        repo.commit("admit v1.1.0")
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        repo.write(
+            "semantics/canonical_sources.yaml", canonical_sources(SOURCES_WITH_X)
+        )
+        repo.write("semantics/generic_compiler_manifest.yaml", MANIFEST_WITH_X)
+        self.admit_v12([X_SOURCE])
+
+    def assert_reported(self, text):
+        own = vae.release_admission(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(own["status"], "fail")
+        self.assertIn(text, "\n".join(own["gaps"]))
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        self.assertIn(text, "\n".join(scope["predecessor_findings"]))
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["gaps"])
+
+    def test_b_named_candidate_provenance_mismatch_is_reported_not_refused(self):
+        # The v3.39.0 / ADR-036 shape: the approved tree equals the admission tree, and
+        # the ADR also names a candidate commit that does not carry it.
+        self.repo.write(
+            "semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n"
+        )
+        approved = self.repo.semantics_tree()
+        stray = self.repo.git("rev-parse", "HEAD")  # v1.0.0: another tree
+        self.chain(tree=f"{approved}` (candidate `{stray}`)")
+        self.assert_reported("which does not carry the approved semantics/ tree")
+
+    def test_b_missing_decision_reference_is_reported_not_refused(self):
+        self.chain(decision_ref=False)
+        self.assert_reported("carries no decision reference")
+
+    def test_b_missing_target_class_is_reported_not_refused(self):
+        self.chain(target_row=False)
+        self.assert_reported("does not name the target authority class")
+
+
+class PredecessorCandidateIdentities(_PredecessorChain):
+    """F-AUD-01c: an identity in the predecessor's subject is not admitted by being there.
+
+    It counts as already admitted only when an admitted ADR naming it introduced it, or
+    when its record value already existed at the declared pre-record baseline. Otherwise
+    the successor introduced it and its decision must name it. Applies to new admissions
+    only (Q1 = R1): an admission at or before `CRITERION_III_AFTER` keeps its status.
+    """
+
+    SUBJECT_V12_WITH_MODEL: ClassVar[dict] = {
+        "schema": cac.SUBJECT_SCHEMA,
+        "canonical_sources": ["l9.source/x-model@1", X_SOURCE],
+    }
+
+    def inventoried_physical(self, names):
+        # ADR-002 binds the physical tree carrying X and the v1.1.0 record hashes it, so
+        # (i) and (ii) hold and X sits in the predecessor's subject tree, never named.
+        self.admit_v11(binds_physical=True, inventoried=True)
+        own = vae.release_admission(self.repo.root, self.main(), "v1.1.0")
+        self.assertEqual(own["status"], "pass", own["gaps"])
+        self.admit_v12(names)
+        _, _, tree, refusal, _ = vae._predecessor_state(
+            self.repo.root, self.main(), "v1.2.0", self.v12_admission
+        )
+        self.assertIsNone(refusal)
+        self.assertIsNotNone(tree.read("semantics/y_successor.yaml"))
+
+    def test_c_binds_physical_inventoried_omit_is_rejected(self):
+        self.inventoried_physical(["l9.contract/unrelated@1"])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "fail")
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        self.assertIn(f"source:{X_SOURCE}", scope["unadmitted_in_predecessor"])
+        self.assertIn(
+            f"do not name source:{X_SOURCE}, which v1.2.0 introduced",
+            "\n".join(scope["gaps"]),
+        )
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (1, "fail"))
+
+    def test_c_binds_physical_inventoried_authorize_is_accepted(self):
+        self.inventoried_physical([X_SOURCE])
+        scope = self.scope_v12()
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertIn(f"source:{X_SOURCE}", scope["introduced"])
+        code, result = self.run_cli("v1.2.0", self.SUBJECT_V12)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["gaps"])
+
+    def test_c_identity_an_admitted_adr_introduced_stays_admitted(self):
+        # x-model changed in v1.1.0, whose ADR-002 names it: v1.2.0 need not name it.
+        self.inventoried_physical([X_SOURCE])
+        subject = cac.load_subject(self._subject(self.SUBJECT_V12_WITH_MODEL))
+        main = self.main()
+        proof = vae.release_admission(self.repo.root, main, "v1.2.0")
+        records = cac.registration(
+            cac.Tree(self.repo.root, proof["admission_commit"]), subject
+        )["records"]
+        scope = vae.decision_scope(
+            self.repo.root, main, "v1.2.0", proof, subject, records
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertNotIn("source:l9.source/x-model@1", scope["introduced"])
+        self.assertEqual(
+            scope["unadmitted_in_predecessor"],
+            [f"source:{X_SOURCE}", f"source_file:{X_SOURCE}"],
+        )
+
+    def test_c_admissions_before_the_cutoff_keep_their_status(self):
+        # Q1 = R1: an existing admission is not reclassified.
+        self.inventoried_physical(["l9.contract/unrelated@1"])
+        with unittest.mock.patch.object(vae, "CRITERION_III_AFTER", self.v12_admission):
+            scope = self.scope_v12()
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        self.assertEqual(scope["unadmitted_in_predecessor"], [])
+        self.assertEqual(scope["criterion_iii"], "not_applicable")
 
 
 class SuccessorAccountingRefusals(_Fixture):
@@ -756,6 +929,693 @@ class SuccessorAccountingRefusals(_Fixture):
             )
 
         self.assert_refused(conflicting, "the accounting is ambiguous")
+
+
+class SuccessorChains(_Fixture):
+    """F-AUD-01d: successors that modify one path in turn form an ordered chain.
+
+    A path several successors hash at different bytes is accounted for when the
+    highest-versioned of them hashes its current bytes and each lower one hashes the
+    bytes at its own candidate commit (where its HASHES.sha256 was last written).
+    Otherwise the accounting is ambiguous.
+    """
+
+    def build(self, mutate=None):
+        """v1.1.0 cut; v1.2.0 then v1.3.0 each modify canonical_sources.yaml; v1.1.0
+        admitted last. `mutate` edits the admission commit's working tree."""
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.release("v1.1.0", CANDIDATE)
+        candidate = repo.commit("candidate v1.1.0")
+        approved = repo.git("rev-parse", "HEAD:semantics")
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        repo.write(
+            "semantics/canonical_sources.yaml", canonical_sources(SOURCES_WITH_X)
+        )
+        repo.write("semantics/generic_compiler_manifest.yaml", MANIFEST_WITH_X)
+        repo.release("v1.2.0", CANDIDATE)
+        self.v12_candidate = repo.commit("candidate v1.2.0 modifies the sources")
+        repo.write(
+            "semantics/canonical_sources.yaml",
+            canonical_sources(SOURCES_WITH_X) + "# v1.3.0 note\n",
+        )
+        repo.release("v1.3.0", CANDIDATE)
+        repo.commit("candidate v1.3.0 modifies the sources again")
+        repo.adr(
+            2,
+            "v1.1.0",
+            ["l9.source/x-model@1"],
+            tree=f"{approved}` (candidate `{candidate}`)",
+        )
+        later = {
+            p.name: p.read_bytes() for p in (repo.root / "semantics").glob("*.yaml")
+        }
+        repo.git("checkout", "-q", candidate, "--", "semantics")
+        (repo.root / "semantics/y_successor.yaml").unlink()
+        repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        for fname, data in later.items():
+            (repo.root / "semantics" / fname).write_bytes(data)
+        if mutate:
+            mutate(repo)
+        self.admission = repo.commit("admit v1.1.0")
+        self.candidate = candidate
+
+    def gaps(self):
+        return vae._successor_accounted(
+            self.repo.root,
+            cac.Tree(self.repo.root, self.admission),
+            "v1.1.0",
+            self.candidate,
+        )
+
+    def hashes_line(self, version, digest_value):
+        path = self.repo.root / f"docs/semantic-foundation/{version}/HASHES.sha256"
+        path.write_text(
+            "".join(
+                (digest_value + "  " + ln.split()[1] + "\n")
+                if "canonical_sources" in ln
+                else ln + "\n"
+                for ln in path.read_text().splitlines()
+            )
+        )
+
+    def test_a8_two_successor_modify_chain_is_accounted(self):
+        self.build()
+        recorded = {
+            v: (
+                self.repo.root / f"docs/semantic-foundation/{v}/HASHES.sha256"
+            ).read_text()
+            for v in ("v1.2.0", "v1.3.0")
+        }
+        line = [
+            next(ln for ln in t.splitlines() if "canonical_sources" in ln)
+            for t in recorded.values()
+        ]
+        self.assertNotEqual(line[0].split()[0], line[1].split()[0], "fixture: no chain")
+        self.assertEqual(self.gaps(), [])
+        proof = vae.release_admission(
+            self.repo.root, cac.Tree(self.repo.root, "origin/main"), "v1.1.0"
+        )
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+
+    def test_a8_lower_link_not_hashing_its_own_candidate_is_ambiguous(self):
+        self.build(lambda repo: self.hashes_line("v1.2.0", "2" * 64))
+        gaps = "\n".join(self.gaps())
+        self.assertIn("the accounting is ambiguous", gaps)
+        self.assertIn("v1.2.0", gaps)
+
+    def test_a8_highest_link_not_hashing_current_bytes_is_ambiguous(self):
+        self.build(lambda repo: self.hashes_line("v1.3.0", "3" * 64))
+        self.assertIn("the accounting is ambiguous", "\n".join(self.gaps()))
+
+
+NUMBER_WORDS = {
+    w: i
+    for i, w in enumerate(
+        [
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+            "twenty",
+        ]
+    )
+}
+REPO_ROOT = Path(__file__).resolve().parents[4]
+BACKTICKED = re.compile(r"`([^`\s]+)`")
+
+
+def _unnamed(scope):
+    """Introduced keys the decision_scope gaps report as not named."""
+    return sorted(
+        m.group(1)
+        for g in scope["gaps"]
+        for m in [re.search(r"do not name (.+?), which ", g)]
+        if m
+    )
+
+
+def _unresolved(scope):
+    """Introduced keys the decision_scope gaps report as unresolved (ambiguous naming)."""
+    return sorted(
+        m.group(1)
+        for g in scope["gaps"]
+        for m in [re.search(r": (\S+?), which \S+ introduced, is unresolved: ", g)]
+        if m
+    )
+
+
+def _g_bullets(text):
+    """The text of each numbered Decision bullet labelled **G<n> — …**, read verbatim."""
+    bullets, current = [], None
+    for line in text.splitlines():
+        if re.match(r"^\d+\.\s", line):
+            current = [line] if re.match(r"^\d+\.\s+\*\*G\d+\b", line) else None
+            if current is not None:
+                bullets.append(current)
+        elif line.startswith("#"):
+            current = None
+        elif current is not None:
+            current.append(line)
+    return ["\n".join(b) for b in bullets]
+
+
+class DecisionLayouts(_Fixture):
+    """F-AUD-01e on a fixture: the G<n> decision layout and count-named vocabulary terms."""
+
+    def admit_v11(self, body_for_names, contracts_text=None, terms=()):
+        repo = self.repo
+        if contracts_text:
+            repo.write("semantics/contracts.yaml", contracts_text)
+        if terms:
+            vocab = LEDGERS["vocabulary.yaml"] + "".join(
+                f"  {t}:\n    semantic_class: concept\n    definition: {t}\n"
+                for t in terms
+            )
+            repo.write("semantics/vocabulary.yaml", vocab)
+        name = repo.adr(2, "v1.1.0", ["PLACEHOLDER"])
+        path = f"docs/adr/{name}"
+        text = repo.read(path)
+        text = text.replace(
+            "Admitted definitions:\n\n- `PLACEHOLDER`\n", body_for_names
+        )
+        repo.write(path, text)
+        repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        repo.commit("admit v1.1.0")
+
+    def scope(self, subject, verified=True):
+        main = cac.Tree(self.repo.root, "origin/main")
+        proof = vae.release_admission(self.repo.root, main, "v1.1.0")
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+        if not verified:
+            proof = dict(proof, subject_commit=None)
+        loaded = cac.load_subject(
+            self._subject({"schema": cac.SUBJECT_SCHEMA, **subject})
+        )
+        reg = cac.registration(
+            cac.Tree(self.repo.root, proof["admission_commit"]), loaded
+        )
+        self.assertEqual(reg["status"], "pass", reg.get("gaps"))
+        return vae.decision_scope(
+            self.repo.root, main, "v1.1.0", proof, loaded, reg["records"]
+        )
+
+    NEW_CONTRACT = LEDGERS["contracts.yaml"] + (
+        "- id: l9.contract/y@1\n  purpose: y\n  scope: global\n"
+        "  owner: Quantum-L9/.github\n  source_invariants: [L9-X-001]\n"
+    )
+
+    def test_g_bullet_naming_an_exact_id_covers_it(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope({"contracts": ["l9.contract/y@1"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_non_g_decision_bullet_does_not_cover(self):
+        self.admit_v11(
+            "## Decision\n\n1. **Not in this release.** `l9.contract/y@1` later.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope({"contracts": ["l9.contract/y@1"]})
+        self.assertEqual(_unnamed(scope), ["contract:l9.contract/y@1"])
+
+    def test_g_bullet_outside_the_decision_section_does_not_cover(self):
+        self.admit_v11(
+            "## Options considered\n\n1. **G1 — `l9.contract/y@1`.** Rejected.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope({"contracts": ["l9.contract/y@1"]})
+        self.assertEqual(_unnamed(scope), ["contract:l9.contract/y@1"])
+
+    def test_count_named_terms_cover_exactly_that_many_introduced_terms(self):
+        self.admit_v11(
+            "Admitted definitions:\n\n- Two vocabulary terms in "
+            "`semantics/vocabulary.yaml`.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_count_that_differs_from_the_introduced_terms_covers_none(self):
+        # Q3: a mismatched count covers none of them, and is reported as unresolved.
+        self.admit_v11(
+            "Admitted definitions:\n\n- Three vocabulary terms in "
+            "`semantics/vocabulary.yaml`.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), ["term:t_one", "term:t_two"])
+
+    # Q3 (operator, 13:50Z): a decision whose verified approved tree and text determine
+    # the subject unambiguously names it, by count or by description. Ambiguity is
+    # unresolved, never covered.
+
+    G_TWO_TERMS = "## Decision\n\n1. **G1 — subject.** Two vocabulary terms.\n"
+
+    def test_a_g_bullet_count_covers_the_terms_when_the_tree_is_verified(self):
+        self.admit_v11(self.G_TWO_TERMS, terms=("t_one", "t_two"))
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_g_bullet_count_differing_from_the_tree_delta_is_unresolved(self):
+        # Negative 1: the count does not match the identities in the approved tree delta.
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — subject.** Three vocabulary terms.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), ["term:t_one", "term:t_two"])
+        self.assertEqual(_unnamed(scope), [])
+
+    def test_two_count_statements_are_unresolved(self):
+        self.admit_v11(
+            "Admitted definitions:\n\n- Two vocabulary terms in "
+            "`semantics/vocabulary.yaml`.\n\n" + self.G_TWO_TERMS,
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(_unresolved(scope), ["term:t_one", "term:t_two"])
+
+    def test_a_count_outside_the_decision_section_covers_none(self):
+        self.admit_v11(
+            "## Options considered\n\n1. **G1 — subject.** Two vocabulary terms.\n",
+            terms=("t_one", "t_two"),
+        )
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]})
+        self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
+
+    def test_a_g_bullet_count_without_a_verified_tree_covers_none(self):
+        self.admit_v11(self.G_TWO_TERMS, terms=("t_one", "t_two"))
+        scope = self.scope({"vocabulary_terms": ["t_one", "t_two"]}, verified=False)
+        self.assertEqual(_unnamed(scope), ["term:t_one", "term:t_two"])
+
+    SCHEMAS: ClassVar[list] = ["x_projection.schema.yaml", "x_composition.schema.yaml"]
+
+    def revise_schemas(self, *names):
+        for name in names:
+            self.repo.write(f"semantics/{name}", LEDGERS[name] + "# revised\n")
+
+    def test_a_plural_schema_description_covers_every_changed_schema(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The native payload schemas "
+            "are the admitted descriptors.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_singular_schema_description_covers_the_one_changed_schema(self):
+        self.revise_schemas("x_projection.schema.yaml")
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schema.** The native payload schema "
+            "is the admitted descriptor.\n"
+        )
+        scope = self.scope({"schemas": ["x_projection.schema.yaml"]})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_singular_schema_description_matching_two_schemas_is_unresolved(self):
+        # Negative 2: the description matches more than one candidate.
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schema.** The native payload schema "
+            "is the admitted descriptor.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(
+            _unresolved(scope),
+            ["schema:x_composition.schema.yaml", "schema:x_projection.schema.yaml"],
+        )
+
+    # F-336-Q3-1 (AUD-322W, comment 7521157678): a description covers only on an
+    # affirmative admitting statement. Negation or exclusion is unresolved.
+
+    BOTH_UNRESOLVED: ClassVar[list] = [
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+    ]
+
+    def assert_schemas_unresolved(self, bullet):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11("## Decision\n\n" + bullet)
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), self.BOTH_UNRESOLVED, scope["gaps"])
+
+    def test_witness_1_no_payload_schemas_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — no payload schemas.** No payload schemas are admitted in this "
+            "release.\n"
+        )
+
+    def test_witness_2_neither_any_payload_schemas_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — scope.** The contract is not admitted, and neither are any "
+            "payload schemas.\n"
+        )
+
+    def test_payload_schemas_with_an_exception_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — payload schemas.** All payload schemas are admitted except "
+            "the composition descriptor.\n"
+        )
+
+    def test_payload_schemas_excluding_some_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — payload schemas.** The payload schemas are admitted, excluding "
+            "the composition descriptor.\n"
+        )
+
+    def test_a_schema_count_differing_from_the_delta_is_unresolved(self):
+        self.assert_schemas_unresolved(
+            "1. **G3 — payload schemas.** Three native payload schemas are admitted.\n"
+        )
+
+    def test_a_schema_count_equal_to_the_delta_covers(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The two native payload "
+            "schemas are the admitted descriptors.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_description_without_an_admitting_statement_covers_none(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The payload schemas were "
+            "reviewed.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS})
+        self.assertEqual(_unnamed(scope), self.BOTH_UNRESOLVED)
+
+    # F-336-Q3-2 (CTO A51): an exact id named in a sentence that negates or excludes it
+    # is unresolved, in a G<n> bullet and in an Admitted-definitions block alike.
+
+    Y = "contract:l9.contract/y@1"
+
+    def exact_scope(self, body):
+        self.admit_v11(body, contracts_text=self.NEW_CONTRACT)
+        return self.scope({"contracts": ["l9.contract/y@1"]})
+
+    def assert_y_unresolved(self, body):
+        scope = self.exact_scope(body)
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(_unresolved(scope), [self.Y], scope["gaps"])
+
+    def test_g_bullet_admitting_all_except_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "## Decision\n\n1. **G1 — contracts.** All contracts are admitted except "
+            "`l9.contract/y@1`.\n"
+        )
+
+    def test_g_bullet_x_is_not_admitted_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "## Decision\n\n1. **G1 — contracts.** `l9.contract/y@1` is not admitted.\n"
+        )
+
+    def test_g_bullet_x_is_admitted_covers_x(self):
+        scope = self.exact_scope(
+            "## Decision\n\n1. **G1 — contracts.** `l9.contract/y@1` is admitted.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_admitted_definitions_all_except_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- All contracts, except `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_x_is_not_admitted_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is not admitted.\n"
+        )
+
+    def test_admitted_definitions_x_is_admitted_covers_x(self):
+        scope = self.exact_scope(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is admitted.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    # F-336-Q3-2a (CTO A56): the Admitted-definitions block admits by its heading, so it
+    # refuses an identity only explicitly: a negated admission verb in the identity's
+    # clause, or an exclusion word before its code span. A negation about another
+    # property of the change ("retired with no successor") refuses nothing.
+
+    def test_admitted_definitions_adr_041_line_covers_x(self):
+        # ADR-041:21 verbatim, with the subject's identity in place of the source id.
+        scope = self.exact_scope(
+            "Admitted definitions:\n\n- Canonical source content changed by this release "
+            "(the Claude Code surface correction):\n"
+            "  - `l9.contract/y@1` (`semantics/surface_registry.yaml`): "
+            "`claude-code-desktop` and `claude-code-ide` retired with no successor; "
+            "`claude-code-mobile` superseded with "
+            "`successor_refs: [l9.surface-registry/global@1#claude-code-web]`; alias "
+            "`claude-mobile` canonicalizes to `claude-code-web`; aliases `claude-desktop` "
+            "and `claude-ide` keep their retired coordinates; the "
+            "`historical_surface_alias` definition covers aliases of superseded and "
+            "retired surfaces; the `claude-code-cli` and `claude-code-web` descriptions "
+            "state their bounds. All eleven surface ids stay registered.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_admitted_definitions_all_admitted_except_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- All admitted except `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_admitted_excluding_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- Admitted, excluding `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_exclusion_after_x_does_not_refuse_x(self):
+        scope = self.exact_scope(
+            "Admitted definitions:\n\n- `l9.contract/y@1`, without a predecessor "
+            "version.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    # A56a (AUD-322W fw3 X3): the inflected exclusion forms exclude too.
+
+    def test_g_bullet_decision_excludes_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "## Decision\n\n1. **G1 — contracts.** All contracts are admitted; the "
+            "decision excludes `l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_decision_excludes_x_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- All contracts admitted; the decision excludes "
+            "`l9.contract/y@1`.\n"
+        )
+
+    def test_admitted_definitions_x_excluded_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- Contracts admitted, with one excluded: "
+            "`l9.contract/y@1`.\n"
+        )
+
+    # F-336-Q3-2b (CTO A58, AUD-322W Y5-Y8): in the Admitted-definitions block an
+    # exclude-form after the identity refuses it, and a negation refuses with any word of
+    # the admission family (admit*, admission, release, include*, part of).
+
+    def test_admitted_definitions_excluded_from_this_admission_leaves_x_unresolved(
+        self,
+    ):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is excluded from this admission.\n"
+        )
+
+    def test_admitted_definitions_excluded_from_what_this_release_admitted_leaves_x_unresolved(
+        self,
+    ):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is excluded from what this release admitted.\n"
+        )
+
+    def test_admitted_definitions_parenthesised_excluded_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` (excluded).\n"
+        )
+
+    def test_admitted_definitions_not_part_of_this_release_leaves_x_unresolved(self):
+        self.assert_y_unresolved(
+            "Admitted definitions:\n\n- `l9.contract/y@1` is not part of this release.\n"
+        )
+
+    def test_a_negating_word_inside_an_identifier_is_not_a_negation(self):
+        # `no-op` inside a code span is part of a name, not a negation of the sentence.
+        scope = self.exact_scope(
+            "## Decision\n\n1. **G1 — contracts.** `l9.contract/y@1` is admitted "
+            "beside `l9.no-op/none@1`.\n"
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_schema_description_without_a_verified_tree_covers_none(self):
+        self.revise_schemas(*self.SCHEMAS)
+        self.admit_v11(
+            "## Decision\n\n1. **G3 — payload schemas.** The native payload schemas "
+            "are the admitted descriptors.\n"
+        )
+        scope = self.scope({"schemas": self.SCHEMAS}, verified=False)
+        self.assertEqual(
+            _unnamed(scope),
+            ["schema:x_composition.schema.yaml", "schema:x_projection.schema.yaml"],
+        )
+
+    CONTRACTS_SUBJECT: ClassVar[dict] = {
+        "canonical_sources": ["l9.source/contracts@1"],
+        "contracts": ["l9.contract/y@1"],
+    }
+
+    def test_a_ledger_file_whose_every_change_is_named_is_covered(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope(self.CONTRACTS_SUBJECT)
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+
+    def test_a_ledger_file_with_an_unnamed_change_is_not_covered(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT
+            + (
+                "- id: l9.contract/z@1\n  purpose: z\n  scope: global\n"
+                "  owner: Quantum-L9/.github\n  source_invariants: [L9-X-001]\n"
+            ),
+        )
+        scope = self.scope(self.CONTRACTS_SUBJECT)
+        self.assertEqual(_unnamed(scope), ["source_file:l9.source/contracts@1"])
+
+    def test_a_ledger_file_without_a_verified_tree_is_not_covered(self):
+        self.admit_v11(
+            "## Decision\n\n1. **G1 — `l9.contract/y@1`.** Admitted.\n",
+            contracts_text=self.NEW_CONTRACT,
+        )
+        scope = self.scope(self.CONTRACTS_SUBJECT, verified=False)
+        self.assertEqual(_unnamed(scope), ["source_file:l9.source/contracts@1"])
+
+
+class RealHistoryDecisionLayouts(unittest.TestCase):
+    """F-AUD-01e on the repository's own history (ADR-029, ADR-030, ADR-031).
+
+    Each admitted release's complete delta is discovered against its predecessor state
+    and run through decision_scope. The expected names are read from each ADR's text at
+    test time, never typed in. Fails closed: missing history is an error, not a skip.
+    """
+
+    scopes: ClassVar[dict] = {}
+
+    @classmethod
+    def scope(cls, version):
+        if version not in cls.scopes:
+            main = cac.Tree(REPO_ROOT, "HEAD")
+            proof = vae.release_admission(REPO_ROOT, main, version)
+            commit = proof["admission_commit"]
+            prior = vae._predecessor_state(REPO_ROOT, main, version, commit)
+            discovery = das.discover(REPO_ROOT, prior[2], cac.Tree(REPO_ROOT, commit))
+            doc = das.subject_document(discovery)
+            subject = {k: doc.get(k, []) for k in (*cac.ITEM_KINDS, "revisions")}
+            reg = cac.registration(cac.Tree(REPO_ROOT, commit), subject)
+            scope = vae.decision_scope(
+                REPO_ROOT, main, version, proof, subject, reg["records"]
+            )
+            adr = (REPO_ROOT / "docs/adr" / proof["adr"]).read_text(encoding="utf-8")
+            cls.scopes[version] = (scope, adr)
+        return cls.scopes[version]
+
+    @classmethod
+    def setUpClass(cls):
+        subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "cat-file", "-e", "a4bb4618d516^{commit}"],
+            check=True,
+        )
+
+    def assert_g_ids_named(self, version, expected_in_text):
+        scope, adr = self.scope(version)
+        named = {
+            ident for bullet in _g_bullets(adr) for ident in BACKTICKED.findall(bullet)
+        }
+        self.assertIn(expected_in_text, named, "ADR text no longer carries the id")
+        introduced_named = [
+            k for k in scope["introduced"] if k.partition(":")[2] in named
+        ]
+        self.assertTrue(introduced_named, "no G-named identity was introduced")
+        self.assertEqual(
+            sorted(set(introduced_named) & set(_unnamed(scope))), [], scope["gaps"]
+        )
+        return introduced_named
+
+    def test_adr030_g_layout_names_its_exact_ids(self):
+        named = self.assert_g_ids_named("v3.33.0", "L9-GT-001")
+        self.assertIn("invariant:L9-GT-001", named)
+
+    def test_adr031_g_layout_names_its_exact_ids(self):
+        self.assert_g_ids_named(
+            "v3.34.0", "l9.contract/strategic-value-interaction-composition@1"
+        )
+
+    def test_adr029_eleven_vocabulary_terms_are_named(self):
+        scope, adr = self.scope("v3.32.0")
+        match = re.search(
+            r"^- (\w+) vocabulary terms in `semantics/vocabulary\.yaml`",
+            vae._admitted_block(adr),
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(match, "ADR-029 no longer states a term count")
+        count = NUMBER_WORDS[match.group(1).lower()]
+        terms = [k for k in scope["introduced"] if k.startswith("term:")]
+        self.assertEqual(len(terms), count)
+        self.assertEqual(sorted(set(terms) & set(_unnamed(scope))), [])
+
+
+class RealHistoryCriterionIII(unittest.TestCase):
+    """F-AUD-01c on real history: what a new admission must name, measured at v3.47.0.
+
+    `architecture_patterns` was introduced unnamed at v3.32.0 (F-HIST-01, identity 8);
+    `L9-AUTH-001` already existed at the v3.27.0 baseline; `L9-GT-001` was introduced by
+    v3.33.0, whose ADR-030 names it in Decision G1. Reads the repository's own history.
+    """
+
+    SUBJECT: ClassVar[dict] = {
+        "canonical_sources": ["l9.source/architecture-patterns@1"],
+        "invariants": ["L9-AUTH-001", "L9-GT-001"],
+    }
+
+    def test_only_the_never_admitted_identity_is_reclassified(self):
+        # Fails closed: missing history is an error, not a skip.
+        main = cac.Tree(REPO_ROOT, "origin/main")
+        self.assertIn("v3.47.0", cac.release_versions(main))
+        tree, _, refusal, _ = vae._predecessor_subject(REPO_ROOT, main, "v3.47.0")
+        self.assertIsNone(refusal)
+        subject = {k: self.SUBJECT.get(k, []) for k in (*cac.ITEM_KINDS, "revisions")}
+        records = cac.registration(tree, subject)["records"]
+        found, gaps = vae._unadmitted_in_predecessor(
+            REPO_ROOT, main, "v99.0.0", subject, records, []
+        )
+        self.assertEqual(gaps, [])
+        self.assertEqual(found, ["source_file:l9.source/architecture-patterns@1"])
 
 
 class ProducerChecks(unittest.TestCase):

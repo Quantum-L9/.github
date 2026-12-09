@@ -1,5 +1,7 @@
 # Enforces declarative policies from policies/*.yml across all org repos.
-# Runs weekly. Auto-corrects repo settings drift and reports missing files.
+# Runs weekly and reports drift and missing files. Scheduled enforcement is on
+# HOLD (D20): every run is a dry run unless an operator dispatches it with
+# dry_run=false, so no scheduled run changes any repository setting.
 name: Enforce policies
 
 on:
@@ -23,13 +25,17 @@ jobs:
   enforce:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # GOVERNANCE_APP_ID and GOVERNANCE_APP_PRIVATE_KEY exist only in this
+    # environment (as for secret-drift.yml and registry-completeness.yml).
+    # Without it the token step gets empty inputs and every run fails.
+    environment: governance-distribution
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - id: token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510  # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
-          app-id: ${{ vars.GOVERNANCE_APP_ID }}
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
           private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
           owner: Quantum-L9
 
@@ -46,7 +52,7 @@ jobs:
 
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         env:
-          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'false' || 'true' }}
           FILTER: ${{ inputs.repo_filter || '' }}
         with:
           github-token: ${{ steps.token.outputs.token }}
@@ -106,17 +112,62 @@ jobs:
             // Check exceptions
             const fileExceptions = (filesPolicy.exceptions || []).map(e => e.repo);
 
-            const rows = [];
-            const blocked = [];
+            const expectedSettings = (n) => {
+              const defaults = settingsPolicy.defaults || {};
+              const overrides = (settingsPolicy.overrides || [])
+                .filter(o => o.repos && o.repos.includes(n))
+                .reduce((acc, o) => ({ ...acc, ...o, repos: undefined }), {});
+              const expected = { ...defaults, ...overrides };
+              delete expected.repos;
+              return expected;
+            };
 
+            // has_vulnerability_alerts is not a field of GET /repos/{owner}/{repo}
+            // and not an input of its PATCH. It has its own endpoint: GET answers
+            // 204 (enabled) or 404 (disabled), PUT enables. GitHub also answers
+            // 404 to a token without administration read, so a 404 means
+            // "disabled" only once this run has seen a 204: an installation token
+            // carries the same permissions on every repository it reaches.
+            const ALERTS_KEY = 'has_vulnerability_alerts';
+            const ALERTS_ROUTE = '/repos/{owner}/{repo}/vulnerability-alerts';
+            // "Same permissions on every repository it reaches" holds only for
+            // repositories the installation covers. listForOrg also returns
+            // public repositories outside a selected-repositories installation,
+            // and GitHub answers 404 there too. So a 404 counts as disabled
+            // only on a repository GET /installation/repositories lists; if
+            // that list cannot be read, no 404 is trusted.
+            let installed = null;
+            try {
+              const covered = await github.paginate(
+                github.rest.apps.listReposAccessibleToInstallation, { per_page: 100 });
+              installed = new Set(covered.map(r => r.name));
+            } catch (e) {
+              core.warning(`installation repositories unreadable (${e.status || 'error'}): no 404 is read as disabled`);
+            }
+            const readAlerts = async (n) => {
+              try {
+                const res = await github.request(`GET ${ALERTS_ROUTE}`, { owner: ORG, repo: n });
+                return res.status === 204
+                  ? { state: 'enabled', status: 204 }
+                  : { state: 'unknown', status: res.status };
+              } catch (e) {
+                if (e.status !== 404) return { state: 'unknown', status: e.status || 'error' };
+                return installed && installed.has(n)
+                  ? { state: 'absent', status: 404 }
+                  : { state: 'uncovered', status: 404 };
+              }
+            };
+
+            // Read every target before deciding anything: the opt-out first (it
+            // gates every read and write below), then the alert state.
+            // The opt-out gates a settings WRITE, so it fails closed: only a 404
+            // means the marker is absent. A 403/5xx is an opt-out nobody could
+            // read — the repo is neither enforced nor reported compliant, and
+            // the run fails below.
+            const optOuts = new Map();
+            const alertReads = new Map();
             for (const repo of targets) {
               const n = repo.name;
-              const findings = [];
-
-              // Check opt-out. It gates a settings WRITE, so it fails closed:
-              // only a 404 means the marker is absent. A 403/5xx is an opt-out
-              // nobody could read — the repo is neither enforced nor reported
-              // compliant, and the run fails below.
               let optOut;
               try {
                 await github.rest.repos.getContent({
@@ -124,12 +175,28 @@ jobs:
                 });
                 optOut = true;
               } catch (e) {
-                if (e.status !== 404) {
-                  rows.push([n, `BLOCKED: .l9/no-policy-enforcement unreadable (${e.status || 'error'}) — settings and files not assessed`]);
-                  blocked.push(n);
-                  continue;
-                }
-                optOut = false;
+                optOut = e.status === 404 ? false : { status: e.status || 'error' };
+              }
+              optOuts.set(n, optOut);
+              if (optOut === false && Object.hasOwn(expectedSettings(n), ALERTS_KEY)) {
+                alertReads.set(n, await readAlerts(n));
+              }
+            }
+            const adminReadShown = [...alertReads.values()].some(r => r.state === 'enabled');
+
+            const rows = [];
+            const blocked = [];
+            const alertFailures = [];
+
+            for (const repo of targets) {
+              const n = repo.name;
+              const findings = [];
+
+              const optOut = optOuts.get(n);
+              if (optOut && optOut !== true) {
+                rows.push([n, `BLOCKED: .l9/no-policy-enforcement unreadable (${optOut.status}) — settings and files not assessed`]);
+                blocked.push(n);
+                continue;
               }
 
               if (optOut) {
@@ -138,18 +205,14 @@ jobs:
               }
 
               // ── Settings enforcement ──
-              const defaults = settingsPolicy.defaults || {};
-              const overrides = (settingsPolicy.overrides || [])
-                .filter(o => o.repos && o.repos.includes(n))
-                .reduce((acc, o) => ({ ...acc, ...o, repos: undefined }), {});
-              const expected = { ...defaults, ...overrides };
-              delete expected.repos;
+              const expected = expectedSettings(n);
 
               // Check current settings
               const current = await github.rest.repos.get({ owner: ORG, repo: n });
               const settingsDrift = [];
               for (const [key, val] of Object.entries(expected)) {
                 if (key === 'default_branch') continue; // Don't auto-change default branch
+                if (key === ALERTS_KEY) continue; // own endpoint, below
                 if (current.data[key] !== val) {
                   settingsDrift.push({ key, expected: val, actual: current.data[key] });
                 }
@@ -167,6 +230,46 @@ jobs:
                   }
                 } else {
                   findings.push(`settings drift: ${settingsDrift.map(d => `${d.key}=${d.actual}→${d.expected}`).join(', ')}`);
+                }
+              }
+
+              // ── Vulnerability alerts (own endpoint) ──
+              if (Object.hasOwn(expected, ALERTS_KEY)) {
+                const read = alertReads.get(n);
+                const unverified = read.state === 'unknown' || read.state === 'uncovered' ||
+                  (read.state === 'absent' && !adminReadShown);
+                if (unverified) {
+                  const why = read.state === 'uncovered'
+                    ? '404: repository not covered by the App installation'
+                    : read.state === 'absent'
+                      ? '404: administration read not shown'
+                      : String(read.status);
+                  findings.push(`${ALERTS_KEY} unverified (${why})`);
+                  alertFailures.push(`${n}: unverified (${why})`);
+                } else if ((read.state === 'enabled') !== (expected[ALERTS_KEY] === true)) {
+                  if (expected[ALERTS_KEY] !== true) {
+                    // Turning security alerts off is never enforced here.
+                    findings.push(`${ALERTS_KEY} drift: enabled→disabled (not enforced)`);
+                  } else if (DRY) {
+                    findings.push(`${ALERTS_KEY} drift: disabled→enabled`);
+                  } else {
+                    let putError = null;
+                    try {
+                      await github.request(`PUT ${ALERTS_ROUTE}`, { owner: ORG, repo: n });
+                    } catch (e) {
+                      putError = `${e.status || 'error'} ${(e.message || '').slice(0, 50)}`;
+                    }
+                    const back = putError ? null : await readAlerts(n);
+                    if (putError) {
+                      findings.push(`${ALERTS_KEY} fix failed: ${putError}`);
+                      alertFailures.push(`${n}: fix failed (${putError})`);
+                    } else if (back.state !== 'enabled') {
+                      findings.push(`${ALERTS_KEY} fix failed: read-back ${back.status}`);
+                      alertFailures.push(`${n}: fix failed (read-back ${back.status})`);
+                    } else {
+                      findings.push(`${ALERTS_KEY} fixed`);
+                    }
+                  }
                 }
               }
 
@@ -225,4 +328,7 @@ jobs:
               .write();
             if (blocked.length) {
               core.setFailed(`${blocked.length} repo(s) not assessed — opt-out marker unreadable: ${blocked.join(', ')}`);
+            }
+            if (alertFailures.length) {
+              core.setFailed(`${ALERTS_KEY} not verified or not applied on ${alertFailures.length} repo(s): ${alertFailures.join('; ')}`);
             }

@@ -79,26 +79,557 @@ function loadRepoClasses(fs, path = DEFAULT_CLASSES_PATH) {
 			throw new Error(`${path} override ${repo} names undefined class ${cls}`);
 		}
 	}
+	validateDistributionPolicy(doc, path);
 	return doc;
+}
+
+const REALIZATIONS = Object.freeze(["managed", "missing_only"]);
+const TRANSFORMS = Object.freeze(["advisory_url"]);
+const RENDERS = Object.freeze(["dependabot", "coderabbit"]);
+const RESOLUTION_STEPS = Object.freeze([
+	"marker",
+	"operator_override",
+	"overrides",
+	"default_class",
+]);
+
+const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * One destination of a seed category: exactly one owner of its bytes, a known
+ * realization, and a known transform when one is named.
+ * @param {(msg: string) => never} fail
+ * @param {string} cat
+ * @param {object} d
+ */
+function validateDestination(fail, cat, d) {
+	if (typeof d?.dest !== "string" || !d.dest) {
+		fail(`seed category ${cat} has a destination without dest`);
+	}
+	const owners = ["source", "render"].filter((k) => d[k] !== undefined);
+	if (owners.length !== 1) {
+		fail(`${cat} ${d.dest} must name exactly one of source or render`);
+	}
+	if (d.source !== undefined && (typeof d.source !== "string" || !d.source)) {
+		fail(`${cat} ${d.dest} has an unreadable source`);
+	}
+	if (d.render !== undefined && !RENDERS.includes(d.render)) {
+		fail(`${cat} ${d.dest} names unknown render ${d.render}`);
+	}
+	if (!REALIZATIONS.includes(d.realization)) {
+		fail(`${cat} ${d.dest} has unknown realization ${d.realization}`);
+	}
+	if (d.transform !== undefined && !TRANSFORMS.includes(d.transform)) {
+		fail(`${cat} ${d.dest} names unknown transform ${d.transform}`);
+	}
+}
+
+/**
+ * The seed-category catalog: every category has destinations, none is also
+ * retired, no destination is written by two categories, and every class names
+ * only defined categories.
+ * @param {(msg: string) => never} fail
+ * @param {object} doc
+ */
+function validateSeedCategories(fail, doc) {
+	const cats = doc.seed_categories;
+	if (!isMap(cats)) fail("has no seed_categories map");
+	const retired = doc.retired_seed_categories;
+	if (!isMap(retired)) fail("has no retired_seed_categories map");
+	const writer = new Map();
+	for (const [cat, def] of Object.entries(cats)) {
+		if (Object.hasOwn(retired, cat)) {
+			fail(`seed category ${cat} is both active and retired`);
+		}
+		const dests = def?.destinations;
+		if (!Array.isArray(dests) || dests.length === 0) {
+			fail(`seed category ${cat} declares no destinations`);
+		}
+		for (const d of dests) {
+			validateDestination(fail, cat, d);
+			if (writer.has(d.dest)) {
+				fail(`${d.dest} is written by both ${writer.get(d.dest)} and ${cat}`);
+			}
+			writer.set(d.dest, cat);
+		}
+	}
+	for (const [name, cls] of Object.entries(doc.classes)) {
+		const undefinedCat = (cls.seed_categories || []).find(
+			(cat) => !Object.hasOwn(cats, cat),
+		);
+		if (undefinedCat) {
+			fail(`class ${name} names undefined seed category ${undefinedCat}`);
+		}
+	}
+}
+
+/**
+ * The resolution contract: fixed precedence, no unknown-class default, a
+ * marker contract, and an operator override that grants no authority.
+ * @param {(msg: string) => never} fail
+ * @param {object} res  doc.profile_resolution
+ */
+function validateResolution(fail, res) {
+	if (JSON.stringify(res?.precedence) !== JSON.stringify(RESOLUTION_STEPS)) {
+		fail(`profile_resolution.precedence must be ${RESOLUTION_STEPS.join(" > ")}`);
+	}
+	if (res.unknown_class_defaults !== false) {
+		fail("profile_resolution.unknown_class_defaults must be false");
+	}
+	if (
+		typeof res.marker?.schema !== "string" ||
+		typeof res.marker?.authority !== "string"
+	) {
+		fail("profile_resolution.marker must name schema and authority");
+	}
+	if (res.operator_override?.grants_authority !== false) {
+		fail("profile_resolution.operator_override must not grant authority");
+	}
+}
+
+/**
+ * Validate the resolved distribution policy: the seed-category catalog, the
+ * resolution contract, the managed opt-out marker and the birth obligations.
+ * A policy that fails here would otherwise make the JavaScript the owner of
+ * whatever it silently assumed.
+ * @param {object} doc
+ * @param {string} path  for messages
+ */
+function validateDistributionPolicy(doc, path) {
+	const fail = (msg) => {
+		throw new Error(`${path} ${msg}`);
+	};
+	validateSeedCategories(fail, doc);
+	validateResolution(fail, doc.profile_resolution);
+	const optOut =
+		doc.surfaces?.materialize?.realizations?.managed?.opt_out_marker;
+	if (typeof optOut !== "string" || !optOut) {
+		fail("surfaces.materialize.realizations.managed names no opt_out_marker");
+	}
+	const states = doc.birth_obligations?.states;
+	if (!Array.isArray(states) || !states.length) {
+		fail("birth_obligations declares no states");
+	}
+}
+
+const MARKER_KEYS = Object.freeze(["schema", "profile", "authority"]);
+
+/**
+ * The value of one flat `key: value` marker line: a trailing ` # comment` is
+ * dropped, surrounding whitespace and one pair of matching quotes removed.
+ * Plain string operations, so no input can make the read backtrack.
+ * @param {string} raw  text after the first colon
+ * @returns {string}
+ */
+function markerValue(raw) {
+	let v = raw.replace(/\r$/, "");
+	const hash = v.search(/\s#/);
+	if (hash !== -1) v = v.slice(0, hash);
+	v = v.trim();
+	const q = v[0];
+	if (v.length >= 2 && (q === '"' || q === "'") && v.at(-1) === q) {
+		v = v.slice(1, -1);
+	}
+	return v;
+}
+
+/**
+ * Plain scalars YAML 1.1 (yaml.safe_load) does not read as strings, as
+ * PyYAML's implicit resolvers match them, restricted to the characters a
+ * profile value may hold (`[A-Za-z0-9_-]`): null, bool, int and date. A
+ * YAML float always holds a `.`, and the timestamp and sexagesimal forms a
+ * `:`, so no profile value can be one of those.
+ * @type {[string, (v: string) => boolean][]}
+ */
+const YAML11_TYPED_PLAIN = [
+	["null", (v) => ["null", "Null", "NULL"].includes(v)],
+	[
+		"bool",
+		(v) =>
+			["yes", "no", "true", "false", "on", "off"].some(
+				(w) => v === w || v === w.toUpperCase() || v === w[0].toUpperCase() + w.slice(1),
+			),
+	],
+	[
+		"int",
+		(v) =>
+			[/^-?0b[01_]+$/, /^-?0x[\da-fA-F_]+$/, /^-?0[0-7_]*$/, /^-?[1-9][\d_]*$/].some((re) =>
+				re.test(v),
+			),
+	],
+	["date", (v) => /^\d{4}-\d\d-\d\d$/.test(v)],
+];
+
+/**
+ * The profile value. The value forms are the ones `.github@aa10386` read:
+ * blanks around a bare name, nothing else on the line. A trailing comment or
+ * any other text refuses; a CRLF line ending, which aa10386's multiline `$`
+ * accepted, still reads. Markers fail closed, and no marker refused there
+ * may resolve here.
+ * The value must also mean the same string to YAML:
+ * - Kind 7: quotes must be one matched pair (`"x"` or `'x'`). aa10386 also
+ *   read `x'`, which YAML reads as the plain scalar `x'`.
+ * - Kind 8: a plain value that YAML 1.1 types (null, bool, int, date)
+ *   is not a string to yaml.safe_load, so it refuses.
+ *
+ * @param {string|undefined} raw text after `profile:`
+ * @returns {{value: string|null, refusal: string|null}}
+ */
+function profileValue(raw) {
+	if (typeof raw !== "string") return { value: null, refusal: null };
+	const text = raw.replace(/\r$/, "");
+	const m = /^[ \t]*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))[ \t]*$/.exec(text);
+	if (!m) {
+		const unmatched = /^[ \t]*["']?[\w-]+["']?[ \t]*$/.test(text);
+		return {
+			value: null,
+			refusal: unmatched ? "declares profile with an unmatched quote" : null,
+		};
+	}
+	const plain = m[3];
+	const typed = plain && YAML11_TYPED_PLAIN.find(([, is]) => is(plain));
+	if (typed) {
+		return {
+			value: null,
+			refusal: `declares profile as a YAML ${typed[0]}, not a string`,
+		};
+	}
+	return { value: m[1] ?? m[2] ?? plain, refusal: null };
+}
+
+/**
+ * The key of a top-level marker line for the spellings this reader matches
+ * to YAML: `profile`, `"profile"`, `'profile'` and `profile ` (blanks before
+ * the colon) are one key. Every other key form is refused by
+ * unreadableKeyReason, not read here. An indented line belongs to a nested
+ * mapping and is not a marker key.
+ * `bare` is true only for the unquoted, unpadded spelling.
+ *
+ * @param {string} raw text before the first `:`
+ * @returns {{name: string, bare: boolean}|null}
+ */
+function markerKey(raw) {
+	if (raw.startsWith(" ") || raw.startsWith("\t")) return null;
+	let end = raw.length;
+	while (end > 0 && (raw[end - 1] === " " || raw[end - 1] === "\t")) end--;
+	let name = raw.slice(0, end);
+	const q = name[0];
+	if (name.length >= 2 && (q === '"' || q === "'") && name.at(-1) === q) {
+		name = name.slice(1, -1);
+	}
+	return { name, bare: name === raw };
+}
+
+/**
+ * Why a top-level marker line declares a key this reader cannot match to
+ * YAML's reading, or null. The reader recognises a key only as plain text or
+ * one pair of quotes without escapes, so every other key form fails closed:
+ * an explicit `?` key, a tag/anchor/alias (`!`, `&`, `*`) before the key, a
+ * double-quoted key containing a `\` escape, and a contract key with no blank
+ * after its colon (YAML reads `profile:default` as one scalar, not a mapping).
+ *
+ * @param {string} line one marker line
+ * @param {number} colon index of its first `:` (-1 when absent)
+ * @returns {string|null}
+ */
+function unreadableKeyReason(line, colon) {
+	if (line.startsWith("?")) return "declares an explicit (?) key";
+	if (colon <= 0) return null;
+	const raw = line.slice(0, colon);
+	if (/^[!&*]/.test(raw)) return "declares a tagged, anchored or aliased key";
+	if (raw.startsWith('"') && raw.includes("\\")) {
+		return "declares a double-quoted key with an escape";
+	}
+	const key = markerKey(raw);
+	const after = line[colon + 1];
+	if (
+		key &&
+		MARKER_KEYS.includes(key.name) &&
+		after !== undefined &&
+		!/[ \t\r]/.test(after)
+	) {
+		return `declares ${key.name} with no blank after the colon`;
+	}
+	return null;
+}
+
+/**
+ * The raw values of the top-level contract keys in a marker, keyed by the
+ * name the reader recognises (plain, one pair of quotes without escapes, or
+ * blanks before the colon). Stops with a refusal at the first such key
+ * declared twice, and at any key form unreadableKeyReason rejects.
+ *
+ * @param {string} markerText
+ * @returns {{values: Record<string,string>, profileSpelledBare: boolean, refusal: string|null}}
+ */
+function readMarkerKeys(markerText) {
+	const values = {};
+	let profileSpelledBare = false;
+	for (const line of markerText.split("\n")) {
+		const colon = line.indexOf(":");
+		const refusal = unreadableKeyReason(line, colon);
+		if (refusal) return { values, profileSpelledBare, refusal };
+		const key = colon > 0 ? markerKey(line.slice(0, colon)) : null;
+		if (!key || !MARKER_KEYS.includes(key.name)) continue;
+		if (Object.hasOwn(values, key.name)) {
+			return {
+				values,
+				profileSpelledBare,
+				refusal: `declares ${key.name} more than once`,
+			};
+		}
+		values[key.name] = line.slice(colon + 1);
+		if (key.name === "profile") profileSpelledBare = key.bare;
+	}
+	return { values, profileSpelledBare, refusal: null };
+}
+
+const PLAIN_KEY = /^\w[\w.-]*$/;
+
+/**
+ * Whether `rest` (text after a complete scalar) is only blanks, or blanks
+ * then a `#` comment — the only tails YAML allows after a scalar.
+ * @param {string} rest
+ * @returns {boolean}
+ */
+function blankOrComment(rest) {
+	const t = rest.trimStart();
+	return t === "" || (t.startsWith("#") && rest.length > t.length);
+}
+
+/**
+ * Index of the quote closing the one-line quoted scalar that opens `text`,
+ * or -1. Double-quoted scalars with a `\` escape are not read (-1);
+ * single-quoted `''` is the escaped quote.
+ * @param {string} text starts with `'` or `"`
+ * @returns {number}
+ */
+function quotedEnd(text) {
+	if (text.startsWith('"')) return text.includes("\\") ? -1 : text.indexOf('"', 1);
+	let i = 1;
+	while (i < text.length) {
+		if (text[i] === "'" && text[i + 1] === "'") i += 2;
+		else if (text[i] === "'") return i;
+		else i++;
+	}
+	return -1;
+}
+
+/**
+ * Shape of a mapping value or sequence item: `empty` when nothing but a
+ * comment follows (YAML null, or a nested block on the next lines). Only a
+ * one-line plain or quoted scalar is read; flow collections, block scalars,
+ * anchors, aliases, tags, directives and a plain scalar holding `: ` are not.
+ * @param {string} v text after `: ` or `- `
+ * @returns {{ok: boolean, empty: boolean}}
+ */
+function valueShape(v) {
+	const t = v.trimStart();
+	if (blankOrComment(v)) return { ok: true, empty: true };
+	if (t.startsWith("'") || t.startsWith('"')) {
+		const e = quotedEnd(t);
+		return { ok: e > 0 && blankOrComment(t.slice(e + 1)), empty: false };
+	}
+	if (/^[[\]{}#&*!|>%@`,]/.test(t) || /^[-?:](?:\s|$)/.test(t)) {
+		return { ok: false, empty: false };
+	}
+	const c = t.search(/\s#/);
+	const body = (c === -1 ? t : t.slice(0, c)).trimEnd();
+	const ok = !body.includes(": ") && !body.includes(":\t") && !body.endsWith(":");
+	return { ok, empty: false };
+}
+
+/**
+ * Where the key of a `key: value` line ends, for a plain key or a one-line
+ * quoted key without escapes; -1 when the line has no such key.
+ * @param {string} content line without indentation
+ * @returns {number} index of the key's `:`
+ */
+function keyColon(content) {
+	let end = content.indexOf(":");
+	if (content.startsWith("'") || content.startsWith('"')) {
+		const q = quotedEnd(content);
+		if (q < 0) return -1;
+		end = content.indexOf(":", q + 1);
+		if (end < 0 || content.slice(q + 1, end).trim() !== "") return -1;
+		return end;
+	}
+	if (end <= 0 || !PLAIN_KEY.test(content.slice(0, end).trimEnd())) return -1;
+	return end;
+}
+
+/**
+ * Classify one non-blank, non-comment line (indentation removed).
+ * @param {string} content
+ * @returns {{kind: "entry"|"item"|null, opens: boolean, tabAfter: string|null}}
+ */
+function lineShape(content) {
+	if (content === "-" || content.startsWith("- ")) {
+		const v = valueShape(content.slice(1));
+		return { kind: v.ok ? "item" : null, opens: v.empty, tabAfter: null };
+	}
+	const colon = keyColon(content);
+	if (colon < 0) return { kind: null, opens: false, tabAfter: null };
+	const after = content.slice(colon + 1);
+	if (after.startsWith("\t")) {
+		const key = markerKey(content.slice(0, colon));
+		return { kind: null, opens: false, tabAfter: key ? key.name : null };
+	}
+	if (after !== "" && !after.startsWith(" ")) {
+		return { kind: null, opens: false, tabAfter: null };
+	}
+	const v = valueShape(after);
+	return { kind: v.ok ? "entry" : null, opens: v.empty, tabAfter: null };
+}
+
+/**
+ * Place a line of the given indentation on the block stack: a deeper line
+ * must follow an entry or item that opened a block; a shallower one must
+ * return to an enclosing block. Mutates `stack`.
+ * @param {{indent: number, kind: string|null}[]} stack
+ * @param {number} indent
+ * @param {boolean} open whether the previous line opened a block
+ * @returns {boolean} false when YAML would reject the indentation
+ */
+function placeIndent(stack, indent, open) {
+	if (open && indent > stack.at(-1).indent) {
+		stack.push({ indent, kind: null });
+		return true;
+	}
+	while (stack.length > 1 && indent < stack.at(-1).indent) stack.pop();
+	return indent === stack.at(-1).indent;
+}
+
+/**
+ * Why YAML would not read the marker as one block mapping whose lines this
+ * reader understands, or null. Every non-blank, non-comment line must be a
+ * `key: value` entry or a `- item` (nested only) with a one-line scalar or an
+ * empty value opening a deeper block, indented with spaces consistently; one
+ * leading `---` is allowed. A tab separating a contract key from its value
+ * is named as such; every other line is refused as not a mapping entry.
+ *
+ * @param {string} markerText
+ * @returns {string|null}
+ */
+function markerShapeError(markerText) {
+	const state = { stack: [{ indent: 0, kind: "entry" }], open: false, started: false };
+	const lines = markerText.split("\n");
+	for (let n = 0; n < lines.length; n++) {
+		const line = lines[n].endsWith("\r") ? lines[n].slice(0, -1) : lines[n];
+		const error = shapeLineError(state, line, n + 1);
+		if (error) return error;
+	}
+	return null;
+}
+
+/**
+ * Check one marker line against the block state markerShapeError keeps,
+ * and advance that state. Blank and comment lines, and one leading `---`
+ * before any entry, are skipped.
+ * @param {{stack: {indent: number, kind: string|null}[], open: boolean, started: boolean}} state
+ * @param {string} line the line without its line break
+ * @param {number} lineNo 1-based line number, for the refusal
+ * @returns {string|null} the refusal, or null
+ */
+function shapeLineError(state, line, lineNo) {
+	const content = line.trimStart();
+	if (content === "" || content.startsWith("#")) return null;
+	const indent = line.length - content.length;
+	if (indent === 0 && content === "---" && !state.started) {
+		state.started = true;
+		return null;
+	}
+	const bad = `declares line ${lineNo}, which YAML would not read as a mapping entry`;
+	if (line.slice(0, indent).includes("\t")) return bad;
+	if (!placeIndent(state.stack, indent, state.open)) return bad;
+	const shape = lineShape(content);
+	if (shape.tabAfter && indent === 0 && MARKER_KEYS.includes(shape.tabAfter)) {
+		return `declares ${shape.tabAfter} with a tab after the colon`;
+	}
+	const block = state.stack.at(-1);
+	if (!shape.kind || (block.kind && block.kind !== shape.kind)) return bad;
+	block.kind = shape.kind;
+	state.open = shape.opens;
+	state.started = true;
+	return null;
+}
+
+/**
+ * Validate a repository's marker file against the policy's marker contract.
+ *
+ * The marker is deliberately flat: top-level `key: value` lines. Only the
+ * three contract keys are read; any other line is ignored. A contract key
+ * declared twice refuses, in any spelling the reader recognises (plain,
+ * one pair of quotes without escapes, blanks before the colon); any key form
+ * it cannot match to YAML's reading refuses (see unreadableKeyReason), and
+ * so does any marker YAML would not read as one block mapping of lines this
+ * reader understands (see markerShapeError).
+ * Otherwise Node would read the first and yaml.safe_load the last, and the
+ * two sides of one policy would disagree. `schema` and
+ * `authority`, when present, must equal the policy's marker contract.
+ *
+ * @param {string|null} markerText  contents of `.l9/org-birth-profile.yaml`
+ * @param {object} [contract]  doc.profile_resolution.marker
+ * @returns {{profile: string|null, error: string|null}}
+ */
+function parseMarker(markerText, contract = null) {
+	if (typeof markerText !== "string" || !markerText.trim()) {
+		return { profile: null, error: "declares no parseable profile" };
+	}
+	const read = readMarkerKeys(markerText);
+	if (read.refusal) return { profile: null, error: read.refusal };
+	const shapeError = markerShapeError(markerText);
+	if (shapeError) return { profile: null, error: shapeError };
+	const { values, profileSpelledBare } = read;
+	// aa10386 read only the bare `profile:` spelling; a profile declared only
+	// as `"profile":`, `'profile':` or `profile :` stays refused there and here.
+	const declared = profileSpelledBare
+		? profileValue(values.profile)
+		: { value: null, refusal: null };
+	if (declared.refusal) return { profile: null, error: declared.refusal };
+	const profile = declared.value;
+	if (!profile) {
+		return { profile: null, error: "declares no parseable profile" };
+	}
+	for (const k of Object.keys(values)) {
+		if (k !== "profile") values[k] = markerValue(values[k]);
+	}
+	const contractError = markerContractError(values, contract);
+	if (contractError) return { profile: null, error: contractError };
+	return { profile, error: null };
+}
+
+/**
+ * The first contract key (every marker key but `profile`) whose declared
+ * value differs from the policy's marker contract, as a refusal message.
+ * An absent key is not a mismatch; no contract means nothing to check.
+ * @param {Record<string,string>} values  declared marker values
+ * @param {object|null} contract  doc.profile_resolution.marker
+ * @returns {string|null}
+ */
+function markerContractError(values, contract) {
+	if (!contract) return null;
+	const key = MARKER_KEYS.find(
+		(k) =>
+			k !== "profile" && values[k] !== undefined && values[k] !== contract[k],
+	);
+	return key
+		? `declares ${key} ${values[key] || "(empty)"}, expected ${contract[key]}`
+		: null;
 }
 
 /**
  * Read the class name a repository declares in its marker file.
  *
- * The marker is deliberately flat so it parses with one regex on the Node side
- * and with yaml.safe_load on the Python side. Anything unparseable resolves to
- * null, and the caller falls back to the default class — an unreadable marker
- * must never widen what a repository receives.
+ * Kept for callers that only need the name: null whenever parseMarker refuses
+ * (no profile, a duplicated key). It never widens: a caller must not turn a
+ * null from a PRESENT marker into the default class — classForRepo refuses.
  *
- * @param {string|null} markerText contents of `.l9/org-birth-profile.yaml`
+ * @param {string|null} markerText  contents of `.l9/org-birth-profile.yaml`
  * @returns {string|null}
  */
 function parseClassMarker(markerText) {
-	if (typeof markerText !== "string" || !markerText.trim()) return null;
-	const m = markerText.match(
-		/^profile:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*$/m,
-	);
-	return m ? m[1] : null;
+	return parseMarker(markerText).profile;
 }
 
 /**
@@ -128,90 +659,132 @@ function matchPattern(patterns, dest) {
 /**
  * Decide which class a repository belongs to.
  *
- * Precedence is marker > overrides > default_class, with one hard rule:
+ * The contract is `profile_resolution` in policies/repo-classes.yml:
+ * marker > operator override > overrides > default_class, and
  *
- *   marker absent                 -> override, else default_class
- *   marker present + known class  -> that class
- *   marker present + unparseable  -> ERROR. Never default.
- *   marker present + unknown class-> ERROR. Never default.
+ *   marker unreadable                  -> UNRESOLVED. Never default.
+ *   marker present + unparseable       -> REFUSED. Never default.
+ *   marker present + unknown class     -> REFUSED. Never default.
+ *   marker present + override disagrees-> REFUSED. The repository's own
+ *                                         declaration is not overruled.
+ *   marker present + known class       -> that class
+ *   marker absent + operator override  -> the override (a defined class only)
+ *   marker absent                      -> overrides, else default_class
  *
- * The last two matter more than they look. `default` is the WIDEST payload
- * there is, so silently falling back to it on a malformed marker turns a typo
- * (`profile: non_constelation_python`) into a broad-seeding candidate — which
- * is precisely the class of pull request this contract exists to stop. An
- * explicit declaration that cannot be honored must fail closed and be
- * reported, not quietly widened.
+ * `default` is the WIDEST payload there is, so silently falling back to it
+ * on a malformed marker turns a typo (`profile: non_constelation_python`) into
+ * a broad-seeding candidate. An explicit declaration that cannot be honored
+ * fails closed and is reported, not quietly widened. An operator override is
+ * an operator statement, not authority over the repository: it chooses only
+ * where the repository has not declared, and it never names an undefined class.
  *
  * Absence is different from malformation: a repository that never declared a
- * class has not made a statement to contradict, so the override map and then
- * the default apply as before.
+ * class has not made a statement to contradict.
  *
  * @param {object} doc  parsed policy document
  * @param {string} repoName  bare repository name (no owner)
  * @param {string|null} markerText  marker file contents, or null when ABSENT.
  *   An empty/whitespace string means the file exists but says nothing, which
  *   is a malformed declaration, not an absent one.
- * @returns {{name: string|null, source: string, error: string|null}}
+ * @param {{operatorClass?: string|null, markerError?: string|null}} [opts]
+ *   markerError: the marker could not be read (anything but a 404).
+ * @returns {{name: string|null, source: string, error: string|null,
+ *   outcome: 'resolved'|'refused'|'unresolved'}}
  *   `error` non-null means the caller must skip (sweep) or fail (birth); it
  *   must never be treated as "use the default".
  */
-function classForRepo(doc, repoName, markerText) {
-	const hasMarker = typeof markerText === "string";
-	if (hasMarker) {
-		const declared = parseClassMarker(markerText);
-		if (!declared) {
-			return {
-				name: null,
-				source: "marker",
-				error: `${doc.marker_path || "class marker"} is present but declares no parseable profile`,
-			};
+function classForRepo(doc, repoName, markerText, opts = {}) {
+	const { operatorClass = null, markerError = null } = opts || {};
+	const markerPath = doc.marker_path || "class marker";
+	const known = () => Object.keys(doc.classes).join(", ");
+	const refused = (source, error) => ({
+		name: null,
+		source,
+		error,
+		outcome: "refused",
+	});
+	if (markerError) {
+		return {
+			name: null,
+			source: "marker",
+			error: `${markerPath} unreadable (${markerError})`,
+			outcome: "unresolved",
+		};
+	}
+	if (operatorClass != null && !Object.hasOwn(doc.classes, operatorClass)) {
+		return refused(
+			"operator input",
+			`operator override names unknown class ${operatorClass} (known: ${known()})`,
+		);
+	}
+	if (typeof markerText === "string") {
+		const parsed = parseMarker(markerText, doc.profile_resolution?.marker);
+		if (parsed.error) {
+			return refused("marker", `${markerPath} is present but ${parsed.error}`);
 		}
-		if (!doc.classes[declared]) {
-			return {
-				name: null,
-				source: "marker",
-				error:
-					`${doc.marker_path || "class marker"} declares unknown class ${declared} ` +
-					`(known: ${Object.keys(doc.classes).join(", ")})`,
-			};
+		const declared = parsed.profile;
+		if (!Object.hasOwn(doc.classes, declared)) {
+			return refused(
+				"marker",
+				`${markerPath} declares unknown class ${declared} (known: ${known()})`,
+			);
 		}
-		return { name: declared, source: "marker", error: null };
+		if (operatorClass != null && operatorClass !== declared) {
+			return refused(
+				"marker",
+				`operator override ${operatorClass} disagrees with ${markerPath} class ${declared}; ` +
+					"the repository's declaration is not overruled",
+			);
+		}
+		return { name: declared, source: "marker", error: null, outcome: "resolved" };
+	}
+	if (operatorClass != null) {
+		return {
+			name: operatorClass,
+			source: "operator input",
+			error: null,
+			outcome: "resolved",
+		};
 	}
 	const overrides = doc.overrides || {};
-	if (repoName && Object.prototype.hasOwnProperty.call(overrides, repoName)) {
-		return { name: overrides[repoName], source: "org override", error: null };
+	if (repoName && Object.hasOwn(overrides, repoName)) {
+		return {
+			name: overrides[repoName],
+			source: "org override",
+			error: null,
+			outcome: "resolved",
+		};
 	}
-	return { name: null, source: "default", error: null };
+	return { name: null, source: "default", error: null, outcome: "resolved" };
 }
 
 /**
  * Resolve one class into a fully-defaulted profile.
  *
+ * null/absent resolves to default_class — that is the policy's answer for a
+ * repository that declared nothing (classForRepo returns name null). A NAMED
+ * class that is not defined always throws (`profile_resolution
+ * .unknown_class_defaults: false`): the default is the widest payload, so a
+ * silent fallback would widen exactly what a typo meant to narrow.
+ *
  * @param {object} doc  parsed policy document
  * @param {string|null|undefined} className  null/absent resolves to default_class
- * @param {{strict?: boolean}} [opts] strict throws on an unknown class instead
- *   of falling back. Birth is strict (a typo must not silently widen the
- *   payload); an org-wide sweep is not (an unreadable marker on one repo must
- *   not stop the sweep).
+ * @param {{strict?: boolean}} [_opts] accepted for compatibility; every call
+ *   is strict.
  * @returns {{name: string, description: string, seed_categories: string[],
  *   inherit: string[], forbid: string[], remote_apply: object,
  *   mandatory_files_waive: string[], resolved_from: string}}
  */
-function resolveProfile(doc, className, { strict = false } = {}) {
-	const fallback = doc.default_class;
+function resolveProfile(doc, className, _opts = {}) {
 	let name = className;
 	let resolvedFrom = "marker";
 	if (!name) {
-		name = fallback;
+		name = doc.default_class;
 		resolvedFrom = "default (no marker)";
-	} else if (!doc.classes[name]) {
-		if (strict) {
-			throw new Error(
-				`unknown repo class ${className} (known: ${Object.keys(doc.classes).join(", ")})`,
-			);
-		}
-		name = fallback;
-		resolvedFrom = `default (unknown class ${className})`;
+	} else if (!Object.hasOwn(doc.classes, name)) {
+		throw new Error(
+			`unknown repo class ${className} (known: ${Object.keys(doc.classes).join(", ")})`,
+		);
 	}
 	const cls = doc.classes[name];
 	return {
@@ -602,6 +1175,8 @@ module.exports = {
 	MODES,
 	parseJsonInYaml,
 	loadRepoClasses,
+	validateDistributionPolicy,
+	parseMarker,
 	parseClassMarker,
 	classForRepo,
 	matchPattern,
