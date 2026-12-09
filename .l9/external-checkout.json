@@ -1,0 +1,6 @@
+{
+  "repository": "Quantum-L9/l9-semantic-compiler-engine",
+  "ref": "7d14ca7d76afd772b88158fc40eb993a9feb68c3",
+  "path": "l9-semantic-compiler-engine",
+  "env": "L9_SEMANTIC_COMPILER_SRC"
+}
