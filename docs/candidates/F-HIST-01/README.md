@@ -4,6 +4,22 @@ Status: **CANDIDATE** (not admitted). This is a subject-only candidate. It has n
 
 Basis: `Quantum-L9/.github` main `0203266d336ec8a1b4fa89374f87d16fec74eecc`. Verifier: the approved-subject resolution, criterion (iii) and Q3 recognition of PR #336 at `4aa5c89b4051307d03906f44adca9d1a4a48f784`. Re-measured at that head, criterion (iii) at v3.47.0 still flags exactly the 19 keys below. Cursor-Governance main `6ba3033522bed81621883d82bd99036921ff0472`, read locally.
 
+## Re-measurement at main `2dc0210` (2026-12-09)
+
+Re-measured against one immutable revision, `Quantum-L9/.github` main `2dc02100293666bac908462ae96eec81557e1587` (after #316, #317, #320, #321, #324, #326, #327 and #329 merged), with the #336 verifier at `4ef0a604d0c28472203c3c3566eda258847f2488`. Nothing below is hardcoded; each figure was recomputed.
+
+- **Criterion (iii).** It still flags the same 19 keys at v3.47.0 (admission commit `95015fc`) and at v3.48.0 (`575ed15`), over a 765-identity approved subject, with no findings. Those keys are the same ten identities: identities 1–7 (`source_class` + `source_class_file`), 8–9 (`source_file` + `source_class_file`) and 10 (`schema`).
+  - At v3.47.0 the verifier also reports six attribution gaps (`no admitted state`), none of them F-HIST-01 keys: the identity-assurance projection and composition schemas, the actor and surface registry source classes, and their two sources. v3.48.0 has none.
+- **Bytes.** All ten identity files have the sha256 in the table below at `2dc0210`. Nothing an identity names changed.
+- **Consumers** (one-key method, section F-338-1, every line under `semantics/`). Identities 1, 2 and 4–9 are unchanged from `0203266`. Two counts moved, and both are explained by material that merged after the basis:
+  - **Identity 3, `strategic_plan_graph_schema`:** 57 lines / 16 files → 61 / 18. The four new lines are `output_is_not_strategic_plan_graph_content`, a guard declaring the output is *not* that content, in the two `strategic_planner_value_*_v2.schema.yaml` schemas #326 added (composition 498, 524; projection 480, 506). They match the search key as a substring but do not reference the identity, so they add no consumer.
+  - **Identity 10, `implementation_ir.schema.yaml`:** 31 / 13 → 53 / 14. The new lines are #316's v3.50.0 `l9.schema/implementation-ir@2` material:
+    - the new `semantics/implementation_ir_v2.schema.yaml`;
+    - its entries in `binding_catalog.yaml`, `ir_catalog.yaml` and `generic_compiler_manifest.yaml`.
+
+    `@2` declares `successor_of: l9.schema/implementation-ir@1` (line 8), so it is a real downstream consumer of identity 10. It becomes CANDIDATE-dependent under the Status section below. The remaining differences are line shifts.
+- **#338** is folded into this branch: its two commits are ancestors of this head. Nothing of it remains to merge separately.
+
 ## Scope
 
 This candidate covers exactly the ten F-HIST-01 identities: identities that were introduced unnamed at v3.28.0 or v3.32.0, that no admitted release has named since, and whose bytes are unchanged on main (`docs/semantic-foundation/verifier-ledger/F-HIST-01.md`). The subject is [`forward-admission-subject.json`](forward-admission-subject.json).
