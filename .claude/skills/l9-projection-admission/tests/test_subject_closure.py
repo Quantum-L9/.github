@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_admission_closure as cac
 import discover_admission_subject as das
-from test_check_admission_closure import CANDIDATE, LEDGERS, SUBJECT, _Fixture
+from test_check_admission_closure import CANDIDATE, LEDGERS, SUBJECT, _Fixture, manifest
 
 
 class Discovery(_Fixture):
@@ -302,6 +302,323 @@ class CommandLine(Discovery):
     def test_whole_fixture_subject_is_already_admitted(self):
         path = self._subject(SUBJECT)
         self.assertEqual(self.run_main("--declared", str(path)), 0)
+
+
+# --------------------------------------------------------------------------- compiler artifacts
+
+OWNED = "canonical: true\nauthority:\n  owner: Quantum-L9/.github\n"
+SELECTOR_V1 = (
+    "schema: l9.selector-model/v1\nartifact_id: l9.selector-model/global@1\n" + OWNED
+)
+SELECTOR_V2 = (
+    "schema: l9.selector-model/v1\nartifact_id: l9.selector-model/global@2\n"
+    + OWNED
+    + "successor_of: l9.selector-model/global@1\n"
+)
+COMPILER_CONTRACT = (
+    "schema: l9.compiler-contract/v1\nartifact_id: l9.compiler/generic@1\n"
+    + OWNED
+    + "inputs:\n  canonical_sources:\n    registry: canonical_sources.yaml\n"
+    "  profiles: [projection_profiles.yaml]\n  catalogs: [selector_model.yaml]\n"
+)
+
+
+def compiler_manifest(catalogs=("selector_model.yaml",), extra=""):
+    return (
+        "schema: l9.generic-compiler-manifest/v1\n"
+        "artifact_id: l9.generic-compiler/global@1\n"
+        + OWNED
+        + manifest().replace(
+            "requires:\n",
+            "requires:\n  contracts: [compiler_contract.yaml]\n"
+            f"  compiler_catalogs: [{', '.join(catalogs)}]\n",
+        )
+        + extra
+    )
+
+
+COMPILER_LEDGERS = {
+    "selector_model.yaml": SELECTOR_V1,
+    "compiler_contract.yaml": COMPILER_CONTRACT,
+    "generic_compiler_manifest.yaml": compiler_manifest(),
+}
+
+
+class CompilerArtifacts(Discovery):
+    """Compiler catalogs and contracts the generic compiler manifest registers."""
+
+    def setUp(self):
+        saved = dict(LEDGERS)
+        LEDGERS.update(COMPILER_LEDGERS)
+        try:
+            super().setUp()
+        finally:
+            LEDGERS.clear()
+            LEDGERS.update(saved)
+
+    def declared(self, **items):
+        return cac.load_subject(self._subject({"schema": cac.SUBJECT_SCHEMA, **items}))
+
+    def add_successor(
+        self, contract_catalogs="[selector_model.yaml, selector_model_v2.yaml]"
+    ):
+        self.repo.write("semantics/selector_model_v2.yaml", SELECTOR_V2)
+        self.repo.write(
+            "semantics/generic_compiler_manifest.yaml",
+            compiler_manifest(("selector_model.yaml", "selector_model_v2.yaml")),
+        )
+        self.repo.write(
+            "semantics/compiler_contract.yaml",
+            COMPILER_CONTRACT.replace("[selector_model.yaml]", contract_catalogs),
+        )
+
+    def test_registered_compiler_artifacts_are_identities_by_artifact_id(self):
+        found = self.discover()
+        self.assertEqual(found["status"], "pass", found["gaps"])
+        self.assertEqual(found["identities"]["compiler_artifacts"]["unchanged"], 3)
+        self.assertEqual(found["unclassified_changes"], [])
+
+    def test_new_successor_is_a_subject_superseding_its_admitted_predecessor(self):
+        self.add_successor()
+        found = self.discover()
+        self.assertEqual(found["status"], "pass", found["gaps"])
+        ids = found["identities"]["compiler_artifacts"]
+        self.assertEqual(ids["new"], ["l9.selector-model/global@2"])
+        self.assertEqual(ids["changed"], ["l9.compiler/generic@1"])
+        # Registering an artifact in the manifest's lists does not redefine the manifest.
+        self.assertNotIn("l9.generic-compiler/global@1", ids["changed"])
+        self.assertEqual(
+            found["revisions"], ["compiler_artifacts:l9.compiler/generic@1"]
+        )
+        self.assertIn(
+            {
+                "compiler_artifact": "l9.selector-model/global@2",
+                "successor_of": "l9.selector-model/global@1",
+            },
+            found["superseded"],
+        )
+        deps = {
+            (d["subject"], d["dependency"]): d["state"]
+            for d in found["required_dependencies"]
+        }
+        self.assertEqual(
+            deps[
+                (
+                    "compiler_artifacts:l9.selector-model/global@2",
+                    "compiler_artifacts:l9.selector-model/global@1",
+                )
+            ],
+            "admitted",
+        )
+        self.assertEqual(
+            deps[
+                (
+                    "compiler_artifacts:l9.compiler/generic@1",
+                    "compiler_artifacts:l9.selector-model/global@2",
+                )
+            ],
+            "subject",
+        )
+        subject = self.declared(
+            compiler_artifacts=["l9.selector-model/global@2", "l9.compiler/generic@1"],
+            revisions=["compiler_artifacts:l9.compiler/generic@1"],
+        )
+        reg = cac.registration(cac.Tree(self.repo.root), subject)
+        self.assertEqual(reg["status"], "pass", reg["gaps"])
+        self.assertIn("compiler_artifact:l9.selector-model/global@2", reg["records"])
+        self.assertIn(
+            "dep:compiler_artifact:l9.selector-model/global@1", reg["records"]
+        )
+        self.assertIn(
+            "semantics/selector_model_v2.yaml",
+            cac.subject_files(cac.Tree(self.repo.root), subject),
+        )
+
+    def test_changed_admitted_artifact_without_declared_revision_is_refused(self):
+        self.add_successor()
+        scope = das.scope_check(
+            self.discover(),
+            self.declared(
+                compiler_artifacts=[
+                    "l9.selector-model/global@2",
+                    "l9.compiler/generic@1",
+                ]
+            ),
+        )
+        self.assertEqual(scope["status"], "fail")
+        self.assertEqual(
+            scope["undeclared_revisions"], ["compiler_artifacts:l9.compiler/generic@1"]
+        )
+
+    def test_changed_admitted_artifact_with_declared_revision_passes(self):
+        self.add_successor()
+        found = self.discover()
+        scope = das.scope_check(
+            found,
+            self.declared(
+                compiler_artifacts=[
+                    "l9.selector-model/global@2",
+                    "l9.compiler/generic@1",
+                ],
+                revisions=["compiler_artifacts:l9.compiler/generic@1"],
+            ),
+        )
+        self.assertEqual(scope["status"], "pass", scope["gaps"])
+        path = self.tmp / "generated.json"
+        path.write_text(json.dumps(das.subject_document(found)))
+        self.assertEqual(
+            das.scope_check(found, cac.load_subject(path))["status"], "pass"
+        )
+
+    def test_omitting_the_new_dependency_from_the_subject_fails_closure(self):
+        self.add_successor()
+        scope = das.scope_check(
+            self.discover(),
+            self.declared(
+                compiler_artifacts=["l9.compiler/generic@1"],
+                revisions=["compiler_artifacts:l9.compiler/generic@1"],
+            ),
+        )
+        self.assertIn(
+            "semantic closure: compiler_artifacts:l9.compiler/generic@1 depends on "
+            "compiler_artifacts:l9.selector-model/global@2, which is neither admitted at "
+            "the base nor in the subject",
+            scope["gaps"],
+        )
+
+    def test_unregistered_input_is_a_dependency_gap(self):
+        # The contract names the v2 model, but the manifest never registers it.
+        self.repo.write("semantics/selector_model_v2.yaml", SELECTOR_V2)
+        self.repo.write(
+            "semantics/compiler_contract.yaml",
+            COMPILER_CONTRACT.replace(
+                "[selector_model.yaml]", "[selector_model.yaml, selector_model_v2.yaml]"
+            ),
+        )
+        found = self.discover()
+        self.assertEqual(found["status"], "fail")
+        self.assertIn(
+            "compiler_artifacts:l9.compiler/generic@1 depends on "
+            "compiler_artifacts:selector_model_v2.yaml, which does not resolve in the "
+            "candidate",
+            found["gaps"],
+        )
+        reg = cac.registration(
+            cac.Tree(self.repo.root),
+            self.declared(
+                compiler_artifacts=["l9.compiler/generic@1"],
+                revisions=["compiler_artifacts:l9.compiler/generic@1"],
+            ),
+        )
+        self.assertIn("input selector_model_v2.yaml is neither", "\n".join(reg["gaps"]))
+
+    def test_successor_of_an_unregistered_predecessor_is_a_gap(self):
+        self.add_successor(contract_catalogs="[selector_model.yaml]")
+        self.repo.write(
+            "semantics/selector_model_v2.yaml",
+            SELECTOR_V2.replace("global@1", "global@7"),
+        )
+        found = self.discover()
+        self.assertIn(
+            "compiler_artifacts:l9.selector-model/global@2 depends on "
+            "compiler_artifacts:l9.selector-model/global@7, which does not resolve in "
+            "the candidate",
+            found["gaps"],
+        )
+        reg = cac.registration(
+            cac.Tree(self.repo.root),
+            self.declared(compiler_artifacts=["l9.selector-model/global@2"]),
+        )
+        self.assertIn("is not one registered compiler artifact", "\n".join(reg["gaps"]))
+
+    def test_manifest_content_outside_its_registrations_is_a_revision(self):
+        self.repo.write(
+            "semantics/generic_compiler_manifest.yaml",
+            compiler_manifest(extra="does_not_own: [admission_authority]\n"),
+        )
+        found = self.discover()
+        self.assertEqual(found["unclassified_changes"], [])
+        self.assertEqual(
+            found["revisions"], ["compiler_artifacts:l9.generic-compiler/global@1"]
+        )
+
+    def test_reference_closure_profile_depends_on_the_v2_model(self):
+        self.add_successor()
+        profile = (
+            "- id: l9.projection/x@2\n  class: consumer\n  consumer: x-consumer\n"
+            "  purpose: x again\n  successor_of: l9.projection/x@1\n  sources:\n"
+            "    x_model:\n      selectors: [$.value]\n"
+            "    invariants:\n      selectors:\n"
+            f"      - '{cac.REFERENCE_CLOSURE_SELECTOR}'\n"
+            "  output:\n    schema: l9.projection.x/v1\n"
+        )
+        self.repo.write(
+            "semantics/projection_profiles.yaml",
+            LEDGERS["projection_profiles.yaml"] + profile,
+        )
+        found = self.discover()
+        deps = {
+            (d["subject"], d["dependency"]): d["state"]
+            for d in found["required_dependencies"]
+        }
+        self.assertEqual(
+            deps[
+                (
+                    "projection_profiles:l9.projection/x@2",
+                    "compiler_artifacts:l9.selector-model/global@2",
+                )
+            ],
+            "subject",
+        )
+        # Without the v2 model registered, the profile's dependency does not resolve.
+        self.repo.write("semantics/generic_compiler_manifest.yaml", compiler_manifest())
+        self.repo.write("semantics/compiler_contract.yaml", COMPILER_CONTRACT)
+        found = self.discover()
+        self.assertIn(
+            "projection_profiles:l9.projection/x@2 depends on "
+            "compiler_artifacts:selector_model_v2.yaml, which does not resolve in the "
+            "candidate",
+            found["gaps"],
+        )
+        reg = cac.registration(
+            cac.Tree(self.repo.root),
+            self.declared(projection_profiles=["l9.projection/x@2"]),
+        )
+        self.assertIn(
+            "selects with reference_closure, but selector_model_v2.yaml is not one "
+            "registered compiler artifact",
+            "\n".join(reg["gaps"]),
+        )
+
+    def test_a_decision_covers_a_compiler_artifact_by_id_or_file(self):
+        import verify_admission_evidence as vae
+
+        self.add_successor()
+        subject = self.declared(compiler_artifacts=["l9.selector-model/global@2"])
+        names = vae._covering_names(
+            "compiler_artifact:l9.selector-model/global@2",
+            cac.Tree(self.repo.root),
+            None,
+            subject,
+        )
+        self.assertEqual(
+            names,
+            {
+                "l9.selector-model/global@2",
+                "selector_model_v2.yaml",
+                "semantics/selector_model_v2.yaml",
+            },
+        )
+
+    def test_duplicate_artifact_id_is_ambiguous(self):
+        self.repo.write("semantics/selector_model_v2.yaml", SELECTOR_V1)
+        self.repo.write(
+            "semantics/generic_compiler_manifest.yaml",
+            compiler_manifest(("selector_model.yaml", "selector_model_v2.yaml")),
+        )
+        found = self.discover()
+        self.assertEqual(found["status"], "fail")
+        self.assertIn("is declared by", "\n".join(found["gaps"]))
 
 
 if __name__ == "__main__":

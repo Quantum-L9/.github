@@ -1147,6 +1147,9 @@ def _covering_names(
         names |= (
             {artifact, f"semantics/{artifact}"} if isinstance(artifact, str) else set()
         )
+    elif kind == "compiler_artifact":
+        name = reg.compilers["files"].get(ident)
+        names |= {name, f"semantics/{name}"} if isinstance(name, str) else set()
     return {n for n in names if isinstance(n, str)}
 
 
