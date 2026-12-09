@@ -21368,6 +21368,532 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-043 (scu-2026-12, F1-closure-1; lifecycle phase 2 input contract).
+# l9.projection/auditor-execution@2 declares output l9.projection.auditor-execution/v2
+# and payload_validation source-class-dispatch@1, and auditor-execution has no
+# composition, so no pair render can declare that schema (candidate-only compiler
+# run CAND-A: UNRESOLVED_REFERENCE). A dispatch profile resolves its output through
+# a registered l9.source-class-payload-schema/v1 document whose top-level schema_id
+# equals output.schema (CAND-A2: an l9.schema-definition/v1 document cannot be
+# resolved that way). So l9.schema/auditor-execution-projection@2 is that document,
+# with one shape per profile source class in order, each bound to the class's
+# registered source, and each descriptor the mechanical translation of exactly
+# @1's constraints for that class's sections: no field, type or bound @1 lacks,
+# every object explicitly open. Its shape is @1's because @2's evaluated selection
+# equals @1's (RC-038). @1 stays pinned and keeps its own grammar. The document
+# carries no successor_of: the compiler refuses it on a registered dispatch
+# document (CAND-A3, registered_schema_fields_unsupported), and ADR-032's @2 pairs
+# (identity_assurance_projection_v2.schema.yaml among them) carry succession on the
+# profile's successor_of only, which RC-043 pins.
+AUDITOR_V2_SCHEMA_PATH = "semantics/auditor_execution_projection_v2.schema.yaml"
+AUDITOR_V2_PROFILE_ID = "l9.projection/auditor-execution@2"
+AUDITOR_V2_OUTPUT = "l9.projection.auditor-execution/v2"
+SOURCE_CLASS_PAYLOAD_SCHEMA = "l9.source-class-payload-schema/v1"
+SOURCE_CLASS_DISPATCH_PROTOCOL = {
+    "protocol": "l9.payload-validation/source-class-dispatch@1"
+}
+CANDIDATE_V2_DIALECT = "l9.schema-dialect/candidate-v2@1"
+# Canonical-JSON digest of auditor_execution_projection.schema.yaml as admitted (v3.47.0).
+AUDITOR_V1_SCHEMA_DIGEST = (
+    "6cdefc71e5df66437f76585ec9d0ea4bee1a72f443c1796e7651a6cd9752010e"
+)
+# candidate-v2 needs a typed `fields` entry for every key of an object
+# (CAND-A3: object_fields_not_mapping; schema_candidate_v2.py:45-46, :251-253,
+# :266-272 @ compiler 40a60d0). @1 declares no type for its required keys, so a
+# type is taken only from an ADMITTED declaration of the SAME records: the
+# invariants and contracts source shapes of
+# domain_contracts_conformance_projection_v2.schema.yaml (ADR-032 precedent;
+# lines of each `type:` at origin/main aa10386 below). The validator reads the
+# type from that document, never from this table. The authority_model keys
+# with no admitted same-record type are typed by operator decision D22W below.
+RC043_TYPE_PRECEDENT = (
+    "semantics/domain_contracts_conformance_projection_v2.schema.yaml"
+)
+RC043_PRECEDENT_TYPED_KEYS = {
+    "invariants": {"id": 228, "owner": 230, "scope": 232, "statement": 236},
+    "contracts": {
+        "id": 274,
+        "purpose": 348,
+        "scope": 352,
+        "guarantees": 272,
+        "forbidden": 270,
+    },
+}
+
+
+# Operator decision D22W (2026-12-07, relayed by the Foundation CTO): the one
+# field grammar of authority_model's sections, declared once here and reused by
+# every candidate-v2 consumer (RC-043 auditor-execution@2, RC-044
+# strategic-planner-value@2). candidate-v2 (vocabulary.yaml
+# strict_descriptor_dialect) has no keyword that references a shared declaration,
+# so each consumer repeats it and the validator proves the repetitions identical.
+# A typed key is never made required; @1 requiredness, cardinality, consts and
+# openness are preserved; every entry must match the exact values of
+# authority_model.yaml (D22W_SOURCE_PATH).
+D22W_SOURCE_PATH = "semantics/authority_model.yaml"
+D22W_FIELD_TYPES = {
+    "agent_authority": {"rules": "string_list"},
+    "human_authority": {"rules": "string_list"},
+    "escalation_rules": {
+        "authority_missing": "string",
+        "semantic_conflict": "string",
+        "unknown": "string",
+        "changed_candidate_after_decision": "string",
+    },
+    "admission_rules": {
+        "global_requirements": "string_list",
+        "candidate_generation_is_not_admission": "boolean",
+        "self_admission_without_target_class_authority_forbidden": "boolean",
+        "changed_material_subject_requires_new_decision_unless_compatibility_preserves_it": "boolean",
+    },
+}
+
+
+def _d22w_value_has_type(value: object, kind: str) -> bool:
+    if kind == "string_list":
+        return isinstance(value, list) and all(isinstance(v, str) for v in value)
+    if kind == "boolean":
+        return isinstance(value, bool)
+    if kind == "string":
+        return isinstance(value, str)
+    return False
+
+
+def _d22w_source_gaps(docs: dict[str, dict]) -> list[str]:
+    """D22W must type exactly the keys authority_model.yaml carries, as their values are."""
+    source = _mapping(docs.get(D22W_SOURCE_PATH))
+    gaps = []
+    for section, fields in D22W_FIELD_TYPES.items():
+        values = _mapping(source.get(section))
+        if set(values) != set(fields):
+            gaps.append(
+                f"{section}: D22W keys {sorted(fields)} != source keys {sorted(values)}"
+            )
+        for key, kind in fields.items():
+            if key in values and not _d22w_value_has_type(values[key], kind):
+                gaps.append(f"{section}.{key}: source value is not {kind}")
+    return gaps
+
+
+def _d22w_normal_type(node: dict) -> object:
+    """A descriptor's type grammar alone: requiredness, cardinality and consts dropped,
+    an array of strings read as string_list."""
+    node = _mapping(node)
+    kind = node.get("type")
+    if kind == "array" and _mapping(node.get("items")).get("type") == "string":
+        return "string_list"
+    if kind == "object":
+        return {
+            "object": {
+                k: _d22w_normal_type(v) for k, v in _mapping(node.get("fields")).items()
+            }
+        }
+    return kind
+
+
+def _rc043_precedent_type(docs: dict[str, dict], section: str, key: str):
+    """The type the admitted precedent declares for key of one record in section."""
+    for shape in _list(_mapping(docs.get(RC043_TYPE_PRECEDENT)).get("source_shapes")):
+        shape = _mapping(shape)
+        if shape.get("source_class") == section:
+            items = _mapping(
+                _mapping(
+                    _mapping(_mapping(shape.get("descriptor")).get("fields")).get(
+                        section
+                    )
+                ).get("items")
+            )
+            return _mapping(_mapping(items.get("fields")).get(key)).get("type")
+    return None
+
+
+def _rc043_descriptor(node: dict) -> dict:
+    """Translate one @1 (l9.schema-definition/v1) node into candidate-v2, adding nothing."""
+    out: dict = {}
+    if "type" in node:
+        out["type"] = node["type"]
+    if node.get("type") == "object":
+        out["additional_properties"] = True
+        if "required" in node:
+            out["required"] = list(node["required"])
+        props = _mapping(node.get("properties"))
+        if props:
+            out["fields"] = {
+                k: _rc043_descriptor(_mapping(v)) for k, v in props.items()
+            }
+    if node.get("type") == "array" and "items" in node:
+        out["items"] = _rc043_descriptor(_mapping(node["items"]))
+    return out
+
+
+def _rc043_profile(docs: dict[str, dict]) -> dict:
+    profiles = _mapping(docs.get(PROFILES_PATH)).get("projection_profiles")
+    profiles = (
+        _list(_mapping(profiles).get("items"))
+        if isinstance(profiles, dict)
+        else _list(profiles)
+    )
+    found = [
+        _mapping(p) for p in profiles if _mapping(p).get("id") == AUDITOR_V2_PROFILE_ID
+    ]
+    return found[0] if len(found) == 1 else {}
+
+
+def _rc043_registered_source(docs: dict[str, dict], source_class: str) -> list:
+    artifact = _mapping(
+        _mapping(_mapping(docs.get(PROFILES_PATH)).get("source_classes")).get(
+            source_class
+        )
+    ).get("canonical_artifact")
+    return [
+        _mapping(e).get("id")
+        for e in _list(_mapping(docs.get(CANONICAL_SOURCES_PATH)).get("sources"))
+        if _mapping(e).get("path") == f"semantics/{artifact}"
+    ]
+
+
+def _rc043_expected(v1: dict, profile: dict, docs: dict[str, dict]) -> dict:
+    props = _mapping(v1.get("properties"))
+    sections = {
+        "invariants": ["invariants"],
+        "contracts": ["contracts"],
+        "authority_model": [
+            "agent_authority",
+            "human_authority",
+            "escalation_rules",
+            "admission_rules",
+        ],
+    }
+    shapes = []
+    for source_class in _mapping(profile.get("sources")):
+        refs = _rc043_registered_source(docs, source_class)
+        shapes.append(
+            {
+                "source_class": source_class,
+                "source_ref": refs[0] if len(refs) == 1 else None,
+                "descriptor": {
+                    "type": "object",
+                    "additional_properties": True,
+                    "fields": {
+                        name: _rc043_descriptor(_mapping(props.get(name)))
+                        for name in sections.get(source_class, [])
+                    },
+                },
+            }
+        )
+        if source_class == "authority_model":
+            for name, node in shapes[-1]["descriptor"]["fields"].items():
+                node["fields"] = {
+                    key: {"type": kind}
+                    for key, kind in D22W_FIELD_TYPES.get(name, {}).items()
+                }
+        typed = RC043_PRECEDENT_TYPED_KEYS.get(source_class, {})
+        if typed:
+            items = shapes[-1]["descriptor"]["fields"][source_class]["items"]
+            items["fields"] = {
+                key: {"type": _rc043_precedent_type(docs, source_class, key)}
+                for key in items.get("required", [])
+                if key in typed
+            }
+    return {
+        "canonical": True,
+        "schema": SOURCE_CLASS_PAYLOAD_SCHEMA,
+        "artifact_id": "l9.schema/auditor-execution-projection@2",
+        "authority": {"owner": "Quantum-L9/.github"},
+        "schema_id": AUDITOR_V2_OUTPUT,
+        "document_kind": "projection_payload_schema",
+        "payload_validation": SOURCE_CLASS_DISPATCH_PROTOCOL,
+        "descriptor_dialect": CANDIDATE_V2_DIALECT,
+        "governed_by": {"projection_profile_ref": AUDITOR_V2_PROFILE_ID},
+        "source_shapes": shapes,
+    }
+
+
+def _rc043_dispatch_resolution(docs: dict[str, dict], profile: dict) -> list[str]:
+    """The @2 profile resolves its output schema through source-class dispatch."""
+    gaps = []
+    if _mapping(profile.get("output")).get("schema") != AUDITOR_V2_OUTPUT:
+        gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare output {AUDITOR_V2_OUTPUT}")
+    if profile.get("payload_validation") != SOURCE_CLASS_DISPATCH_PROTOCOL:
+        gaps.append(f"{AUDITOR_V2_PROFILE_ID} must declare source-class dispatch")
+    if profile.get("successor_of") != "l9.projection/auditor-execution@1":
+        gaps.append(
+            f"{AUDITOR_V2_PROFILE_ID} must carry succession as successor_of its @1 "
+            "(ADR-032 places succession on the profile, not the dispatch document)"
+        )
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    name = AUDITOR_V2_SCHEMA_PATH.removeprefix("semantics/")
+    if listed.count(name) != 1:
+        gaps.append(f"{name} not listed exactly once in requires.artifact_schemas")
+    resolving = [
+        f
+        for f in listed
+        if _mapping(docs.get(f"semantics/{f}")).get("schema")
+        == SOURCE_CLASS_PAYLOAD_SCHEMA
+        and _mapping(docs.get(f"semantics/{f}")).get("schema_id")
+        == _mapping(profile.get("output")).get("schema")
+    ]
+    if resolving != [name]:
+        gaps.append(
+            f"output schema resolves through dispatch to {resolving}, not [{name}]"
+        )
+        return gaps
+    doc = _mapping(docs.get(AUDITOR_V2_SCHEMA_PATH))
+    if _mapping(doc.get("governed_by")) != {
+        "projection_profile_ref": AUDITOR_V2_PROFILE_ID
+    }:
+        gaps.append("the resolved schema is not governed by exactly the @2 profile")
+    if doc.get("payload_validation") != profile.get("payload_validation"):
+        gaps.append("the resolved schema does not declare the profile's protocol")
+    shapes = [_mapping(x) for x in _list(doc.get("source_shapes"))]
+    if [x.get("source_class") for x in shapes] != list(
+        _mapping(profile.get("sources"))
+    ):
+        gaps.append("source_shapes do not cover the profile's source classes in order")
+    for x in shapes:
+        if _rc043_registered_source(docs, str(x.get("source_class"))) != [
+            x.get("source_ref")
+        ]:
+            gaps.append(
+                f"source class {x.get('source_class')} is bound to {x.get('source_ref')}, "
+                "not its registered source"
+            )
+    return gaps
+
+
+def _evaluate_rc043(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(AUDITOR_SCHEMA_PATH))
+    v2 = _mapping(docs.get(AUDITOR_V2_SCHEMA_PATH))
+    if _rc034_digest(v1) != AUDITOR_V1_SCHEMA_DIGEST:
+        report.fail(
+            "RC-043",
+            AUDITOR_SCHEMA_PATH,
+            "digest",
+            _rc034_digest(v1)[:16],
+            "auditor-execution-projection@1 changed in place",
+        )
+    if not v2:
+        report.fail(
+            "RC-043",
+            AUDITOR_V2_SCHEMA_PATH,
+            "file",
+            None,
+            "auditor-execution-projection@2 missing or unparsable",
+        )
+        return
+    profile = _rc043_profile(docs)
+    if not profile:
+        report.fail(
+            "RC-043",
+            PROFILES_PATH,
+            AUDITOR_V2_PROFILE_ID,
+            None,
+            "not declared exactly once",
+        )
+        return
+    got = copy.deepcopy(v2)
+    purpose = str(got.pop("purpose", "") or "")
+    if AUDITOR_V2_PROFILE_ID not in purpose:
+        report.fail(
+            "RC-043",
+            AUDITOR_V2_SCHEMA_PATH,
+            "purpose",
+            None,
+            "purpose must name the governing profile @2",
+        )
+    exp = _rc043_expected(v1, profile, docs)
+    if _rc034_digest(got) != _rc034_digest(exp):
+        diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+        report.fail(
+            "RC-043",
+            AUDITOR_V2_SCHEMA_PATH,
+            "contract",
+            diff,
+            "@2 must be the source-class dispatch translation of exactly @1's constraints",
+        )
+    for gap in _rc043_dispatch_resolution(docs, profile):
+        report.fail("RC-043", AUDITOR_V2_SCHEMA_PATH, "dispatch", None, gap)
+    for gap in _d22w_source_gaps(docs):
+        report.fail("RC-043", D22W_SOURCE_PATH, "D22W", None, gap)
+
+
+def check_rc043(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc043(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+
+    v2 = lambda d: d[AUDITOR_V2_SCHEMA_PATH]
+    shape = lambda d, i: v2(d)["source_shapes"][i]
+    prof = lambda d: next(
+        p
+        for p in d[PROFILES_PATH]["projection_profiles"]
+        if p.get("id") == AUDITOR_V2_PROFILE_ID
+    )
+    am = lambda d, name: shape(d, 2)["descriptor"]["fields"][name]
+    cases = [
+        ("@1 edited in place", lambda d: d[AUDITOR_SCHEMA_PATH].update(purpose="x")),
+        (
+            "legacy l9.schema-definition/v1 form",
+            lambda d: v2(d).update(schema="l9.schema-definition/v1"),
+        ),
+        ("no top-level schema_id", lambda d: v2(d).pop("schema_id")),
+        (
+            "schema_id names v1",
+            lambda d: v2(d).update(schema_id="l9.projection.auditor-execution/v1"),
+        ),
+        ("protocol dropped", lambda d: v2(d).pop("payload_validation")),
+        ("profile protocol dropped", lambda d: prof(d).pop("payload_validation")),
+        (
+            "a constraint @1 lacks",
+            lambda d: shape(d, 0)["descriptor"]["fields"]["invariants"]["items"][
+                "required"
+            ].append("severity"),
+        ),
+        (
+            "a constraint of @1 dropped",
+            lambda d: shape(d, 1)["descriptor"]["fields"]["contracts"]["items"].pop(
+                "required"
+            ),
+        ),
+        ("source classes reordered", lambda d: v2(d)["source_shapes"].reverse()),
+        (
+            "wrong source_ref",
+            lambda d: shape(d, 2).update(source_ref="l9.source/contracts@1"),
+        ),
+        (
+            "governed by @1",
+            lambda d: v2(d)["governed_by"].update(
+                projection_profile_ref="l9.projection/auditor-execution@1"
+            ),
+        ),
+        (
+            "successor_of carried on the registered dispatch document",
+            lambda d: v2(d).update(successor_of=AUDITOR_SCHEMA_ARTIFACT_ID),
+        ),
+        (
+            "profile successor_of dropped",
+            lambda d: prof(d).pop("successor_of"),
+        ),
+        (
+            "purpose names @1 only",
+            lambda d: v2(d).update(
+                purpose="payload under l9.projection/auditor-execution@1"
+            ),
+        ),
+        (
+            "not in the manifest",
+            lambda d: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "artifact_schemas"
+            ].remove("auditor_execution_projection_v2.schema.yaml"),
+        ),
+        *[
+            (
+                f"precedent type of {section}.{key} replaced",
+                lambda d, section=section, key=key, i=i: shape(d, i)["descriptor"][
+                    "fields"
+                ][section]["items"]["fields"][key].update(type="boolean"),
+            )
+            for i, section in enumerate(("invariants", "contracts"))
+            for key in RC043_PRECEDENT_TYPED_KEYS[section]
+        ],
+        (
+            "D22W string_list: agent_authority.rules typed string",
+            lambda d: am(d, "agent_authority")["fields"]["rules"].update(type="string"),
+        ),
+        (
+            "D22W string: escalation_rules.unknown typed boolean",
+            lambda d: am(d, "escalation_rules")["fields"]["unknown"].update(
+                type="boolean"
+            ),
+        ),
+        (
+            "D22W boolean: admission_rules.candidate_generation_is_not_admission typed string",
+            lambda d: am(d, "admission_rules")["fields"][
+                "candidate_generation_is_not_admission"
+            ].update(type="string"),
+        ),
+        (
+            "D22W field dropped (escalation_rules.semantic_conflict)",
+            lambda d: am(d, "escalation_rules")["fields"].pop("semantic_conflict"),
+        ),
+        (
+            "D22W rule object flattened (admission_rules as string_list)",
+            lambda d: shape(d, 2)["descriptor"]["fields"].update(
+                admission_rules={"type": "string_list"}
+            ),
+        ),
+        (
+            "a D22W-typed key made required (human_authority adds none; escalation_rules.unknown)",
+            lambda d: am(d, "escalation_rules").update(required=["unknown"]),
+        ),
+        (
+            "the source no longer carries a D22W key",
+            lambda d: d[D22W_SOURCE_PATH]["escalation_rules"].pop("unknown"),
+        ),
+        (
+            "the source value contradicts its D22W type",
+            lambda d: d[D22W_SOURCE_PATH]["admission_rules"].update(
+                candidate_generation_is_not_admission="yes"
+            ),
+        ),
+        (
+            "the precedent's declared type differs",
+            lambda d: next(
+                x
+                for x in d[RC043_TYPE_PRECEDENT]["source_shapes"]
+                if x["source_class"] == "contracts"
+            )["descriptor"]["fields"]["contracts"]["items"]["fields"]["id"].update(
+                type="integer"
+            ),
+        ),
+        (
+            "a second schema claims the output",
+            lambda d: (
+                d.__setitem__("semantics/zz_dup.schema.yaml", copy.deepcopy(v2(d))),
+                d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                    "artifact_schemas"
+                ].append("zz_dup.schema.yaml"),
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc043(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-043",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-043",
+            "auditor-execution-projection@2 is an l9.source-class-payload-schema/v1 document (schema_id "
+            f"{AUDITOR_V2_OUTPUT}) that {AUDITOR_V2_PROFILE_ID} resolves through source-class dispatch: one "
+            "shape per source class in order, each bound to its registered source, each descriptor exactly @1's "
+            "constraints (pinned at its admitted digest) in candidate-v2, typed from the admitted precedent and, "
+            "for authority_model, from operator decision D22W (matching authority_model.yaml's values, no key made "
+            f"required); shape equal because @2's selection equals @1's (RC-038); {rejected} negative cases rejected",
+        )
+
+
 # RC-045 (scu-2026-12; surface-status lifecycle of identity-assurance, Foundation
 # audit F-AUD-02). Both identity-assurance@1 payload schemas pin every surface's
 # status to the const `current` (identity_assurance_projection.schema.yaml:695,
@@ -21740,6 +22266,7 @@ def main(argv: list[str]) -> int:
     check_rc040(docs, report)
     check_rc041(docs, report)
     check_rc042(root, docs, report)
+    check_rc043(docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
