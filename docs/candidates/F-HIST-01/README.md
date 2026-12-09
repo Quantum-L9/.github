@@ -22,7 +22,7 @@ Re-measured against one immutable revision, `Quantum-L9/.github` main `2dc021002
 
 ## Scope
 
-This candidate covers exactly the ten F-HIST-01 identities: identities that were introduced unnamed at v3.28.0 or v3.32.0, that no admitted release has named since, and whose bytes are unchanged on main (`docs/semantic-foundation/verifier-ledger/F-HIST-01.md`). The subject is [`forward-admission-subject.json`](forward-admission-subject.json).
+This candidate covers exactly the ten F-HIST-01 identities: identities that were introduced unnamed at v3.28.0 or v3.32.0, that no admitted release has named since, and whose bytes are unchanged on main (`docs/verifier-ledger/F-HIST-01.md`). The subject is [`forward-admission-subject.json`](forward-admission-subject.json).
 
 - On main, the subject registers with status `pass`.
 - Applying criterion (iii) to the subject, measured from the v3.47.0 approved subject, flags exactly 19 keys and no others: the `source_class` and `source_class_file` keys of identities 1–7, plus the `source_file`, `source_class_file` and `schema` keys of identities 8–10. Those 19 keys are F-HIST-01.
@@ -70,7 +70,7 @@ Identities 8–9 had other bytes at v3.28.0 (`7f41711e742d`, `d48ad347e3c3`), be
 
 ## Historically admitted per operator Q3
 
-The twenty identities below are **historically admitted per operator Q3 (13:50Z), recognised by #336 at `4aa5c89b4051307d03906f44adca9d1a4a48f784`**. Census: AUD-322W comment 7505169416 on #322. Q3, relayed in Foundation CTO A44, is not blanket retroactive admission. It recognises the v3.33.0/v3.34.0 decisions whose exact approved tree and decision text unambiguously determine the subject, including count-based and descriptive naming. Exact ids that the old verifier missed are recorded as verifier defects in `docs/semantic-foundation/verifier-ledger/F-HIST-01.md` on #336. None of the twenty is added to this subject.
+The twenty identities below are **historically admitted per operator Q3 (13:50Z), recognised by #336 at `4aa5c89b4051307d03906f44adca9d1a4a48f784`**. Census: AUD-322W comment 7505169416 on #322. Q3, relayed in Foundation CTO A44, is not blanket retroactive admission. It recognises the v3.33.0/v3.34.0 decisions whose exact approved tree and decision text unambiguously determine the subject, including count-based and descriptive naming. Exact ids that the old verifier missed are recorded as verifier defects in `docs/verifier-ledger/F-HIST-01.md` on #336. None of the twenty is added to this subject.
 
 | Release | Key | How the decision names it | Recognised by |
 |---|---|---|---|
