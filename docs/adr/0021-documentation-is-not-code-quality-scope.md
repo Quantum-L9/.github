@@ -8,7 +8,7 @@ Accepted
 **Deciders:** Quantum-L9 platform owners (operator decision; merge of the PR that adds this record)
 **Related:** ADR-0019, ADR-0020 (organization-wide distribution, same series);
 `docs/BOUNDARIES.md` (lint, typecheck, test and scanning belong to `l9-ci-core`);
-`Quantum-L9/l9-ci-core` `AGENTS.md` §67 (the realization);
+`Quantum-L9/l9-ci-core` `AGENTS.md` §67 (the realization, Quantum-L9/l9-ci-core#505);
 `Quantum-L9/Cursor-Governance` #1807 (that repository's own repair, the regression witness)
 
 ---
