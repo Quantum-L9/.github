@@ -20949,6 +20949,425 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-042 (scu-2026-12, Quantum-L9/.github#307, decision OWN-1 #307 (a); lifecycle
+# phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
+# seed (payload id l9.repository-semantics/v1) by the owner-governed grammar alone:
+# the compiler's validate_seed, which checks the payload id and six top-level keys and
+# nothing below them. The schema declares exactly those seven, all required, and
+# nothing nested: a requirement or type inferred from witness occurrence is forbidden
+# (operator audit SF-PR-AUDIT-2026-12-06-R2 F03, ruling A). The nested grammar is a
+# typed open item owned by the semantic owner. Two byte-pinned engine witnesses and
+# the vendored Quantum-L9/l9-state@354a177e specimen must be accepted. The schema
+# demands no realization evidence, and a valid seed is never proof of realized
+# projections.
+REPO_SPEC = "semantics/repository_spec.schema.yaml"
+REPO_SPEC_SOURCE = "l9.source/repository-spec-schema@1"
+REPO_SPEC_WITNESS_DIR = "ops/fixtures/repository-spec/witnesses"
+# sha256 of the raw bytes at Quantum-L9/l9-semantic-compiler-engine@fea45a69824713bb61d6c542436146b21f283752.
+REPO_SPEC_WITNESSES = {
+    "l9-semantic-compiler-engine.repository-spec.yaml": "7719302e833a5ce28220bbb4692802292d056900fc967f48698f1ad116227463",
+    "cog-rebirth-01-w2.repository-spec.yaml": "23a408eb203f3f2d1df125ec5cdb6f5e50c1838499d2f87419dbb75efcef2833",
+}
+# validate.py:375-384 (validate_seed, l9.repository-semantics/v1 branch), in order.
+REPO_SPEC_SEED_KEYS = [
+    "repository",
+    "product_binding",
+    "ownership",
+    "authority_order",
+    "repository_structure",
+    "projection_compilation",
+]
+REPO_SPEC_SPECIMEN_DIR = "ops/fixtures/repository-spec/specimens"
+# Quantum-L9/l9-state@354a177e repository-spec.yaml, vendored byte-exact: the F03
+# counterexample (its mission carries no statement) and a product-owned extension.
+REPO_SPEC_SPECIMENS = {
+    "l9-state-354a177e.repository-spec.yaml": "fbadf64dd7f0d0377e94722944a426d40926a812150318f7374f42064e5bcc4d",
+}
+REPO_SPEC_NESTED_GRAMMAR = {
+    "status": "undeclared",
+    "value_types": "undeclared",
+    "code": "repository_semantics_nested_grammar_undeclared",
+    "product_owned_extensions": "open",
+}
+# U-01 (Foundation CTO A38 Q1 (b)): product_ref's target is a typed open item, never a
+# constraint, because its only candidate citation (product_kinds.yaml:163) is scoped to
+# one kind exception and admits no general rule.
+REPO_SPEC_PRODUCT_REF_ITEM = {
+    "status": "open_item",
+    "constraint": "none",
+    "code": "repository_semantics_product_ref_target_undeclared",
+    "item": "product_ref = bound topology product id; nested grammar undeclared; owner "
+    "l9-semantic-compiler-engine; candidate citation product_kinds.yaml:163 is "
+    "exception-scoped and not admitting",
+    "owner": "Quantum-L9/l9-semantic-compiler-engine",
+}
+REPO_SPEC_PRODUCT_REF_RULE = "product_ref_equals_bound_topology_product_id"
+
+
+def _evaluate_rc042(
+    docs: dict[str, dict], raw: dict[str, bytes], report: Report
+) -> None:
+    def fail(field, why, value=None, path=REPO_SPEC):
+        report.fail("RC-042", path, field, value, why)
+
+    schema = _mapping(docs.get(REPO_SPEC))
+    if not schema:
+        fail("file", "repository-spec@1 missing or unparsable")
+        return
+    if schema.get("schema") != "l9.schema-definition/v1":
+        fail("schema", "not l9.schema-definition/v1", schema.get("schema"))
+    if schema.get("artifact_id") != "l9.schema/repository-spec@1":
+        fail(
+            "artifact_id",
+            "expected l9.schema/repository-spec@1",
+            schema.get("artifact_id"),
+        )
+    const = _mapping(_mapping(schema.get("properties")).get("schema")).get("const")
+    if const != "l9.repository-semantics/v1":
+        fail(
+            "properties.schema.const",
+            "payload id must stay l9.repository-semantics/v1",
+            const,
+        )
+    if _list(schema.get("required")) != ["schema"] + REPO_SPEC_SEED_KEYS:
+        fail(
+            "required",
+            "top level must require exactly schema plus the six keys validate_seed checks",
+            _list(schema.get("required")),
+        )
+    sources = [
+        _mapping(e)
+        for e in _list(
+            _mapping(docs.get("semantics/canonical_sources.yaml")).get("sources")
+        )
+        if _mapping(e).get("id") == REPO_SPEC_SOURCE
+    ]
+    if len(sources) != 1 or sources[0].get("path") != REPO_SPEC:
+        fail(
+            "sources",
+            "registered exactly once as " + REPO_SPEC_SOURCE,
+            len(sources),
+            "semantics/canonical_sources.yaml",
+        )
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("semantic_catalogs")
+    )
+    if listed.count("repository_spec.schema.yaml") != 1:
+        fail(
+            "requires.semantic_catalogs",
+            "listed exactly once",
+            None,
+            "semantics/generic_compiler_manifest.yaml",
+        )
+    witness = _mapping(schema.get("witness"))
+    for key in ("representation_loss", "source", "field_rule", "open_shapes", "phases"):
+        if not str(witness.get(key) or "").strip():
+            fail(f"witness.{key}", "witness incomplete")
+    if "UNKNOWN" not in str(
+        _mapping(schema.get("enforcement")).get("semantic_rules") or ""
+    ):
+        fail(
+            "enforcement.semantic_rules",
+            "no admitted solver: must stay an explicit UNKNOWN with an owner",
+        )
+    open_item = _mapping(witness.get("nested_grammar"))
+    for key, want in REPO_SPEC_NESTED_GRAMMAR.items():
+        if open_item.get(key) != want:
+            fail(
+                f"witness.nested_grammar.{key}",
+                "the nested grammar is a typed open item: undeclared, value types "
+                "undeclared, product-owned extensions open",
+                open_item.get(key),
+            )
+    if "compiler-engine" not in str(open_item.get("owner") or ""):
+        fail(
+            "witness.nested_grammar.owner",
+            "the open item is owned by the l9.repository-semantics/v1 semantic owner "
+            "(Quantum-L9/l9-semantic-compiler-engine)",
+            open_item.get("owner"),
+        )
+    product_ref = _mapping(witness.get("product_ref"))
+    for key, want in REPO_SPEC_PRODUCT_REF_ITEM.items():
+        if product_ref.get(key) != want:
+            fail(
+                f"witness.product_ref.{key}",
+                "U-01 is a typed open item (A38 Q1 (b)), not a constraint",
+                product_ref.get(key),
+            )
+    if any(
+        REPO_SPEC_PRODUCT_REF_RULE in str(r)
+        for r in _list(schema.get("semantic_rules"))
+    ):
+        fail(
+            "semantic_rules",
+            "the product_ref target has no admitted citation and is never a semantic rule",
+            REPO_SPEC_PRODUCT_REF_RULE,
+        )
+    props = _mapping(schema.get("properties"))
+    if sorted(props) != sorted(["schema", *REPO_SPEC_SEED_KEYS]):
+        fail(
+            "properties",
+            "declares exactly schema plus the six keys validate_seed checks; any other "
+            "field has no owner grammar and stays open",
+            sorted(props),
+        )
+    for key in REPO_SPEC_SEED_KEYS:
+        desc = _mapping(props.get(key))
+        if desc:
+            fail(
+                f"properties.{key}",
+                "a seed key carries no type and no nested constraint: validate_seed "
+                "checks its presence only (F03, ruling A as corrected)",
+                desc,
+            )
+    specimens = []
+    for root_dir, pinned in (
+        (REPO_SPEC_WITNESS_DIR, REPO_SPEC_WITNESSES),
+        (REPO_SPEC_SPECIMEN_DIR, REPO_SPEC_SPECIMENS),
+    ):
+        for name, digest in pinned.items():
+            path = f"{root_dir}/{name}"
+            data = raw.get(name)
+            if data is None or hashlib.sha256(data).hexdigest() != digest:
+                fail("sha256", "specimen bytes differ from the pinned blob", name, path)
+                continue
+            doc = yaml.safe_load(data.decode("utf-8"))
+            specimens.append(doc)
+            for msg in _rc042_shape(doc, schema):
+                fail("structure", f"specimen rejected: {msg}", name, path)
+    if len(specimens) != len(REPO_SPEC_WITNESSES) + len(REPO_SPEC_SPECIMENS):
+        return
+    # Behaviour: dropping any key validate_seed checks is rejected in every specimen;
+    # a mission without statement (l9-state@354a177e) and an undeclared extension are
+    # accepted.
+    for doc in specimens:
+        for key in REPO_SPEC_SEED_KEYS:
+            probe = copy.deepcopy(doc)
+            probe.pop(key)
+            if not _rc042_shape(probe, schema):
+                fail("required", f"a seed without {key} was accepted")
+    state = specimens[-1]
+    if "statement" in _mapping(state.get("mission")):
+        fail(
+            "mission.statement",
+            "the l9-state specimen is the F03 counterexample: its mission carries no "
+            "statement",
+        )
+    probe = copy.deepcopy(specimens[1])
+    probe["authority_order"] = {"not": "a list"}
+    probe["repository"] = ["not", "a", "mapping"]
+    if _rc042_shape(probe, schema):
+        fail(
+            "value_types",
+            "a seed key of another JSON type was rejected; the owner constrains "
+            "presence only",
+        )
+    probe = copy.deepcopy(specimens[1])
+    probe["node_runtime"] = {"engine": "any"}
+    probe.setdefault("mission", {}).pop("statement", None)
+    if _rc042_shape(probe, schema):
+        fail(
+            "open",
+            "an undeclared extension or a mission without statement was rejected",
+        )
+
+
+def _rc042_shape(doc, schema: dict) -> list[str]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import fixture_conformance_ir as fci
+    finally:
+        sys.path.pop(0)
+    return [msg for _, _, msg in fci._shape(doc, schema)]
+
+
+def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
+    raw = {}
+    for root_dir, pinned in (
+        (REPO_SPEC_WITNESS_DIR, REPO_SPEC_WITNESSES),
+        (REPO_SPEC_SPECIMEN_DIR, REPO_SPEC_SPECIMENS),
+    ):
+        for name in pinned:
+            try:
+                raw[name] = (root / root_dir / name).read_bytes()
+            except OSError:
+                pass
+    before = len(report.failures)
+    _evaluate_rc042(docs, raw, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        r = dict(raw)
+        fn(d, r)
+        return d, r
+
+    s = lambda d: d[REPO_SPEC]
+    p = lambda d: d[REPO_SPEC]["properties"]
+    cases = [
+        (
+            "payload id renamed",
+            lambda d, r: p(d)["schema"].update(const="l9.repository-spec/v1"),
+        ),
+        (
+            "beyond the compiler at top level",
+            lambda d, r: s(d)["required"].append("identity"),
+        ),
+        ("a compiler key optional", lambda d, r: s(d)["required"].remove("ownership")),
+        (
+            "invented field",
+            lambda d, r: p(d).__setitem__("deployment", {"type": "object"}),
+        ),
+        (
+            "F03: mission declared at the top level",
+            lambda d, r: p(d).__setitem__("mission", {"type": "object"}),
+        ),
+        (
+            "F03: a nested field declared",
+            lambda d, r: p(d)["repository"].__setitem__(
+                "properties", {"id": {"type": "string"}}
+            ),
+        ),
+        (
+            "F03: a nested field typed",
+            lambda d, r: p(d)["product_binding"].__setitem__(
+                "properties", {"topology": {"type": "object"}}
+            ),
+        ),
+        (
+            "F03: repository.id required (both witnesses carry it)",
+            lambda d, r: p(d)["repository"].setdefault("required", []).append("id"),
+        ),
+        (
+            "F03: a nested items shape declared",
+            lambda d, r: p(d)["authority_order"].__setitem__(
+                "items", {"type": "string"}
+            ),
+        ),
+        (
+            "a seed key undeclared",
+            lambda d, r: p(d).pop("ownership"),
+        ),
+        (
+            "authority_order typed object",
+            lambda d, r: p(d)["authority_order"].update(type="object"),
+        ),
+        (
+            "authority_order typed array",
+            lambda d, r: p(d)["authority_order"].update(type="array"),
+        ),
+        (
+            "repository typed object",
+            lambda d, r: p(d)["repository"].update(type="object"),
+        ),
+        (
+            "value types claimed declared",
+            lambda d, r: s(d)["witness"]["nested_grammar"].update(
+                value_types="declared"
+            ),
+        ),
+        (
+            "nested grammar claimed declared",
+            lambda d, r: s(d)["witness"]["nested_grammar"].update(status="declared"),
+        ),
+        (
+            "nested grammar ownerless",
+            lambda d, r: s(d)["witness"]["nested_grammar"].pop("owner"),
+        ),
+        (
+            "state specimen bytes altered",
+            lambda d, r: r.__setitem__(
+                next(iter(REPO_SPEC_SPECIMENS)),
+                r[next(iter(REPO_SPEC_SPECIMENS))] + b"\n",
+            ),
+        ),
+        (
+            "witness bytes altered",
+            lambda d, r: r.__setitem__(
+                next(iter(REPO_SPEC_WITNESSES)),
+                r[next(iter(REPO_SPEC_WITNESSES))] + b"\n",
+            ),
+        ),
+        (
+            "source unregistered",
+            lambda d, r: d["semantics/canonical_sources.yaml"]["sources"].__setitem__(
+                slice(None),
+                [
+                    e
+                    for e in d["semantics/canonical_sources.yaml"]["sources"]
+                    if e.get("id") != REPO_SPEC_SOURCE
+                ],
+            ),
+        ),
+        (
+            "not in the manifest",
+            lambda d, r: d["semantics/generic_compiler_manifest.yaml"]["requires"][
+                "semantic_catalogs"
+            ].remove("repository_spec.schema.yaml"),
+        ),
+        (
+            "solver claimed",
+            lambda d, r: s(d)["enforcement"].update(
+                semantic_rules="repository-spec-validator/v1"
+            ),
+        ),
+        ("witness missing", lambda d, r: s(d).pop("witness")),
+        (
+            "product_ref open item missing",
+            lambda d, r: s(d)["witness"].pop("product_ref"),
+        ),
+        (
+            "product_ref promoted to a constraint",
+            lambda d, r: s(d)["witness"]["product_ref"].update(constraint="required"),
+        ),
+        (
+            "product_ref open item ownerless",
+            lambda d, r: s(d)["witness"]["product_ref"].pop("owner"),
+        ),
+        (
+            "product_ref citation claimed admitting",
+            lambda d, r: s(d)["witness"]["product_ref"].update(
+                item="product_ref = bound topology product id; admitted by "
+                "product_kinds.yaml:163"
+            ),
+        ),
+        (
+            "product_ref stated as a semantic rule",
+            lambda d, r: s(d)["semantic_rules"].append(REPO_SPEC_PRODUCT_REF_RULE),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc042(*m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-042",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-042",
+            "repository-spec@1 (payload l9.repository-semantics/v1) is the owner grammar and nothing else: "
+            "exactly schema plus the six top-level keys validate_seed checks, all required, presence only (no seed "
+            "key carries a type or a nested constraint; a value of any JSON type is accepted, F03 ruling A as "
+            "corrected); the nested grammar and the value types are a typed open item owned by the compiler engine; both byte-pinned engine witnesses and the "
+            "l9-state@354a177e specimen (mission without statement) are accepted and reject the loss of any seed "
+            "key; its three semantic rules stay UNKNOWN with the compiler as owner (phase 2 input "
+            f"contract, no realization claimed); {rejected} negative cases rejected",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -21022,6 +21441,7 @@ def main(argv: list[str]) -> int:
     check_rc040_selection(root, docs, report)
     check_rc040(docs, report)
     check_rc041(docs, report)
+    check_rc042(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
