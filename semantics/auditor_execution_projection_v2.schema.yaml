@@ -1,0 +1,122 @@
+canonical: true
+schema: l9.source-class-payload-schema/v1
+artifact_id: l9.schema/auditor-execution-projection@2
+authority:
+  owner: Quantum-L9/.github
+schema_id: l9.projection.auditor-execution/v2
+document_kind: projection_payload_schema
+payload_validation:
+  protocol: l9.payload-validation/source-class-dispatch@1
+descriptor_dialect: l9.schema-dialect/candidate-v2@1
+governed_by:
+  projection_profile_ref: l9.projection/auditor-execution@2
+purpose: 'Define the payload of one source projection emitted under l9.projection/auditor-execution@2, the
+  reference-closure successor of @1 whose evaluated selection equals that of @1. The profile declares
+  source-class dispatch, so the payload of each source class is validated by that class descriptor:
+  invariants, contracts, or the four authority_model sections. Each descriptor carries exactly the constraints
+  of l9.schema/auditor-execution-projection@1 for that section, no more; record collections require the identity
+  fields their canonical source declares, and every object stays explicitly open. Where candidate-v2 needs a type
+  @1 does not declare, the type is the one an admitted declaration of the same records declares
+  (domain_contracts_conformance_projection_v2.schema.yaml) or, for the authority_model sections, the
+  operator decision D22W (2026-12-07); a typed key is never made required. This schema constrains shape
+  and adds no meaning, obligation, or authority.'
+source_shapes:
+- source_class: invariants
+  source_ref: l9.source/invariants@1
+  descriptor:
+    type: object
+    additional_properties: true
+    fields:
+      invariants:
+        type: array
+        items:
+          type: object
+          additional_properties: true
+          required:
+          - id
+          - statement
+          - scope
+          - owner
+          fields:
+            id:
+              type: string
+            statement:
+              type: string
+            scope:
+              type: string
+            owner:
+              type: string
+- source_class: contracts
+  source_ref: l9.source/contracts@1
+  descriptor:
+    type: object
+    additional_properties: true
+    fields:
+      contracts:
+        type: array
+        items:
+          type: object
+          additional_properties: true
+          required:
+          - id
+          - purpose
+          - scope
+          - guarantees
+          - forbidden
+          fields:
+            id:
+              type: string
+            purpose:
+              type: string
+            scope:
+              type: string
+            guarantees:
+              type: string_list
+            forbidden:
+              type: string_list
+- source_class: authority_model
+  source_ref: l9.source/authority-model@1
+  descriptor:
+    type: object
+    additional_properties: true
+    fields:
+      agent_authority:
+        type: object
+        additional_properties: true
+        required:
+        - rules
+        fields:
+          rules:
+            type: string_list
+      human_authority:
+        type: object
+        additional_properties: true
+        required:
+        - rules
+        fields:
+          rules:
+            type: string_list
+      escalation_rules:
+        type: object
+        additional_properties: true
+        fields:
+          authority_missing:
+            type: string
+          semantic_conflict:
+            type: string
+          unknown:
+            type: string
+          changed_candidate_after_decision:
+            type: string
+      admission_rules:
+        type: object
+        additional_properties: true
+        fields:
+          global_requirements:
+            type: string_list
+          candidate_generation_is_not_admission:
+            type: boolean
+          self_admission_without_target_class_authority_forbidden:
+            type: boolean
+          changed_material_subject_requires_new_decision_unless_compatibility_preserves_it:
+            type: boolean

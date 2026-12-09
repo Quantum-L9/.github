@@ -1,13 +1,13 @@
 # Release Validation v3.48.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
+Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-045, 2026-12-06).
 ## Closure
 - **Subject** (from `discover_admission_subject.py` against the v3.47.0 admission commit `95015fcb19fa5125073d38b1f706088676853598`): canonical sources `l9.source/actor-registry@1` and `l9.source/surface-registry@1`; payload schemas `identity_assurance_projection.schema.yaml` and `identity_assurance_composition.schema.yaml`, both declared as revisions. No unclassified changes, no changed derived coordinates, no required dependency outside the base.
 - **Registration**: no gaps and no unresolvable declarations. The source-registry entries of both registries are unchanged; only their ledger content gains one entry each.
-- **Validator**: every rule passes, including the identity-registry rules; SC-008 proves this release record: **121** canonical sources, **44** ADRs (ADR-001 to ADR-044), and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
+- **Validator**: every rule passes, including the identity-registry rules; SC-008 proves this release record: **121** canonical sources, **45** ADRs (ADR-001 to ADR-045; ADR-045 is the admission record), and a hash inventory of every canonical source, every ADR plus the index, and this release's Markdown.
 - `make check` and `make test` pass.
 ## Rehearsal
 **NOT RUN.** No `l9-semantic-compiler-engine` checkout is available to this lane, so no producer run, independent verification, replay or negative-control result is claimed. Downstream usability is Unknown until a producer run at a clean compiler revision.
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure: `sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`. Prior release directories are byte-identical.
 ## Admission state
-Not admitted. No owner decision has been given for this subject. The surface coordinate in this commit is `chatgpt-web`. The subject digest and `semantics/` tree named at `fd8c16d` described `chatgpt-connector` and do not describe this tree; recompute both with `check_admission_closure` before any admission.
+Admitted by ADR-045 on 2026-12-06: the repository owner confirmed admission of the exact subject `ADMIT-SUBJECT v3.48.0 13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3 sha256:5cc91e42d6ac396a3457e7305d40f357386edc3504623ec9a87710f1c7c35901 verify=PASS`. Approved subject commit `62055483679ba84c9dc94a375a351f70e01a5939`, `semantics/` tree `13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3`, subject digest `sha256:5cc91e42d6ac396a3457e7305d40f357386edc3504623ec9a87710f1c7c35901`. Recomputed with `discover_admission_subject.py --checkout . --base 95015fcb19fa5125073d38b1f706088676853598 --candidate 62055483679ba84c9dc94a375a351f70e01a5939 --write-subject subject.json` and `check_admission_closure.digest(check_admission_closure.registration(Tree(repo, 62055483679ba84c9dc94a375a351f70e01a5939), load_subject(subject.json))["records"])`: registration `pass`, no gaps, `sha256:5cc91e42d6ac396a3457e7305d40f357386edc3504623ec9a87710f1c7c35901`, identical at `bb5bce5dd8381952d0458e76d12181bec003de44`. Admission takes effect at the `main` commit that merges this record; the meaning of v3.49.0 and later is not admitted by ADR-045.
