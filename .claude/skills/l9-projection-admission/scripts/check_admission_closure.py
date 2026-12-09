@@ -8,8 +8,14 @@ reports the highest rung every lower rung supports:
                       registry is ambiguous (duplicate source id or path, duplicate output
                       schema id), a type-specific admission rule fails, or an admitted profile
                       version was edited in place
-  REGISTERED          registered at HEAD, but a qualification gate fails: the native validator,
-                      `make validate`, `make check` or `make test`; the highest release record
+  REGISTERED          registered at HEAD, but a qualification gate fails or is unresolved:
+                      targeted local validation (the native validator, `make validate`,
+                      `make check`); the full suite (`make test`), which this script never
+                      runs and accepts only as CI evidence bound to HEAD's commit and tree
+                      (for a pull-request run, a merge of exactly current main and HEAD), the
+                      required workflow path at a commit on its main, the required job, step
+                      and full test scope, and one run id and attempt (`ci_verification`);
+                      the highest release record
                       (subject coverage and the complete SC-008 inventory); the release
                       sequence; or the subject's closure against the admitted base (an omitted
                       affected identity, an undeclared revision, an unadmitted dependency)
@@ -28,7 +34,9 @@ reports the highest rung every lower rung supports:
                       with negative controls rejected
 
 UNRESOLVED (exit 2) means an input, a git read, the compiler's output or a required tool could
-not be read or was malformed; it is never reported as a rung.
+not be read or was malformed; it is never reported as a rung. Exit 2 is also returned, with
+the full report, when the --require rung was not reached and an obligation is unresolved
+(`unresolved_obligations`, e.g. CI evidence that is missing, incomplete, expired or running).
 
 The gate is evidence. It never admits anything and never writes canonical files.
 
@@ -37,23 +45,33 @@ Usage:
       [--require registered|released|admitted|downstream]
       [--compiler-src ENGINE_CHECKOUT --output-root DIR [--compiler-revision SHA]]
       [--main-ref origin/main]
+      [--ci-evidence CI.json [--ci-workflow-blob SHA] [--ci-workflow-repository O/R]
+       [--ci-workflow-path P] [--ci-job NAME] [--ci-step NAME]]
 
-Exit codes: 0 the verdict reached --require, 1 it did not, 2 UNRESOLVED.
+Exit codes: 0 the verdict reached --require, 1 it did not, 2 UNRESOLVED (including a rung
+not reached while an obligation is unresolved).
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import copy
 import hashlib
+import io
 import json
 import os
 import re
+import shlex
 import shutil
+import struct
 import subprocess
 import sys
+import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import yaml
 
@@ -122,7 +140,111 @@ NOT_ADMITTED = re.compile(
     r"|\bdraft\b",
     re.IGNORECASE,
 )
-MAKE_GATES = ("validate", "check", "test")
+# Targeted local validation: the gates this script runs itself. `make test`, the full
+# suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*).
+MAKE_GATES = ("validate", "check")
+# The full suite, as a separate obligation: never executed here, only verified from the
+# records of a CI run bound to the exact candidate (ci_verification).
+CI_SUITE_TARGET = "test"
+CI_EVIDENCE_SCHEMA = "l9.projection-admission-ci-evidence/v1"
+# The required full-suite run on this repository's pull requests: the organization ruleset
+# (21895545) requires the check `Analyze (central Core)` from Core's org-ci.yml at
+# refs/heads/main, whose step `Run repository verification contract` runs `make setup
+# validate check test` and logs the coordinates it ran at (CORE_SHA, REVISION) and the phases
+# it passed. A workflow blob, when the operator names one, must match too.
+CI_DEFAULT_REQUIREMENT: dict[str, Any] = {
+    "workflow_repository": "Quantum-L9/l9-ci-core",
+    "workflow_path": ".github/workflows/org-ci.yml",
+    "workflow_blob": None,
+    "job": "Analyze (central Core)",
+    "step": "Run repository verification contract",
+    "log_scope": "core-repository-verification",
+}
+# The phases the full suite must have passed, read from the Core verification line.
+CI_REQUIRED_PHASES = ("setup", "validate", "check", "test")
+CI_FAILED = frozenset({"failure", "timed_out", "startup_failure"})
+CI_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
+CI_RECEIPT_TYPE = "l9.receipt/validation@1"
+# Suites whose full-suite obligation is separate from the CI run's own scope. A satisfied run
+# attests only what it executed: `make test` runs the candidate's repo-test recipe (Repo.mk),
+# or an in-repository workflow runs its step's `run:` text. A suite that neither that text nor
+# a script it names refers to was not executed in CI and stays unresolved.
+CI_SUITES: dict[str, str] = {
+    "l9-projection-admission": ".claude/skills/l9-projection-admission/tests",
+}
+CI_NOT_EXECUTED = "not executed in any CI"
+#: Marks a reason whose accounts of one suite execution disagree. A contradiction is
+#: never overridden by a Core receipt: it stays unresolved.
+CI_CONTRADICTORY = "(contradictory)"
+# The typed reason every full-suite claim carries until a test-id universe from outside
+# the result report is trusted (Core#447): the claim can then never be satisfied.
+CI_COLLECTION_UNVERIFIED = (
+    "collection completeness unverified: no trusted test-id universe outside the "
+    "result report (pending Core#447)"
+)
+# Core's Analyze receipt (l9-ci-core docs/analyze-receipt.md, CORE-RECEIPT #447): one per
+# Analyze job, uploaded as `l9-core-analyze-receipt-<run_id>-<run_attempt>-<matrix_id>`. It is
+# the trusted test-id universe CI_COLLECTION_UNVERIFIED waits for: Core derives the expected
+# tests from the tested revision under the repository's declared `test_roots`, which the run
+# cannot narrow. Foundation consumes it; it never re-derives or redefines it.
+CORE_RECEIPT_SCHEMA = "l9.core-analyze-receipt/v3"
+CORE_EXPECTED_SCHEMA = "l9.analyze-expected-tests/v1"
+CORE_RECEIPT_ARTIFACT = "l9-core-analyze-receipt-"
+CORE_RECEIPT_FILE = "l9-core-analyze-receipt.json"
+CORE_OBLIGATIONS = (
+    "revision_bound",
+    "scope_recorded",
+    "expected_derived",
+    "collection_complete",
+    "tests_passed",
+)
+# A repository script named in a recipe or a run step (one level is read).
+CI_SCRIPT = re.compile(r"(?:[\w.-]+/)+[\w.-]+\.(?:sh|py|js|mjs)")
+# pytest's own result lines, as a CI job log carries them (timestamps already stripped).
+PYTEST_OUTCOMES = "PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS"
+PYTEST_VERBOSE = re.compile(
+    rf"^(?P<node>\S+)\s+(?P<outcome>{PYTEST_OUTCOMES})(?:\s+\[\s*\d+%\])?$"
+)
+PYTEST_SHORT = re.compile(
+    rf"^(?P<outcome>{PYTEST_OUTCOMES})\s+(?P<node>\S+)(?:\s+-\s.*)?$"
+)
+PYTEST_PROGRESS = re.compile(
+    r"^(?P<node>\S+\.py)\s+(?P<chars>[.FEsxX]+)(?:\s+\[\s*\d+%\])?$"
+)
+PYTEST_PROGRESS_CHAR = {
+    ".": "PASSED",
+    "F": "FAILED",
+    "E": "ERROR",
+    "s": "SKIPPED",
+    "x": "XFAIL",
+    "X": "XPASS",
+}
+PYTEST_FAILED = ("FAILED", "ERROR")
+PYTEST_JSON_OUTCOME = {
+    "PASSED": "passed",
+    "FAILED": "failed",
+    "ERROR": "error",
+    "SKIPPED": "skipped",
+    "XFAIL": "xfailed",
+    "XPASS": "xpassed",
+}
+# A structured result artifact: its digest (sha256 of the zip GitHub serves), the totals a
+# complete JUnit <testsuite> declares, and a bound on what one archive may unpack to.
+# pytest-json summary keys that count failed or errored tests.
+PYTEST_JSON_FAILED = ("failed", "error", "errors")
+ARTIFACT_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+JUNIT_TOTALS = ("tests", "failures", "errors", "skipped")
+ARTIFACT_MAX_BYTES = 64 * 1024 * 1024
+PYTEST_SUMMARY = re.compile(
+    r"^=*\s*(?P<body>\d+ (?:passed|failed|errors?|skipped|deselected|xfailed|xpassed"
+    r"|warnings?|subtests? passed)(?:, \d+ [a-z ]+?)*) in [\d.]+s(?: \([^)]*\))?\s*=*$"
+)
+# A GitHub job log line is "<RFC 3339 timestamp>Z <text>".
+LOG_LINE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?(?P<text>.*)$")
+CORE_PASS = re.compile(
+    r"^repository verification: PASS \((?P<mode>[a-z]+); (?P<contract>v\d+); (?P<phases>[^)]*)\)$"
+)
+SHA1 = re.compile(r"^[0-9a-f]{40}$")
 # Words that turn an "Accepted for vX" status line into something other than acceptance.
 NOT_ACCEPTED = re.compile(
     r"\bcandidate\b|does not admit|not admitted|not accepted|pending|withdrawn|superseded",
@@ -1951,7 +2073,11 @@ def run_validator(repo: Path) -> dict[str, Any]:
 
 
 def run_make_gates(repo: Path) -> dict[str, Any]:
-    """The repository's own qualification: `make validate`, `make check`, `make test`."""
+    """Targeted local validation: `make validate` and `make check` (MAKE_GATES).
+
+    `make test`, the full suite, is never run here: it is a separate obligation proven by
+    CI evidence bound to the candidate (ci_verification).
+    """
     if shutil.which("make") is None:
         raise InputError("make is not installed; the repository gates cannot run")
     if not (repo / "Makefile").is_file():
@@ -1971,6 +2097,1773 @@ def run_make_gates(repo: Path) -> dict[str, Any]:
         }
     status = "pass" if all(r["exit"] == 0 for r in results.values()) else "fail"
     return {"status": status, **results}
+
+
+def load_ci_evidence(path: Path) -> dict[str, Any]:
+    """Read a CI evidence file: GitHub's own records of one workflow run attempt.
+
+    The envelope (CI_EVIDENCE_SCHEMA) only groups GitHub REST bodies as GitHub returns them:
+      run                  GET /repos/{o}/{r}/actions/runs/{id}/attempts/{attempt}
+      jobs                 GET /repos/{o}/{r}/actions/runs/{id}/attempts/{attempt}/jobs
+      job_log              {"job_id": id, "text": GET /repos/{o}/{r}/actions/jobs/{id}/logs};
+                           absent when GitHub no longer serves the log (expired)
+      workflow_definition  {"repository": "owner/name", "ref": <workflow commit sha>,
+                            "content": GET /repos/{o}/{r}/contents/{path}?ref=<that sha>}
+      workflow_ancestry    GET /repos/{workflow repo}/compare/{workflow sha}...main
+                           (only for a workflow outside this repository)
+      tested_revision      GET /repos/{o}/{r}/git/commits/{revision the run tested}
+                           (only for a pull_request or merge_group run)
+    `recorded` labels data captured earlier rather than fetched for this evaluation.
+    An unreadable or non-envelope file is UNRESOLVED (InputError). A readable file whose
+    records are incomplete is judged by ci_verification, where it stays unresolved.
+    """
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise InputError(f"CI evidence {path} is unreadable: {exc}") from exc
+    if not isinstance(doc, dict) or doc.get("schema") != CI_EVIDENCE_SCHEMA:
+        raise InputError(f"CI evidence {path} is not a {CI_EVIDENCE_SCHEMA} object")
+    return doc
+
+
+def _ci_field(doc: Any, *keys: str) -> Any:
+    for key in keys:
+        if not isinstance(doc, dict):
+            return None
+        doc = doc.get(key)
+    return doc
+
+
+def _log_lines(text: str) -> list[str]:
+    """The text of each GitHub job-log line, without its timestamp."""
+    out = []
+    for raw in text.splitlines():
+        match = LOG_LINE.match(raw)
+        out.append((match.group("text") if match else raw).rstrip())
+    return out
+
+
+def _log_entries(lines: list[str], name: str) -> list[str]:
+    """The value of every `  NAME: value` environment line the runner echoed, in order."""
+    prefix = f"{name}: "
+    return [
+        ln.strip()[len(prefix) :].strip()
+        for ln in lines
+        if ln.strip().startswith(prefix)
+    ]
+
+
+def _log_values(lines: list[str], name: str) -> set[str]:
+    """The distinct values of `  NAME: value` lines."""
+    return set(_log_entries(lines, name))
+
+
+def _core_scope(lines: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
+    """The scope Core's verification step reports it ran, and why it is narrower if it is."""
+    passes = [m for m in (CORE_PASS.match(ln.strip()) for ln in lines) if m]
+    if len(passes) != 1:
+        return None, [f"{len(passes)} Core verification PASS lines in the job log"]
+    found = passes[0]
+    phases = [p.strip() for p in found.group("phases").split("+") if p.strip()]
+    scope = {
+        "mode": found.group("mode"),
+        "contract": found.group("contract"),
+        "phases": phases,
+    }
+    narrower = []
+    if scope["mode"] != "required":
+        narrower.append(f"verification mode is {scope['mode']}, not required")
+    missing = [p for p in CI_REQUIRED_PHASES if p not in phases]
+    if missing:
+        narrower.append("phases not run: " + ", ".join(missing))
+    for ln in lines:
+        text = ln.strip()
+        if text.startswith("pr-test-scope:") and "full test phase" not in text:
+            narrower.append(f"the test phase was scoped ({text})")
+        if text.startswith("phase test skipped"):
+            narrower.append(f"the test phase was skipped ({text})")
+    return scope, narrower
+
+
+def ci_verification(
+    repo: Path,
+    evidence: dict[str, Any] | None,
+    requirement: dict[str, Any] | None = None,
+    main_revision: str | None = None,
+) -> dict[str, Any]:
+    """The full-suite obligation: CI evidence bound to the exact candidate.
+
+    Observational only: it reads the supplied records and local git, and runs no test.
+    Satisfied only when one completed run attempt binds all four coordinates:
+      subject      run.head_sha is HEAD and head_commit.tree_id is HEAD's tree; a push run
+                   tested HEAD; a pull_request or merge_group run tested a merge whose parents
+                   are exactly [current main, HEAD] and whose tree is git's merge of the two;
+      workflow     run.path and the definition's repository and path are the required ones,
+                   at a 40-hex workflow commit (the run's own CORE_SHA for a Core workflow)
+                   that is on the workflow repository's main, or HEAD for a workflow in this
+                   repository; a named blob must match, and an in-repository blob is HEAD's;
+      scope        exactly one required job, completed, whose required step ran and, for
+                   Core's step, whose log reports PASS in required mode for setup, validate,
+                   check and test with no scoped or skipped test phase;
+      coordinates  every job and the log carry the run's id, attempt and head SHA.
+    Outcomes: satisfied; not_satisfied (another or superseded revision, a stale base,
+    another workflow, a workflow commit off main, a narrower scope); failed (the run, job or
+    step failed); unresolved (missing, incomplete, expired log, running, cancelled, partial).
+    Pre-merge readiness needs only the candidate's own run: no post-merge run is asked for.
+    """
+    req = dict(CI_DEFAULT_REQUIREMENT)
+    req.update({k: v for k, v in (requirement or {}).items() if v is not None})
+    head = git_out(repo, "rev-parse", "HEAD")
+    tree = git_out(repo, "rev-parse", "HEAD^{tree}")
+    result: dict[str, Any] = {
+        "obligation": f"make {CI_SUITE_TARGET} (full suite) in CI",
+        "requirement": req,
+        "subject": {"commit": head, "tree": tree, "main_revision": main_revision},
+        "recorded": bool(_ci_field(evidence, "recorded")),
+        "binding": None,
+        "reasons": [],
+    }
+
+    def outcome(status: str, *reasons: str) -> dict[str, Any]:
+        result["status"] = status
+        result["reasons"].extend(reasons)
+        result["receipt"] = _ci_receipt(result)
+        return result
+
+    if evidence is None:
+        return outcome("unresolved", "no CI evidence was supplied (--ci-evidence)")
+    run = evidence.get("run")
+    jobs_doc = evidence.get("jobs")
+    definition = evidence.get("workflow_definition")
+    content = _ci_field(definition, "content")
+    missing = [
+        name
+        for name, value in (
+            ("run.id", _ci_field(run, "id")),
+            ("run.run_attempt", _ci_field(run, "run_attempt")),
+            ("run.head_sha", _ci_field(run, "head_sha")),
+            ("run.event", _ci_field(run, "event")),
+            ("run.path", _ci_field(run, "path")),
+            ("run.status", _ci_field(run, "status")),
+            ("run.repository.full_name", _ci_field(run, "repository", "full_name")),
+            ("run.head_commit.tree_id", _ci_field(run, "head_commit", "tree_id")),
+            ("jobs.jobs", _ci_field(jobs_doc, "jobs")),
+            ("jobs.total_count", _ci_field(jobs_doc, "total_count")),
+            ("workflow_definition.repository", _ci_field(definition, "repository")),
+            ("workflow_definition.ref", _ci_field(definition, "ref")),
+            ("workflow_definition.content.path", _ci_field(content, "path")),
+            ("workflow_definition.content.sha", _ci_field(content, "sha")),
+        )
+        if value is None
+    ]
+    if missing:
+        return outcome(
+            "unresolved", "the CI evidence is incomplete: " + ", ".join(missing)
+        )
+    run_id, attempt = run["id"], run["run_attempt"]
+    jobs = jobs_doc["jobs"]
+    if (
+        isinstance(run_id, bool)
+        or not isinstance(run_id, int)
+        or isinstance(attempt, bool)
+        or not isinstance(attempt, int)
+        or attempt < 1
+        or not isinstance(run["head_sha"], str)
+        or not SHA1.match(run["head_sha"])
+        or not isinstance(definition["ref"], str)
+        or not SHA1.match(definition["ref"])
+        or not isinstance(jobs, list)
+        or not all(isinstance(job, dict) for job in jobs)
+        or _ci_field(content, "type") not in (None, "file")
+    ):
+        return outcome("unresolved", "the CI evidence is malformed")
+    binding: dict[str, Any] = {
+        "run_id": run_id,
+        "run_attempt": attempt,
+        "head_sha": run["head_sha"],
+        "tree": run["head_commit"]["tree_id"],
+        "event": run["event"],
+        "workflow_repository": definition["repository"],
+        "workflow_path": content["path"],
+        "workflow_sha": definition["ref"],
+        "workflow_blob": content["sha"],
+    }
+    result["binding"] = binding
+    if jobs_doc["total_count"] != len(jobs):
+        return outcome(
+            "unresolved",
+            f"the jobs record lists {len(jobs)} of {jobs_doc['total_count']} jobs; "
+            "the attempt's scope is incomplete",
+        )
+    incoherent = [
+        str(job.get("name"))
+        for job in jobs
+        if job.get("run_id") != run_id
+        or job.get("run_attempt") != attempt
+        or job.get("head_sha") != run["head_sha"]
+    ]
+    if incoherent:
+        return outcome(
+            "unresolved",
+            "jobs not bound to run "
+            f"{run_id} attempt {attempt} at {run['head_sha']}: "
+            + ", ".join(incoherent),
+        )
+    if run["repository"]["full_name"] != REPOSITORY:
+        return outcome(
+            "not_satisfied",
+            f"the run is in {run['repository']['full_name']}, not {REPOSITORY}",
+        )
+    if run["head_sha"] != head:
+        return outcome(
+            "not_satisfied",
+            f"the run is for {run['head_sha']}, not the candidate {head}: "
+            "a superseded or unrelated revision",
+        )
+    if run["head_commit"]["tree_id"] != tree:
+        return outcome(
+            "not_satisfied",
+            f"the run's tree {run['head_commit']['tree_id']} is not the candidate tree {tree}",
+        )
+    in_repo = req["workflow_repository"] == REPOSITORY
+    wrong = [
+        f"{what} {got!r}, required {want!r}"
+        for what, got, want in (
+            ("run.path", run["path"], req["workflow_path"]),
+            ("definition path", content["path"], req["workflow_path"]),
+            (
+                "definition repository",
+                definition["repository"],
+                req["workflow_repository"],
+            ),
+        )
+        if got != want
+    ]
+    if req.get("workflow_blob") and content["sha"] != req["workflow_blob"]:
+        wrong.append(
+            f"definition blob {content['sha']!r}, required {req['workflow_blob']!r}"
+        )
+    if not wrong and in_repo:
+        # A workflow in this repository is the candidate's own bytes.
+        if definition["ref"] != head:
+            wrong.append(
+                f"definition ref {definition['ref']!r} is not the candidate {head}"
+            )
+        local = run_git(repo, "rev-parse", f"HEAD:{req['workflow_path']}")
+        local_blob = local.stdout.strip() if local.returncode == 0 else None
+        if local_blob != content["sha"]:
+            wrong.append(
+                f"candidate blob of {req['workflow_path']} {local_blob!r}, "
+                f"definition blob {content['sha']!r}"
+            )
+    if wrong:
+        return outcome(
+            "not_satisfied", "the run is from a different workflow: " + "; ".join(wrong)
+        )
+    if not in_repo:
+        ancestry = evidence.get("workflow_ancestry")
+        base = _ci_field(ancestry, "base_commit", "sha")
+        state = _ci_field(ancestry, "status")
+        if base is None or state is None:
+            return outcome(
+                "unresolved",
+                f"no record that workflow commit {definition['ref']} is on "
+                f"{req['workflow_repository']} main (workflow_ancestry)",
+            )
+        if base != definition["ref"]:
+            return outcome(
+                "unresolved",
+                f"the workflow_ancestry record compares {base}, not {definition['ref']}",
+            )
+        if state not in ("ahead", "identical"):
+            return outcome(
+                "not_satisfied",
+                f"workflow commit {definition['ref']} is not on "
+                f"{req['workflow_repository']} main (compare status {state})",
+            )
+    if run["status"] != "completed":
+        return outcome("unresolved", f"run {run_id} is {run['status']}, not completed")
+    named = [job for job in jobs if job.get("name") == req["job"]]
+    if len(named) != 1:
+        return outcome(
+            "unresolved",
+            f"{len(named)} jobs named {req['job']!r} in run {run_id} attempt {attempt}; "
+            "the required test scope is not covered exactly once",
+        )
+    job = named[0]
+    binding["job_id"] = job.get("id")
+    if job.get("status") != "completed":
+        return outcome("unresolved", f"job {req['job']!r} is {job.get('status')}")
+    steps = [
+        s
+        for s in job.get("steps") or []
+        if isinstance(s, dict) and s.get("name") == req["step"]
+    ]
+    if len(steps) != 1:
+        return outcome(
+            "unresolved",
+            f"{len(steps)} steps named {req['step']!r} in job {req['job']!r}; "
+            "the required test scope is not covered exactly once",
+        )
+    step = steps[0]
+    conclusions = {
+        "run": run.get("conclusion"),
+        "job": job.get("conclusion"),
+        "step": step.get("conclusion"),
+    }
+    binding["conclusions"] = conclusions
+    failed = [k for k, v in conclusions.items() if v in CI_FAILED]
+    if failed:
+        return outcome(
+            "failed", "; ".join(f"{k} concluded {conclusions[k]}" for k in failed)
+        )
+    if conclusions["step"] == "skipped":
+        return outcome(
+            "unresolved",
+            f"step {req['step']!r} was skipped: the suite did not run (partial scope)",
+        )
+    if step.get("status") != "completed":
+        return outcome("unresolved", f"step {req['step']!r} is {step.get('status')}")
+    pending = [k for k, v in conclusions.items() if v != "success"]
+    if pending:
+        return outcome(
+            "unresolved", "; ".join(f"{k} concluded {conclusions[k]}" for k in pending)
+        )
+    log = evidence.get("job_log")
+    text = _ci_field(log, "text")
+    if not isinstance(text, str) or not text.strip():
+        return outcome(
+            "unresolved",
+            f"the log of job {job.get('id')} is not in the evidence (expired or unavailable); "
+            "its coordinates and scope cannot be read",
+        )
+    if _ci_field(log, "job_id") != job.get("id"):
+        return outcome(
+            "unresolved",
+            f"the log is for job {_ci_field(log, 'job_id')}, not job {job.get('id')}",
+        )
+    binding["log_sha256"] = "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+    lines = _log_lines(text)
+    if not in_repo:
+        core = _log_values(lines, "CORE_SHA")
+        if core != {definition["ref"]}:
+            return outcome(
+                "unresolved" if not core else "not_satisfied",
+                f"the job log names workflow commit(s) {sorted(core)}, "
+                f"the definition names {definition['ref']}",
+            )
+    revision_lines = _log_entries(lines, "REVISION")
+    revisions = set(revision_lines)
+    if len(revisions) > 1:
+        return outcome(
+            "unresolved", f"the job log names {len(revisions)} tested revisions"
+        )
+    if run["event"] in CI_MERGE_EVENTS:
+        tested = evidence.get("tested_revision")
+        tested_sha = _ci_field(tested, "sha")
+        parents = [_ci_field(p, "sha") for p in _ci_field(tested, "parents") or []]
+        tested_tree = _ci_field(tested, "tree", "sha")
+        if tested_sha is None or tested_tree is None or not parents:
+            return outcome(
+                "unresolved",
+                f"a {run['event']} run tests a merge; its commit record (tested_revision) "
+                "is incomplete",
+            )
+        # The merge record is the run's own claim only through the log. Core echoes
+        # REVISION once per env block, so every echo must name the recorded merge, and
+        # there must be at least one. None, or any other commit, leaves what was tested
+        # unknown.
+        if not revision_lines or set(revision_lines) != {tested_sha}:
+            return outcome(
+                "unresolved",
+                f"a {run['event']} run's log must name REVISION {tested_sha} (the merge "
+                f"record) in every REVISION line, and at least one; it names "
+                f"{revision_lines}",
+            )
+        if main_revision is None:
+            return outcome("unresolved", "the current main revision is unknown")
+        if parents != [main_revision, head]:
+            return outcome(
+                "not_satisfied",
+                f"the run tested {tested_sha} with parents {parents}, not "
+                f"[current main {main_revision}, candidate {head}]: a stale or unrelated base",
+            )
+        merged = run_git(repo, "merge-tree", "--write-tree", main_revision, head)
+        merged_tree = (
+            merged.stdout.split("\n", 1)[0].strip() if merged.returncode == 0 else None
+        )
+        if merged_tree != tested_tree:
+            return outcome(
+                "not_satisfied" if merged_tree else "unresolved",
+                f"the tested tree {tested_tree} is not the merge of main and the candidate "
+                f"({merged_tree})",
+            )
+        binding["tested_revision"] = tested_sha
+        binding["tested_tree"] = tested_tree
+        binding["base_revision"] = main_revision
+    else:
+        if revisions and revisions != {head}:
+            return outcome(
+                "not_satisfied",
+                f"the {run['event']} run tested {sorted(revisions)}, not the candidate {head}",
+            )
+        binding["tested_revision"] = head
+        binding["tested_tree"] = tree
+    if req.get("log_scope") == "core-repository-verification":
+        scope, narrower = _core_scope(lines)
+        binding["test_scope"] = scope
+        if scope is None:
+            return outcome("unresolved", *narrower)
+        if narrower:
+            return outcome(
+                "not_satisfied", "the test scope is narrower: " + "; ".join(narrower)
+            )
+    else:
+        binding["test_scope"] = {"job": req["job"], "step": req["step"]}
+    binding["test_scope_digest"] = digest(
+        {
+            "requirement": {
+                k: req[k] for k in ("job", "step", "log_scope") if k in req
+            },
+            "observed": binding["test_scope"],
+        }
+    )
+    binding["executed_scope"] = executed_scope(repo, head, req, definition, in_repo)
+    return outcome("satisfied")
+
+
+def _logical_lines(text: str) -> list[str]:
+    """Shell lines with backslash continuations joined; blank and comment lines dropped."""
+    out: list[str] = []
+    pending = ""
+    for raw in text.splitlines():
+        line = pending + raw.strip()
+        if line.endswith("\\"):
+            pending = line[:-1] + " "
+            continue
+        pending = ""
+        if line and not line.startswith("#"):
+            out.append(line)
+    if pending.strip():
+        out.append(pending.strip())
+    return out
+
+
+def _argv(line: str) -> list[str] | None:
+    """The words of one executed shell or recipe line, comments stripped.
+
+    A make recipe prefix (`@`, `-`, `+`) is dropped. A line shlex cannot split is None:
+    it is not read as executing anything.
+    """
+    try:
+        return shlex.split(line.lstrip("@-+"), comments=True, posix=True)
+    except ValueError:
+        return None
+
+
+def _repo_path(word: str) -> str:
+    return word.removeprefix("./")
+
+
+def executed_scope(
+    repo: Path,
+    head: str,
+    req: dict[str, Any],
+    definition: dict[str, Any],
+    in_repo: bool,
+) -> dict[str, Any]:
+    """What the CI run executed, read from the candidate at HEAD (no test runs).
+
+    Core's step runs `make test`, which the make-v1 facade sends to the candidate's
+    repo-test recipe in Repo.mk; an in-repository workflow runs its step's `run:` text.
+    `commands` is that recipe or run text with comments stripped, `argv` the words of each
+    command, and `scripts` the repository scripts a command invokes (a word, never free
+    text). A source that cannot be read leaves the scope unknown (`commands` None).
+    """
+    commands: list[str] | None = None
+    if not in_repo:
+        source = f"Repo.mk repo-test (make {CI_SUITE_TARGET})"
+        text = run_git(repo, "show", f"{head}:Repo.mk")
+        if text.returncode == 0:
+            lines = text.stdout.splitlines()
+            for i, line in enumerate(lines):
+                if re.match(r"^repo-test\s*:", line):
+                    body = []
+                    for rest in lines[i + 1 :]:
+                        if not rest.startswith("\t"):
+                            break
+                        body.append(rest)
+                    commands = _logical_lines("\n".join(body))
+                    break
+    else:
+        source = f"{definition.get('path')} step {req['step']!r}"
+        text = run_git(repo, "show", f"{head}:{definition.get('path')}")
+        if text.returncode == 0:
+            try:
+                doc = yaml.safe_load(text.stdout) or {}
+            except yaml.YAMLError:
+                doc = {}
+            runs = [
+                str(step.get("run"))
+                for job in (doc.get("jobs") or {}).values()
+                if isinstance(job, dict)
+                for step in job.get("steps") or []
+                if isinstance(step, dict)
+                and step.get("name") == req["step"]
+                and step.get("run")
+            ]
+            if len(runs) == 1:
+                commands = _logical_lines(runs[0])
+    argv = [_argv(c) or [] for c in commands or []]
+    scripts = sorted(
+        {
+            _repo_path(w)
+            for words in argv
+            for w in words
+            if CI_SCRIPT.fullmatch(_repo_path(w))
+        }
+    )
+    return {"source": source, "commands": commands, "argv": argv, "scripts": scripts}
+
+
+def _suite_node(node: str, path: str) -> bool:
+    """A pytest node id or file (`a/b.py::T::t`, `./a/b.py`) under the suite path."""
+    file = node.split("::", 1)[0].removeprefix("./")
+    return file.startswith(f"{path}/")
+
+
+def suite_run_evidence(lines: list[str], path: str) -> dict[str, Any]:
+    """The test runner's own result lines for one suite, read from the bound job log.
+
+    Counts pytest's per-test lines (`<node> PASSED`, `-v`), its short-summary lines
+    (`FAILED <node> - ...`) and its progress lines (`<file> ..F. [ 40%]`, `-q`), for nodes
+    under `path`, and the final summary lines (`N passed, M failed in 1.2s`) that follow
+    them. `nodes` maps each node id a per-test line names to its outcome. Log text is
+    forgeable: this only describes a run or narrows a result, never satisfies one.
+    """
+    outcomes: dict[str, int] = {}
+    nodes: dict[str, str] = {}
+    last_result = -1
+    summaries: list[str] = []
+    for index, text in enumerate(lines):
+        text = text.strip()
+        match = PYTEST_SUMMARY.match(text)
+        if match:
+            if last_result >= 0:
+                summaries.append(match.group("body"))
+            continue
+        hits: list[str] = []
+        for pattern in (PYTEST_VERBOSE, PYTEST_SHORT):
+            found = pattern.match(text)
+            if found and _suite_node(found.group("node"), path):
+                hits.append(found.group("outcome"))
+                node = found.group("node").removeprefix("./")
+                if "::" in node:
+                    nodes[node] = PYTEST_JSON_OUTCOME.get(found.group("outcome"), "?")
+                break
+        else:
+            found = PYTEST_PROGRESS.match(text)
+            if found and _suite_node(found.group("node"), path):
+                hits.extend(PYTEST_PROGRESS_CHAR[c] for c in found.group("chars"))
+        for outcome in hits:
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
+            last_result = index
+    return {"results": outcomes, "nodes": nodes, "summaries": summaries}
+
+
+def _under(node: str, path: str) -> bool:
+    return node.removeprefix("./").startswith(f"{path}/")
+
+
+def _parse_junit(text: str) -> dict[str, Any]:
+    """A JUnit-XML report: its testcases, or the problem that makes it incomplete.
+
+    Every <testsuite> must declare tests, failures, errors and skipped as counts that equal
+    what its <testcase> children show (a report written to the end, consistent with
+    itself). `declared_failed` sums the failures and errors the report declares, kept
+    even when the report is rejected: a declared failure is a failure. JUnit carries no
+    collection record, so it cannot prove completeness.
+    """
+    report: dict[str, Any] = {
+        "kind": "junit",
+        "cases": {},
+        "collected": None,
+        "declared_failed": 0,
+    }
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError as exc:
+        report["problem"] = f"not well-formed XML, or truncated ({exc})"
+        return report
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    if root.tag not in ("testsuite", "testsuites") or not suites:
+        report["problem"] = "not a JUnit report (no <testsuite>)"
+        return report
+    for suite in suites:
+        declared = {}
+        for key in JUNIT_TOTALS:
+            raw = suite.get(key)
+            if raw is None or not raw.isdigit():
+                report["problem"] = f"a <testsuite> does not declare {key} as a count"
+                return report
+            declared[key] = int(raw)
+        report["declared_failed"] += declared["failures"] + declared["errors"]
+        counted = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+        for case in suite.findall("testcase"):
+            counted["tests"] += 1
+            if case.find("failure") is not None:
+                outcome = "failed"
+                counted["failures"] += 1
+            elif case.find("error") is not None:
+                outcome = "error"
+                counted["errors"] += 1
+            elif case.find("skipped") is not None:
+                outcome = "skipped"
+                counted["skipped"] += 1
+            else:
+                outcome = "passed"
+            where = case.get("file") or (case.get("classname") or "").replace(".", "/")
+            report["cases"][f"{where}::{case.get('name') or ''}"] = outcome
+        if declared != counted:
+            report["problem"] = (
+                f"a <testsuite> declares {declared} but its testcases show {counted} "
+                "(incomplete or contradictory)"
+            )
+            return report
+    return report
+
+
+def _parse_pytest_json(text: str) -> dict[str, Any]:
+    """A pytest-json report: its tests, its collection record, or why it is incomplete.
+
+    `summary.total` must equal its tests and each outcome count must equal the tests that
+    have it. `collectors` is the collection record (the collected items, deselected ones
+    marked); `collected` is None when the report has no collectors (`--json-report-summary`).
+    Every declared count must equal its derived count: `summary.total` and each outcome
+    count against the tests, `summary.deselected` against the deselected collected items.
+    `declared_failed` is the failed and error counts the summary declares.
+    """
+    report: dict[str, Any] = {
+        "kind": "pytest-json",
+        "cases": {},
+        "collected": None,
+        "declared_failed": 0,
+    }
+    try:
+        doc = json.loads(text)
+    except ValueError as exc:
+        report["problem"] = f"not JSON, or truncated ({exc})"
+        return report
+    summary = doc.get("summary") if isinstance(doc, dict) else None
+    tests = doc.get("tests") if isinstance(doc, dict) else None
+    if not isinstance(summary, dict) or not isinstance(tests, list):
+        report["problem"] = "not a pytest-json report (no summary and tests)"
+        return report
+    report["exitcode"] = doc.get("exitcode")
+    report["deselected"] = summary.get("deselected", 0)
+    report["declared_failed"] = sum(
+        v for k, v in summary.items() if k in PYTEST_JSON_FAILED and isinstance(v, int)
+    )
+    counts: dict[str, int] = {}
+    for test in tests:
+        if not isinstance(test, dict) or not isinstance(test.get("nodeid"), str):
+            report["problem"] = "a test entry has no nodeid"
+            return report
+        outcome = str(test.get("outcome"))
+        report["cases"][test["nodeid"].removeprefix("./")] = outcome
+        counts[outcome] = counts.get(outcome, 0) + 1
+    if summary.get("total") != len(tests) or len(report["cases"]) != len(tests):
+        report["problem"] = (
+            f"summary.total {summary.get('total')!r} does not equal its "
+            f"{len(tests)} tests (incomplete or contradictory)"
+        )
+        return report
+    declared = {
+        k: v
+        for k, v in summary.items()
+        if k not in ("total", "collected", "deselected") and isinstance(v, int)
+    }
+    if declared != counts:
+        report["problem"] = (
+            f"summary outcomes {declared} disagree with its tests {counts} "
+            "(contradictory)"
+        )
+        return report
+    collectors = doc.get("collectors")
+    if isinstance(collectors, list):
+        ids = {c.get("nodeid") for c in collectors if isinstance(c, dict)}
+        items: dict[str, bool] = {}
+        failed_collectors = []
+        for collector in collectors:
+            if not isinstance(collector, dict):
+                continue
+            if collector.get("outcome") != "passed":
+                failed_collectors.append(str(collector.get("nodeid")))
+            for node in collector.get("result") or []:
+                nodeid = node.get("nodeid") if isinstance(node, dict) else None
+                if isinstance(nodeid, str) and nodeid not in ids:
+                    items[nodeid.removeprefix("./")] = bool(node.get("deselected"))
+        marked = sum(items.values())
+        if report["deselected"] != marked:
+            report["problem"] = (
+                f"summary.deselected {report['deselected']!r} disagrees with its "
+                f"{marked} deselected collected items (contradictory)"
+            )
+            return report
+        report["collected"] = items
+        report["collector_modules"] = sorted(
+            n.removeprefix("./")
+            for n in ids
+            if isinstance(n, str) and n.endswith(".py")
+        )
+        report["failed_collectors"] = failed_collectors
+    return report
+
+
+def _artifact_reports(
+    record: Any, run: dict[str, Any]
+) -> tuple[dict[str, Any], list[tuple[str, str]], str | None]:
+    """Verify one Actions artifact against the bound run and return its report files.
+
+    The artifact must be of the bound run (`workflow_run` id, head and repository id equal
+    to the run's), created inside the attempt's window (`run_started_at` .. `updated_at`,
+    which binds the attempt), not expired, and its archive bytes must hash to its digest.
+    An artifact that fails the binding (another run, head, repository or attempt) is
+    marked `unrelated`; any other rejection is a defect of the bound run's evidence.
+
+    Reading the archive (open, list, read, decompress) is one boundary: every exception
+    it raises, named or not, rejects the artifact with the exception's type and message.
+    Nothing from the archive's content escapes as an exception.
+    """
+    meta = _ci_field(record, "artifact")
+    info: dict[str, Any] = {
+        "id": _ci_field(meta, "id"),
+        "name": _ci_field(meta, "name"),
+        "digest": _ci_field(meta, "digest"),
+    }
+    if not isinstance(meta, dict):
+        return info, [], "the artifact record is missing"
+    info["unrelated"] = True
+    wrun = meta.get("workflow_run") or {}
+    if wrun.get("id") != run.get("id") or wrun.get("head_sha") != run.get("head_sha"):
+        return (
+            info,
+            [],
+            (
+                f"artifact {info['id']} belongs to run {wrun.get('id')} at "
+                f"{wrun.get('head_sha')}, not the bound run {run.get('id')}"
+            ),
+        )
+    repo_id = _ci_field(run, "repository", "id")
+    if repo_id is None or wrun.get("repository_id") != repo_id:
+        return (
+            info,
+            [],
+            (
+                f"artifact {info['id']} names repository {wrun.get('repository_id')}, "
+                f"the bound run's repository is {repo_id}"
+            ),
+        )
+    started, ended, created = (
+        run.get("run_started_at"),
+        run.get("updated_at"),
+        meta.get("created_at"),
+    )
+    if not all(isinstance(t, str) for t in (started, ended, created)):
+        return info, [], "the attempt window or the artifact's creation time is unknown"
+    if not started <= created <= ended:
+        return (
+            info,
+            [],
+            (
+                f"artifact {info['id']} was created at {created}, outside attempt "
+                f"{run.get('run_attempt')} ({started} .. {ended})"
+            ),
+        )
+    info["unrelated"] = False
+    if meta.get("expired") is not False:
+        return info, [], f"artifact {info['id']} is expired or its state is unknown"
+    digest = meta.get("digest")
+    if not isinstance(digest, str) or not ARTIFACT_DIGEST.match(digest):
+        return info, [], f"artifact {info['id']} has no sha256 digest"
+    encoded = _ci_field(record, "archive_base64")
+    try:
+        archive = base64.b64decode(encoded, validate=True)
+    except (TypeError, ValueError):
+        return info, [], f"the archive of artifact {info['id']} is not in the evidence"
+    actual = "sha256:" + hashlib.sha256(archive).hexdigest()
+    if actual != digest:
+        return info, [], f"the archive hashes to {actual}, the artifact names {digest}"
+    files: list[tuple[str, str]] = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            members = [m for m in zipped.infolist() if not m.is_dir()]
+            if sum(m.file_size for m in members) > ARTIFACT_MAX_BYTES:
+                return info, [], f"artifact {info['id']} unpacks beyond the size bound"
+            for member in members:
+                if member.filename.endswith((".xml", ".json", ".jsonl")):
+                    files.append(
+                        (
+                            member.filename,
+                            zipped.read(member).decode("utf-8", "replace"),
+                        )
+                    )
+    except zipfile.BadZipFile as exc:
+        return info, [], f"the archive of artifact {info['id']} is not a zip ({exc})"
+    except (zlib.error, EOFError) as exc:
+        # A corrupt or cut-off compressed member.
+        return info, [], f"the archive of artifact {info['id']} is corrupt {_exc(exc)}"
+    except NotImplementedError as exc:
+        # Caught before RuntimeError, its base class: an unsupported compression
+        # method or strong encryption.
+        return (
+            info,
+            [],
+            f"the archive of artifact {info['id']} is unsupported {_exc(exc)}",
+        )
+    except RuntimeError as exc:
+        # zipfile raises this for an encrypted member read without a password.
+        return (
+            info,
+            [],
+            f"the archive of artifact {info['id']} is unreadable {_exc(exc)}",
+        )
+    except (ValueError, OSError, OverflowError, struct.error) as exc:
+        # A corrupt header or directory: a negative seek, a bad offset or size.
+        return info, [], f"the archive of artifact {info['id']} is corrupt {_exc(exc)}"
+    except Exception as exc:  # noqa: BLE001 - the archive boundary lets no content error out
+        return (
+            info,
+            [],
+            f"the archive of artifact {info['id']} is unreadable {_exc(exc)}",
+        )
+    info["files"] = [name for name, _ in files]
+    return info, files, None
+
+
+def _exc(exc: BaseException) -> str:
+    """An exception as evidence: its type and message."""
+    return f"({type(exc).__name__}: {exc})"
+
+
+def suite_artifact_evidence(
+    evidence: dict[str, Any] | None, path: str
+) -> dict[str, Any]:
+    """Structured reports for one suite, from verified artifacts of the bound run only.
+
+    `reports` holds each report that parsed and has testcases under the suite, reduced to
+    the suite: its cases, its collected items (None for JUnit, or pytest-json without
+    collectors) and its exit code and deselected count. `declared_failures` names each
+    report with cases under the suite that declares a failure or error, whether or not its
+    testcases show one. `defects` names every defective piece of the bound run's evidence:
+    an artifact of the bound run rejected for anything but its binding (expired, digest,
+    unreadable archive), and every report in an accepted artifact that is malformed,
+    truncated, incomplete or contradicts itself. A defect is kept as evidence, never
+    dropped.
+    """
+    run = _ci_field(evidence, "run") or {}
+    artifacts: list[dict[str, Any]] = []
+    reports: list[dict[str, Any]] = []
+    declared_failures: list[str] = []
+    defects: list[str] = []
+    core_receipts: list[dict[str, Any]] = []
+    for record in _ci_field(evidence, "test_artifacts") or []:
+        info, files, problem = _artifact_reports(record, run)
+        info["rejected"] = problem
+        info["reports"] = []
+        artifacts.append(info)
+        if problem:
+            if not info.get("unrelated"):
+                defects.append(problem)
+            continue
+        if str(info.get("name") or "").startswith(CORE_RECEIPT_ARTIFACT):
+            # Core's receipt is judged against the run binding (core_receipt_verdict),
+            # never parsed as a result report.
+            core_receipts.append({"artifact": info, "files": dict(files)})
+            continue
+        for name, text in files:
+            if name.endswith(".jsonl"):
+                continue
+            parse = _parse_junit if name.endswith(".xml") else _parse_pytest_json
+            try:
+                report = parse(text)
+            except Exception as exc:  # noqa: BLE001 - a report that cannot be read is a defect
+                report = {
+                    "kind": "junit" if name.endswith(".xml") else "pytest-json",
+                    "cases": {},
+                    "collected": None,
+                    "declared_failed": 0,
+                    "problem": f"the report cannot be read {_exc(exc)}",
+                }
+            cases = {n: o for n, o in report["cases"].items() if _under(n, path)}
+            collected = report["collected"]
+            row = {
+                "file": name,
+                "kind": report["kind"],
+                "rejected": report.get("problem"),
+                "cases_under_suite": len(cases),
+            }
+            info["reports"].append(row)
+            if cases and report["declared_failed"]:
+                declared_failures.append(
+                    f"artifact {info['id']}:{name} declares "
+                    f"{report['declared_failed']} failure(s) or error(s)"
+                )
+            if report.get("problem"):
+                defects.append(f"artifact {info['id']}:{name}: {report['problem']}")
+                continue
+            if not (cases or collected):
+                continue
+            reports.append(
+                {
+                    "source": f"artifact {info['id']}:{name}",
+                    "kind": report["kind"],
+                    "cases": cases,
+                    "collected": None
+                    if collected is None
+                    else {n: d for n, d in collected.items() if _under(n, path)},
+                    "collector_modules": [
+                        m
+                        for m in report.get("collector_modules", [])
+                        if _under(m, path)
+                    ],
+                    "failed_collectors": [
+                        c
+                        for c in report.get("failed_collectors", [])
+                        if _under(c, path) or c == ""
+                    ],
+                    "exitcode": report.get("exitcode"),
+                    "deselected": report.get("deselected", 0),
+                }
+            )
+    return {
+        "artifacts": artifacts,
+        "reports": reports,
+        "declared_failures": declared_failures,
+        "defects": defects,
+        "core_receipts": core_receipts,
+    }
+
+
+def _suite_files(repo: Path, head: str, path: str) -> list[str] | None:
+    """The suite's test modules at the candidate (pytest's default `test_*.py`)."""
+    listed = run_git(repo, "ls-tree", "-r", "--name-only", head, "--", path)
+    if listed.returncode != 0:
+        return None
+    return sorted(
+        f
+        for f in listed.stdout.splitlines()
+        if Path(f).name.startswith("test_") and f.endswith(".py")
+    )
+
+
+def _suite_verdict(
+    path: str,
+    found: dict[str, Any],
+    log: dict[str, Any] | None,
+    files: list[str] | None,
+) -> tuple[str, list[str]]:
+    """Judge one suite from verified reports, narrowed by the bound log.
+
+    A failure or error anywhere is not_satisfied; any defective, missing, partial,
+    filtered, skipped or contradictory evidence is unresolved. Evidence that clears all
+    of that (a pytest-json report whose collectors list the suite's items, none
+    deselected, every candidate test module collected, every collected item run and
+    passed, exit code 0, every other account agreeing) is still unresolved with
+    CI_COLLECTION_UNVERIFIED (A35): its collected set is the report's own, so a run
+    that collected only the passing functions would look complete. Satisfied needs a
+    trusted test-id universe from outside the report (Core#447), and none exists yet.
+    """
+    reports = found["reports"]
+    rejected = [a["rejected"] for a in found["artifacts"] if a["rejected"]] + [
+        f"{r['file']}: {r['rejected']}"
+        for a in found["artifacts"]
+        for r in a["reports"]
+        if r["rejected"]
+    ]
+    failed = sorted(
+        {
+            f"{r['source']} {n}"
+            for r in reports
+            for n, o in r["cases"].items()
+            if o in ("failed", "error")
+        }
+    )
+    broken = sorted(
+        {f"{r['source']} {c}" for r in reports for c in r["failed_collectors"]}
+    )
+    log_failed = sorted(
+        n for n, o in (log or {}).get("nodes", {}).items() if o in ("failed", "error")
+    )
+    failed += found.get("declared_failures", [])
+    if (
+        failed
+        or broken
+        or log_failed
+        or any((log or {}).get("results", {}).get(o) for o in PYTEST_FAILED)
+    ):
+        return "not_satisfied", [
+            (
+                f"tests under {path} failed, errored or did not collect in CI: "
+                f"{failed + broken + log_failed or 'per the bound job log'}"
+            )
+        ]
+    if not any(r["cases"] for r in reports):
+        return "unresolved", [CI_NOT_EXECUTED, *rejected]
+    # N4: a defective report of the bound run is evidence; it leaves the whole suite
+    # unresolved whatever the other reports say.
+    if found.get("defects"):
+        return "unresolved", [
+            f"the bound run supplied defective evidence for {path}: {d}"
+            for d in found["defects"]
+        ]
+    # N4: every account of the suite must agree, node for node.
+    accounts = [r["cases"] for r in reports if r["cases"]]
+    if any(a != accounts[0] for a in accounts[1:]):
+        return "unresolved", [
+            (
+                f"the result reports disagree on the tests or outcomes under {path} "
+                f"{CI_CONTRADICTORY}"
+            )
+        ]
+    cases = accounts[0]
+    log_nodes = (log or {}).get("nodes") or {}
+    disagree = sorted(n for n, o in log_nodes.items() if cases.get(n) != o)
+    if disagree:
+        return "unresolved", [
+            (
+                f"the bound job log and the result artifact disagree on {disagree[:5]} "
+                f"{CI_CONTRADICTORY}"
+            )
+        ]
+    # N1/N2: completeness needs a collection reference.
+    references = [r for r in reports if r["collected"] is not None]
+    if not references:
+        return "unresolved", [
+            (
+                f"no collection record for {path} (JUnit, or pytest-json without "
+                "collectors): the complete collected set is unknown, so partial execution "
+                "cannot be ruled out"
+            )
+        ]
+    problems: list[str] = []
+    for ref in references:
+        collected = ref["collected"]
+        deselected = sorted(n for n, d in collected.items() if d)
+        if deselected or ref["deselected"]:
+            problems.append(
+                f"{ref['source']} deselected tests ({ref['deselected']}; "
+                f"{deselected[:5]}): the run was filtered"
+            )
+        selected = {n for n, d in collected.items() if not d}
+        missing = sorted(selected - set(cases))
+        extra = sorted(set(cases) - selected)
+        if missing:
+            problems.append(
+                f"{ref['source']} ran {len(cases)} of {len(selected)} collected tests "
+                f"under {path} (partial); not run: {missing[:5]}"
+            )
+        if extra:
+            problems.append(
+                f"{ref['source']} reports tests it did not collect: {extra[:5]}"
+            )
+        if files is None:
+            problems.append(
+                f"the candidate's test modules under {path} cannot be listed"
+            )
+        else:
+            absent = sorted(set(files) - set(ref["collector_modules"]))
+            if absent:
+                problems.append(
+                    f"{ref['source']} did not collect candidate test modules {absent[:5]}"
+                )
+        if ref["exitcode"] != 0:
+            problems.append(f"{ref['source']} exit code is {ref['exitcode']!r}, not 0")
+    skipped = sorted(n for n, o in cases.items() if o != "passed")
+    if skipped:
+        problems.append(
+            f"{len(skipped)} test(s) under {path} did not pass (skipped or other): "
+            f"{skipped[:5]}"
+        )
+    if problems:
+        return "unresolved", problems
+    # A35 interim, fail closed: everything above is the report agreeing with itself and
+    # with the candidate's module list. The collected set it checks against is still the
+    # report's own, so a run collecting only the passing functions of every module looks
+    # complete. Completeness needs a test-id universe from outside the report, and none
+    # is trusted yet (Core#447). Foundation does not collect tests itself.
+    return "unresolved", [
+        CI_COLLECTION_UNVERIFIED,
+        (
+            f"{references[0]['source']} ran and passed all {len(cases)} tests its own "
+            f"collection lists under {path}, none deselected or skipped; that collection "
+            "is not checked against a trusted universe"
+        ),
+    ]
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _root_id(root: Any, test_id: str) -> str:
+    """A receipt test id (relative to the session rootdir) as a repository path id."""
+    prefix = "" if root in (None, "", ".") else f"{str(root).strip('/')}/"
+    return f"{prefix}{test_id}"
+
+
+_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+#: Every top-level key Core's receipt schema requires (.l9/core-analyze-receipt.schema.json).
+CORE_RECEIPT_KEYS = (
+    "schema", "repository", "run_id", "run_attempt", "job", "matrix_id", "event",
+    "tested_revision", "requested_revision", "base", "core_sha", "workflow_path",
+    "workflow_blob", "class", "mode", "selected_suite", "phases", "phases_reason",
+    "completeness", "obligations", "verdict", "raw_report", "errors",
+)  # fmt: skip
+CORE_PHASE_STATUSES = ("pass", "fail", "not_run", "unknown")
+CORE_SUITE_ACTIONS = ("full", "scoped", "none", "not_run", "unknown")
+CORE_RAW_REPORT_KEYS = ("phases", "test_scope", "expected_tests")
+CORE_COUNT_FIELDS = (
+    "collected",
+    "executed",
+    "passed",
+    "failed",
+    "errored",
+    "skipped",
+    "deselected",
+)
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_str_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _attachment_defects(where: str, attachment: Any) -> list[str]:
+    if attachment is None:
+        return []
+    if not isinstance(attachment, dict):
+        return [f"{where} is not an attachment object"]
+    out = []
+    if not isinstance(attachment.get("file"), str) or not attachment["file"]:
+        out.append(f"{where}.file is not a file name")
+    if not isinstance(attachment.get("sha256"), str) or not _SHA256_HEX.match(
+        attachment["sha256"]
+    ):
+        out.append(f"{where}.sha256 is not a sha256")
+    if not _is_count(attachment.get("bytes")):
+        out.append(f"{where}.bytes is not a byte count")
+    return out
+
+
+def _counts_defects(where: str, counts: Any) -> list[str]:
+    if not isinstance(counts, dict):
+        return [f"{where} is not an object"]
+    missing = [k for k in ("status", "partial", *CORE_COUNT_FIELDS) if k not in counts]
+    if missing:
+        return [f"{where} lacks {missing}"]
+    if counts["status"] == "unknown":
+        return []
+    if counts["status"] != "known":
+        return [f"{where}.status {counts['status']!r} is neither known nor unknown"]
+    out = [
+        f"{where}.{k} is not a count"
+        for k in CORE_COUNT_FIELDS
+        if not _is_count(counts[k])
+    ]
+    if not isinstance(counts["partial"], bool):
+        out.append(f"{where}.partial is not a boolean")
+    return out
+
+
+def core_receipt_structure_defects(receipt: dict[str, Any]) -> list[str]:
+    """The receipt's shape, as Core's schema fixes it, for every field this consumer reads.
+
+    A field of the wrong type is a defect here, before any value is trusted: nothing
+    downstream calls a method on, or reads truthiness of, a value this did not type."""
+    out = [f"lacks {k}" for k in CORE_RECEIPT_KEYS if k not in receipt]
+    if out:
+        return out
+    for key in ("repository", "event", "tested_revision", "core_sha", "workflow_path",
+                "workflow_blob", "matrix_id"):  # fmt: skip
+        if not isinstance(receipt[key], str):
+            out.append(f"{key} is not a string")
+    for key in ("run_id", "run_attempt"):
+        if not _is_count(receipt[key]):
+            out.append(f"{key} is not a positive integer")
+    if receipt["base"] is not None and not isinstance(receipt["base"], dict):
+        out.append("base is neither an object nor null")
+    if not _is_str_list(receipt["errors"]):
+        out.append("errors is not a list of strings")
+    suite = receipt["selected_suite"]
+    if not isinstance(suite, dict) or suite.get("action") not in CORE_SUITE_ACTIONS:
+        out.append(f"selected_suite.action is not one of {list(CORE_SUITE_ACTIONS)}")
+    raw = receipt["raw_report"]
+    if not isinstance(raw, dict):
+        out.append("raw_report is not an object")
+    elif sorted(raw) != sorted(CORE_RAW_REPORT_KEYS):
+        out.append(
+            f"raw_report has members {sorted(raw)}, not {list(CORE_RAW_REPORT_KEYS)}"
+        )
+    else:
+        for key, attachment in raw.items():
+            out += _attachment_defects(f"raw_report.{key}", attachment)
+    phases = receipt["phases"]
+    if not isinstance(phases, list):
+        out.append("phases is not a list")
+    else:
+        for n, phase in enumerate(phases):
+            if not isinstance(phase, dict) or not isinstance(phase.get("phase"), str):
+                out.append(f"phases[{n}] is not a named phase")
+                continue
+            if phase.get("status") not in CORE_PHASE_STATUSES:
+                out.append(
+                    f"phases[{n}].status {phase.get('status')!r} is not one of "
+                    f"{list(CORE_PHASE_STATUSES)}"
+                )
+            if phase.get("report") is not None and not isinstance(
+                phase.get("report"), str
+            ):
+                out.append(f"phases[{n}].report is neither a file name nor null")
+            out += _counts_defects(f"phases[{n}].counts", phase.get("counts"))
+            out += _attachment_defects(
+                f"phases[{n}].raw_report", phase.get("raw_report")
+            )
+    obligations = receipt["obligations"]
+    if not isinstance(obligations, list) or not all(
+        isinstance(o, dict)
+        and isinstance(o.get("id"), str)
+        and isinstance(o.get("status"), str)
+        and isinstance(o.get("detail"), str)
+        for o in obligations
+    ):
+        out.append("obligations are not a list of {id, status, detail} strings")
+    verdict = receipt["verdict"]
+    if not isinstance(verdict, dict) or not isinstance(verdict.get("result"), str):
+        out.append("verdict.result is not a string")
+    elif verdict.get("job_status") is not None and not isinstance(
+        verdict.get("job_status"), str
+    ):
+        out.append("verdict.job_status is neither a string nor null")
+    completeness = receipt["completeness"]
+    if not isinstance(completeness, dict):
+        out.append("completeness is not an object")
+    else:
+        for key in ("status", "phase", "scope", "complete", "partial", "expected",
+                    "collected", "missing", "declared_roots", "uncovered_roots"):  # fmt: skip
+            if key not in completeness:
+                out.append(f"completeness lacks {key}")
+        if completeness.get("status") == "complete":
+            for key in ("expected", "collected", "missing"):
+                if not _is_count(completeness.get(key)):
+                    out.append(f"completeness.{key} is not a count")
+            for key in ("declared_roots", "uncovered_roots"):
+                value = completeness.get(key)
+                if value is not None and not _is_str_list(value):
+                    out.append(
+                        f"completeness.{key} is neither a list of strings nor null"
+                    )
+            if not isinstance(completeness.get("phase"), str):
+                out.append("completeness.phase is not a phase name")
+    return out
+
+
+def _expected_defects(expected: dict[str, Any]) -> list[str]:
+    out = []
+    for key in ("files", "tests", "missing"):
+        if not _is_str_list(expected.get(key)):
+            out.append(f"{key} is not a list of strings")
+    if not isinstance(expected.get("revision"), str):
+        out.append("revision is not a string")
+    if expected.get("root") is not None and not isinstance(expected.get("root"), str):
+        out.append("root is neither a path nor null")
+    return out
+
+
+def core_receipt_verdict(
+    entry: dict[str, Any],
+    ci: dict[str, Any],
+    path: str,
+    files: list[str] | None,
+) -> tuple[str, list[str]]:
+    """Judge one suite from one verified Core Analyze receipt artifact of the bound run.
+
+    The artifact itself was already bound to the run, attempt, repository and digest
+    (_artifact_reports). The receipt must then name the same run and attempt, the same
+    tested revision, Core commit, workflow path and blob as the CI binding, carry the
+    pull-request base the binding verified, pass every one of Core's five obligations, and
+    prove collection complete (Core's expected set derived from the tested revision under
+    declared roots that the run cannot narrow). The suite must lie inside that expected set:
+    every candidate test module under `path` is an expected file and at least one expected
+    test is under `path`. A test phase with any skipped, failed or errored test, or partial
+    or deselected counts, never satisfies. Every attachment the receipt names must hash to
+    the bytes the archive carries.
+    Outcomes: satisfied; not_satisfied (the receipt is for another subject, or the suite
+    failed); unresolved (anything malformed, missing, incomplete or unknown).
+    """
+    binding = ci.get("binding") or {}
+    contents: dict[str, str] = entry["files"]
+    name = str(entry["artifact"].get("name") or "")
+    prefix = (
+        f"{CORE_RECEIPT_ARTIFACT}{binding.get('run_id')}-{binding.get('run_attempt')}-"
+    )
+    if not name.startswith(prefix):
+        return "not_satisfied", [
+            (
+                f"Core receipt artifact {name!r} is not of run {binding.get('run_id')} "
+                f"attempt {binding.get('run_attempt')}"
+            )
+        ]
+    raw = contents.get(CORE_RECEIPT_FILE)
+    if raw is None:
+        return "unresolved", [f"artifact {name!r} carries no {CORE_RECEIPT_FILE}"]
+    try:
+        receipt = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return "unresolved", [f"{CORE_RECEIPT_FILE} is not JSON {_exc(exc)}"]
+    if not isinstance(receipt, dict) or receipt.get("schema") != CORE_RECEIPT_SCHEMA:
+        return "unresolved", [
+            (
+                f"{CORE_RECEIPT_FILE} is not a {CORE_RECEIPT_SCHEMA} receipt "
+                f"(schema {_ci_field(receipt, 'schema')!r})"
+            )
+        ]
+    shape = core_receipt_structure_defects(receipt)
+    if shape:
+        return "unresolved", [
+            f"{CORE_RECEIPT_FILE} does not have Core's receipt structure: "
+            + "; ".join(shape[:8])
+        ]
+    # Subject and coordinates: the receipt must describe exactly the bound run.
+    expected_coordinates = (
+        ("repository", REPOSITORY),
+        ("run_id", binding.get("run_id")),
+        ("run_attempt", binding.get("run_attempt")),
+        ("event", binding.get("event")),
+        ("tested_revision", binding.get("tested_revision")),
+        ("core_sha", binding.get("workflow_sha")),
+        ("workflow_blob", binding.get("workflow_blob")),
+    )
+    wrong = [
+        f"{key} {receipt.get(key)!r}, bound {want!r}"
+        for key, want in expected_coordinates
+        if want is None or receipt.get(key) != want
+    ]
+    workflow_path = receipt.get("workflow_path")
+    if not isinstance(workflow_path, str) or not (
+        workflow_path == binding.get("workflow_path")
+        or workflow_path.endswith(f"/{binding.get('workflow_path')}")
+    ):
+        wrong.append(
+            f"workflow_path {workflow_path!r}, bound {binding.get('workflow_path')!r}"
+        )
+    if binding.get("base_revision") is not None:
+        base = _ci_field(receipt, "base", "sha")
+        if base != binding["base_revision"]:
+            wrong.append(f"base.sha {base!r}, bound {binding['base_revision']!r}")
+    if not name.endswith(f"-{receipt.get('matrix_id')}"):
+        wrong.append(f"matrix_id {receipt.get('matrix_id')!r} is not the artifact's")
+    if wrong:
+        return "not_satisfied", [
+            "the Core receipt does not describe the bound run: " + "; ".join(wrong)
+        ]
+    # Attachments: each named raw report must be in the archive and hash to its digest.
+    attachments = [
+        a
+        for a in [
+            *receipt["raw_report"].values(),
+            *(p.get("raw_report") for p in receipt["phases"]),
+        ]
+        if a is not None
+    ]
+    for attachment in attachments:
+        if not isinstance(attachment, dict):
+            return "unresolved", ["the Core receipt names a malformed attachment"]
+        member = attachment.get("file")
+        text = contents.get(str(member))
+        if text is None:
+            return "unresolved", [
+                f"the Core receipt's attachment {member!r} is not in the artifact"
+            ]
+        if (
+            _sha256_text(text) != attachment["sha256"]
+            or len(text.encode("utf-8")) != attachment["bytes"]
+        ):
+            return "unresolved", [
+                f"the Core receipt's attachment {member!r} does not hash to its sha256 and size"
+            ]
+    # Verdict and obligations: Core's own judgement, every obligation satisfied.
+    result = _ci_field(receipt, "verdict", "result")
+    obligations = receipt.get("obligations")
+    if not isinstance(obligations, list) or [
+        _ci_field(o, "id") for o in obligations
+    ] != list(CORE_OBLIGATIONS):
+        return "unresolved", [
+            "the Core receipt's obligations are not Core's five, in order"
+        ]
+    open_obligations = [
+        f"{o['id']} {o.get('status')}: {o.get('detail')}"
+        for o in obligations
+        if o.get("status") != "satisfied"
+    ]
+    job_status = _ci_field(receipt, "verdict", "job_status")
+    if job_status == "failure":
+        return "not_satisfied", [
+            f"Core's receipt reports the job failed (job_status {job_status!r})"
+        ]
+    if job_status != "success":
+        return "unresolved", [
+            f"Core's receipt reports job_status {job_status!r}, not 'success'"
+        ]
+    if result == "fail" or any(
+        o["id"] == "tests_passed" and o.get("status") == "unsatisfied"
+        for o in obligations
+    ):
+        return "not_satisfied", [
+            f"Core's receipt reports the run failed ({result}): "
+            + "; ".join(open_obligations)
+        ]
+    if result != "pass" or open_obligations:
+        return "unresolved", [
+            f"Core's receipt verdict is {result!r}: "
+            + ("; ".join(open_obligations) or "")
+        ]
+    # Completeness: Core proved the run collected every expected test.
+    completeness = receipt.get("completeness") or {}
+    if (
+        completeness.get("complete") is not True
+        or completeness.get("status") != "complete"
+        or completeness.get("missing") != 0
+        or completeness.get("partial") is not False
+        or completeness.get("scope") != "full"
+        or completeness.get("uncovered_roots")
+        or not completeness.get("declared_roots")
+    ):
+        return "unresolved", [
+            (
+                "Core's receipt does not prove collection complete: "
+                f"{completeness.get('status')!r} ({completeness.get('reason')})"
+            )
+        ]
+    test_phase = completeness.get("phase")
+    named = [p for p in receipt["phases"] if p["phase"] == test_phase]
+    if len(named) != 1:
+        return "unresolved", [
+            f"Core's receipt records phase {test_phase!r} {len(named)} time(s), not once"
+        ]
+    phase = named[0]
+    # Core's tests_passed: the measured phase and the final phase must both pass
+    # (l9-ci-core tools/analyze_receipt.py _tests_passed).
+    final = receipt["phases"][-1]
+    for role, judged in (("measured", phase), ("final", final)):
+        if judged["status"] == "fail":
+            return "not_satisfied", [
+                f"Core's receipt reports the {role} phase {judged['phase']!r} failed"
+            ]
+    for role, judged in (("measured", phase), ("final", final)):
+        if judged["status"] != "pass":
+            return "unresolved", [
+                (
+                    f"Core's receipt reports the {role} phase {judged['phase']!r} "
+                    f"{judged['status']!r}, not 'pass'"
+                )
+            ]
+    # Core's scope decides only the final phase; an earlier phase always runs whole.
+    # A measured final phase must therefore have been selected in full.
+    suite = receipt["selected_suite"]
+    if phase is final and suite["action"] != "full":
+        return "unresolved", [
+            (
+                f"Core's receipt measured the final phase {test_phase!r}, which ran a "
+                f"{suite['action']!r} selection, not the full suite"
+            )
+        ]
+    if phase.get("report") is None or phase.get("raw_report") is None:
+        return "unresolved", [
+            (
+                f"phase {test_phase!r} attaches no measuring report: its counts "
+                "cannot be checked against the bytes they came from"
+            )
+        ]
+    counts = _ci_field(phase, "counts")
+    if not isinstance(counts, dict) or counts.get("status") != "known":
+        return "unresolved", [f"the counts of phase {test_phase!r} are not known"]
+    if counts["failed"] != 0 or counts["errored"] != 0:
+        return "not_satisfied", [
+            (
+                f"phase {test_phase!r} failed {counts.get('failed')} and errored "
+                f"{counts.get('errored')} test(s)"
+            )
+        ]
+    if (
+        counts["partial"] is not False
+        or counts["skipped"] != 0
+        or counts["deselected"] != 0
+    ):
+        return "unresolved", [
+            (
+                f"phase {test_phase!r} is partial ({counts.get('partial')}), skipped "
+                f"{counts.get('skipped')} and deselected {counts.get('deselected')} test(s): "
+                "not every expected test executed and passed"
+            )
+        ]
+    contradictions = []
+    if completeness["collected"] != completeness["expected"] - completeness["missing"]:
+        contradictions.append(
+            f"completeness collected {completeness['collected']} is not expected "
+            f"{completeness['expected']} minus missing {completeness['missing']}"
+        )
+    # completeness.collected counts expected identities found; the phase's collected
+    # counts session items, which may hold more (parametrized or extra tests), never
+    # fewer.
+    if counts["collected"] < completeness["collected"]:
+        contradictions.append(
+            f"phase collected {counts['collected']} item(s), fewer than the "
+            f"{completeness['collected']} expected tests completeness says it collected"
+        )
+    if counts["executed"] != counts["passed"]:
+        contradictions.append(
+            f"phase executed {counts['executed']} but passed {counts['passed']} with no "
+            "failure, error or skip"
+        )
+    if counts["passed"] < completeness["collected"]:
+        contradictions.append(
+            f"phase passed {counts['passed']} test(s), fewer than the "
+            f"{completeness['collected']} it is said to have collected"
+        )
+    if contradictions:
+        return "unresolved", [
+            "Core's receipt contradicts itself: " + "; ".join(contradictions)
+        ]
+    # The suite inside Core's expected universe.
+    expected_text = contents.get(
+        str(_ci_field(receipt, "raw_report", "expected_tests", "file"))
+    )
+    try:
+        expected = json.loads(expected_text) if expected_text is not None else None
+    except json.JSONDecodeError:
+        expected = None
+    if not isinstance(expected, dict) or expected.get("schema") != CORE_EXPECTED_SCHEMA:
+        return "unresolved", [
+            f"no readable {CORE_EXPECTED_SCHEMA} record in the artifact"
+        ]
+    expected_shape = _expected_defects(expected)
+    if expected_shape:
+        return "unresolved", [
+            f"the {CORE_EXPECTED_SCHEMA} record is malformed: "
+            + "; ".join(expected_shape)
+        ]
+    if len(set(expected["tests"])) != completeness["expected"]:
+        return "unresolved", [
+            (
+                f"Core's expected set holds {len(set(expected['tests']))} test(s), but the "
+                f"receipt says {completeness['expected']}"
+            )
+        ]
+    if expected.get("revision") != binding.get("tested_revision"):
+        return "not_satisfied", [
+            (
+                f"Core's expected set is for {expected.get('revision')!r}, "
+                f"not the tested revision {binding.get('tested_revision')!r}"
+            )
+        ]
+    if expected.get("missing"):
+        return "unresolved", [
+            f"Core's expected set lists missing tests {expected['missing'][:5]}"
+        ]
+    root = expected.get("root")
+    expected_files = {_root_id(root, f) for f in expected["files"]}
+    under = sorted(
+        t for t in (_root_id(root, t) for t in expected["tests"]) if _under(t, path)
+    )
+    if not under:
+        return "unresolved", [
+            (
+                f"Core's expected set holds no test under {path}: the suite is outside "
+                f"the declared test roots {completeness.get('declared_roots')}"
+            )
+        ]
+    if files is None:
+        return "unresolved", [
+            f"the candidate's test modules under {path} cannot be listed"
+        ]
+    outside = sorted(set(files) - expected_files)
+    if outside:
+        return "unresolved", [
+            (
+                f"candidate test modules under {path} are outside Core's expected set: "
+                f"{outside[:5]}"
+            )
+        ]
+    return "satisfied", [
+        (
+            f"Core receipt {name} proves the {test_phase} phase collected every one of "
+            f"{completeness.get('expected')} expected tests under declared roots "
+            f"{completeness.get('declared_roots')} and passed them, {len(under)} under "
+            f"{path}, at {binding.get('tested_revision')}"
+        )
+    ]
+
+
+def _combine_suite_verdicts(
+    report_verdict: tuple[str, list[str]],
+    receipt_verdicts: list[tuple[str, list[str]]],
+    defects: list[str],
+) -> tuple[str, list[str]]:
+    """A failure anywhere wins; a defect or a contradicting receipt leaves it unresolved;
+    satisfied needs exactly one Core receipt that proves it and nothing against it."""
+    every = [report_verdict, *receipt_verdicts]
+    failed = [
+        r for status, reasons in every if status == "not_satisfied" for r in reasons
+    ]
+    if failed:
+        return "not_satisfied", failed
+    if defects:
+        return "unresolved", [
+            f"the bound run supplied defective evidence: {d}" for d in defects
+        ]
+    # Absent or merely incomplete legacy reports do not weigh against a receipt; accounts
+    # that contradict each other or the bound log do.
+    contradictions = [r for r in report_verdict[1] if r.endswith(CI_CONTRADICTORY)]
+    if contradictions:
+        return "unresolved", contradictions
+    satisfied = [v for v in receipt_verdicts if v[0] == "satisfied"]
+    if len(receipt_verdicts) == 1 and satisfied:
+        return satisfied[0]
+    if len(receipt_verdicts) > 1:
+        return "unresolved", [
+            (
+                f"{len(receipt_verdicts)} Core receipts for one run attempt: "
+                "the run is not one unambiguous record"
+            )
+        ]
+    reasons = list(report_verdict[1])
+    for _, why in receipt_verdicts:
+        reasons.extend(why)
+    return "unresolved", reasons
+
+
+def ci_suite_obligations(
+    repo: Path, ci: dict[str, Any], evidence: dict[str, Any] | None = None
+) -> dict[str, dict[str, Any]]:
+    """One obligation per suite in CI_SUITES that exists in the candidate.
+
+    A suite ran and completed only when a structured result artifact of the bound run
+    proves it (see _artifact_reports and _suite_verdict). Log text (`log_evidence`) and
+    the static `executed_scope` only describe the run or narrow the result; they never
+    satisfy it.
+    """
+    head = ci["subject"]["commit"]
+    scope = (ci.get("binding") or {}).get("executed_scope")
+    lines: list[str] | None = None
+    if ci["status"] == "satisfied":
+        text = _ci_field(evidence, "job_log", "text")
+        lines = _log_lines(text) if isinstance(text, str) else None
+    out: dict[str, dict[str, Any]] = {}
+    for name, path in CI_SUITES.items():
+        if run_git(repo, "cat-file", "-e", f"{head}:{path}").returncode != 0:
+            continue
+        found: dict[str, Any] | None = None
+        log: dict[str, Any] | None = None
+        if ci["status"] != "satisfied":
+            status, reasons = "unresolved", [f"the CI obligation is {ci['status']}"]
+        else:
+            found = suite_artifact_evidence(evidence, path)
+            log = suite_run_evidence(lines, path) if lines else None
+            suite_files = _suite_files(repo, head, path)
+            receipts = [
+                core_receipt_verdict(entry, ci, path, suite_files)
+                for entry in found["core_receipts"]
+            ]
+            found["core_receipt_verdicts"] = [
+                {"artifact": e["artifact"].get("name"), "status": v[0], "reasons": v[1]}
+                for e, v in zip(found["core_receipts"], receipts)
+            ]
+            found["core_receipts"] = [e["artifact"] for e in found["core_receipts"]]
+            if receipts:
+                status, reasons = _combine_suite_verdicts(
+                    _suite_verdict(path, found, log, suite_files),
+                    receipts,
+                    found["defects"],
+                )
+            else:
+                status, reasons = _suite_verdict(path, found, log, suite_files)
+        out[name] = {
+            "suite": path,
+            "status": status,
+            "reasons": reasons,
+            "artifact_evidence": found,
+            "log_evidence": log,
+            "executed_scope": scope,
+        }
+    return out
+
+
+def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
+    """The outcome in the l9.receipt/validation@1 shape (semantics/receipt_catalog.yaml).
+
+    Evidence only: it grants no authority, and a verifier re-derives it from the records.
+    """
+    binding = result.get("binding") or {}
+    status = result["status"]
+    req = result["requirement"]
+    receipt: dict[str, Any] = {
+        "receipt_type": CI_RECEIPT_TYPE,
+        "receipt_identity": (
+            f"ci:{REPOSITORY}/run/{binding['run_id']}/attempt/{binding['run_attempt']}"
+            f"/job/{binding.get('job_id')}"
+            if binding
+            else None
+        ),
+        "exact_subject_ref": {
+            "candidate_commit": result["subject"]["commit"],
+            "candidate_tree": result["subject"]["tree"],
+            "tested_revision": binding.get("tested_revision"),
+            "tested_tree": binding.get("tested_tree"),
+            "base_revision": binding.get("base_revision"),
+            "event": binding.get("event"),
+        },
+        "claim": (
+            f"the CI run's executed scope passed for the exact candidate: "
+            f"{(binding.get('executed_scope') or {}).get('commands')}"
+        ),
+        "governing_coordinates": {
+            "workflow_repository": binding.get("workflow_repository"),
+            "workflow_path": binding.get("workflow_path"),
+            "workflow_sha": binding.get("workflow_sha"),
+            "workflow_blob": binding.get("workflow_blob"),
+            "required_job": req["job"],
+            "required_step": req["step"],
+            "test_scope": binding.get("test_scope"),
+            "test_scope_digest": binding.get("test_scope_digest"),
+            "executed_scope": binding.get("executed_scope"),
+        },
+        "observation_or_outcome": {"obligation": status, "reasons": result["reasons"]},
+        "verification_basis": {
+            "run_id": binding.get("run_id"),
+            "run_attempt": binding.get("run_attempt"),
+            "job_id": binding.get("job_id"),
+            "conclusions": binding.get("conclusions"),
+            "log_sha256": binding.get("log_sha256"),
+            "recorded": result["recorded"],
+        },
+        "producer_identity": "check_admission_closure.py ci_verification",
+        "candidate_ref": result["subject"]["commit"],
+        "candidate_digest": result["subject"]["tree"],
+        "validator_or_solver_ref": binding.get("workflow_path"),
+        "validator_or_solver_version": binding.get("workflow_sha"),
+        "validation_profile_or_ruleset_digest": digest(req),
+        "applicable_constraint_refs": [f"make {CI_SUITE_TARGET}"],
+        # error_taxonomy.result_domains.validation; evidence for another subject or workflow
+        # is no evaluation of this candidate, so it stays UNKNOWN.
+        "result": {"satisfied": "PASS", "failed": "FAIL"}.get(status, "UNKNOWN"),
+        "evidence": result["reasons"],
+    }
+    receipt["receipt_digest"] = digest(receipt)
+    return receipt
 
 
 def version_integrity(
@@ -2015,6 +3908,8 @@ def evaluate(
     output_root: Path | None = None,
     compiler_revision: str | None = None,
     admitted_base_version: str | None = None,
+    ci_evidence: dict[str, Any] | None = None,
+    ci_requirement: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     import discover_admission_subject as discover  # local: it imports this module
 
@@ -2046,8 +3941,20 @@ def evaluate(
     verdict = "INCOMPLETE"
     if reg["status"] == "pass":
         verdict = "REGISTERED"
+        # Two separate obligations, each reported on its own: targeted local validation
+        # (run here) and the full suite (verified from CI evidence, never run here).
         report["validator"] = run_validator(repo)
         report["make"] = run_make_gates(repo)
+        report["local_validation"] = {
+            "status": "pass"
+            if report["validator"]["status"] == "pass"
+            and report["make"]["status"] == "pass"
+            else "fail",
+            "gates": ["validate-semantics.py", *(f"make {t}" for t in MAKE_GATES)],
+        }
+        report["ci_verification"] = ci_verification(
+            repo, ci_evidence, ci_requirement, main_revision
+        )
         versions = release_versions(head)
         if not versions:
             raise InputError(f"no release directory under {RELEASES}")
@@ -2065,11 +3972,27 @@ def evaluate(
             "inventory": {k: v for k, v in inventory.items() if k != "gaps"},
             "sequence": {k: v for k, v in sequence.items() if k != "gaps"},
         }
+        report["ci_suite_obligations"] = ci_suite_obligations(
+            repo, report["ci_verification"], ci_evidence
+        )
         qualified = (
-            report["validator"]["status"] == "pass"
-            and report["make"]["status"] == "pass"
+            report["local_validation"]["status"] == "pass"
+            and report["ci_verification"]["status"] == "satisfied"
+            and all(
+                s["status"] == "satisfied"
+                for s in report["ci_suite_obligations"].values()
+            )
             and report["release"]["status"] == "pass"
         )
+        report["unresolved_obligations"] = [
+            name
+            for name in ("ci_verification",)
+            if report[name]["status"] == "unresolved"
+        ] + [
+            f"ci_suite:{name}"
+            for name, s in report["ci_suite_obligations"].items()
+            if s["status"] == "unresolved"
+        ]
         report["admission"] = admission(repo, main_ref, subject, reg["records"])
         if qualified and report["admission"]["status"] == "pass":
             verdict = "ADMITTED"
@@ -2108,6 +4031,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-root", type=Path)
     parser.add_argument("--compiler-revision")
     parser.add_argument(
+        "--ci-evidence",
+        type=Path,
+        metavar="FILE",
+        help=f"{CI_EVIDENCE_SCHEMA}: GitHub's records of the full-suite run for HEAD",
+    )
+    parser.add_argument(
+        "--ci-workflow-repository",
+        help="repository of the required workflow (default "
+        f"{CI_DEFAULT_REQUIREMENT['workflow_repository']})",
+    )
+    parser.add_argument(
+        "--ci-workflow-path",
+        help=f"required workflow path (default {CI_DEFAULT_REQUIREMENT['workflow_path']})",
+    )
+    parser.add_argument(
+        "--ci-workflow-blob", help="git blob SHA of the required workflow definition"
+    )
+    parser.add_argument(
+        "--ci-job",
+        help=f"required job name (default {CI_DEFAULT_REQUIREMENT['job']!r})",
+    )
+    parser.add_argument(
+        "--ci-step",
+        help=f"required step name (default {CI_DEFAULT_REQUIREMENT['step']!r})",
+    )
+    parser.add_argument(
         "--admitted-base",
         metavar="VERSION",
         help="measure scope from this ADMITTED release; its evidence gaps are reported",
@@ -2128,6 +4077,14 @@ def main(argv: list[str] | None = None) -> int:
             args.output_root.resolve() if args.output_root else None,
             args.compiler_revision,
             args.admitted_base,
+            load_ci_evidence(args.ci_evidence) if args.ci_evidence else None,
+            {
+                "workflow_repository": args.ci_workflow_repository,
+                "workflow_path": args.ci_workflow_path,
+                "workflow_blob": args.ci_workflow_blob,
+                "job": args.ci_job,
+                "step": args.ci_step,
+            },
         )
     except InputError as exc:
         print(
@@ -2138,7 +4095,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
     reached = LADDER.index(report["verdict"]) >= LADDER.index(REQUIRE[args.require])
-    return 0 if reached else 1
+    if reached:
+        return 0
+    # The rung was not reached because an obligation is unknown, not because it failed:
+    # that is UNRESOLVED (exit 2), never a definite "not reached" and never a pass.
+    return 2 if report.get("unresolved_obligations") else 1
 
 
 if __name__ == "__main__":
