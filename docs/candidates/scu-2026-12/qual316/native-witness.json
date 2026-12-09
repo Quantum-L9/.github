@@ -1,0 +1,262 @@
+{
+ "engine": {
+  "repository": "Quantum-L9/l9-semantic-compiler-engine",
+  "sha": "9294e4ef50621e922fb3d68335c1f9d36a004a0a"
+ },
+ "invalid_target_binding_error": "InvalidTargetBinding",
+ "ir_v2_schema_id": "l9.implementation-ir/v2",
+ "schema": "l9.qual316.native-witness/v1",
+ "subject": {
+  "blobs": {
+   "binding_catalog.yaml": "454e3187b6ce46bd5669452b3f3bf844e97bf8fc",
+   "implementation_ir_v2.schema.yaml": "9aeb651446c1b6d3e70cb0d6ae79afe73dcc1753",
+   "product_kinds.yaml": "7f68d961e5f4744cc1ceadd2390fd0fa417e8c48"
+  },
+  "commit": "94032189549d80055d7515c4404283e71de68e93",
+  "repository": "Quantum-L9/.github"
+ },
+ "witnesses": {
+  "installable_dependency_artifact": {
+   "as_built": {
+    "binding_selection": {
+     "binding": "l9.binding/python-dependency-package@1",
+     "binding_authority_status": "candidate_not_admitted",
+     "candidate_revision": "94032189549d80055d7515c4404283e71de68e93",
+     "carried": [
+      {
+       "carried_as": "unresolved_realization",
+       "clause": "gate_exposure",
+       "grounded_in": "product_kinds.yaml#kinds.dependency.forbidden",
+       "requirement": "forbidden:implicit_gate_registration",
+       "status": "unresolved"
+      }
+     ],
+     "phase": "selection",
+     "predicates": {
+      "distribution_form": {
+       "owner": "Quantum-L9/.github",
+       "reason": "artifact_form_vocabulary_unadmitted",
+       "status": "unresolved"
+      },
+      "kind_exception": {
+       "path": "product.kind_exception_ref",
+       "status": "resolved"
+      },
+      "product_kind": {
+       "path": "product.kind",
+       "status": "resolved"
+      },
+      "python_ecosystem": {
+       "owner": "Quantum-L9/l9-semantic-compiler",
+       "owner_path": "identity.semantic_owner",
+       "reason": "python_ecosystem_unresolved",
+       "status": "unresolved"
+      }
+     },
+     "result": "selected",
+     "unresolved_realizations": [
+      {
+       "realization": "installable_artifact",
+       "reason": "python_ecosystem_unresolved",
+       "status": "unresolved"
+      }
+     ]
+    },
+    "ir_schema": "l9.implementation-ir/v2",
+    "receipt_result": "unresolved"
+   },
+   "product_kind": "dependency",
+   "with_python_constraint": {
+    "binding": "l9.binding/python-dependency-package@1",
+    "carried": [
+     {
+      "carried_as": "unresolved_realization",
+      "clause": "gate_exposure",
+      "grounded_in": "product_kinds.yaml#kinds.dependency.forbidden",
+      "requirement": "forbidden:implicit_gate_registration",
+      "status": "unresolved"
+     }
+    ],
+    "phase": "selection",
+    "predicates": {
+     "distribution_form": {
+      "owner": "Quantum-L9/.github",
+      "reason": "artifact_form_vocabulary_unadmitted",
+      "status": "unresolved"
+     },
+     "kind_exception": {
+      "path": "product.kind_exception_ref",
+      "status": "resolved"
+     },
+     "product_kind": {
+      "path": "product.kind",
+      "status": "resolved"
+     },
+     "python_ecosystem": {
+      "status": "resolved"
+     }
+    },
+    "result": "selected",
+    "unresolved_realizations": []
+   }
+  },
+  "no_implicit_node_or_gate": {
+   "carried": [
+    {
+     "carried_as": "unresolved_realization",
+     "clause": "gate_exposure",
+     "grounded_in": "product_kinds.yaml#kinds.dependency.forbidden",
+     "requirement": "forbidden:implicit_gate_registration",
+     "status": "unresolved"
+    }
+   ],
+   "ir_mentions_gate_registration": false,
+   "ir_top_level_keys": [
+    "adapters",
+    "authority",
+    "composition",
+    "conformance",
+    "interfaces",
+    "ports",
+    "provenance",
+    "schema",
+    "subject",
+    "target",
+    "unresolved"
+   ]
+  },
+  "product_kind_aware": {
+   "dependency": {
+    "outcome": "returned",
+    "value": {
+     "binding": "l9.binding/python-dependency-package@1",
+     "carried": [
+      {
+       "carried_as": "unresolved_realization",
+       "clause": "gate_exposure",
+       "grounded_in": "product_kinds.yaml#kinds.dependency.forbidden",
+       "requirement": "forbidden:implicit_gate_registration",
+       "status": "unresolved"
+      }
+     ],
+     "phase": "selection",
+     "predicates": {
+      "distribution_form": {
+       "owner": "Quantum-L9/.github",
+       "reason": "artifact_form_vocabulary_unadmitted",
+       "status": "unresolved"
+      },
+      "kind_exception": {
+       "path": "product.kind_exception_ref",
+       "status": "resolved"
+      },
+      "product_kind": {
+       "path": "product.kind",
+       "status": "resolved"
+      },
+      "python_ecosystem": {
+       "owner": "Quantum-L9/l9-semantic-compiler",
+       "owner_path": "identity.semantic_owner",
+       "reason": "python_ecosystem_unresolved",
+       "status": "unresolved"
+      }
+     },
+     "result": "selected",
+     "unresolved_realizations": [
+      {
+       "realization": "installable_artifact",
+       "reason": "python_ecosystem_unresolved",
+       "status": "unresolved"
+      }
+     ]
+    }
+   },
+   "node": {
+    "code": null,
+    "error": "SelectionRefused",
+    "outcome": "raised"
+   },
+   "service": {
+    "code": null,
+    "error": "SelectionRefused",
+    "outcome": "raised"
+   }
+  },
+  "public_surfaces_preserved": {
+   "declared": [
+    {
+     "capability_ref": "l9.cognitive-runtime.capability/mission-demand",
+     "contract_ref": "l9.cognitive-runtime.contract/mission-demand@1",
+     "id": "mission_demand"
+    }
+   ],
+   "ir_schema": "l9.implementation-ir/v2",
+   "lowered": [
+    {
+     "capability_ref": "l9.cognitive-runtime.capability/mission-demand",
+     "contract_ref": "l9.cognitive-runtime.contract/mission-demand@1",
+     "id": "mission_demand"
+    }
+   ]
+  },
+  "unresolved_bindings_rejected": {
+   "blocks_realization": true,
+   "ecosystem_unknown": {
+    "owner": "Quantum-L9/l9-semantic-compiler",
+    "owner_path": "identity.semantic_owner",
+    "reason": "python_ecosystem_unresolved",
+    "status": "unresolved"
+   },
+   "f04_1_owner_missing": {
+    "outcome": "returned",
+    "value": {
+     "binding": "l9.binding/python-dependency-package@1",
+     "carried": [
+      {
+       "carried_as": "unresolved_realization",
+       "clause": "gate_exposure",
+       "grounded_in": "product_kinds.yaml#kinds.dependency.forbidden",
+       "requirement": "forbidden:implicit_gate_registration",
+       "status": "unresolved"
+      }
+     ],
+     "phase": "selection",
+     "predicates": {
+      "distribution_form": {
+       "owner": "Quantum-L9/.github",
+       "reason": "artifact_form_vocabulary_unadmitted",
+       "status": "unresolved"
+      },
+      "kind_exception": {
+       "path": "product.kind_exception_ref",
+       "status": "resolved"
+      },
+      "product_kind": {
+       "path": "product.kind",
+       "status": "resolved"
+      },
+      "python_ecosystem": {
+       "owner": "",
+       "owner_path": "identity.semantic_owner",
+       "reason": "python_ecosystem_unresolved",
+       "status": "unresolved"
+      }
+     },
+     "result": "selected",
+     "unresolved_realizations": [
+      {
+       "realization": "installable_artifact",
+       "reason": "python_ecosystem_unresolved",
+       "status": "unresolved"
+      }
+     ]
+    }
+   },
+   "undeclared_selection": {
+    "code": "selection_phase_not_declared",
+    "error": "SelectionUndeclared",
+    "outcome": "raised"
+   }
+  }
+ }
+}
