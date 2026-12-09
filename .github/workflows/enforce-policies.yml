@@ -126,6 +126,20 @@ jobs:
             // carries the same permissions on every repository it reaches.
             const ALERTS_KEY = 'has_vulnerability_alerts';
             const ALERTS_ROUTE = '/repos/{owner}/{repo}/vulnerability-alerts';
+            // "Same permissions on every repository it reaches" holds only for
+            // repositories the installation covers. listForOrg also returns
+            // public repositories outside a selected-repositories installation,
+            // and GitHub answers 404 there too. So a 404 counts as disabled
+            // only on a repository GET /installation/repositories lists; if
+            // that list cannot be read, no 404 is trusted.
+            let installed = null;
+            try {
+              const covered = await github.paginate(
+                github.rest.apps.listReposAccessibleToInstallation, { per_page: 100 });
+              installed = new Set(covered.map(r => r.name));
+            } catch (e) {
+              core.warning(`installation repositories unreadable (${e.status || 'error'}): no 404 is read as disabled`);
+            }
             const readAlerts = async (n) => {
               try {
                 const res = await github.request(`GET ${ALERTS_ROUTE}`, { owner: ORG, repo: n });
@@ -133,9 +147,10 @@ jobs:
                   ? { state: 'enabled', status: 204 }
                   : { state: 'unknown', status: res.status };
               } catch (e) {
-                return e.status === 404
+                if (e.status !== 404) return { state: 'unknown', status: e.status || 'error' };
+                return installed && installed.has(n)
                   ? { state: 'absent', status: 404 }
-                  : { state: 'unknown', status: e.status || 'error' };
+                  : { state: 'uncovered', status: 404 };
               }
             };
 
@@ -217,12 +232,14 @@ jobs:
               // ── Vulnerability alerts (own endpoint) ──
               if (Object.hasOwn(expected, ALERTS_KEY)) {
                 const read = alertReads.get(n);
-                const unverified = read.state === 'unknown' ||
+                const unverified = read.state === 'unknown' || read.state === 'uncovered' ||
                   (read.state === 'absent' && !adminReadShown);
                 if (unverified) {
-                  const why = read.state === 'absent'
-                    ? '404: administration read not shown'
-                    : String(read.status);
+                  const why = read.state === 'uncovered'
+                    ? '404: repository not covered by the App installation'
+                    : read.state === 'absent'
+                      ? '404: administration read not shown'
+                      : String(read.status);
                   findings.push(`${ALERTS_KEY} unverified (${why})`);
                   alertFailures.push(`${n}: unverified (${why})`);
                 } else if ((read.state === 'enabled') !== (expected[ALERTS_KEY] === true)) {
