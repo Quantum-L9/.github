@@ -5,13 +5,15 @@
 # Distribution of published coordinates is semantics/lifecycle.yaml
 # (distribution). This file does not restate that law.
 #
-# It records, per birth class, which seed categories materialize, which paths
-# are inherited from this repository, which paths are forbidden, and which
-# GitHub API settings are applied. Mode definitions and marker precedence are
-# docs/REPO_BIRTH_PROFILES.md.
+# It is the one resolved distribution policy. It records, per birth class
+# (a birth profile: never a RepositoryClass or a ProductKind), which seed
+# categories materialize, which paths are inherited from this repository,
+# which paths are forbidden, and which GitHub API settings are applied; and,
+# for every category, each destination with its source or renderer and its
+# realization. Mode definitions are docs/REPO_BIRTH_PROFILES.md.
 #
 # A repository names its class in `.l9/org-birth-profile.yaml`.
-# Precedence: marker > overrides > default_class.
+# Precedence and outcomes: `profile_resolution` below.
 #
 # JSON-in-YAML so ops/repo-class-profile.js (JSON.parse after stripping
 # full-line comments) and the Python birth orchestrator (yaml.safe_load)
@@ -28,6 +30,192 @@
     "l9-ci-core": "self_governed",
     "l9-meta-injector": "org_seeded_self_governed",
     "l9-constellation-topology": "org_seeded_self_governed"
+  },
+  # ── Ownership ───────────────────────────────────────────────────────────
+  # One owner per meaning. This file owns the birth profile (the `classes`
+  # below are birth profiles, not RepositoryClass) and the seed-distribution
+  # plan. Everything in does_not_own is owned, and only referenced, elsewhere.
+  "ownership": {
+    "owner": "Quantum-L9/.github",
+    "owns": [
+      "repository_birth_profile",
+      "birth_profile_resolution",
+      "seed_category_catalog",
+      "seed_destination_realization",
+      "birth_obligations"
+    ],
+    "does_not_own": {
+      "product_kind": "semantics/product_kinds.yaml",
+      "repository_class": "semantics/repository_classes.yaml",
+      "repository_class_assignment": "semantics/repository_registry.yaml",
+      "distribution_authority": "semantics/authority_model.yaml#distribution_authority",
+      "distribution_lifecycle": "semantics/lifecycle.yaml#lifecycles.distribution",
+      "conformance_receipt": "semantics/receipt_catalog.yaml#conformance",
+      "repository_settings_values": "policies/repo-settings.yml",
+      "mandatory_files": "policies/mandatory-files.yml",
+      "governance_caller_pin": "policies/governance-caller.yml",
+      "dependabot_render": "ops/render-dependabot.js",
+      "coderabbit_render": "ops/render-coderabbit.js",
+      "mode_definitions": "docs/REPO_BIRTH_PROFILES.md"
+    },
+    "orthogonality": [
+      "birth_profile_is_not_repository_class",
+      "birth_profile_is_not_product_kind",
+      "birth_profile_is_never_inferred_from_repository_class_or_product_kind"
+    ]
+  },
+  # ── Profile resolution ──────────────────────────────────────────────────
+  # Precedence, highest first. An operator override never outranks what the
+  # repository itself declares: a present marker that disagrees with the
+  # override refuses. A marker nobody could read is unresolved, never absent.
+  # No outcome but `resolved` yields a profile, and nothing defaults silently.
+  "profile_resolution": {
+    "precedence": ["marker", "operator_override", "overrides", "default_class"],
+    "marker": {
+      "schema": "l9.org-birth-profile-marker/v1",
+      "authority": "Quantum-L9/.github",
+      "required_keys": ["profile"],
+      "optional_keys": ["schema", "authority"],
+      "rules": [
+        "a_key_declared_twice_refuses",
+        "schema_when_present_must_equal_marker_schema",
+        "authority_when_present_must_equal_marker_authority",
+        "profile_must_name_a_defined_class"
+      ]
+    },
+    "operator_override": {
+      "sources": [
+        "workflow_dispatch input repo_class",
+        "repository_dispatch client_payload.repo_class"
+      ],
+      "must_name_a_defined_class": true,
+      "grants_authority": false,
+      "marker_absent": "override_applies",
+      "marker_agrees": "resolved",
+      "marker_disagrees": "refused",
+      "marker_unreadable": "unresolved"
+    },
+    "outcomes": {
+      "resolved": "a defined class was selected; the plan may be built",
+      "refused": "an explicit declaration (marker or override) cannot be honoured; skip and report, never default",
+      "unresolved": "the marker could not be observed; skip and report, never default"
+    },
+    "unknown_class_defaults": false
+  },
+  # ── Delivery surfaces ───────────────────────────────────────────────────
+  # Per mode: how a surface is delivered, realized and reconciled. A plan is
+  # what would be written; it is never evidence that a repository received it.
+  "surfaces": {
+    "materialize": {
+      "delivery": "seed_pull_request",
+      "realizations": {
+        "managed": {
+          "reconciliation": "replace_on_drift",
+          "opt_out_marker": ".l9/no-sync"
+        },
+        "missing_only": {
+          "reconciliation": "add_when_absent_never_replace"
+        }
+      }
+    },
+    "inherit": {
+      "delivery": "github_organization_default",
+      "realization": "none_in_repository",
+      "reconciliation": "a_local_copy_blocks_inheritance"
+    },
+    "remote_apply": {
+      "delivery": "github_api",
+      "realization": "repository_api_state",
+      "reconciliation": "apply_then_read_back_at_birth",
+      "capabilities": {
+        "labels": ".github/labels.yml",
+        "repo_settings": "policies/repo-settings.yml"
+      }
+    },
+    "forbid": {
+      "delivery": "never_emitted",
+      "realization": "payload_build_refuses",
+      "reconciliation": "detected_by_birth_attestation_only_not_removed"
+    }
+  },
+  # ── Seed categories ─────────────────────────────────────────────────────
+  # Every category the seed payload knows, and every destination it writes.
+  # `source` is a repository file read as-is; `render` names the renderer that
+  # owns the bytes; `transform` rewrites the bytes per consumer. A category
+  # outside any class's seed_categories is opt-in; `retired` throws.
+  "seed_categories": {
+    "codeowners": {
+      "destinations": [
+        {"dest": ".github/CODEOWNERS", "source": "policies/CODEOWNERS", "realization": "managed"}
+      ]
+    },
+    "dependabot": {
+      "destinations": [
+        {"dest": ".github/dependabot.yml", "render": "dependabot", "realization": "managed"}
+      ]
+    },
+    "coderabbit": {
+      "destinations": [
+        {"dest": ".coderabbit.yaml", "render": "coderabbit", "realization": "missing_only"}
+      ]
+    },
+    "governance": {
+      "destinations": [
+        {"dest": ".github/workflows/governance.yml", "source": "policies/governance-caller.yml", "realization": "missing_only"}
+      ]
+    },
+    "labels": {
+      "destinations": [
+        {"dest": ".github/labels.yml", "source": ".github/labels.yml", "realization": "missing_only"}
+      ]
+    },
+    "community-health": {
+      "destinations": [
+        {"dest": "SECURITY.md", "source": "SECURITY.md", "realization": "missing_only", "transform": "advisory_url"}
+      ]
+    },
+    "issue-templates": {
+      "destinations": [
+        {"dest": ".github/ISSUE_TEMPLATE/1-bug.yml", "source": ".github/ISSUE_TEMPLATE/1-bug.yml", "realization": "missing_only", "transform": "advisory_url"},
+        {"dest": ".github/ISSUE_TEMPLATE/2-feature.yml", "source": ".github/ISSUE_TEMPLATE/2-feature.yml", "realization": "missing_only", "transform": "advisory_url"},
+        {"dest": ".github/ISSUE_TEMPLATE/3-task.yml", "source": ".github/ISSUE_TEMPLATE/3-task.yml", "realization": "missing_only", "transform": "advisory_url"},
+        {"dest": ".github/ISSUE_TEMPLATE/4-incident.yml", "source": ".github/ISSUE_TEMPLATE/4-incident.yml", "realization": "missing_only", "transform": "advisory_url"},
+        {"dest": ".github/ISSUE_TEMPLATE/ci-failure.yml", "source": ".github/ISSUE_TEMPLATE/ci-failure.yml", "realization": "missing_only", "transform": "advisory_url"},
+        {"dest": ".github/ISSUE_TEMPLATE/gov-violation.yml", "source": ".github/ISSUE_TEMPLATE/gov-violation.yml", "realization": "missing_only", "transform": "advisory_url"},
+        {"dest": ".github/ISSUE_TEMPLATE/config.yml", "source": ".github/ISSUE_TEMPLATE/config.yml", "realization": "missing_only", "transform": "advisory_url"}
+      ]
+    },
+    "pr-templates": {
+      "destinations": [
+        {"dest": ".github/pull_request_template.md", "source": ".github/pull_request_template.md", "realization": "missing_only"},
+        {"dest": ".github/PULL_REQUEST_TEMPLATE/release.md", "source": ".github/PULL_REQUEST_TEMPLATE/release.md", "realization": "missing_only"}
+      ]
+    }
+  },
+  "retired_seed_categories": {
+    "on-org-update": "ran scripts/sync_ci_from_pack.py, the consumer half of the retired copy-first CI loop",
+    "l9-ci-pack": "the pack the retired copy-first CI loop copied from"
+  },
+  # ── Birth obligations ───────────────────────────────────────────────────
+  # The states a repository passes through. Each later state is a separate
+  # claim with its own evidence; none is implied by an earlier one. Dry runs
+  # stop at `planned` and make no claim about the repository.
+  "birth_obligations": {
+    "states": [
+      {"state": "planned", "evidence": "class resolved and payload built; nothing written", "distribution_stage": "prepared"},
+      {"state": "created", "evidence": "repository exists (l9-repo-template make new-repo)", "distribution_stage": null},
+      {"state": "remote_applied", "evidence": "labels and settings applied and read back by repo-birth-bootstrap.yml", "distribution_stage": "dispatched"},
+      {"state": "proposed", "evidence": "a seed pull request is open with the planned payload", "distribution_stage": "reconciliation_pending"},
+      {"state": "reconciled", "evidence": "the seed pull request merged, or every planned destination is present (managed ones byte-equal to the org version)", "distribution_stage": "reconciled"},
+      {"state": "conformance_verified", "evidence": "a conformance receipt for the repository; a distribution receipt never stands in for it", "distribution_stage": null}
+    ],
+    "rules": [
+      "planned_is_not_distributed",
+      "proposed_is_not_reconciled",
+      "reconciled_is_not_conformance_verified",
+      "forbid_in_the_plan_is_not_reconciliation_of_existing_repositories",
+      "dry_run_claims_nothing_about_the_repository"
+    ]
   },
   "classes": {
     "default": {

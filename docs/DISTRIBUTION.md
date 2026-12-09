@@ -5,8 +5,15 @@ retired seed category and throws. Canonical CI is
 `Quantum-L9/l9-ci-core/.github/workflows/org-ci.yml`, enforced by an
 organization required-workflow ruleset.
 
-Which files a repository actually receives is `policies/repo-classes.yml`.
-The mode names are `docs/REPO_BIRTH_PROFILES.md`.
+Which files a repository is planned to receive is `policies/repo-classes.yml`:
+`seed_categories` names every destination, its source or renderer, and its
+realization (`managed` or `missing_only`); `surfaces` names how each mode is
+delivered and reconciled; `birth_obligations` separates a plan from a
+proposed seed PR, a reconciled repository and a conformance-verified one. A
+plan or an open seed PR is never evidence that a repository received the
+files. The mode names are `docs/REPO_BIRTH_PROFILES.md`.
+`ops/test-repo-class-profile.js` checks the policy statements in this
+document against the policy.
 
 `l9-meta-injector` and `l9-constellation-topology` are explicitly assigned
 `org_seeded_self_governed`: ownership, rendered Dependabot, SECURITY.md and
@@ -30,7 +37,7 @@ differ from the org version, and opens one PR per target; it never merges one.
 Seed sources that are also this repository's own files are read from those
 files. Consumer-only files live in `policies/`:
 
-- `policies/CODEOWNERS` → `.github/CODEOWNERS` (skipped when the consumer already has a root `CODEOWNERS`)
+- `policies/CODEOWNERS` → `.github/CODEOWNERS` (managed; seeded whether or not the consumer has a root `CODEOWNERS`, which `.github/CODEOWNERS` then shadows)
 - `policies/governance-caller.yml` → `.github/workflows/governance.yml`
 - `.github/dependabot.yml` (rendered per repository root by `ops/render-dependabot.js`, not copied), `.github/labels.yml` (opt-in)
 - `.coderabbit.yaml` (`coderabbit`; rendered by `ops/render-coderabbit.js` from `policies/coderabbit/`, missing-only, never restored)
@@ -143,10 +150,11 @@ action pins. Every entrypoint passes the shape to the one builder. A root that
 cannot be listed is `UNREACHABLE` (or `BLOCKED_PERMISSION`), never an
 actions-only render.
 
-**Rollout.** Automated (ADR 0019, revised 2026-11-03). Every Monday the
-sweep opens, per repository, one advisory PR that adds or restores the render;
-nothing merges without review, and a repository that keeps its own file opts
-out with `.l9/no-sync`. The renderer covers `npm` (a root `package.json`) as
+**Rollout.** ADR 0019 (revised 2026-11-03) automates it through the
+`auto-seed-new-repo.yml` sweep, whose weekly cron is disabled until seeding is
+proven: the sweep runs on dispatch and opens, per repository, one advisory PR
+that adds or restores the render; nothing merges without review, and a
+repository that keeps its own file opts out with `.l9/no-sync`. The renderer covers `npm` (a root `package.json`) as
 well, so JavaScript repositories get a real entry instead of an actions-only
 file.
 
@@ -182,7 +190,7 @@ Those workflows, and `repo-birth-bootstrap.yml`, run in the
 | --- | --- |
 | Contributing guide, code of conduct, support, funding, vulnerability report form | Edit the file and merge. Every repo with no local copy inherits it live. Nothing to seed. |
 | Security policy | Edit `SECURITY.md` and merge. `self_governed` repos inherit it. Repos that were seeded a copy keep the old file; seed will not overwrite it. |
-| PR or issue template | Edit and merge. The seed sources are `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/release.md`, and `.github/ISSUE_TEMPLATE/*`. Seeded copies are not overwritten. |
+| PR or issue template | Edit and merge. The seed sources are `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/release.md`, and `.github/ISSUE_TEMPLATE/*`. The seeders never overwrite a seeded copy; a dispatched `continuous-sync.yml` replaces a divergent `.github/pull_request_template.md` (Appendix C). |
 | Governance gate rule | Edit `governance-pr.yml` or `governance-issue.yml`, then re-pin the SHA in `policies/governance-caller.yml` and update consumers that already have a caller. |
 | CODEOWNERS or dependabot | Edit `policies/CODEOWNERS`, or the fragments in `policies/dependabot/` (then regenerate `.github/dependabot.yml` with `node ops/render-dependabot.js > .github/dependabot.yml`), and merge. A new Core list is vendored with its commit and sha256 in `policies/dependabot/core-owned-tools.source.json`. Dispatch `seed-governance.yml` (or `continuous-sync.yml`) to open a PR wherever either file differs from the new org version. |
 | CodeRabbit exclusions | Edit the fragments in `policies/coderabbit/path-filters/` (exclusions only), regenerate with `node ops/render-coderabbit.js > .coderabbit.yaml`, and merge. Commit the same render to `.coderabbit.yaml` in `Quantum-L9/coderabbit`: that file reaches every repository that inherits. Seeded copies are not overwritten, so an added exclusion reaches them through inheritance but a removed one does not: it stays in every copy seeded before the removal until that repository deletes it from its own `.coderabbit.yaml`. |
@@ -303,8 +311,7 @@ signature), and as a server-side compare-and-swap on the inspected sha.
 Cursor-Governance `ops/scripts/compose_pr_body.py`: at publication by `make pr`,
 and on every later PR event by the `body` job in `governance-pr.yml`, which
 runs that composer at the commit pinned in the job (`COMPOSER` and the checkout
-`ref`, moved together). This repository is private, so the job checks the org
-template out itself, sparse to `.github/pull_request_template.md`, and hands it
+`ref`, moved together). The job checks the org template out itself, sparse to `.github/pull_request_template.md`, and hands it
 to the composer as a local file (`--template`); the composer, which runs the
 PR's own code, holds no credential and makes no network read, and without that
 checkout the job fails closed. This repository's own PRs compose from the

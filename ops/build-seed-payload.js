@@ -3,6 +3,7 @@
 const {
 	applyProfile,
 	classForRepo,
+	DEFAULT_CLASSES_PATH,
 	loadRepoClasses,
 	resolveProfile,
 } = require("./repo-class-profile.js");
@@ -51,54 +52,57 @@ const { renderCoderabbit } = require("./render-coderabbit.js");
  * @returns {Record<string, string>} destPath → file contents
  */
 
+// ── Policy-derived catalog ──────────────────────────────────────────────────
+// Every category, destination, source, realization and retirement below is
+// read from policies/repo-classes.yml (`seed_categories`,
+// `retired_seed_categories`, `surfaces`). This module owns the algorithms —
+// read, render, rewrite, select — never the decisions. The exported names are
+// kept for callers; their values are derived, not authored here.
+const DISTRIBUTION_POLICY = loadRepoClasses(
+	require("node:fs"),
+	require("node:path").join(__dirname, "..", DEFAULT_CLASSES_PATH),
+);
+
+const destinationsOf = (cat) =>
+	DISTRIBUTION_POLICY.seed_categories[cat].destinations;
+
+// The default class's categories are what `all` means.
 const DEFAULT_CATEGORIES = Object.freeze([
-	"codeowners",
-	"dependabot",
-	"coderabbit",
-	"governance",
-	"community-health",
-	"issue-templates",
-	"pr-templates",
+	...DISTRIBUTION_POLICY.classes[DISTRIBUTION_POLICY.default_class]
+		.seed_categories,
 ]);
 
-const OPT_IN_CATEGORIES = Object.freeze(["labels"]);
+// Active categories outside `all`: selectable by name, never by default.
+const OPT_IN_CATEGORIES = Object.freeze(
+	Object.keys(DISTRIBUTION_POLICY.seed_categories).filter(
+		(c) => !DEFAULT_CATEGORIES.includes(c),
+	),
+);
 
-// RETIRED — `on-org-update` only ran `scripts/sync_ci_from_pack.py`, the
-// consumer half of the old copy-first CI loop. `l9-ci-pack` was the pack
-// those files came from. The names stay so a request fails closed.
-// Canonical CI is `l9-ci-core/.github/workflows/org-ci.yml`.
-const RETIRED_CATEGORIES = Object.freeze(["on-org-update", "l9-ci-pack"]);
+// RETIRED — the names stay so a request fails closed. Canonical CI is
+// `l9-ci-core/.github/workflows/org-ci.yml`.
+const RETIRED_CATEGORIES = Object.freeze(
+	Object.keys(DISTRIBUTION_POLICY.retired_seed_categories),
+);
 
 const ALL_CATEGORIES = Object.freeze([
 	...DEFAULT_CATEGORIES,
 	...OPT_IN_CATEGORIES,
 ]);
 
-// The one community-health file with consumer-specific content: its advisory
-// URLs are rewritten per consumer. Every other community-health file is
-// INHERIT and must not be listed here.
-const COMMUNITY_HEALTH_MATERIALIZED = Object.freeze(["SECURITY.md"]);
+const destsOf = (cat) => Object.freeze(destinationsOf(cat).map((d) => d.dest));
 
-// Both PR templates a consumer carries locally. `.github/PULL_REQUEST_TEMPLATE/`
-// is read by name, never by directory listing, so a template added to this
-// repository is not distributed until it is named here.
-const PR_TEMPLATES_MATERIALIZED = Object.freeze([
-	".github/pull_request_template.md",
-	".github/PULL_REQUEST_TEMPLATE/release.md",
-]);
+// The one community-health file with consumer-specific content.
+const COMMUNITY_HEALTH_MATERIALIZED = destsOf("community-health");
 
-// The issue forms a consumer carries locally, by name. The directory is never
-// swept: a form added to this repository is not distributed until it is named
-// here, and a named form that disappears fails the build.
-const ISSUE_TEMPLATES_MATERIALIZED = Object.freeze([
-	".github/ISSUE_TEMPLATE/1-bug.yml",
-	".github/ISSUE_TEMPLATE/2-feature.yml",
-	".github/ISSUE_TEMPLATE/3-task.yml",
-	".github/ISSUE_TEMPLATE/4-incident.yml",
-	".github/ISSUE_TEMPLATE/ci-failure.yml",
-	".github/ISSUE_TEMPLATE/gov-violation.yml",
-	".github/ISSUE_TEMPLATE/config.yml",
-]);
+// Both PR templates, by name. A template added to this repository is not
+// distributed until the policy names it.
+const PR_TEMPLATES_MATERIALIZED = destsOf("pr-templates");
+
+// The issue forms, by name. The directory is never swept: a form added to
+// this repository is not distributed until the policy names it, and a named
+// form that disappears fails the build.
+const ISSUE_TEMPLATES_MATERIALIZED = destsOf("issue-templates");
 
 // Retained exports, no longer read by the builder: the issue-template sweep
 // they described is gone, and the CI dests are not seeded by anything. Kept
@@ -186,10 +190,17 @@ function applyRepoPlaceholders(text, repository) {
  * seeded missing-only, and `inheritance: true` lets the central
  * Quantum-L9/coderabbit file supply the shared exclusions.
  */
-const MANAGED_SEED_PATHS = Object.freeze([
-	".github/CODEOWNERS",
-	".github/dependabot.yml",
-]);
+const MANAGED_SEED_PATHS = Object.freeze(
+	Object.keys(DISTRIBUTION_POLICY.seed_categories).flatMap((cat) =>
+		destinationsOf(cat)
+			.filter((d) => d.realization === "managed")
+			.map((d) => d.dest),
+	),
+);
+
+// The marker that keeps managed destinations missing-only.
+const MANAGED_OPT_OUT_MARKER =
+	DISTRIBUTION_POLICY.surfaces.materialize.realizations.managed.opt_out_marker;
 
 /**
  * Decide which payload dests to write.
@@ -251,6 +262,37 @@ function seedNeedsRepoShape({ categories, profile = null } = {}) {
 	return resolveCategories({ categories, profile }).includes("dependabot");
 }
 
+/**
+ * Produce one destination's bytes as the policy describes it: read `source`,
+ * or run the named `render`, then apply the declared `transform`.
+ * @param {typeof import('fs')} fs
+ * @param {{dest: string, source?: string, render?: string, transform?: string}} d
+ * @param {{repository: string, repoShape: object|null}} ctx
+ * @returns {string}
+ */
+function materializeDestination(fs, d, { repository, repoShape }) {
+	let text;
+	if (d.render === "dependabot") {
+		if (!repoShape) {
+			throw new Error(
+				"seed category dependabot requires repoShape: .github/dependabot.yml is rendered per " +
+					"repository root (ops/render-dependabot.js) and is never defaulted to github-actions only",
+			);
+		}
+		text = renderDependabot({ fs, shape: repoShape });
+	} else if (d.render === "coderabbit") {
+		// Missing-only (ADR docs/adr/0020-coderabbit-central-config-seeded.md):
+		// the same render as the central Quantum-L9/coderabbit file.
+		text = renderCoderabbit({ fs });
+	} else {
+		text = readRequired(fs, d.source);
+	}
+	if (d.transform === "advisory_url") {
+		text = applyRepoPlaceholders(text, repository);
+	}
+	return text;
+}
+
 function buildSeedPayload({
 	fs,
 	categories,
@@ -273,61 +315,14 @@ function buildSeedPayload({
 					"enforced by a GitHub organization required-workflow ruleset.",
 			);
 		}
-		switch (cat) {
-			case "codeowners": {
-				payload[".github/CODEOWNERS"] = readRequired(fs, "policies/CODEOWNERS");
-				break;
-			}
-			case "dependabot": {
-				if (!repoShape) {
-					throw new Error(
-						"seed category dependabot requires repoShape: .github/dependabot.yml is rendered per " +
-							"repository root (ops/render-dependabot.js) and is never defaulted to github-actions only",
-					);
-				}
-				payload[".github/dependabot.yml"] = renderDependabot({
-					fs,
-					shape: repoShape,
-				});
-				break;
-			}
-			case "coderabbit": {
-				// Missing-only (ADR docs/adr/0020-coderabbit-central-config-seeded.md):
-				// the same render as the central Quantum-L9/coderabbit file.
-				payload[".coderabbit.yaml"] = renderCoderabbit({ fs });
-				break;
-			}
-			case "governance": {
-				payload[".github/workflows/governance.yml"] = readRequired(
-					fs,
-					"policies/governance-caller.yml",
-				);
-				break;
-			}
-			case "labels": {
-				payload[".github/labels.yml"] = readRequired(fs, ".github/labels.yml");
-				break;
-			}
-			case "community-health": {
-				for (const f of COMMUNITY_HEALTH_MATERIALIZED) {
-					payload[f] = applyRepoPlaceholders(readRequired(fs, f), repository);
-				}
-				break;
-			}
-			case "issue-templates": {
-				for (const f of ISSUE_TEMPLATES_MATERIALIZED) {
-					payload[f] = applyRepoPlaceholders(readRequired(fs, f), repository);
-				}
-				break;
-			}
-			case "pr-templates": {
-				for (const f of PR_TEMPLATES_MATERIALIZED) {
-					payload[f] = readRequired(fs, f);
-				}
-				break;
-			}
-			default:
-				throw new Error(`unknown seed category: ${cat}`);
+		if (!Object.hasOwn(DISTRIBUTION_POLICY.seed_categories, cat)) {
+			throw new Error(`unknown seed category: ${cat}`);
+		}
+		for (const d of destinationsOf(cat)) {
+			payload[d.dest] = materializeDestination(fs, d, {
+				repository,
+				repoShape,
+			});
 		}
 	}
 
@@ -408,7 +403,7 @@ function planConsumerSeed({
 
 	// Managed paths are compared by text (replaced when they differ from the org
 	// version), exactly as in the seeders; `.l9/no-sync` keeps them missing-only.
-	const optedOut = fs.existsSync(path.join(consumerRoot, ".l9/no-sync"));
+	const optedOut = fs.existsSync(path.join(consumerRoot, MANAGED_OPT_OUT_MARKER));
 	const managed = optedOut
 		? []
 		: MANAGED_SEED_PATHS.filter((p) => p in payload);
@@ -559,6 +554,7 @@ module.exports = {
 	probeRepoShape,
 	selectSeedWrites,
 	MANAGED_SEED_PATHS,
+	MANAGED_OPT_OUT_MARKER,
 	applyRepoPlaceholders,
 	planConsumerSeed,
 };

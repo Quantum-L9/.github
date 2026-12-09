@@ -97,7 +97,7 @@ labels and repository settings.
 | Class | For | Materialize (`seed_categories`) | Inherit | Forbid |
 | --- | --- | --- | --- | --- |
 | `default` | No marker and no override | `codeowners`, `dependabot`, `coderabbit`, `governance`, `community-health` (`SECURITY.md` only), `issue-templates`, `pr-templates` (default + `release.md`) | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SUPPORT.md`, `.github/FUNDING.yml`, `.github/VULNERABILITY_REPORT.yml` | nothing |
-| `non_constellation_python` | `l9-repo-template` offspring | `codeowners`, `dependabot`, `coderabbit`, `labels`, `community-health` (`SECURITY.md` only) | the passive community-health surfaces above, issue templates, PR templates | org CI distribution paths, the governance caller, retired CI pin files |
+| `non_constellation_python` | `l9-repo-template` offspring | `codeowners`, `dependabot`, `coderabbit`, `labels`, `community-health` (`SECURITY.md` only) | the passive community-health surfaces above, issue templates, PR templates | org CI distribution paths, the governance caller, retired CI pin files, `biome.json`, `.biomeignore` |
 | `self_governed` | `l9-ci-core`, or an explicit marker | `codeowners` | every community-health surface including `SECURITY.md`, `.github/FUNDING.yml`, `.github/VULNERABILITY_REPORT.yml`, issue templates, PR templates | org CI distribution paths and the governance caller |
 | `org_seeded_self_governed` | `l9-meta-injector`, `l9-constellation-topology` | `codeowners`, `dependabot`, `coderabbit`, `community-health` (`SECURITY.md` only), `issue-templates`, `pr-templates` | the passive community-health surfaces | org CI distribution paths and the governance caller |
 
@@ -117,9 +117,9 @@ passive surfaces are INHERIT in every class.
 decides.
 
 `org_seeded_self_governed` enables reviewable organization file delivery
-without transferring repository CI ownership. Its twelve destinations are
-ownership, rendered Dependabot, SECURITY.md, seven named issue forms and the
-two PR templates. No workflow is seeded. Existing consumer files are kept,
+without transferring repository CI ownership. Its 13 destinations are
+ownership, rendered Dependabot, the missing-only `.coderabbit.yaml`,
+SECURITY.md, seven named issue forms and the two PR templates. No workflow is seeded. Existing consumer files are kept,
 except the managed `.github/CODEOWNERS` and Dependabot render, which a seed
 replaces with the org version unless `.l9/no-sync` opts out. The repository marker still outranks these two explicit
 organization overrides, and `self_governed` receives only `.github/CODEOWNERS`.
@@ -127,22 +127,35 @@ organization overrides, and `self_governed` receives only `.github/CODEOWNERS`.
 ### Assigning a class without a commit in the repo
 
 `overrides` in `policies/repo-classes.yml` maps a repository name to a class.
-Precedence is **marker > overrides > default_class**. A repository's own
-declaration wins. `overrides` classifies a repository that has not declared
-one yet. An override naming an undefined class fails at policy load.
+`overrides` classifies a repository that has not declared one yet. An
+override naming an undefined class fails at policy load.
+
+### Resolution precedence
+
+`profile_resolution` in `policies/repo-classes.yml` is the contract:
+**marker > operator override > overrides > default_class**.
+
+An operator override is the `repo_class` input of `repo-birth-bootstrap.yml`
+or `auto-seed-new-repo.yml` (`workflow_dispatch`, or `client_payload.repo_class`
+on `repository_dispatch`). It is an operator statement, not authority over the
+repository: it must name a defined class, it chooses only where the repository
+has not declared one, and a present marker that disagrees refuses.
 
 ### An explicit declaration fails closed
 
-| Marker state | Result |
+| Marker state | Outcome |
 | --- | --- |
-| absent | override, else `default_class` |
-| present, known class | that class |
-| present, unparseable | **ERROR — skipped and reported. Never `default`.** |
-| present, unknown class | **ERROR — skipped and reported. Never `default`.** |
+| absent | operator override, else override, else `default_class` |
+| present, known class | that class (an operator override must agree) |
+| present, unparseable, a contract key declared twice, or a wrong `schema` / `authority` | **refused — skipped and reported. Never `default`.** |
+| present, unknown class | **refused — skipped and reported. Never `default`.** |
+| present, disagrees with the operator override | **refused — the repository's declaration is not overruled.** |
+| unreadable (anything but a 404) | **unresolved — skipped and reported. Never `default`.** |
 
-`default` is the widest payload, so falling back to it on a malformed marker
-turns a typo into a broad seed. An explicit declaration that cannot be honored
-is a fault to fix.
+A named class that is not defined never resolves to `default`
+(`profile_resolution.unknown_class_defaults: false`). `default` is the widest
+payload, so falling back to it on a malformed marker turns a typo into a broad
+seed. An explicit declaration that cannot be honored is a fault to fix.
 
 Absence is not malformation. A repository that never declared a class has made
 no statement to contradict, so the override map and then the default apply.
@@ -158,7 +171,7 @@ the override and default path.
 | Surface | Uses |
 | --- | --- |
 | `ops/repo-class-profile.js` | resolver — load, parse marker, resolve, apply, waive |
-| `ops/build-seed-payload.js` | `profile` option: class picks the categories; INHERIT drops, FORBID throws. `planConsumerSeed` is the manual-seed decision: class, payload, missing-only selection |
+| `ops/build-seed-payload.js` | executes the policy's `seed_categories` (sources, renders, transforms, managed set); `profile` option: class picks the categories; INHERIT drops, FORBID throws. `planConsumerSeed` is the manual-seed decision: class, payload, missing-only selection |
 | `.github/workflows/auto-seed-new-repo.yml` | per-repo class resolution; reports the class per row |
 | `.github/workflows/seed-governance.yml` | same per-repo class resolution; `all` means the class's categories; an explicit category a class forbids is a reported skip, never a write |
 | `ops/sync-org-files.sh` | thin shell entrypoint over `planConsumerSeed`; same class decision, missing-only, refuses a FORBID request or a malformed marker |
@@ -178,6 +191,17 @@ settings are applied, then the remote is read back. Once that attestation
 passes, it dispatches `repo_created` for exactly that repository, so
 `auto-seed-new-repo.yml` opens the seed PR (including `dependabot.yml`) at
 birth instead of on the next weekly sweep. A dry run dispatches nothing.
+
+## Planned is not distributed
+
+`birth_obligations` in `policies/repo-classes.yml` names the states a
+repository passes through: `planned`, `created`, `remote_applied`,
+`proposed`, `reconciled`, `conformance_verified`. Each is its own claim with its
+own evidence. A seed PR that is open is `proposed`, not `reconciled`. A
+FORBID entry keeps a path out of every payload; it does not remove one a
+repository already carries. `repo-birth-bootstrap.yml` detects such a path at
+birth and fails the attestation, and nothing removes it. A dry run stops at
+`planned`.
 
 ## Adding a class
 
