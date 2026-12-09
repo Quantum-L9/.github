@@ -1,6 +1,6 @@
 # Semantic Foundation Manifest v3.55.0
 
-Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
+Release status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-046, 2026-12-09)
 
 ## Install surface
 
@@ -139,9 +139,9 @@ The release contains **131** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **45** accepted ADRs plus the ADR index under `docs/adr/`.
+The release contains **46** accepted ADRs plus the ADR index under `docs/adr/`.
 
-v3.55.0 adds no ADR of its own. ADR-045 is v3.48.0's admission record (merged up from Quantum-L9/.github#325) and is counted and hashed here because v3.55.0 is the highest release in this branch. The admission record is written only after the repository owner's explicit decision for the exact subject.
+v3.55.0 adds ADR-046, its admission record. ADR-046 admits v3.55.0 as the cumulative additive successor to v3.48.0, covering the meaning of v3.49.0–v3.54.0 and the ten F-HIST-01 identities; those six release records stay candidate records and are not admitted separately. ADR-045 is v3.48.0's admission record (merged up from Quantum-L9/.github#325).
 
 ## Semantic changes
 Additive. Nothing is removed or renamed; no admitted schema changes in place.
@@ -153,8 +153,8 @@ Additive. Nothing is removed or renamed; no admitted schema changes in place.
 
 ## Lineage
 
-- Last admission on record: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged.
-- Immediate predecessor: `docs/semantic-foundation/v3.54.0/` (open candidate, Quantum-L9/.github#326, stacked on v3.53.0, Quantum-L9/.github#321), preserved unchanged. Cannot be admitted before v3.54.0.
+- Last admission on record before this one: `docs/semantic-foundation/v3.48.0/` (ADR-045), merged up from Quantum-L9/.github#325. ADR-045 and the v3.48.0 record are carried unchanged. v3.55.0 is admitted by ADR-046, cumulatively from that base.
+- Immediate predecessor: `docs/semantic-foundation/v3.54.0/` (open candidate, Quantum-L9/.github#326, stacked on v3.53.0, Quantum-L9/.github#321), preserved unchanged. v3.49.0–v3.54.0 are not admitted separately; their meaning is admitted through v3.55.0's tree (ADR-046).
 
 ## Replacement basis
 

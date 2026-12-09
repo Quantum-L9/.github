@@ -1,6 +1,6 @@
 # F-HIST-01: identities introduced unnamed and never admitted
 
-Status: **CANDIDATE**, all ten. No retroactive admission of these ten is recorded or implied here.
+Status: **CLOSED**. All ten are admitted by forward admission in ADR-046 (Semantic Foundation v3.55.0), effective at the `main` commit that merges ADR-046; see "Closure" below. No retroactive admission of these ten is recorded or implied: the releases that introduced them unnamed (v3.28.0, v3.32.0) and every admitted release from v3.33.0 to v3.48.0 keep the status they were verified with (Q1 = R1).
 
 This ledger records a historical finding. It does not change a release record, an
 ADR, a `semantics/` byte or any release's admission status. Admissions recorded on
@@ -143,3 +143,15 @@ Three findings concern the decision records of admitted releases, not the verifi
 - v3.45.0, ADR-042: "the decision record carries no decision reference".
 
 A future admission whose predecessor is one of these releases inherits the finding as evidence, not as a refusal. Whether to amend any of them by a successor decision is the owner's call.
+
+## Closure: forward admission by ADR-046 (v3.55.0)
+
+ADR-046 (`docs/adr/ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md`) records the repository owner's decision for the exact subject `ADMIT-SUBJECT v3.55.0 4ab86c409d815ff912b5c2d5ceb8bea290281dd2 sha256:d9de38a8f78cb4237fcdcbc0d8f750dfd39c4f93e971cb26d81c28e3f83b59e0 verify=PASS`, at decision revision `d5e38fdcffb104ede3a98fadc117b5d388190061`. It admits Semantic Foundation v3.55.0 as the cumulative additive successor to v3.48.0, covering v3.49.0–v3.55.0 and the ten identities of this ledger, and names each of them in its "Admitted definitions":
+
+- identities 1–7: the source classes `strategic_cognition_model`, `strategic_plan_model`, `strategic_plan_graph_schema`, `affected_strategic_closure_schema`, `strategic_planning_episode_schema`, `strategic_plan_revision_candidate_schema`, `strategic_plan_metacognitive_analysis_schema`;
+- identities 8–9: `l9.source/architecture-patterns@1` and `l9.source/semantic-dependency-model@1`, with their source classes `architecture_patterns` and `semantic_dependency_model`;
+- identity 10: `implementation_ir.schema.yaml`.
+
+These are exactly the 19 criterion (iii) keys measured above, declared unchanged in bytes: the subject (`docs/candidates/v3.55.0-cumulative-admission/subject.json`) lists them, scope reports them as the declared-but-unchanged set, and the approved tree `4ab86c409d815ff912b5c2d5ceb8bea290281dd2` carries each file at the sha256 recorded in the table above.
+
+From the `main` commit that merges ADR-046, each of the ten is admitted, and so is every consumer in "Consumer closure (A19)" that relies on them as admitted. A successor admission measured from v3.55.0 should report no F-HIST-01 key under criterion (iii). Admission grants no credential, Memory access, namespace, domain binding, execution, merge or deployment authority, and establishes no qualified compiler realization.
