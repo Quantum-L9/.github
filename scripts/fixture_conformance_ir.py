@@ -174,6 +174,15 @@ H_UNIQ = "control_refs_and_observation_refs_are_unique_across_the_surface"
 H_PORT = "a_fault_injection_control_declares_a_target_port_ref_and_only_fault_injection_and_internal_setup_controls_name_one"
 H_IMPL = "every_implementation_ref_is_a_repository_relative_posix_path_with_an_optional_top_level_symbol_that_never_escapes_the_repository"
 HARNESS_RULES_CHECKED = [H_UNIQ, H_PORT, H_IMPL]
+# harness_surface_v2.schema.yaml adds data_files (Quantum-L9/.github#306). Only the
+# path rule is document-decidable; existence, symlink, harness-root containment and
+# the raw-bytes digest are phase 3 (runner), emission of only declared files phase 2.
+H_DATA = "data_files_are_unique_repository_relative_posix_paths_that_name_a_file_and_never_escape_the_repository"
+HARNESS_V2_RULES_CHECKED = HARNESS_RULES_CHECKED + [H_DATA]
+HARNESS_V2_RULES_EXTERNAL_ADDED = [
+    "every_data_file_names_an_existing_regular_product_file_that_is_not_a_symlink_lies_outside_the_harness_root_and_is_bound_by_the_sha256_of_its_raw_bytes_at_realization",
+    "only_declared_data_files_are_emitted_and_no_data_file_is_inferred",
+]
 HARNESS_RULES_EXTERNAL = [
     "every_implementation_ref_names_existing_product_owned_code_and_is_verified_never_regenerated",
     # Checked on the fixture IR that consumes the surface (F_HNOTGATE + F_HSURF).
@@ -1022,7 +1031,42 @@ def harness_surface_violations(doc: dict, schema: dict) -> list[Violation]:
             problem = implementation_ref_problem(entry["implementation_ref"])
             if problem:
                 out.append((H_IMPL, f"$.{group}({entry[key]})", problem))
+    if doc.get("schema") == "l9.harness-surface/v2":
+        paths = doc.get("data_files") or []
+        # Uniqueness is over the file a path names, not its spelling: two
+        # spellings of one valid path (docs/x, docs/./x, docs/y/../x) are one file.
+        canonical: dict[str, list[str]] = {}
+        for path in paths:
+            problem = data_file_problem(path)
+            if problem:
+                out.append((H_DATA, f"$.data_files({path})", problem))
+            else:
+                canonical.setdefault(posixpath.normpath(path), []).append(path)
+        for name, spellings in sorted(canonical.items()):
+            if len(spellings) > 1:
+                out.append(
+                    (
+                        H_DATA,
+                        "$.data_files",
+                        f"{name!r} is declared more than once (as {spellings!r})",
+                    )
+                )
     return out
+
+
+def data_file_problem(path: str) -> str | None:
+    """None for a repository-relative POSIX file path that stays inside the repository."""
+    if "::" in path:
+        return f"{path!r} names a symbol, not a file"
+    if path.endswith("/"):
+        return f"{path!r} names a directory, not a file"
+    # A final "." or ".." segment names a directory exactly as a trailing slash
+    # does, and so does any spelling whose normalisation changes the final
+    # segment: the file a path names is its final segment, unchanged.
+    final = path.rsplit("/", 1)[-1]
+    if final in (".", "..") or posixpath.basename(posixpath.normpath(path)) != final:
+        return f"{path!r} names a directory, not a file"
+    return implementation_ref_problem(path)
 
 
 def implementation_ref_problem(value: str) -> str | None:
@@ -1290,6 +1334,7 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
     fschema = _load(schemas / "fixture_ir.schema.yaml")
     cschema = _load(schemas / "conformance_ir.schema.yaml")
     hschema = _load(schemas / "harness_surface.schema.yaml")
+    h2schema = _load(schemas / "harness_surface_v2.schema.yaml")
     tschema = _load(schemas / "product_topology.schema.yaml")
     mschema = _load(schemas / "product_manifest.schema.yaml")
     passes: list[str] = []
@@ -1298,6 +1343,7 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
     positive_fixture = _load(pos / "fixture_ir.yaml")
     positive_conf = _load(pos / "conformance_ir.yaml")
     positive_harness = _load(pos / "harness_surface.yaml")
+    positive_harness_v2 = _load(pos / "harness_surface_v2.yaml")
     positive_manifest = _load(pos / "product_manifest.yaml")
     positive_files = _load(pos / "product_files.yaml")
     positive_evals = _load(pos / "evaluations.yaml")
@@ -1310,6 +1356,14 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
         (
             "positive harness_surface",
             harness_surface_violations(positive_harness, hschema),
+        ),
+        (
+            "positive harness_surface v2",
+            harness_surface_violations(positive_harness_v2, h2schema),
+        ),
+        (
+            "positive fixture_ir vs harness_surface v2",
+            fixture_harness_violations(positive_fixture, positive_harness_v2),
         ),
         (
             "positive fixture_ir vs harness_surface",
@@ -1408,6 +1462,10 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
             found = harness_surface_violations(
                 _apply(positive_harness, case["mutation"]), hschema
             )
+        elif kind == "harness_surface_v2":
+            found = harness_surface_violations(
+                _apply(positive_harness_v2, case["mutation"]), h2schema
+            )
         elif kind == "fixture_harness":
             harness = _apply(positive_harness, case.get("harness_mutation") or [])
             found = fixture_harness_violations(fixture_ir, harness)
@@ -1436,7 +1494,7 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
         + FIXTURE_RULES_EVALUATED
         + FIXTURE_RULES_CROSS
         + CONFORMANCE_RULES_CHECKED
-        + HARNESS_RULES_CHECKED
+        + HARNESS_V2_RULES_CHECKED
         + TOPOLOGY_RULES_CHECKED
         + MANIFEST_RULES_CHECKED
     ):
@@ -1462,6 +1520,15 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
             "harness_surface",
             set(hschema["semantic_rules"]),
             set(HARNESS_RULES_CHECKED + HARNESS_RULES_EXTERNAL),
+        ),
+        (
+            "harness_surface_v2",
+            set(h2schema["semantic_rules"]),
+            set(
+                HARNESS_V2_RULES_CHECKED
+                + HARNESS_RULES_EXTERNAL
+                + HARNESS_V2_RULES_EXTERNAL_ADDED
+            ),
         ),
     ):
         if declared != known:
