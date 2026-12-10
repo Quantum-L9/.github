@@ -1,0 +1,51 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "v3.55.0 cumulative admission subject: discovered on main d5e38fd against the approved v3.48.0 subject (62055483, tree 13fc1cf), plus the ten F-HIST-01 forward-admission identities",
+  "vocabulary_terms": [
+    "strict_descriptor_dialect"
+  ],
+  "canonical_sources": [
+    "l9.source/repository-spec-schema@1",
+    "l9.source/workflow-calculus@1",
+    "l9.source/workflow-spec-schema@1",
+    "l9.source/binding-catalog@1",
+    "l9.source/ir-catalog@1",
+    "l9.source/architecture-patterns@1",
+    "l9.source/semantic-dependency-model@1"
+  ],
+  "source_classes": [
+    "affected_strategic_closure_schema",
+    "architecture_patterns",
+    "semantic_dependency_model",
+    "strategic_cognition_model",
+    "strategic_plan_graph_schema",
+    "strategic_plan_metacognitive_analysis_schema",
+    "strategic_plan_model",
+    "strategic_plan_revision_candidate_schema",
+    "strategic_planning_episode_schema"
+  ],
+  "projection_profiles": [
+    "l9.projection/auditor-execution@2",
+    "l9.projection/strategic-planner-value@2"
+  ],
+  "composition_profiles": [
+    "l9.compose/strategic-planner-value@2"
+  ],
+  "schemas": [
+    "auditor_execution_projection_v2.schema.yaml",
+    "harness_surface_v2.schema.yaml",
+    "implementation_ir.schema.yaml",
+    "implementation_ir_v2.schema.yaml",
+    "port_obligation_ir.schema.yaml",
+    "strategic_planner_value_composition_v2.schema.yaml",
+    "strategic_planner_value_projection_v2.schema.yaml"
+  ],
+  "compiler_artifacts": [
+    "l9.selector-model/global@2",
+    "l9.compiler/generic@1"
+  ],
+  "revisions": [
+    "vocabulary_terms:strict_descriptor_dialect",
+    "compiler_artifacts:l9.compiler/generic@1"
+  ]
+}
