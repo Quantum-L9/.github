@@ -1,0 +1,41 @@
+diff --git a/scripts/validate-semantics.py b/scripts/validate-semantics.py
+index 77a382c..63938b6 100755
+--- a/scripts/validate-semantics.py
++++ b/scripts/validate-semantics.py
+@@ -15601,12 +15601,15 @@ DOMAIN_010_LATER_PROFILES = frozenset(
+         "l9.projection/stage-provider-bindings@2",  # v3.47.0 candidate (successor of @1)
+         "l9.projection/auditor-execution@2",  # v3.49.0 candidate (RC-038)
+         "l9.projection/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
++        "l9.projection/technical-coordination@2",  # autonomy activation successor candidate
++        "l9.projection/cursor-governance-operating-plane@3",  # autonomy activation successor candidate
+     }
+ )
+ DOMAIN_010_LATER_COMPOSITIONS = frozenset(
+     {
+         "l9.compose/technical-coordination@1",  # v3.39.0
+         "l9.compose/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
++        "l9.compose/technical-coordination@2",  # autonomy activation successor candidate
+     }
+ )
+ # Admitted predecessors of declared domain successors (ADR-043, D6 and D12): the
+diff --git a/semantics/generic_compiler_manifest.yaml b/semantics/generic_compiler_manifest.yaml
+index 1e642fe..e1084ff 100644
+--- a/semantics/generic_compiler_manifest.yaml
++++ b/semantics/generic_compiler_manifest.yaml
+@@ -81,6 +81,7 @@ requires:
+   - strategic_planner_value_projection_v2.schema.yaml
+   - strategic_planner_value_composition_v2.schema.yaml
+   - cursor_governance_operating_plane_v2_projection.schema.yaml
++  - cursor_governance_operating_plane_v3_projection.schema.yaml
+   - pr_audit_projection.schema.yaml
+   - pr_audit_composition.schema.yaml
+   - strategic_planner_value_projection.schema.yaml
+@@ -124,6 +125,8 @@ requires:
+   - domain_contracts_conformance_composition_v2.schema.yaml
+   - technical_coordination_projection.schema.yaml
+   - technical_coordination_composition.schema.yaml
++  - technical_coordination_v2_projection.schema.yaml
++  - technical_coordination_v2_composition.schema.yaml
+   - domain_architecture_projection.schema.yaml
+   - domain_architecture_composition.schema.yaml
+   - domain_strategic_value_projection.schema.yaml
