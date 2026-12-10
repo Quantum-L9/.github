@@ -103,5 +103,5 @@ No credential, Memory access, namespace, domain binding, execution, merge or dep
 
 - v3.55.0 becomes `ADMITTED ADDITIVE SUCCESSOR`. Its status lines change, and its ADR count and HASHES include this record.
 - v3.49.0–v3.54.0 stay as candidate records whose meaning is admitted through v3.55.0's tree.
-- F-HIST-01's ten identities, and every consumer relying on them as admitted, become admitted. The ledger records the closure.
+- F-HIST-01's ten identities become admitted. Consumers relying on them now rely on admitted semantics; the consumers themselves are not admitted or qualified by this record. The ledger records the closure.
 - The compiler lock can then move from `assumed_admitted_bundle` to v3.55.0 (phase 2, downstream activation).

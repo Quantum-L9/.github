@@ -46,7 +46,7 @@ ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR
 42feb4067f8a1dc326b2cd7c2e19f568a21326078a9c1b0ffc40ce0bc6327f3f  ./docs/adr/ADR-043-independent-audit-and-auditor-execution-projection.md
 7468ededd0269e314158b1e4d62c1615c62917eac502c3f6c88eb2b5dc7fe637  ./docs/adr/ADR-044-admission-of-v3.47.0-stage-provider-bindings-v2.md
 6b2b19731da72646f27d594e8226a3b3e4338526b61baab939c2328b6de7aa6c  ./docs/adr/ADR-045-admission-of-v3.48.0-chatgpt-actor-and-chatgpt-web-surface.md
-b52a9e21311a7a77dd78fd5331e6fbda79388415c5df629f7906a718ad67838c  ./docs/adr/ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md
+0afb442638cb60bd66fca36f4086d86f03923de5bf0af2b86fbd3b3848a8718b  ./docs/adr/ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md
 9c9009fc346d7edbf52a79f6cf1609931cd1c8c5cdb7917edc48cfbaa209498b  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
