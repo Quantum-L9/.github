@@ -76,7 +76,9 @@ def main() -> int:
             failures.append(message)
 
     raw1 = args.v1.read_bytes()
-    check(hashlib.sha256(raw1).hexdigest() == V1_SHA256, f"@1 sha256 is {V1_SHA256[:12]}…")
+    check(
+        hashlib.sha256(raw1).hexdigest() == V1_SHA256, f"@1 sha256 is {V1_SHA256[:12]}…"
+    )
     v1, v2 = yaml.safe_load(raw1), yaml.safe_load(args.v2.read_text("utf-8"))
 
     ctx1, ctx2 = context_descriptors(v1), context_descriptors(v2)
@@ -88,7 +90,10 @@ def main() -> int:
     for (path, d1), (_, d2) in zip(ctx1, context_descriptors(stripped)):
         added = sorted(set(d2["properties"]) - set(d1["properties"]))
         check(added == [KEY], f"{path}: adds exactly {KEY} ({added})")
-        check(d2["properties"].get(KEY) == {"type": "string"}, f"{path}: {KEY} is {{type: string}}")
+        check(
+            d2["properties"].get(KEY) == {"type": "string"},
+            f"{path}: {KEY} is {{type: string}}",
+        )
         check(KEY not in d2.get("required", []), f"{path}: {KEY} is optional")
         check(d2.get("required") == d1.get("required"), f"{path}: required unchanged")
         d2["properties"].pop(KEY, None)
@@ -98,13 +103,21 @@ def main() -> int:
         drop(stripped, keys)
         drop(base, keys)
     check(stripped == base, "everything else in @2 equals @1")
-    check(v2.get("successor_of") == "l9.schema/fixture-ir@1", "successor_of l9.schema/fixture-ir@1")
-    check(v2.get("artifact_id") == "l9.schema/fixture-ir@2", "artifact_id l9.schema/fixture-ir@2")
+    check(
+        v2.get("successor_of") == "l9.schema/fixture-ir@1",
+        "successor_of l9.schema/fixture-ir@1",
+    )
+    check(
+        v2.get("artifact_id") == "l9.schema/fixture-ir@2",
+        "artifact_id l9.schema/fixture-ir@2",
+    )
     check(
         v2["properties"]["schema"]["const"] == "l9.fixture-ir/v2",
         "payload const l9.fixture-ir/v2",
     )
-    check(v2.get("semantic_rules") == v1.get("semantic_rules"), "semantic_rules unchanged")
+    check(
+        v2.get("semantic_rules") == v1.get("semantic_rules"), "semantic_rules unchanged"
+    )
     check(v2.get("enforcement") == v1.get("enforcement"), "enforcement unchanged")
     return 1 if failures else 0
 

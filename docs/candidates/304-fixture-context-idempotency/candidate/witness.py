@@ -68,7 +68,15 @@ def witnesses(base: dict) -> list[tuple[str, str, dict, str, str]]:
 
     out.append(("P2a", "v2", v("v2", key(KEY)), "accept", "accept"))
     out.append(("P2b", "v2", v("v2"), "accept", "accept"))
-    out.append(("N1", "v2", v("v2", key({"$from": {"step": "x", "path": "operation_id"}})), "shape", "shape"))
+    out.append(
+        (
+            "N1",
+            "v2",
+            v("v2", key({"$from": {"step": "x", "path": "operation_id"}})),
+            "shape",
+            "shape",
+        )
+    )
     out.append(("N2", "v2", v("v2", on_control), CONTEXT_RULE, CONTEXT_RULE))
     out.append(("N3a", "v2", v("v2", key(7)), "shape", "shape"))
     out.append(("N3b", "v2", v("v2", key("")), "shape", "shape"))
@@ -85,7 +93,9 @@ def reference_outcome(module, doc: dict, schema: dict) -> tuple[str, list]:
     if not found:
         return "accept", []
     rule = found[0][0]
-    return ("shape" if rule == module.STRUCTURAL else rule), [list(v) for v in found[:3]]
+    return ("shape" if rule == module.STRUCTURAL else rule), [
+        list(v) for v in found[:3]
+    ]
 
 
 def engine_outcome(doc: dict, schema: dict) -> tuple[str, list]:
@@ -112,11 +122,17 @@ def main() -> int:
     sys.dont_write_bytecode = True
     spec.loader.exec_module(module)
     schemas = {
-        "v1": yaml.safe_load((root / "semantics/fixture_ir.schema.yaml").read_text("utf-8")),
-        "v2": yaml.safe_load((root / "semantics/fixture_ir_v2.schema.yaml").read_text("utf-8")),
+        "v1": yaml.safe_load(
+            (root / "semantics/fixture_ir.schema.yaml").read_text("utf-8")
+        ),
+        "v2": yaml.safe_load(
+            (root / "semantics/fixture_ir_v2.schema.yaml").read_text("utf-8")
+        ),
     }
     base = yaml.safe_load(
-        (root / "ops/fixtures/fixture-conformance-ir/positive/fixture_ir.yaml").read_text("utf-8")
+        (
+            root / "ops/fixtures/fixture-conformance-ir/positive/fixture_ir.yaml"
+        ).read_text("utf-8")
     )
     failed = 0
     for wid, schema_v, doc, want_ref, want_eng in witnesses(base):
