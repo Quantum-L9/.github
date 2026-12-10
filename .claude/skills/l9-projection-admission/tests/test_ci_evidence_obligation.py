@@ -2434,7 +2434,10 @@ class RecordedCoreReceipts(unittest.TestCase):
         record["binding"]["tested_revision"] = record["run"]["head_sha"]
         archive = (RECORDED_RECEIPTS / record["archive"]).read_bytes()
         info, files, _ = cac._artifact_reports(
-            {"artifact": record["artifact"], "archive_base64": base64.b64encode(archive).decode()},
+            {
+                "artifact": record["artifact"],
+                "archive_base64": base64.b64encode(archive).decode(),
+            },
             record["run"],
         )
         status, reasons = cac.core_receipt_verdict(
