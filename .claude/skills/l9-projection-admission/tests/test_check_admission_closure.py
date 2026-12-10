@@ -539,11 +539,24 @@ def ci_evidence(root, merge_of=None, **run_overrides):
     Default: a push run that tested HEAD. With `merge_of=<main sha>`: a pull_request run that
     tested a real merge commit of that main and HEAD, created here with git commit-tree.
     `run_overrides` replaces run fields.
+
+    The merge commit's author and committer dates are pinned, so the same (main, HEAD)
+    always yields the same merge sha: a test that builds the record twice compares one
+    commit, not two that differ only because a second boundary fell between the calls.
     """
+    pinned = {
+        **os.environ,
+        "GIT_AUTHOR_DATE": "2026-12-07T00:00:00+00:00",
+        "GIT_COMMITTER_DATE": "2026-12-07T00:00:00+00:00",
+    }
 
     def git(*args):
         return subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            check=True,
+            env=pinned,
         ).stdout.strip()
 
     head, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
