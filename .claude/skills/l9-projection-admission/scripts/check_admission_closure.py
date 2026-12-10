@@ -209,7 +209,20 @@ CI_COLLECTION_UNVERIFIED = (
 # the trusted test-id universe CI_COLLECTION_UNVERIFIED waits for: Core derives the expected
 # tests from the tested revision under the repository's declared `test_roots`, which the run
 # cannot narrow. Foundation consumes it; it never re-derives or redefines it.
-CORE_RECEIPT_SCHEMA = "l9.core-analyze-receipt/v3"
+# v4 (l9-ci-core#521, merged 6581cdad, CCVC L3) is what Core emits now. A receipt is read under
+# the schema its own core_sha wrote, so v3 receipts of runs before #521 (#449, 2ec62578) stay
+# readable under v3's own rule; nothing else differs between the two versions here.
+CORE_RECEIPT_SCHEMA = "l9.core-analyze-receipt/v4"
+# The completeness status that marks a whole full run, per receipt schema. v3: `complete`.
+# v4: a full run is `unscoped`, complete only when whole (nothing missing, every declared root
+# holding tests collected, not partial). v4's `complete_scoped` is complete only against its own
+# scoped or empty selection (Core clears uncovered_roots for it, and requires scope scoped or
+# none), so it never attests the full suite this consumer requires; `omitted`, v3 `incomplete`
+# and `unknown` are never complete. `complete` must still be true and scope `full`.
+CORE_FULL_RUN_COMPLETENESS = {
+    "l9.core-analyze-receipt/v3": "complete",
+    CORE_RECEIPT_SCHEMA: "unscoped",
+}
 CORE_EXPECTED_SCHEMA = "l9.analyze-expected-tests/v1"
 CORE_RECEIPT_ARTIFACT = "l9-core-analyze-receipt-"
 CORE_RECEIPT_FILE = "l9-core-analyze-receipt.json"
@@ -3574,7 +3587,7 @@ def core_receipt_structure_defects(receipt: dict[str, Any]) -> list[str]:
                     "collected", "missing", "declared_roots", "uncovered_roots"):  # fmt: skip
             if key not in completeness:
                 out.append(f"completeness lacks {key}")
-        if completeness.get("status") == "complete":
+        if completeness.get("complete") is True:
             for key in ("expected", "collected", "missing"):
                 if not _is_count(completeness.get(key)):
                     out.append(f"completeness.{key} is not a count")
@@ -3642,11 +3655,14 @@ def core_receipt_verdict(
         receipt = json.loads(raw)
     except json.JSONDecodeError as exc:
         return "unresolved", [f"{CORE_RECEIPT_FILE} is not JSON {_exc(exc)}"]
-    if not isinstance(receipt, dict) or receipt.get("schema") != CORE_RECEIPT_SCHEMA:
+    if (
+        not isinstance(receipt, dict)
+        or receipt.get("schema") not in CORE_FULL_RUN_COMPLETENESS
+    ):
         return "unresolved", [
             (
-                f"{CORE_RECEIPT_FILE} is not a {CORE_RECEIPT_SCHEMA} receipt "
-                f"(schema {_ci_field(receipt, 'schema')!r})"
+                f"{CORE_RECEIPT_FILE} is not a {' or '.join(CORE_FULL_RUN_COMPLETENESS)} "
+                f"receipt (schema {_ci_field(receipt, 'schema')!r})"
             )
         ]
     shape = core_receipt_structure_defects(receipt)
@@ -3749,11 +3765,12 @@ def core_receipt_verdict(
             f"Core's receipt verdict is {result!r}: "
             + ("; ".join(open_obligations) or "")
         ]
-    # Completeness: Core proved the run collected every expected test.
+    # Completeness: Core proved the full run collected every expected test (v3 `complete`,
+    # v4 `unscoped`, each with complete true; v4 `complete_scoped` never attests the full suite).
     completeness = receipt.get("completeness") or {}
     if (
         completeness.get("complete") is not True
-        or completeness.get("status") != "complete"
+        or completeness.get("status") != CORE_FULL_RUN_COMPLETENESS[receipt["schema"]]
         or completeness.get("missing") != 0
         or completeness.get("partial") is not False
         or completeness.get("scope") != "full"

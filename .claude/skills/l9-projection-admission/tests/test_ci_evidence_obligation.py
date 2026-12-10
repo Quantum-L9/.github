@@ -1631,7 +1631,8 @@ class RecordedFixture(_CI):
 
 # --------------------------------------------------------------------------------------
 # FND-EVIDENCE: the suite obligation is met by Core's Analyze receipt
-# (`l9.core-analyze-receipt/v3`, l9-ci-core docs/analyze-receipt.md), never by a
+# (`l9.core-analyze-receipt/v4`, and v3 for runs before l9-ci-core#521;
+# l9-ci-core docs/analyze-receipt.md), never by a
 # Foundation-built format. Core's receipt carries the test-id universe
 # CI_COLLECTION_UNVERIFIED waits for: the expected tests Core derives from the tested
 # revision under the repository's declared `test_roots`. A receipt satisfies the suite only
@@ -1711,6 +1712,7 @@ def receipt_files(
             "action": "full",
             "phase": "test",
             "scope_mode": "full",
+            "selection": None,
             "selected_files": None,
             "total_files": len(files_list),
             "reason": None,
@@ -1726,7 +1728,8 @@ def receipt_files(
         ],
         "phases_reason": None,
         "completeness": {
-            "status": "complete",
+            # v4: a whole full run is `unscoped` with complete true (Core analyze_receipt._state).
+            "status": "unscoped",
             "reason": None,
             "phase": "test",
             "scope": "full",
@@ -1750,6 +1753,7 @@ def receipt_files(
             "verification_outcome": "success",
             "contract_mode": "required",
             "failure_kind": None,
+            "omission_gate": None,
         },
         "raw_report": {
             "phases": attach("phases.json"),
@@ -1921,7 +1925,93 @@ class CoreReceiptConsumption(_CI):
 
     def test_older_schema_is_not_consumed(self):
         self.assert_suite(
-            self.receipt_evidence(schema="l9.core-analyze-receipt/v2"), "unresolved", "/v3"
+            self.receipt_evidence(schema="l9.core-analyze-receipt/v2"), "unresolved", "/v4"
+        )
+
+    # FND-L2c: each receipt version is judged by its own full-run completeness status.
+    def test_v3_receipt_keeps_its_own_complete_status(self):
+        self.assert_suite(
+            self.receipt_evidence(
+                schema="l9.core-analyze-receipt/v3", completeness__status="complete"
+            ),
+            "satisfied",
+            "collected every one",
+        )
+
+    def test_v3_status_under_v4_is_not_complete(self):
+        # v4 never emits `complete`; a v4 receipt carrying it is not Core's full-run record.
+        self.assert_suite(
+            self.receipt_evidence(completeness__status="complete"),
+            "unresolved",
+            "does not prove collection complete",
+        )
+
+    def test_v4_status_under_v3_is_not_complete(self):
+        self.assert_suite(
+            self.receipt_evidence(schema="l9.core-analyze-receipt/v3"),
+            "unresolved",
+            "does not prove collection complete",
+        )
+
+    # complete_scoped is complete only against its own selection (Core analyze_receipt._state).
+    def test_v4_complete_scoped_selection_never_attests_the_full_suite(self):
+        self.assert_suite(
+            self.receipt_evidence(
+                completeness__status="complete_scoped", completeness__scope="scoped"
+            ),
+            "unresolved",
+            "'complete_scoped'",
+        )
+
+    def test_v4_complete_scoped_empty_selection_never_attests_the_full_suite(self):
+        self.assert_suite(
+            self.receipt_evidence(
+                completeness__status="complete_scoped", completeness__scope="none"
+            ),
+            "unresolved",
+            "'complete_scoped'",
+        )
+
+    def test_v4_complete_scoped_with_full_scope_is_still_not_full(self):
+        self.assert_suite(
+            self.receipt_evidence(completeness__status="complete_scoped"),
+            "unresolved",
+            "'complete_scoped'",
+        )
+
+    def test_v4_omitted(self):
+        self.assert_suite(
+            self.receipt_evidence(
+                completeness__status="omitted",
+                completeness__complete=False,
+                completeness__missing=1,
+                completeness__scope="scoped",
+            ),
+            "unresolved",
+            "'omitted'",
+        )
+
+    def test_v4_unscoped_but_not_whole(self):
+        self.assert_suite(
+            self.receipt_evidence(
+                completeness__complete=False, completeness__uncovered_roots=["ops/tests/**"]
+            ),
+            "unresolved",
+            "'unscoped'",
+        )
+
+    def test_v4_unscoped_with_uncovered_root_even_if_marked_complete(self):
+        self.assert_suite(
+            self.receipt_evidence(completeness__uncovered_roots=["ops/tests/**"]),
+            "unresolved",
+            "does not prove collection complete",
+        )
+
+    def test_v4_unscoped_partial(self):
+        self.assert_suite(
+            self.receipt_evidence(completeness__partial=True),
+            "unresolved",
+            "does not prove collection complete",
         )
 
     # Failure: not_satisfied.
@@ -2264,6 +2354,97 @@ class ContradictionsOutweighAReceipt(unittest.TestCase):
         a = f"{self.MODULE}::test_a"
         status, _ = self.combined([self.report("one", {a: "failed"})])
         self.assertEqual(status, "not_satisfied")
+
+
+# --------------------------------------------------------------------------------------
+# FND-L2c / A42: real Core receipts, recorded. Each archive is the artifact's zip exactly as
+# GET /repos/Quantum-L9/.github/actions/artifacts/{id}/zip returned it (its sha256 is the
+# artifact digest). records.json keeps, beside each, the REST records that bind it, each from
+# a source other than the receipt (records.json `sources`): the run attempt, the tested
+# merge commit and its parents, Core's org-ci.yml at the receipt's core_sha, and the test
+# modules of the tested tree. Recorded with `recorded: true`; never regenerated by a test.
+
+RECORDED_RECEIPTS = Path(__file__).with_name("recorded_core_receipts")
+
+
+def _recorded_receipts():
+    records = json.loads((RECORDED_RECEIPTS / "records.json").read_text())
+    return {str(r["artifact"]["id"]): r for r in records}
+
+
+class RecordedCoreReceipts(unittest.TestCase):
+    """The consumer against receipts Core actually wrote on this repository."""
+
+    SUITE = cac.CI_SUITES["l9-projection-admission"]
+
+    def judge(self, artifact_id):
+        record = _recorded_receipts()[artifact_id]
+        archive = (RECORDED_RECEIPTS / record["archive"]).read_bytes()
+        info, files, rejected = cac._artifact_reports(
+            {
+                "artifact": record["artifact"],
+                "archive_base64": base64.b64encode(archive).decode(),
+            },
+            record["run"],
+        )
+        self.assertIsNone(rejected, rejected)
+        self.assertFalse(info["unrelated"])
+        entry = {"artifact": info, "files": dict(files)}
+        return record, cac.core_receipt_verdict(
+            entry, {"binding": record["binding"]}, self.SUITE, record["suite_files"]
+        )
+
+    def test_recorded_binding_is_independent_of_the_receipt(self):
+        # The merge the pull-request run tested has exactly [base, head] as parents.
+        for record in _recorded_receipts().values():
+            with self.subTest(artifact=record["artifact"]["id"]):
+                binding = record["binding"]
+                self.assertEqual(binding["run_id"], record["artifact"]["workflow_run"]["id"])
+                if binding["event"] == "pull_request":
+                    self.assertEqual(
+                        record["merge_parents"],
+                        [binding["base_revision"], record["run"]["head_sha"]],
+                    )
+
+    def test_real_v4_full_run_receipt_satisfies_the_suite(self):
+        # Run 48645474775 (#354 head 09a0daa3, tested merge e86cafbd): complete true,
+        # status unscoped, scope full, 129 expected = collected, all five obligations met.
+        record, (status, reasons) = self.judge("16457310641")
+        self.assertEqual(record["observed"]["schema"], "l9.core-analyze-receipt/v4")
+        self.assertEqual(record["observed"]["completeness_status"], "unscoped")
+        self.assertEqual(status, "satisfied", reasons)
+        self.assertIn("collected every one of 129 expected tests", reasons[0])
+
+    def test_real_v3_full_run_receipt_still_satisfies_the_suite(self):
+        # Run 48441125672 (#349 head b38362bb), written by Core before #521.
+        record, (status, reasons) = self.judge("16353111627")
+        self.assertEqual(record["observed"]["schema"], "l9.core-analyze-receipt/v3")
+        self.assertEqual(status, "satisfied", reasons)
+
+    def test_real_receipts_that_are_not_whole_never_satisfy(self):
+        # v4 unknown (cancelled run), v3 incomplete (complete false), v3 unknown.
+        for artifact_id in ("16461833902", "16329754908", "16323101009"):
+            with self.subTest(artifact=artifact_id):
+                record, (status, reasons) = self.judge(artifact_id)
+                self.assertNotEqual(record["observed"]["complete"], True)
+                self.assertEqual(status, "unresolved", reasons)
+
+    def test_real_v4_receipt_does_not_satisfy_another_tested_revision(self):
+        record = _recorded_receipts()["16457310641"]
+        record["binding"]["tested_revision"] = record["run"]["head_sha"]
+        archive = (RECORDED_RECEIPTS / record["archive"]).read_bytes()
+        info, files, _ = cac._artifact_reports(
+            {"artifact": record["artifact"], "archive_base64": base64.b64encode(archive).decode()},
+            record["run"],
+        )
+        status, reasons = cac.core_receipt_verdict(
+            {"artifact": info, "files": dict(files)},
+            {"binding": record["binding"]},
+            self.SUITE,
+            record["suite_files"],
+        )
+        self.assertEqual(status, "not_satisfied", reasons)
+        self.assertIn("tested_revision", " ".join(reasons))
 
 
 if __name__ == "__main__":

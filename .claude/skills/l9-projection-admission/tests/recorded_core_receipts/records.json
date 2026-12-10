@@ -1,0 +1,317 @@
+[
+  {
+    "archive": "16457310641.zip",
+    "artifact": {
+      "created_at": "2026-12-10T21:13:41Z",
+      "digest": "sha256:1a1abc2455711510f7c2b219c56be72c4795403908a9110cea0368e16de8ea3c",
+      "expired": false,
+      "id": 16457310641,
+      "name": "l9-core-analyze-receipt-48645474775-1-org-semgrep",
+      "workflow_run": {
+        "head_sha": "09a0daa38cda714c1a715e530a93c9390d812a9b",
+        "id": 48645474775,
+        "repository_id": 1301837225
+      }
+    },
+    "binding": {
+      "base_revision": "55eb7aadb9b0e1ea39e67e8ad6a7cfc04fce20ed",
+      "event": "pull_request",
+      "run_attempt": 1,
+      "run_id": 48645474775,
+      "tested_revision": "e86cafbd5e4abb83c19359e72344fc44ee94bb6c",
+      "workflow_blob": "1805561af92026c8fc16405d45e7b505570f65aa",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_sha": "c0e7cd53bad52bd074d79207f213eee8bea83a55"
+    },
+    "merge_parents": [
+      "55eb7aadb9b0e1ea39e67e8ad6a7cfc04fce20ed",
+      "09a0daa38cda714c1a715e530a93c9390d812a9b"
+    ],
+    "observed": {
+      "complete": true,
+      "completeness_status": "unscoped",
+      "schema": "l9.core-analyze-receipt/v4",
+      "verdict_result": "pass"
+    },
+    "run": {
+      "event": "pull_request",
+      "head_sha": "09a0daa38cda714c1a715e530a93c9390d812a9b",
+      "id": 48645474775,
+      "repository": {
+        "id": 1301837225
+      },
+      "run_attempt": 1,
+      "run_started_at": "2026-12-10T20:55:28Z",
+      "updated_at": "2026-12-10T21:13:45Z"
+    },
+    "sources": {
+      "artifact": "GET /repos/Quantum-L9/.github/actions/artifacts/16457310641 (+ /zip)",
+      "run": "GET /repos/Quantum-L9/.github/actions/runs/48645474775/attempts/1",
+      "suite_files": "GET /repos/Quantum-L9/.github/git/trees/2e391881baf56db57f0beb2807986621d103ac59?recursive=1",
+      "tested_revision": "GET /repos/Quantum-L9/.github/git/commits/e86cafbd5e4abb83c19359e72344fc44ee94bb6c",
+      "workflow": "GET /repos/Quantum-L9/l9-ci-core/contents/.github/workflows/org-ci.yml?ref=c0e7cd53bad52bd074d79207f213eee8bea83a55"
+    },
+    "suite_files": [
+      ".claude/skills/l9-projection-admission/tests/test_admission_evidence.py",
+      ".claude/skills/l9-projection-admission/tests/test_check_admission_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_ci_evidence_obligation.py",
+      ".claude/skills/l9-projection-admission/tests/test_closure_cli_unresolved.py",
+      ".claude/skills/l9-projection-admission/tests/test_reference_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_release_status.py",
+      ".claude/skills/l9-projection-admission/tests/test_source_class_dispatch.py",
+      ".claude/skills/l9-projection-admission/tests/test_subject_closure.py"
+    ]
+  },
+  {
+    "archive": "16353111627.zip",
+    "artifact": {
+      "created_at": "2026-12-10T00:54:04Z",
+      "digest": "sha256:2f27cd49a8a837d09cb31e9b09985bf11a967346656b4a3563c3baa844f67c9b",
+      "expired": false,
+      "id": 16353111627,
+      "name": "l9-core-analyze-receipt-48441125672-1-org-semgrep",
+      "workflow_run": {
+        "head_sha": "b38362bbad45bddf283496f88e24236168de96dd",
+        "id": 48441125672,
+        "repository_id": 1301837225
+      }
+    },
+    "binding": {
+      "base_revision": "55eb7aadb9b0e1ea39e67e8ad6a7cfc04fce20ed",
+      "event": "pull_request",
+      "run_attempt": 1,
+      "run_id": 48441125672,
+      "tested_revision": "6b5647848d67c2c4db53d5c035958188369db787",
+      "workflow_blob": "ace31cfa12a52850da7ba3ec97ea250cadf0404c",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_sha": "72bb0c4f58af3b3f3e28418da3b639db8e45881c"
+    },
+    "merge_parents": [
+      "55eb7aadb9b0e1ea39e67e8ad6a7cfc04fce20ed",
+      "b38362bbad45bddf283496f88e24236168de96dd"
+    ],
+    "observed": {
+      "complete": true,
+      "completeness_status": "complete",
+      "schema": "l9.core-analyze-receipt/v3",
+      "verdict_result": "pass"
+    },
+    "run": {
+      "event": "pull_request",
+      "head_sha": "b38362bbad45bddf283496f88e24236168de96dd",
+      "id": 48441125672,
+      "repository": {
+        "id": 1301837225
+      },
+      "run_attempt": 1,
+      "run_started_at": "2026-12-10T00:35:49Z",
+      "updated_at": "2026-12-10T00:54:08Z"
+    },
+    "sources": {
+      "artifact": "GET /repos/Quantum-L9/.github/actions/artifacts/16353111627 (+ /zip)",
+      "run": "GET /repos/Quantum-L9/.github/actions/runs/48441125672/attempts/1",
+      "suite_files": "GET /repos/Quantum-L9/.github/git/trees/0d4eeb4c1bafc7e11427ff057083724e96ebde7b?recursive=1",
+      "tested_revision": "GET /repos/Quantum-L9/.github/git/commits/6b5647848d67c2c4db53d5c035958188369db787",
+      "workflow": "GET /repos/Quantum-L9/l9-ci-core/contents/.github/workflows/org-ci.yml?ref=72bb0c4f58af3b3f3e28418da3b639db8e45881c"
+    },
+    "suite_files": [
+      ".claude/skills/l9-projection-admission/tests/test_admission_evidence.py",
+      ".claude/skills/l9-projection-admission/tests/test_check_admission_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_ci_evidence_obligation.py",
+      ".claude/skills/l9-projection-admission/tests/test_closure_cli_unresolved.py",
+      ".claude/skills/l9-projection-admission/tests/test_reference_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_release_status.py",
+      ".claude/skills/l9-projection-admission/tests/test_source_class_dispatch.py",
+      ".claude/skills/l9-projection-admission/tests/test_subject_closure.py"
+    ]
+  },
+  {
+    "archive": "16461833902.zip",
+    "artifact": {
+      "created_at": "2026-12-10T22:23:06Z",
+      "digest": "sha256:744db041a1d2703e08a26a7b23ab09b04f74f946bbcf929c5dafd9753d66ac14",
+      "expired": false,
+      "id": 16461833902,
+      "name": "l9-core-analyze-receipt-48661037560-1-org-semgrep",
+      "workflow_run": {
+        "head_sha": "2ec7d2526bad359af8cdfcf74dc5b22adf99e7fe",
+        "id": 48661037560,
+        "repository_id": 1301837225
+      }
+    },
+    "binding": {
+      "base_revision": "55eb7aadb9b0e1ea39e67e8ad6a7cfc04fce20ed",
+      "event": "pull_request",
+      "run_attempt": 1,
+      "run_id": 48661037560,
+      "tested_revision": "d22c3ad3516369e1f53ebf9033f72892d8a90c64",
+      "workflow_blob": "1805561af92026c8fc16405d45e7b505570f65aa",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_sha": "c0e7cd53bad52bd074d79207f213eee8bea83a55"
+    },
+    "merge_parents": [
+      "55eb7aadb9b0e1ea39e67e8ad6a7cfc04fce20ed",
+      "2ec7d2526bad359af8cdfcf74dc5b22adf99e7fe"
+    ],
+    "observed": {
+      "complete": "unknown",
+      "completeness_status": "unknown",
+      "schema": "l9.core-analyze-receipt/v4",
+      "verdict_result": "cancelled"
+    },
+    "run": {
+      "event": "pull_request",
+      "head_sha": "2ec7d2526bad359af8cdfcf74dc5b22adf99e7fe",
+      "id": 48661037560,
+      "repository": {
+        "id": 1301837225
+      },
+      "run_attempt": 1,
+      "run_started_at": "2026-12-10T22:18:59Z",
+      "updated_at": "2026-12-10T22:23:12Z"
+    },
+    "sources": {
+      "artifact": "GET /repos/Quantum-L9/.github/actions/artifacts/16461833902 (+ /zip)",
+      "run": "GET /repos/Quantum-L9/.github/actions/runs/48661037560/attempts/1",
+      "suite_files": "GET /repos/Quantum-L9/.github/git/trees/0945b9941e840a5ddcd22dfe1d7b44654694efec?recursive=1",
+      "tested_revision": "GET /repos/Quantum-L9/.github/git/commits/d22c3ad3516369e1f53ebf9033f72892d8a90c64",
+      "workflow": "GET /repos/Quantum-L9/l9-ci-core/contents/.github/workflows/org-ci.yml?ref=c0e7cd53bad52bd074d79207f213eee8bea83a55"
+    },
+    "suite_files": [
+      ".claude/skills/l9-projection-admission/tests/test_admission_evidence.py",
+      ".claude/skills/l9-projection-admission/tests/test_check_admission_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_ci_evidence_obligation.py",
+      ".claude/skills/l9-projection-admission/tests/test_closure_cli_unresolved.py",
+      ".claude/skills/l9-projection-admission/tests/test_reference_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_release_status.py",
+      ".claude/skills/l9-projection-admission/tests/test_source_class_dispatch.py",
+      ".claude/skills/l9-projection-admission/tests/test_subject_closure.py"
+    ]
+  },
+  {
+    "archive": "16329754908.zip",
+    "artifact": {
+      "created_at": "2026-12-09T20:03:26Z",
+      "digest": "sha256:e819cce94a78f9a436a0a134a3829110cdbc5ed45c5b4ceb836bba70fb857c96",
+      "expired": false,
+      "id": 16329754908,
+      "name": "l9-core-analyze-receipt-48390279562-1-org-semgrep",
+      "workflow_run": {
+        "head_sha": "0b48af183f3d783a6fdac85b2e7674c0b00a04ce",
+        "id": 48390279562,
+        "repository_id": 1301837225
+      }
+    },
+    "binding": {
+      "base_revision": "fd9b3b90e6df972c5e860bfb6f86b633179cf3b0",
+      "event": "pull_request",
+      "run_attempt": 1,
+      "run_id": 48390279562,
+      "tested_revision": "2346755cd9bf556a577a6afa574fe6d8ef0e6117",
+      "workflow_blob": "840d83e2ca00835df07ab4dbba56edcccc644dbb",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_sha": "4f31153b5038e6bea2d17813aa8ccf2061936918"
+    },
+    "merge_parents": [
+      "fd9b3b90e6df972c5e860bfb6f86b633179cf3b0",
+      "0b48af183f3d783a6fdac85b2e7674c0b00a04ce"
+    ],
+    "observed": {
+      "complete": false,
+      "completeness_status": "incomplete",
+      "schema": "l9.core-analyze-receipt/v3",
+      "verdict_result": "incomplete"
+    },
+    "run": {
+      "event": "pull_request",
+      "head_sha": "0b48af183f3d783a6fdac85b2e7674c0b00a04ce",
+      "id": 48390279562,
+      "repository": {
+        "id": 1301837225
+      },
+      "run_attempt": 1,
+      "run_started_at": "2026-12-09T19:48:43Z",
+      "updated_at": "2026-12-09T20:03:29Z"
+    },
+    "sources": {
+      "artifact": "GET /repos/Quantum-L9/.github/actions/artifacts/16329754908 (+ /zip)",
+      "run": "GET /repos/Quantum-L9/.github/actions/runs/48390279562/attempts/1",
+      "suite_files": "GET /repos/Quantum-L9/.github/git/trees/1532984742e3115dde25969669b82b2da594240e?recursive=1",
+      "tested_revision": "GET /repos/Quantum-L9/.github/git/commits/2346755cd9bf556a577a6afa574fe6d8ef0e6117",
+      "workflow": "GET /repos/Quantum-L9/l9-ci-core/contents/.github/workflows/org-ci.yml?ref=4f31153b5038e6bea2d17813aa8ccf2061936918"
+    },
+    "suite_files": [
+      ".claude/skills/l9-projection-admission/tests/test_admission_evidence.py",
+      ".claude/skills/l9-projection-admission/tests/test_check_admission_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_ci_evidence_obligation.py",
+      ".claude/skills/l9-projection-admission/tests/test_closure_cli_unresolved.py",
+      ".claude/skills/l9-projection-admission/tests/test_reference_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_release_status.py",
+      ".claude/skills/l9-projection-admission/tests/test_source_class_dispatch.py",
+      ".claude/skills/l9-projection-admission/tests/test_subject_closure.py"
+    ]
+  },
+  {
+    "archive": "16323101009.zip",
+    "artifact": {
+      "created_at": "2026-12-09T18:41:39Z",
+      "digest": "sha256:aba4642923d401cfea67b4792f551dbaf86c01d0b6269063cc56b1f95087b4d5",
+      "expired": false,
+      "id": 16323101009,
+      "name": "l9-core-analyze-receipt-48376649651-1-org-semgrep",
+      "workflow_run": {
+        "head_sha": "de8ec9c7d83ac5e1137e5e354303599bd325dc2c",
+        "id": 48376649651,
+        "repository_id": 1301837225
+      }
+    },
+    "binding": {
+      "base_revision": "2dc02100293666bac908462ae96eec81557e1587",
+      "event": "pull_request",
+      "run_attempt": 1,
+      "run_id": 48376649651,
+      "tested_revision": "217070e1347152e844c053d82f7c4544b83ce9fb",
+      "workflow_blob": "93f2e17115c96fd6e8692b18c61b3a441e0fd4b0",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_sha": "2aa99691d44bae99201c0f63c9fd8b9931f08dc2"
+    },
+    "merge_parents": [
+      "2dc02100293666bac908462ae96eec81557e1587",
+      "de8ec9c7d83ac5e1137e5e354303599bd325dc2c"
+    ],
+    "observed": {
+      "complete": "unknown",
+      "completeness_status": "unknown",
+      "schema": "l9.core-analyze-receipt/v3",
+      "verdict_result": "incomplete"
+    },
+    "run": {
+      "event": "pull_request",
+      "head_sha": "de8ec9c7d83ac5e1137e5e354303599bd325dc2c",
+      "id": 48376649651,
+      "repository": {
+        "id": 1301837225
+      },
+      "run_attempt": 1,
+      "run_started_at": "2026-12-09T18:40:18Z",
+      "updated_at": "2026-12-09T18:41:42Z"
+    },
+    "sources": {
+      "artifact": "GET /repos/Quantum-L9/.github/actions/artifacts/16323101009 (+ /zip)",
+      "run": "GET /repos/Quantum-L9/.github/actions/runs/48376649651/attempts/1",
+      "suite_files": "GET /repos/Quantum-L9/.github/git/trees/3ed587bc910439e95adb999876fc65f083c3050c?recursive=1",
+      "tested_revision": "GET /repos/Quantum-L9/.github/git/commits/217070e1347152e844c053d82f7c4544b83ce9fb",
+      "workflow": "GET /repos/Quantum-L9/l9-ci-core/contents/.github/workflows/org-ci.yml?ref=2aa99691d44bae99201c0f63c9fd8b9931f08dc2"
+    },
+    "suite_files": [
+      ".claude/skills/l9-projection-admission/tests/test_admission_evidence.py",
+      ".claude/skills/l9-projection-admission/tests/test_check_admission_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_ci_evidence_obligation.py",
+      ".claude/skills/l9-projection-admission/tests/test_closure_cli_unresolved.py",
+      ".claude/skills/l9-projection-admission/tests/test_reference_closure.py",
+      ".claude/skills/l9-projection-admission/tests/test_release_status.py",
+      ".claude/skills/l9-projection-admission/tests/test_source_class_dispatch.py",
+      ".claude/skills/l9-projection-admission/tests/test_subject_closure.py"
+    ]
+  }
+]
