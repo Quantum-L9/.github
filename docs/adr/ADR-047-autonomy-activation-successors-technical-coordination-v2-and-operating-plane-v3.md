@@ -40,6 +40,12 @@ Measured from the admitted base, v3.55.0 (ADR-046, admission commit `88f6f96c2c1
 
 No invariant, vocabulary term, contract, source class, canonical source or compiler artifact changes. The six autonomy records are byte-unchanged.
 
+| Item | Value |
+|---|---|
+| Candidate `semantics/` tree | `8c8de16a2547f3cb7df86d148dd919ae66d487c7` |
+| Subject digest | `sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963` (22 records; ADR-046's method) |
+| Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
+
 ## Consequences
 
 - Good: technical-coordination roles and the shared operating plane can consume the complete admitted autonomy semantics through existing projections and the existing compiler.
