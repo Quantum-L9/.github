@@ -18,12 +18,18 @@ from pathlib import Path
 
 import yaml
 
-TC1, TC2 = "l9.projection/technical-coordination@1", "l9.projection/technical-coordination@2"
+TC1, TC2 = (
+    "l9.projection/technical-coordination@1",
+    "l9.projection/technical-coordination@2",
+)
 OP2, OP3 = (
     "l9.projection/cursor-governance-operating-plane@2",
     "l9.projection/cursor-governance-operating-plane@3",
 )
-CTC1, CTC2 = "l9.compose/technical-coordination@1", "l9.compose/technical-coordination@2"
+CTC1, CTC2 = (
+    "l9.compose/technical-coordination@1",
+    "l9.compose/technical-coordination@2",
+)
 TC_DELTA = {
     "vocabulary": ["$.terms.bounded_replanning"],
     "invariants": ['$.invariants[?(@.id=="L9-AUTONOMY-003")]'],
@@ -112,11 +118,14 @@ def main() -> int:
         "projection_profiles"
     ]
     for ident in (TC1, OP2):
-        check(by_id(profiles, ident) == by_id(base_profiles, ident), f"{ident} unchanged")
+        check(
+            by_id(profiles, ident) == by_id(base_profiles, ident), f"{ident} unchanged"
+        )
     successor(by_id(profiles, TC1), by_id(profiles, TC2), TC_DELTA, TC2)
     successor(by_id(profiles, OP2), by_id(profiles, OP3), OP_DELTA, OP3)
     check(
-        by_id(profiles, TC2)["output"] == {"schema": "l9.projection.technical-coordination/v2"},
+        by_id(profiles, TC2)["output"]
+        == {"schema": "l9.projection.technical-coordination/v2"},
         f"{TC2} output schema",
     )
     check(
@@ -130,13 +139,24 @@ def main() -> int:
         "no other projection profile added, removed or reordered",
     )
 
-    comps = yaml.safe_load((sem / "composition_profiles.yaml").read_text("utf-8"))["profiles"]
-    base_comps = at_base(root, args.base, "semantics/composition_profiles.yaml")["profiles"]
+    comps = yaml.safe_load((sem / "composition_profiles.yaml").read_text("utf-8"))[
+        "profiles"
+    ]
+    base_comps = at_base(root, args.base, "semantics/composition_profiles.yaml")[
+        "profiles"
+    ]
     c1, c2 = by_id(comps, CTC1), by_id(comps, CTC2)
     check(c1 == by_id(base_comps, CTC1), f"{CTC1} unchanged")
-    same = {k: v for k, v in c1.items() if k not in ("id", "purpose", "composes", "output")}
+    same = {
+        k: v for k, v in c1.items() if k not in ("id", "purpose", "composes", "output")
+    }
     check(
-        same == {k: v for k, v in c2.items() if k not in ("id", "purpose", "composes", "output")},
+        same
+        == {
+            k: v
+            for k, v in c2.items()
+            if k not in ("id", "purpose", "composes", "output")
+        },
         f"{CTC2} accepts, merge_strategy, conflict_result, payload_validation equal {CTC1}",
     )
     check(c2["composes"] == {"projection_profile": TC2}, f"{CTC2} composes {TC2}")
@@ -149,7 +169,9 @@ def main() -> int:
         f"{CTC2} purpose is {CTC1}'s with the profile reference renumbered",
     )
 
-    invariants = yaml.safe_load((sem / "invariants.yaml").read_text("utf-8"))["invariants"]
+    invariants = yaml.safe_load((sem / "invariants.yaml").read_text("utf-8"))[
+        "invariants"
+    ]
     base_inv = at_base(root, args.base, "semantics/invariants.yaml")["invariants"]
     for ident in AUTONOMY_INVARIANTS:
         check(by_id(invariants, ident) == by_id(base_inv, ident), f"{ident} unchanged")
