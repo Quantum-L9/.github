@@ -1,0 +1,185 @@
+- id: l9.projection/technical-coordination@2
+  successor_of: l9.projection/technical-coordination@1
+  class: consumer
+  consumer: technical_coordination_role
+  purpose: >-
+    Select the smallest admitted source-bound semantic context needed by a
+    scope-bound technical coordination role to coordinate authorized
+    specialist assignments, identify shared integration obligations, reconcile
+    evidenced results, and preserve strategic, architecture, execution, and
+    state ownership boundaries. This projection grants no authority or runtime
+    capability and is not a domain projection.
+  sources:
+    vocabulary:
+      selectors:
+      - $.terms.technical_coordination_role
+      - $.terms.integration_responsibility
+      - $.terms.decision_resolution_class
+      - $.terms.material_decision_escalation
+      - $.terms.bounded_autonomy
+      - $.terms.plan_keeper
+      - $.terms.signal_consumption
+      # Successor delta (activation of admitted ADR-035 semantics).
+      - $.terms.bounded_replanning
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-INTEGRATION-001")]
+      - $.invariants[?(@.id=="L9-AUTONOMY-001")]
+      - $.invariants[?(@.id=="L9-AUTONOMY-002")]
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-AUTH-002")]
+      - $.invariants[?(@.id=="L9-CAPABILITY-001")]
+      - $.invariants[?(@.id=="L9-HARD-001")]
+      - $.invariants[?(@.id=="L9-MONOTONIC-001")]
+      - $.invariants[?(@.id=="L9-OWNER-001")]
+      - $.invariants[?(@.id=="L9-ASSURANCE-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-COORD-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-STRATEGY-001")]
+      - $.invariants[?(@.id=="L9-SIGNAL-004")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+      - $.invariants[?(@.id=="L9-SEM-001")]
+      - $.invariants[?(@.id=="L9-SCOPE-001")]
+      - $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+      - $.invariants[?(@.id=="L9-EVIDENCE-001")]
+      - $.invariants[?(@.id=="L9-REVISION-001")]
+      - $.invariants[?(@.id=="L9-DERIVED-001")]
+      # Successor delta (activation of admitted ADR-035 semantics).
+      - $.invariants[?(@.id=="L9-AUTONOMY-003")]
+    contracts:
+      selectors:
+      - $.contracts[?(@.id=="l9.contract/authority-boundary@1")]
+      - $.contracts[?(@.id=="l9.contract/semantic-ownership@1")]
+      - $.contracts[?(@.id=="l9.contract/assurance-and-verification@1")]
+      - $.contracts[?(@.id=="l9.contract/provenance-and-coordinate@1")]
+      - $.contracts[?(@.id=="l9.contract/projection@1")]
+    authority_model:
+      selectors:
+      - $.agent_authority
+      - $.escalation_rules
+    strategic_cognition_model:
+      selectors:
+      - $.global_rules
+      - $.roles.plan_keeper
+      - $.authority_separation
+  output:
+    schema: l9.projection.technical-coordination/v2
+  forbidden:
+  - obligation_not_admitted_in_a_selected_source
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - adapter_host_or_surface_specific_semantics
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/cursor-governance-operating-plane@3
+  successor_of: l9.projection/cursor-governance-operating-plane@2
+  class: consumer
+  consumer: Cursor-Governance
+  purpose: >-
+    Supply the Cursor-Governance operating plane with provenance-bound,
+    decision-complete, read-only projections of .github-owned global semantic
+    governance. Include full global contract records, governing state and
+    result semantics, admission boundaries, receipt requirements, and capability
+    relations. Consumers request only the applicable verified source classes
+    and records through existing runtime and specialist mechanisms. This
+    profile does not perform skill selection, architectural judgment,
+    executable conformance, admission, authorization, publication, or merge.
+  sources:
+    vocabulary:
+      selectors:
+        # Exact @1 selections.
+        - $.terms.authority
+        - $.terms.capability
+        - $.terms.semantic_owner
+        - $.terms.provider
+        - $.terms.bounded_autonomy
+        - $.terms.state_change
+        - $.terms.receipt
+        - $.terms.packet
+        - $.terms.conformance
+        # Minimum extra vocabulary for decision-complete governance context.
+        - $.terms.invariant
+        - $.terms.contract
+        - $.terms.admission
+        - $.terms.provenance
+        - $.terms.resolution
+        - $.terms.requirement
+        # Successor delta (activation of admitted ADR-035 semantics).
+        - $.terms.decision_resolution_class
+        - $.terms.material_decision_escalation
+        - $.terms.bounded_replanning
+    capabilities:
+      selectors:
+        # Exact @1 selections.
+        - $.capability_entry_contract
+        - $.capability_state_dimensions
+        - $.invocability_contract
+        - $.capabilities[*].id
+        - $.capabilities[*].semantic_owner
+        - $.capabilities[*].effect_class
+        - $.capabilities[*].authorization_requirements
+        # Capability semantics remain distinct from runtime grants.
+        - $.global_rules
+        - $.capability_relations
+        - $.catalog_status
+        - $.capabilities
+    authority_model:
+      selectors:
+        # Exact @1 selections.
+        - $.authority_classes
+        - $.agent_authority
+        - $.human_authority
+        - $.escalation_rules
+        # Governing admission and promotion rules, not admission decisions.
+        - $.admission_rules
+        - $.global_admission_rules
+        - $.promotion_rules
+    lifecycle:
+      selectors:
+        # Exact @1 selection.
+        - $.lifecycles
+        # Interpret typed states and predecessor/currentness relations correctly.
+        - $.global_rules
+        - $.state_semantics
+        - $.lifecycle_relations
+    invariants:
+      selectors:
+        # Preserve whole global invariant records; no release-local scope.
+        - $.invariants[?(@.scope=="global")]
+    contracts:
+      selectors:
+        # Exact @1 selections preserved for versioned continuity.
+        - $.contracts[*].id
+        - $.contracts[*].purpose
+        - $.contracts[*].scope
+        - $.contracts[*].source_invariants
+        - $.contracts[*].requires
+        - $.contracts[*].guarantees
+        - $.contracts[*].forbidden
+        - $.contracts[*].outcomes
+        # Union selection: keep each complete atomic contract record,
+        # including owner, applicability, and additional canonical fields.
+        - $.contracts[*]
+        - $.outcome_semantics
+    error_taxonomy:
+      selectors:
+        # Exact @1 selection.
+        - $.errors
+        # Validation/resolution result domains are not error codes.
+        - $.result_domains
+    receipt_catalog:
+      selectors:
+        # Exact @1 selection.
+        - $.receipts
+        # Receipt validation is evidence, never a promotion to authority.
+        - $.global_rules
+        - $.receipt_kernel
+        - $.specialization_contract
+        - $.receipt_relations
+  output:
+    schema: l9.projection.cursor-governance-operating-plane/v3
+  forbidden:
+    - adapter_host_or_surface_specific_semantics
+    - repository_local_policy_as_global_law
+    - execution_publication_or_merge_authority_grant
