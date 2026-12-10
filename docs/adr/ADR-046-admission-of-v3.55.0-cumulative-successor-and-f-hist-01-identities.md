@@ -84,11 +84,13 @@ Prerequisites for activation, before the compiler's lock switches from `assumed_
 
 Release-recorded unknowns carried unchanged: v3.50.0 `artifact_form_vocabulary_unadmitted`.
 
+Known semantic gap admitted unresolved (found after the decision, at the same tree, by the compiler's dry-run repin with a minimal ordinary Dependency): the approved tree cannot express a dependency with no composition root by design. `product_kinds.yaml` `kinds.dependency.requires` includes `consumer_owned_process_lifecycle`. The rules of `l9.binding/python-dependency-package@1` (`binding_catalog.yaml`) include `emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle`, and the binding declares no `maps.composition_root`. Yet `implementation_ir.schema.yaml` and `implementation_ir_v2.schema.yaml` both require `composition.root`, with `binding_map: composition_root` and `disposition` limited to `generable`, `bound` or `unresolved`. Every dependency Implementation IR therefore carries an unresolved composition root, and Quantum-L9/.github#305 cannot close on v3.55.0 alone. This admission does not change the approved tree to fix it. The resolution is a Foundation successor decision in the Implementation IR schema, for example a `composition.root` that is absent or `not_applicable` when the selected binding's product kind requires `consumer_owned_process_lifecycle`. Until then, the compiler reports the root as a typed, owned Unknown naming these three coordinates, with owner Quantum-L9/.github.
+
 Outstanding obligations after admission:
 
 | Workstream | Foundation | Downstream |
 |---|---|---|
-| #305 Dependency realization | Admit (this subject) | Activate and prove Dependency realization |
+| #305 Dependency realization | Admit (this subject); then decide the successor Implementation IR composition-root disposition for consumer-owned lifecycles (known gap above) | Activate and prove Dependency realization |
 | #306 / G1-D harness-surface v2 | Admit (this subject) | Consume harness data files and execute State conformance |
 | #304 / G3 fixture-context idempotency | Prepare and admit (not in this subject; candidate Quantum-L9/.github#346) | Propagate and verify transport idempotency |
 | G8 authoritative-state fixture profiles | Admit the four profiles `l9.fixture-profile/authoritative-state-{core,capability,runtime,adapter}@1` (not in this subject; Foundation owns the admission decision; candidate Quantum-L9/.github#347) | Rebind and qualify State (Quantum-L9/l9-state#6) |
