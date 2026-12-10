@@ -34,10 +34,19 @@ def profile_id(cls: str) -> str:
     return f"l9.fixture-profile/fixture-{cls}@1"
 
 
+LEGACY, PACKAGED = ap.CATALOG_ROOTS  # "" (repository root), "l9_conformance/"
+
+
 def make_catalog(
-    base: Path, *, unresolved: bool = False, membership: bool = True
+    base: Path,
+    *,
+    unresolved: bool = False,
+    membership: bool = True,
+    root: str = LEGACY,
 ) -> Path:
-    cat = base / "l9-conformance"
+    """An l9-conformance checkout whose catalog sits under `root` (INDEX paths relative to it)."""
+    checkout = base / "l9-conformance"
+    cat = checkout / root
     (cat / "catalog").mkdir(parents=True)
     entries = []
     for cls in ("core", "adapter"):
@@ -70,7 +79,7 @@ def make_catalog(
             }
         )
     (cat / ap.CATALOG_INDEX).write_text(yaml.safe_dump({"profiles": entries}))
-    return cat
+    return checkout
 
 
 def make_requirements(base: Path, refs: dict[str, str | None]) -> Path:
@@ -173,6 +182,84 @@ class CheckTests(unittest.TestCase):
         with self.assertRaises(ap.AdmissionInputError):
             ap.load_candidates(bad)
 
+    def test_the_packaged_catalog_is_located_and_paths_are_repository_relative(
+        self,
+    ) -> None:
+        report = self._check(make_catalog(self.tmp, root=PACKAGED), ALL)
+        self.assertEqual(report["status"], "admissible")
+        self.assertEqual(report["catalog_index"], "l9_conformance/catalog/INDEX.yaml")
+        self.assertEqual(
+            [e["distribution_path"] for e in report["admissible"]],
+            [
+                "l9_conformance/catalog/fixture-core-1.yaml",
+                "l9_conformance/catalog/fixture-adapter-1.yaml",
+            ],
+        )
+
+    def test_the_legacy_catalog_keeps_its_root_relative_coordinates(self) -> None:
+        report = self._check(make_catalog(self.tmp, root=LEGACY), ALL)
+        self.assertEqual(report["catalog_index"], "catalog/INDEX.yaml")
+        self.assertEqual(
+            report["admissible"][0]["distribution_path"], "catalog/fixture-core-1.yaml"
+        )
+
+    def test_both_layouts_report_the_same_unknowns(self) -> None:
+        def unknowns(root: str) -> list:
+            base = self.tmp / (root or "legacy")
+            base.mkdir()
+            report = self._check(make_catalog(base, unresolved=True, root=root), ALL)
+            return [(g["code"], g["unknown_id"]) for g in report["gaps"]]
+
+        legacy, packaged = unknowns(LEGACY), unknowns(PACKAGED)
+        self.assertEqual(legacy, packaged)
+        self.assertEqual(
+            legacy,
+            [("underspecified", "U-CORE-1"), ("underspecified", "U-ADAPTER-1")],
+        )
+
+    def test_packaged_profiles_resolve_under_the_package_not_the_repository_root(
+        self,
+    ) -> None:
+        checkout = make_catalog(self.tmp, root=PACKAGED)
+        decoy = checkout / "catalog" / "fixture-core-1.yaml"
+        decoy.parent.mkdir()
+        decoy.write_text("decoy: true\n")
+        report = self._check(checkout, ALL)
+        self.assertEqual(report["status"], "admissible")
+
+    def test_a_missing_catalog_is_unresolved_naming_both_roots(self) -> None:
+        empty = self.tmp / "l9-conformance"
+        empty.mkdir()
+        with self.assertRaises(ap.AdmissionInputError) as caught:
+            self._check(empty, ALL)
+        message = str(caught.exception)
+        self.assertIn("absent", message)
+        self.assertIn("catalog/INDEX.yaml", message)
+        self.assertIn("l9_conformance/catalog/INDEX.yaml", message)
+
+    def test_a_catalog_at_both_roots_is_unresolved_never_a_choice(self) -> None:
+        checkout = make_catalog(self.tmp, root=PACKAGED)
+        legacy = make_catalog(self.tmp / "other", root=LEGACY)
+        shutil.copytree(legacy / "catalog", checkout / "catalog")
+        with self.assertRaises(ap.AdmissionInputError) as caught:
+            self._check(checkout, ALL)
+        self.assertIn("ambiguous", str(caught.exception))
+
+    def test_a_malformed_index_is_unresolved(self) -> None:
+        checkout = make_catalog(self.tmp, root=PACKAGED)
+        (checkout / PACKAGED / ap.CATALOG_INDEX).write_text("")
+        with self.assertRaises(ap.AdmissionInputError):
+            self._check(checkout, ALL)
+
+    def test_a_packaged_index_path_cannot_escape_the_package(self) -> None:
+        checkout = make_catalog(self.tmp, root=PACKAGED)
+        index = checkout / PACKAGED / ap.CATALOG_INDEX
+        doc = yaml.safe_load(index.read_text())
+        doc["profiles"][0]["path"] = "../catalog/fixture-core-1.yaml"
+        index.write_text(yaml.safe_dump(doc))
+        with self.assertRaises(ap.AdmissionInputError):
+            self._check(checkout, ALL)
+
     def test_cli_exit_codes(self) -> None:
         runner_temp = self.tmp / "runner"
         work = runner_temp / "admission"
@@ -188,6 +275,15 @@ class CheckTests(unittest.TestCase):
         ):
             self.assertEqual(ap.main(["check", "--catalog-revision", REVISION]), 1)
             self.assertEqual(ap.main(["check", "--catalog-revision", "short"]), 2)
+            shutil.rmtree(work / "catalog")
+            packaged = make_catalog(
+                self.tmp / "packaged", unresolved=True, root=PACKAGED
+            )
+            shutil.copytree(packaged, work / "catalog")
+            self.assertEqual(ap.main(["check", "--catalog-revision", REVISION]), 1)
+            shutil.rmtree(work / "catalog")
+            (work / "catalog").mkdir()
+            self.assertEqual(ap.main(["check", "--catalog-revision", REVISION]), 2)
 
 
 class ApplyTests(unittest.TestCase):

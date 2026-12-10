@@ -1,5 +1,5 @@
 # Semantic Foundation v3.55.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject.
+Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-046, 2026-12-09). Admission takes effect at the `main` commit that merges this record.
 ## What this release adds
 WorkflowSpec authority (Quantum-L9/.github#307, RG-07), the outstanding unknown v3.52.0 recorded.
 - `l9.schema/workflow-spec@1` (`semantics/workflow_spec.schema.yaml`, payload `l9.workflow-spec/v1`) and `l9.workflow-calculus/global@1` (`semantics/workflow_calculus.yaml`). `implementation_ir.schema.yaml:262` and `implementation_ir_v2.schema.yaml:290` already require a `workflow_spec_digest`, but no canonical source defined a WorkflowSpec.

@@ -1,0 +1,110 @@
+document_kind: source_field_grammar_candidate
+artifact_id: l9.candidate.schema-synthesis/technical-coordination-v2/grammar/vocabulary@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+source_class: vocabulary
+source_ref: l9.source/vocabulary@1
+source_path: semantics/vocabulary.yaml
+source_revision: b1d753b8182f10871e835ec9d3009ed9c2be85a3
+source_digest: sha256:84a3ef851c39f536f3adb3d46e246f1e4c82902d9416243170bce2108a3aa2a9
+applies_to_selectors:
+- $.terms.technical_coordination_role
+- $.terms.integration_responsibility
+- $.terms.decision_resolution_class
+- $.terms.material_decision_escalation
+- $.terms.bounded_autonomy
+- $.terms.plan_keeper
+- $.terms.signal_consumption
+- $.terms.bounded_replanning
+grammar:
+  type: object
+  additional_properties: true
+  fields:
+    terms:
+      type: object
+      additional_properties: true
+      fields:
+        technical_coordination_role:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string
+            question:
+              type: string
+            rules:
+              type: string_list
+        integration_responsibility:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string
+            question:
+              type: string
+            rules:
+              type: string_list
+        decision_resolution_class:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string
+            question:
+              type: string
+        material_decision_escalation:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string
+            question:
+              type: string
+        bounded_autonomy:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string
+            principle:
+              type: string_list
+        plan_keeper:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string
+            detailed_model:
+              type: string
+        signal_consumption:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string
+            question:
+              type: string
+        bounded_replanning:
+          type: object
+          additional_properties: true
+          fields:
+            semantic_class:
+              type: string
+            definition:
+              type: string

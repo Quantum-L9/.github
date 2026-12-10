@@ -18,11 +18,18 @@ directory when RUNNER_TEMP is unset) holds `closure/birth-requirements.json`
 and the catalog checkout `catalog/`; `--write-result` writes `admission.json`
 there.
 
+The catalog is located at exactly one of the owner's catalog roots in that checkout:
+the repository root (`catalog/INDEX.yaml`, the layout of l9-conformance through
+b9d8153) or the installable package (`l9_conformance/catalog/INDEX.yaml`, from
+af00129). INDEX `path:` values are relative to the root that holds the INDEX, and
+each admitted `distribution_path` is the repository-relative path of the bytes at
+that revision. A catalog at neither root, or at both, is UNRESOLVED (exit 2).
+
 `check` runs the l9-projection-admission subject closure for these subjects and
 prints a JSON report. A candidate is ADMISSIBLE only when every check holds:
 
     identity        the product declares a profile id for the class
-    catalog         the id is in the catalog INDEX, with a path
+    catalog         the id is in the catalog INDEX (at its one root), with a path
     digest          the INDEX digest is sha256 of the profile file bytes
     shape           the file's id, conformance_class and scope are the candidate's
     membership      the profile names at least one member fixture
@@ -63,6 +70,11 @@ LEDGER_PATH = "semantics/projection_profiles.yaml"
 RELEASES_PATH = "docs/semantic-foundation"
 VALIDATOR_PATH = "scripts/validate-semantics.py"
 CATALOG_INDEX = "catalog/INDEX.yaml"
+# The owner's catalog roots within its repository, each the prefix of every INDEX `path:`:
+# the repository root (catalog/ at the top, l9-conformance through b9d8153) and the
+# installable package (l9_conformance/catalog/, from af00129, PR #8). Exactly one must
+# hold the catalog at the pinned revision; neither or both is UNRESOLVED, never a guess.
+CATALOG_ROOTS = ("", "l9_conformance/")
 CATALOG_REPOSITORY = "Quantum-L9/l9-conformance"
 REQUIREMENTS_SCHEMA = "l9.semantic-compiler.birth-requirements/v1"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -158,13 +170,32 @@ def _gap(
     }
 
 
-def _catalog_listing(catalog: Path) -> dict[Any, dict[str, Any]]:
-    index = _load_yaml(catalog / CATALOG_INDEX, f"l9-conformance {CATALOG_INDEX}")
-    return {
-        e.get("id"): e
-        for e in (index or {}).get("profiles") or []
-        if isinstance(e, dict)
-    }
+def locate_catalog(catalog: Path) -> str:
+    """The one catalog root (a CATALOG_ROOTS prefix) holding the INDEX in this checkout."""
+    found = [r for r in CATALOG_ROOTS if (catalog / r / CATALOG_INDEX).is_file()]
+    if len(found) == 1:
+        return found[0]
+    expected = ", ".join(r + CATALOG_INDEX for r in CATALOG_ROOTS)
+    if not found:
+        raise AdmissionInputError(
+            f"l9-conformance catalog absent at {catalog}: none of {expected}"
+        )
+    raise AdmissionInputError(
+        f"l9-conformance catalog ambiguous at {catalog}: "
+        + ", ".join(r + CATALOG_INDEX for r in found)
+        + " all exist"
+    )
+
+
+def _catalog_listing(catalog: Path, root: str) -> dict[Any, dict[str, Any]]:
+    index = _load_yaml(
+        catalog / root / CATALOG_INDEX, f"l9-conformance {root}{CATALOG_INDEX}"
+    )
+    if not isinstance(index, dict):
+        raise AdmissionInputError(
+            f"l9-conformance {root}{CATALOG_INDEX} is not a mapping"
+        )
+    return {e.get("id"): e for e in index.get("profiles") or [] if isinstance(e, dict)}
 
 
 def _underspecified_gaps(
@@ -198,7 +229,10 @@ def _underspecified_gaps(
 
 
 def _evaluate_candidate(
-    candidate: dict[str, Any], catalog: Path, listed: dict[Any, dict[str, Any]]
+    candidate: dict[str, Any],
+    catalog: Path,
+    root: str,
+    listed: dict[Any, dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     """(gaps, coordinate). The coordinate is set only when there are no gaps."""
     cls, ref, scope = (
@@ -220,10 +254,10 @@ def _evaluate_candidate(
             _gap(
                 candidate,
                 "not_in_catalog",
-                f"{ref} is not in {CATALOG_REPOSITORY} {CATALOG_INDEX}",
+                f"{ref} is not in {CATALOG_REPOSITORY} {root}{CATALOG_INDEX}",
             )
         ], None
-    path = _confined(catalog, entry["path"], "catalog profile")
+    path = _confined(catalog / root, entry["path"], "catalog profile")
     try:
         observed = _sha256(path)
     except OSError as exc:
@@ -256,7 +290,7 @@ def _evaluate_candidate(
         "id": ref,
         "conformance_class": cls,
         "distribution_repository": CATALOG_REPOSITORY,
-        "distribution_path": entry["path"],
+        "distribution_path": root + entry["path"],
         "digest": observed,
     }
 
@@ -265,13 +299,14 @@ def check(
     *, candidates: list[dict[str, Any]], catalog: Path, admitted: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """Every gap of every candidate, and the coordinates of the admissible ones."""
-    listed = _catalog_listing(catalog)
+    root = locate_catalog(catalog)
+    listed = _catalog_listing(catalog, root)
     by_id = {e.get("id"): e for e in admitted if isinstance(e, dict)}
     gaps: list[dict[str, Any]] = []
     admissible: list[dict[str, Any]] = []
     present: list[str] = []
     for candidate in candidates:
-        found, coordinate = _evaluate_candidate(candidate, catalog, listed)
+        found, coordinate = _evaluate_candidate(candidate, catalog, root, listed)
         gaps.extend(found)
         if coordinate is None:
             continue
@@ -290,6 +325,7 @@ def check(
             present.append(coordinate["id"])
     return {
         "status": "admissible" if not gaps else "refused",
+        "catalog_index": root + CATALOG_INDEX,
         "gaps": gaps,
         "admissible": admissible,
         "present": present,

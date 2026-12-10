@@ -1,0 +1,16 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base 55eb7aadb9b0e1ea39e67e8ad6a7cfc04fce20ed",
+  "projection_profiles": [
+    "l9.projection/cursor-governance-operating-plane@3",
+    "l9.projection/technical-coordination@2"
+  ],
+  "composition_profiles": [
+    "l9.compose/technical-coordination@2"
+  ],
+  "schemas": [
+    "cursor_governance_operating_plane_v3_projection.schema.yaml",
+    "technical_coordination_v2_composition.schema.yaml",
+    "technical_coordination_v2_projection.schema.yaml"
+  ]
+}
