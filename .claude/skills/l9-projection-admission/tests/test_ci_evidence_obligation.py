@@ -1928,6 +1928,10 @@ class CoreReceiptConsumption(_CI):
             self.receipt_evidence(schema="l9.core-analyze-receipt/v2"), "unresolved", "/v4"
         )
 
+    def test_unhashable_schema_is_unresolved_not_an_exception(self):
+        # Codex review on #357: a list or object schema must not raise in the lookup.
+        self.assert_suite(self.receipt_evidence(schema=[]), "unresolved", "receipt (schema")
+
     # FND-L2c: each receipt version is judged by its own full-run completeness status.
     def test_v3_receipt_keeps_its_own_complete_status(self):
         self.assert_suite(

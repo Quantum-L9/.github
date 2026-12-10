@@ -3655,9 +3655,11 @@ def core_receipt_verdict(
         receipt = json.loads(raw)
     except json.JSONDecodeError as exc:
         return "unresolved", [f"{CORE_RECEIPT_FILE} is not JSON {_exc(exc)}"]
+    # Type before membership: an unhashable schema value ([] or {}) must be rejected, not raise.
     if (
         not isinstance(receipt, dict)
-        or receipt.get("schema") not in CORE_FULL_RUN_COMPLETENESS
+        or not isinstance(receipt.get("schema"), str)
+        or receipt["schema"] not in CORE_FULL_RUN_COMPLETENESS
     ):
         return "unresolved", [
             (
