@@ -17435,6 +17435,14 @@ RC035_SCHEMAS = {
         "fixture-derivation-validator/v1",
         "fixtures",
     ),
+    # Successor with the invocation-context idempotency_key (Quantum-L9/.github#304);
+    # same route, same producing solver.
+    "semantics/fixture_ir_v2.schema.yaml": (
+        "l9.schema/fixture-ir@2",
+        "l9.fixture-ir/v2",
+        "fixture-derivation-validator/v1",
+        "fixtures",
+    ),
     "semantics/conformance_ir.schema.yaml": (
         "l9.schema/conformance-ir@1",
         "l9.conformance-ir/v1",
