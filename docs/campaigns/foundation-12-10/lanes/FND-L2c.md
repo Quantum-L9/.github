@@ -51,4 +51,11 @@ Fail-first: against `main`'s consumer the real v4 receipt test fails
 - The recorded v4 receipt test fails on `main` and passes here.
 - CI checks are green.
 - End to end: `check_admission_closure.py --require released --ci-evidence` bound to run
-  48645474775, against candidate `09a0daa3`. The result is recorded in the pull request.
+  48645474775 (an `l9.projection-admission-ci-evidence/v1` envelope assembled from the REST
+  bodies of that run attempt, its jobs, the `Analyze (central Core)` log, Core's `org-ci.yml`
+  at `c0e7cd53`, the `c0e7cd53...main` comparison, merge record `e86cafbd` and the run's
+  artifacts), against candidate `09a0daa3` (#354 head) with subject
+  `docs/candidates/v3.55.0-cumulative-admission/subject.json`. Result: exit 0, verdict
+  `RELEASED_CANDIDATE`, `unresolved_obligations` empty, and `ci_suite:l9-projection-admission`
+  satisfied by the receipt (129 of 129 expected tests collected and passed at `e86cafbd`).
+  Before this change, the same receipt left that obligation `unresolved`.
