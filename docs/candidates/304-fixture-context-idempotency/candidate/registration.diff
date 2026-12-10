@@ -1,0 +1,65 @@
+diff --git a/scripts/validate-semantics.py b/scripts/validate-semantics.py
+index 77a382c..f69da09 100755
+--- a/scripts/validate-semantics.py
++++ b/scripts/validate-semantics.py
+@@ -17435,6 +17435,14 @@ RC035_SCHEMAS = {
+         "fixture-derivation-validator/v1",
+         "fixtures",
+     ),
++    # Successor with the invocation-context idempotency_key (Quantum-L9/.github#304);
++    # same route, same producing solver.
++    "semantics/fixture_ir_v2.schema.yaml": (
++        "l9.schema/fixture-ir@2",
++        "l9.fixture-ir/v2",
++        "fixture-derivation-validator/v1",
++        "fixtures",
++    ),
+     "semantics/conformance_ir.schema.yaml": (
+         "l9.schema/conformance-ir@1",
+         "l9.conformance-ir/v1",
+diff --git a/semantics/generic_compiler_manifest.yaml b/semantics/generic_compiler_manifest.yaml
+index 1e642fe..d38b86c 100644
+--- a/semantics/generic_compiler_manifest.yaml
++++ b/semantics/generic_compiler_manifest.yaml
+@@ -108,6 +108,7 @@ requires:
+   - implementation_ir.schema.yaml
+   - implementation_ir_v2.schema.yaml
+   - fixture_ir.schema.yaml
++  - fixture_ir_v2.schema.yaml
+   - conformance_ir.schema.yaml
+   - harness_surface.schema.yaml
+   - harness_surface_v2.schema.yaml
+diff --git a/semantics/ir_catalog.yaml b/semantics/ir_catalog.yaml
+index 001361f..4d1261d 100644
+--- a/semantics/ir_catalog.yaml
++++ b/semantics/ir_catalog.yaml
+@@ -34,6 +34,11 @@ irs:
+   semantic_class: fixture_ir
+   purpose: Canonical language-neutral representation of a fixture including setup, semantic action, expected consequence,
+     source law references, and provenance.
++- id: l9.fixture-ir/v2
++  semantic_class: fixture_ir
++  purpose: l9.fixture-ir/v1 plus the optional invocation-context idempotency_key, the Gate transport idempotency key of
++    a Gate action step or interface_action observation (schema l9.schema/fixture-ir@2). It adds no law and is never
++    semantic authority.
+ - id: l9.conformance-ir/v1
+   semantic_class: conformance_ir
+   purpose: Canonical representation of executable conformance obligations before target-specific rendering or execution.
+@@ -147,6 +152,17 @@ allowed_transitions:
+   - binding_selection
+   - lowering
+   - compilation
++- from: l9.law-ir/v1
++  to: l9.fixture-ir/v2
++  operations:
++  - derivation
++  - fixture_case_expansion
++- from: l9.fixture-ir/v2
++  to: l9.conformance-ir/v1
++  operations:
++  - binding_selection
++  - lowering
++  - compilation
+ - from: l9.conformance-ir/v1
+   to: l9.architecture-ir/v1
+   operations:
