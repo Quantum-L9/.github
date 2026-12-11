@@ -109,6 +109,7 @@ requires:
   - implementation_ir.schema.yaml
   - implementation_ir_v2.schema.yaml
   - fixture_ir.schema.yaml
+  - fixture_ir_v2.schema.yaml
   - conformance_ir.schema.yaml
   - harness_surface.schema.yaml
   - harness_surface_v2.schema.yaml

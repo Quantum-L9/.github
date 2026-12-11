@@ -1332,6 +1332,9 @@ def _product_files(spec: dict) -> dict[str, bytes]:
 def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
     """Return (passes, failures) over positive/ and negative/ fixtures."""
     fschema = _load(schemas / "fixture_ir.schema.yaml")
+    # fixture_ir_v2.schema.yaml adds the optional invocation-context idempotency_key
+    # (Quantum-L9/.github#304); its semantic rules are v1's, unchanged.
+    f2schema = _load(schemas / "fixture_ir_v2.schema.yaml")
     cschema = _load(schemas / "conformance_ir.schema.yaml")
     hschema = _load(schemas / "harness_surface.schema.yaml")
     h2schema = _load(schemas / "harness_surface_v2.schema.yaml")
@@ -1341,6 +1344,13 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
     failures: list[str] = []
     pos = fixtures / "positive"
     positive_fixture = _load(pos / "fixture_ir.yaml")
+    fixture_v2_spec = _load(pos / "fixture_ir_v2.yaml")
+    positive_fixture_v2 = _apply(
+        _load(pos / fixture_v2_spec["base"]), fixture_v2_spec["mutation"]
+    )
+    positive_fixture_v2_without_key = _apply(
+        _load(pos / fixture_v2_spec["base"]), fixture_v2_spec["without_key"]
+    )
     positive_conf = _load(pos / "conformance_ir.yaml")
     positive_harness = _load(pos / "harness_surface.yaml")
     positive_harness_v2 = _load(pos / "harness_surface_v2.yaml")
@@ -1349,6 +1359,14 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
     positive_evals = _load(pos / "evaluations.yaml")
     for label, found in (
         ("positive fixture_ir", fixture_ir_violations(positive_fixture, fschema)),
+        (
+            "positive fixture_ir v2 with idempotency_key",
+            fixture_ir_violations(positive_fixture_v2, f2schema),
+        ),
+        (
+            "positive fixture_ir v2 without idempotency_key",
+            fixture_ir_violations(positive_fixture_v2_without_key, f2schema),
+        ),
         (
             "positive conformance_ir",
             conformance_ir_violations(positive_conf, cschema, positive_fixture),
@@ -1478,6 +1496,10 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
             found = fixture_ir_violations(
                 _apply(positive_fixture, case["mutation"]), fschema
             )
+        elif kind == "fixture_ir_v2":
+            found = fixture_ir_violations(
+                _apply(positive_fixture_v2, case["mutation"]), f2schema
+            )
         else:
             failures.append(f"negative {path.name}: unknown document kind {kind}")
             continue
@@ -1504,6 +1526,16 @@ def run_suite(fixtures: Path, schemas: Path) -> tuple[list[str], list[str]]:
         (
             "fixture_ir",
             set(fschema["semantic_rules"]),
+            set(
+                FIXTURE_RULES_CHECKED
+                + FIXTURE_RULES_EVALUATED
+                + FIXTURE_RULES_CROSS
+                + FIXTURE_RULES_EXTERNAL
+            ),
+        ),
+        (
+            "fixture_ir_v2",
+            set(f2schema["semantic_rules"]),
             set(
                 FIXTURE_RULES_CHECKED
                 + FIXTURE_RULES_EVALUATED

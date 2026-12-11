@@ -1,0 +1,16 @@
+# Falsifying fixture (#304 N1): mutates the keyed positive/fixture_ir_v2.yaml; must be rejected under `violates`.
+# A $from reference is a mapping, not a string: the key is a fixture literal.
+document: fixture_ir_v2
+violates: structural
+mutation:
+- op: set
+  path:
+  - fixture_cases
+  - 3
+  - when
+  - context
+  - idempotency_key
+  value:
+    $from:
+      step: fault
+      path: operation_id
