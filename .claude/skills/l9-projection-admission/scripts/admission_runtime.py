@@ -11,9 +11,12 @@ The decision input is an AdmissionDecisionPacket (``semantics/packet_catalog.yam
    ``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`` line the packet
    binds. The 40-hex is the approved ``semantics/`` tree, as in the owner's decisions to
    date (v3.56.0 RELEASE_VALIDATION.md): the tree of ``candidate_ref.commit``;
-3. effectiveness: the pull request holding that record is merged, its merge commit is on
-   ``main``, and that very merge was built by the merge queue (a ``merge_group`` run of that
-   pull request whose head is the merge commit). ``merged_by`` is never read;
+3. effectiveness: the pull request holding that record is merged and its merge commit is on
+   ``main``. How that merge is evidenced depends on whether a merge queue governed ``main``
+   when it merged (M-DIR-FND-105): with a queue active, the queue built that very merge (a
+   ``merge_group`` run of that pull request whose head is the merge commit); with none,
+   every required check succeeded on the commit GitHub tested for it; with the state
+   unknown, only the queue's evidence. ``merged_by`` is never read;
 4. subject binding: the merge commit's ``semantics/`` tree is the approved tree, so the
    owner's decision cannot admit any other semantics. A checkout that is not a git
    repository holding both commits is never admitted.
@@ -40,6 +43,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -100,6 +104,13 @@ class Verdict:
     verifier_base: str
     correction_record_required: bool = False
     evidence_bytes: bytes = b""
+    # Successor provenance, as far as evaluation got: the packet read, the approved subject
+    # commit and its semantics/ tree, the owner record, and the admission merge commit.
+    packet: str | None = None
+    subject_commit: str | None = None
+    approved_tree: str | None = None
+    authority_ref: Any = None
+    merge_commit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -119,11 +130,22 @@ class GitHub(Protocol):
     def permission(self, login: str) -> str | None: ...
     def on_main(self, sha: str) -> bool: ...
     def merged_via_queue(self, number: int) -> bool: ...
+    def queue_state(self, number: int) -> str: ...
+    def required_checks_passed(self, number: int) -> bool: ...
+
+
+# Whether a merge queue governed main when the admission pull request merged.
+QUEUE_ACTIVE, QUEUE_INACTIVE, QUEUE_UNKNOWN = "active", "inactive", "unknown"
 
 
 @dataclass
 class RecordedGitHub:
-    """GitHub records captured from REST; the runtime reads owner records only through it."""
+    """GitHub records captured from REST; the runtime reads owner records only through it.
+
+    A pull record may carry ``queue_state`` (default ``active``) and ``required_checks``
+    (default True): the merge-queue state on main at its merge, and whether every required
+    check passed on the commit GitHub tested for it.
+    """
 
     pulls: dict[int, dict[str, Any]]
     reviews: dict[int, list[dict[str, Any]]]
@@ -152,6 +174,28 @@ class RecordedGitHub:
 
     def merged_via_queue(self, number: int) -> bool:
         return bool((self.pulls.get(number) or {}).get("via_merge_queue"))
+
+    def queue_state(self, number: int) -> str:
+        return str((self.pulls.get(number) or {}).get("queue_state", QUEUE_ACTIVE))
+
+    def required_checks_passed(self, number: int) -> bool:
+        return bool((self.pulls.get(number) or {}).get("required_checks", True))
+
+
+def _merge_queue_applies(ruleset: dict[str, Any], main_ref: str) -> bool:
+    """Whether *ruleset* carries a merge-queue rule targeting the default branch."""
+    if ruleset.get("target") not in (None, "branch"):
+        return False
+    if not any(
+        rule.get("type") == "merge_queue" for rule in ruleset.get("rules") or []
+    ):
+        return False
+    include = (((ruleset.get("conditions") or {}).get("ref_name")) or {}).get(
+        "include"
+    ) or []
+    return any(
+        ref in ("~DEFAULT_BRANCH", "~ALL", f"refs/heads/{main_ref}") for ref in include
+    )
 
 
 class RestGitHub:
@@ -184,6 +228,8 @@ class RestGitHub:
         return {
             "merged": record.get("merged"),
             "merge_commit_sha": record.get("merge_commit_sha"),
+            "merged_at": record.get("merged_at"),
+            "head_sha": (record.get("head") or {}).get("sha"),
         }
 
     def permission(self, login: str) -> str | None:
@@ -213,6 +259,66 @@ class RestGitHub:
             for run in runs.get("workflow_runs") or []
         )
 
+    def queue_state(self, number: int) -> str:
+        """The merge-queue state on main when this pull request merged.
+
+        A ruleset carrying a ``merge_queue`` rule for main counts as it stood at the merge:
+        last changed at or before ``merged_at``, its current enforcement is the enforcement
+        then. A queue ruleset changed after the merge leaves that state unknown; GitHub
+        keeps no ruleset history to read it from.
+        """
+        merged_at = (self.pull(number) or {}).get("merged_at")
+        if not isinstance(merged_at, str):
+            return QUEUE_UNKNOWN
+        listed = self._get("rulesets?includes_parents=true&per_page=100")
+        state = QUEUE_INACTIVE
+        for entry in listed if isinstance(listed, list) else []:
+            ruleset = self._get(f"rulesets/{entry.get('id')}?includes_parents=true")
+            if not _merge_queue_applies(ruleset, self.main_ref):
+                continue
+            updated = ruleset.get("updated_at")
+            if not isinstance(updated, str) or _instant(updated) > _instant(merged_at):
+                state = QUEUE_UNKNOWN if state != QUEUE_ACTIVE else state
+            elif ruleset.get("enforcement") == "active":
+                state = QUEUE_ACTIVE
+        return state
+
+    def required_checks_passed(self, number: int) -> bool:
+        """Whether every check main requires succeeded on the commit GitHub tested.
+
+        A pull request's checks run on its merge ref and report on its head commit, which
+        is the commit GitHub gated the merge on. No required check means nothing proves CI.
+        """
+        head = (self.pull(number) or {}).get("head_sha")
+        if not isinstance(head, str) or not _SHA.match(head):
+            return False
+        contexts = {
+            check.get("context")
+            for rule in self._get(f"rules/branches/{self.main_ref}") or []
+            if rule.get("type") == "required_status_checks"
+            for check in (rule.get("parameters") or {}).get("required_status_checks")
+            or []
+        } - {None}
+        if not contexts:
+            return False
+        runs = self._get(f"commits/{head}/check-runs?per_page=100")
+        passed = {
+            run.get("name")
+            for run in runs.get("check_runs") or []
+            if run.get("conclusion") == "success"
+        }
+        statuses = self._get(f"commits/{head}/status")
+        passed |= {
+            status.get("context")
+            for status in statuses.get("statuses") or []
+            if status.get("state") == "success"
+        }
+        return contexts <= passed
+
+
+def _instant(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
 
 # --------------------------------------------------------------------------- versions
 
@@ -236,6 +342,46 @@ def _packets(repo: Path, version: str) -> list[Path]:
     if not root.is_dir():
         return []
     return sorted(p for p in root.iterdir() if _PACKET.match(p.name))
+
+
+def _packet_texts(repo: Path, version: str, ref: str | None) -> list[tuple[str, str]]:
+    """``(path, text)`` of each decision packet of *version*, at git *ref* or on disk."""
+    if ref is None:
+        return [
+            (f"{RELEASES}/{version}/{p.name}", p.read_text(encoding="utf-8"))
+            for p in _packets(repo, version)
+        ]
+    where = f"{ref}:{RELEASES}/{version}"
+    listed = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "--name-only", where],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if listed.returncode != 0:
+        return []
+    texts = []
+    for name in sorted(n for n in listed.stdout.splitlines() if _PACKET.match(n)):
+        shown = subprocess.run(
+            ["git", "-C", str(repo), "show", f"{where}/{name}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if shown.returncode != 0:
+            raise RuntimeInputError(f"{where}/{name} listed but unreadable")
+        texts.append((f"{RELEASES}/{version}/{name}", shown.stdout))
+    return texts
+
+
+def is_successor(version: str) -> bool:
+    """Whether *version* is above the cutover: admitted only by its decision packet."""
+    return _key(version) > _key(CUTOVER_VERSION)
+
+
+def default_github() -> GitHub:
+    """The GitHub reader the skill's entry points use. Tests replace it."""
+    return RestGitHub()
 
 
 def verifier_base(base: Path, version: str) -> str:
@@ -363,11 +509,40 @@ def effectiveness_problems(number: int, github: GitHub) -> tuple[list[str], str 
     if not isinstance(sha, str) or not github.on_main(sha):
         problems.append(f"pull request #{number} merge commit is not on main")
         sha = None
-    if not github.merged_via_queue(number):
-        problems.append(
-            f"pull request #{number} was not merged through the merge queue"
-        )
+    problems += merge_evidence_problems(number, github)
     return problems, sha
+
+
+def merge_evidence_problems(number: int, github: GitHub) -> list[str]:
+    """How the admission merge must be evidenced, by the queue state on main at the merge.
+
+    Queue active: the queue built this merge (its ``merge_group`` evidence). No queue:
+    every required check passed on the commit GitHub tested for the pull request. Unknown
+    state: only the queue's own evidence proves the merge. ``merged_by`` is never read.
+    """
+    state = github.queue_state(number)
+    where = f"pull request #{number}"
+    if state == QUEUE_INACTIVE:
+        if github.required_checks_passed(number):
+            return []
+        reason = (
+            f"{where}: no merge queue was active on main at its merge, and its "
+            "required checks did not all succeed"
+        )
+        return [reason]
+    if github.merged_via_queue(number):
+        return []
+    if state == QUEUE_ACTIVE:
+        reason = (
+            f"{where}: a merge queue was active on main at its merge, but no "
+            "merge_group run of this pull request built the merge commit"
+        )
+    else:
+        reason = (
+            f"{where}: the merge-queue state on main at its merge cannot be established, "
+            "and no merge_group run of this pull request built the merge commit"
+        )
+    return [reason]
 
 
 def binding_problems(checkout: Path, tree: str, merge_sha: str) -> list[str]:
@@ -395,12 +570,15 @@ def evaluate_release(
     github: GitHub | None,
     base: Path | None = None,
     main_ref: str | None = None,
+    ref: str | None = None,
 ) -> Verdict:
     """Evaluate one release. History goes to the pinned legacy reader; successors to packets.
 
     *main_ref* names main's history for the legacy reader, as its own CLI does (default
     ``MAIN_REF``). A feature-branch head is not main: walking first parents from one that merged
-    main reads that merge as an edit to the release record.
+    main reads that merge as an edit to the release record. *ref*, when given, is the git
+    revision the successor's packet is read at (the skill's entry points pass main's);
+    otherwise it is read from the working copy.
     """
     checkout = Path(checkout)
     if _key(version) <= _key(CUTOVER_VERSION):
@@ -419,16 +597,21 @@ def evaluate_release(
     machinery = Path(base) if base is not None else RUNTIME_REPO
     verifier = verifier_base(machinery, version)
 
-    def verdict(status: str, reasons: list[str]) -> Verdict:
-        return Verdict(status, reasons, False, verifier)
+    bound: dict[str, Any] = {}
 
-    packets = _packets(checkout, version)
+    def verdict(status: str, reasons: list[str]) -> Verdict:
+        return Verdict(status, reasons, False, verifier, **bound)
+
+    try:
+        packets = _packet_texts(checkout, version, ref)
+    except RuntimeInputError as exc:
+        return verdict(REFUSED, [f"packet unreadable: {exc}"])
     if not packets:
         return verdict(NOT_ADMITTED, [f"{version} carries no AdmissionDecisionPacket"])
     if len(packets) > 1:
         return verdict(REFUSED, [f"{version} carries {len(packets)} decision packets"])
     try:
-        packet = json.loads(packets[0].read_text(encoding="utf-8"))
+        packet = json.loads(packets[0][1])
         problems = packet_problems(packet, packet_fields(machinery), version)
     except (OSError, ValueError, RuntimeInputError) as exc:
         return verdict(REFUSED, [f"packet unreadable: {exc}"])
@@ -446,6 +629,12 @@ def evaluate_release(
                 )
             ],
         )
+    bound.update(
+        packet=packets[0][0],
+        subject_commit=commit,
+        approved_tree=tree,
+        authority_ref=packet["authority_ref"],
+    )
     if github is None:
         return verdict(
             NOT_ADMITTED, ["no GitHub reader: the owner record cannot be read"]
@@ -456,6 +645,7 @@ def evaluate_release(
         problems += merge_problems
         if merge_sha is not None:
             problems += binding_problems(checkout, tree, merge_sha)
+            bound["merge_commit"] = merge_sha
     if problems:
         return verdict(NOT_ADMITTED, problems)
     if packet["decision"] != "admit":
