@@ -1,0 +1,1212 @@
+{
+  "admission": "not_granted",
+  "coverage": {
+    "authority_model_sections_selected_by_a_gar2_bound_domain": [
+      "admission_rules",
+      "agent_authority",
+      "authority_classes",
+      "escalation_rules",
+      "human_authority",
+      "promotion_rules"
+    ],
+    "cited_by_a_contract_and_not_selected": [],
+    "invariants_in_ledger": 45,
+    "not_selected": [
+      "INV-VALIDATION-MONOTONICITY",
+      "L9-INTEGRATION-001",
+      "L9-AUTONOMY-001",
+      "L9-AUTONOMY-002",
+      "L9-AUTONOMY-003"
+    ],
+    "selected_by_exact_id_in_a_gar2_bound_domain": 40
+  },
+  "disposition_semantics": {
+    "admitted_disposition_vocabulary": [],
+    "binding_coordinate": "semantics/domain_consumer_bindings.yaml:130",
+    "carried_by_reference_expressible": false,
+    "note": "No admitted record defines a migration disposition value; carried/removed/unresolved are #362's proposal (G2)."
+  },
+  "inputs": {
+    "checkout_head": "8dfbd788cd76d92ee2861ddd891815f8237baaea",
+    "old_receipt_ref": "c908eca",
+    "pack_ref": "e232eb9c1119b33a329f83a15db2805d8804c37c"
+  },
+  "mechanisms": {
+    "binding_selects_domain_profiles_only": "semantics/domain_consumer_bindings.yaml:32",
+    "exact_id_selector": {
+      "carries": "a record selected by exact id in a domain profile the binding requires or conditionally activates",
+      "declared": "semantics/selector_model_v2.yaml:23"
+    },
+    "reference_closure": {
+      "declared": "semantics/selector_model_v2.yaml:27",
+      "one_hop": "semantics/selector_model_v2.yaml:36",
+      "scope": "semantics/selector_model_v2.yaml:37",
+      "used_by": [
+        "l9.projection/auditor-execution@2",
+        "l9.projection/strategic-planner-value@2"
+      ],
+      "used_by_a_gar2_bound_domain": []
+    }
+  },
+  "reconciliation": {
+    "explanation": "5 invariant records added to semantics/invariants.yaml after the old receipt; a gar@1 predecessor selects the whole ledger ($.invariants), so each adds its record node to old_nodes and its 4 leaf fields (id, owner, scope, statement) to the undisposed set: 25 old nodes, 20 undisposed rows",
+    "invariants_added": {
+      "L9-AUDIT-001": {
+        "after_old_receipt": true,
+        "commit": "f3bd1848a7a79b397ac0039ad11d9e153ffdc6e3",
+        "subject": "feat(semantics): propose L9-AUDIT-001, independent-audit@1 and auditor-execution@1 (candidate v3.46.0)"
+      },
+      "L9-AUTONOMY-001": {
+        "after_old_receipt": true,
+        "commit": "7418bd5849b986de6ad42ad7d9c88b77b573a038",
+        "subject": "feat(semantics): bounded decision autonomy candidate as Semantic Foundation v3.38.0"
+      },
+      "L9-AUTONOMY-002": {
+        "after_old_receipt": true,
+        "commit": "7418bd5849b986de6ad42ad7d9c88b77b573a038",
+        "subject": "feat(semantics): bounded decision autonomy candidate as Semantic Foundation v3.38.0"
+      },
+      "L9-AUTONOMY-003": {
+        "after_old_receipt": true,
+        "commit": "7418bd5849b986de6ad42ad7d9c88b77b573a038",
+        "subject": "feat(semantics): bounded decision autonomy candidate as Semantic Foundation v3.38.0"
+      },
+      "L9-INTEGRATION-001": {
+        "after_old_receipt": true,
+        "commit": "360c5d304c70883d9b1b62acaa8c51864f8ac584",
+        "subject": "feat(semantics): integration accountability candidate as Semantic Foundation v3.37.0"
+      }
+    },
+    "minus": {
+      "by_source_class": {},
+      "count": 0
+    },
+    "old_receipt": {
+      "added": 52,
+      "new_nodes": 163,
+      "old_nodes": 642,
+      "ref": "c908eca",
+      "undisposed": 123
+    },
+    "plus": {
+      "by_source_class": {
+        "invariants": 20
+      },
+      "count": 20
+    },
+    "regenerated": {
+      "added": 52,
+      "new_nodes": 163,
+      "old_nodes": 667,
+      "ref": "e232eb9c1119b33a329f83a15db2805d8804c37c",
+      "undisposed": 143
+    }
+  },
+  "residue_groups": {
+    "G1": [
+      "architecture_patterns $.validation_rules",
+      "artifact_model $.authority_classes",
+      "authority_model $.compiler_authority",
+      "authority_model $.global_admission_rules",
+      "authority_model $.global_promotion",
+      "authority_model $.identity_authority",
+      "authority_model $.product_admission_authority",
+      "authority_model $.product_manifest_authority",
+      "authority_model $.product_topology_authority",
+      "authority_model $.profile_publication",
+      "authority_model $.project_contract_admission",
+      "capabilities $.catalog_authority_boundaries",
+      "capabilities $.effect_class_model",
+      "capabilities $.state_dimension_rules",
+      "contracts $.outcome_semantics",
+      "invariants $.invariants",
+      "invariants $.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].id",
+      "invariants $.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].scope",
+      "invariants $.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].statement",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-001\")].id",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-001\")].owner",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-001\")].scope",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-001\")].statement",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-002\")].id",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-002\")].owner",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-002\")].scope",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-002\")].statement",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-003\")].id",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-003\")].owner",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-003\")].scope",
+      "invariants $.invariants[?(@.id==\"L9-AUTONOMY-003\")].statement",
+      "invariants $.invariants[?(@.id==\"L9-INTEGRATION-001\")].id",
+      "invariants $.invariants[?(@.id==\"L9-INTEGRATION-001\")].owner",
+      "invariants $.invariants[?(@.id==\"L9-INTEGRATION-001\")].scope",
+      "invariants $.invariants[?(@.id==\"L9-INTEGRATION-001\")].statement",
+      "lifecycle $.global_rules",
+      "lifecycle $.lifecycle_relations",
+      "lifecycle $.state_semantics",
+      "product_kinds $.kind_exception_model"
+    ],
+    "G3": [
+      "repository_registry $.aliases",
+      "repository_registry $.does_not_own",
+      "repository_registry $.downstream_obligations",
+      "repository_registry $.global_rules",
+      "repository_registry $.purpose",
+      "repository_registry $.repositories",
+      "repository_registry $.repository_lifecycle"
+    ]
+  },
+  "rows": [
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.projection_profiles",
+      "proposed_at_362": "removed",
+      "source_class": "architecture_patterns"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.validation_rules",
+      "proposed_at_362": "removed",
+      "source_class": "architecture_patterns"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "architecture_rules"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.authority_classes",
+      "proposed_at_362": "removed",
+      "source_class": "artifact_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.compiler_authority",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.global_admission_rules",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.global_promotion",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.identity_authority",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.product_admission_authority",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.product_manifest_authority",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.product_topology_authority",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.profile_publication",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.project_contract_admission",
+      "proposed_at_362": "unresolved",
+      "source_class": "authority_model"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.binding_families.provider",
+      "proposed_at_362": "removed",
+      "source_class": "binding_catalog"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.compatibility",
+      "proposed_at_362": "removed",
+      "source_class": "binding_catalog"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.catalog_authority_boundaries",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.catalog_registration_contract",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.catalog_status",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.derivation",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.effect_class_model",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.provider_realization_model",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.requirement_model",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.state_dimension_rules",
+      "proposed_at_362": "removed",
+      "source_class": "capabilities"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "capability_resolution"
+    },
+    {
+      "basis": "SC-004 derivation bookkeeping (source digest and count, semantics/contracts.yaml:12); not law; no successor needed",
+      "derived": "removed",
+      "node": "$.derivation",
+      "proposed_at_362": "unresolved",
+      "source_class": "contracts"
+    },
+    {
+      "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.outcome_semantics",
+      "proposed_at_362": "unresolved",
+      "source_class": "contracts"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "dependency_archetypes"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "identity_model"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.purpose",
+      "proposed_at_362": "removed",
+      "source_class": "identity_model"
+    },
+    {
+      "basis": "40 of 45 ledger records are selected by exact id in gar@2's bound domains; the whole-ledger read reduces to the 5 records listed in coverage.not_selected",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "INV-VALIDATION-MONOTONICITY: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].id",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "INV-VALIDATION-MONOTONICITY: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].scope",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "INV-VALIDATION-MONOTONICITY: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].statement",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-INTEGRATION-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].id",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-INTEGRATION-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].owner",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-INTEGRATION-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].scope",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-INTEGRATION-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].statement",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].id",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].owner",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].scope",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-001: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].statement",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-002: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].id",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-002: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].owner",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-002: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].scope",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-002: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].statement",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-003: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].id",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-003: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].owner",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-003: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].scope",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "L9-AUTONOMY-003: no gar@2-bound domain selects it, and no contract cites it, so reference_closure (contracts.source_invariants only) cannot reach it",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].statement",
+      "proposed_at_362": "unresolved",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "exact_id_selector semantics/projection_profiles.yaml:3524",
+      "derived": "carried",
+      "node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].id",
+      "proposed_at_362": "carried",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "exact_id_selector semantics/projection_profiles.yaml:3524",
+      "derived": "carried",
+      "node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].owner",
+      "proposed_at_362": "carried",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "exact_id_selector semantics/projection_profiles.yaml:3524",
+      "derived": "carried",
+      "node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].scope",
+      "proposed_at_362": "carried",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "exact_id_selector semantics/projection_profiles.yaml:3524",
+      "derived": "carried",
+      "node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].statement",
+      "proposed_at_362": "carried",
+      "source_class": "invariants"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.global_rules",
+      "proposed_at_362": "removed",
+      "source_class": "lifecycle"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.lifecycle_relations",
+      "proposed_at_362": "removed",
+      "source_class": "lifecycle"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.state_semantics",
+      "proposed_at_362": "removed",
+      "source_class": "lifecycle"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "node_archetypes"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.catalog_status",
+      "proposed_at_362": "removed",
+      "source_class": "port_catalog"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "port_catalog"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.catalog_status",
+      "proposed_at_362": "removed",
+      "source_class": "product_kinds"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "product_kinds"
+    },
+    {
+      "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+      "derived": "unresolved",
+      "group": "G1",
+      "node": "$.kind_exception_model",
+      "proposed_at_362": "removed",
+      "source_class": "product_kinds"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.unresolved_kind_candidates",
+      "proposed_at_362": "removed",
+      "source_class": "product_kinds"
+    },
+    {
+      "basis": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the p",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "product_manifest"
+    },
+    {
+      "basis": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the p",
+      "derived": "removed",
+      "node": "$.properties",
+      "proposed_at_362": "removed",
+      "source_class": "product_manifest"
+    },
+    {
+      "basis": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the p",
+      "derived": "removed",
+      "node": "$.purpose",
+      "proposed_at_362": "removed",
+      "source_class": "product_manifest"
+    },
+    {
+      "basis": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the p",
+      "derived": "removed",
+      "node": "$.required",
+      "proposed_at_362": "removed",
+      "source_class": "product_manifest"
+    },
+    {
+      "basis": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the p",
+      "derived": "removed",
+      "node": "$.resolved_manifest_gate",
+      "proposed_at_362": "removed",
+      "source_class": "product_manifest"
+    },
+    {
+      "basis": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the p",
+      "derived": "removed",
+      "node": "$.semantic_rules",
+      "proposed_at_362": "removed",
+      "source_class": "product_manifest"
+    },
+    {
+      "basis": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the p",
+      "derived": "removed",
+      "node": "$.type",
+      "proposed_at_362": "removed",
+      "source_class": "product_manifest"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "product_topology"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.purpose",
+      "proposed_at_362": "removed",
+      "source_class": "product_topology"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.type",
+      "proposed_at_362": "removed",
+      "source_class": "product_topology"
+    },
+    {
+      "basis": "repository inventory and lifecycle; no gar@2-bound domain selects it; the registry lifecycle is an open owner decision (Quantum-L9/.github#348)",
+      "derived": "unresolved",
+      "group": "G3",
+      "node": "$.aliases",
+      "proposed_at_362": "unresolved",
+      "source_class": "repository_registry"
+    },
+    {
+      "basis": "repository inventory and lifecycle; no gar@2-bound domain selects it; the registry lifecycle is an open owner decision (Quantum-L9/.github#348)",
+      "derived": "unresolved",
+      "group": "G3",
+      "node": "$.does_not_own",
+      "proposed_at_362": "unresolved",
+      "source_class": "repository_registry"
+    },
+    {
+      "basis": "repository inventory and lifecycle; no gar@2-bound domain selects it; the registry lifecycle is an open owner decision (Quantum-L9/.github#348)",
+      "derived": "unresolved",
+      "group": "G3",
+      "node": "$.downstream_obligations",
+      "proposed_at_362": "unresolved",
+      "source_class": "repository_registry"
+    },
+    {
+      "basis": "repository inventory and lifecycle; no gar@2-bound domain selects it; the registry lifecycle is an open owner decision (Quantum-L9/.github#348)",
+      "derived": "unresolved",
+      "group": "G3",
+      "node": "$.global_rules",
+      "proposed_at_362": "unresolved",
+      "source_class": "repository_registry"
+    },
+    {
+      "basis": "repository inventory and lifecycle; no gar@2-bound domain selects it; the registry lifecycle is an open owner decision (Quantum-L9/.github#348)",
+      "derived": "unresolved",
+      "group": "G3",
+      "node": "$.purpose",
+      "proposed_at_362": "unresolved",
+      "source_class": "repository_registry"
+    },
+    {
+      "basis": "repository inventory and lifecycle; no gar@2-bound domain selects it; the registry lifecycle is an open owner decision (Quantum-L9/.github#348)",
+      "derived": "unresolved",
+      "group": "G3",
+      "node": "$.repositories",
+      "proposed_at_362": "unresolved",
+      "source_class": "repository_registry"
+    },
+    {
+      "basis": "repository inventory and lifecycle; no gar@2-bound domain selects it; the registry lifecycle is an open owner decision (Quantum-L9/.github#348)",
+      "derived": "unresolved",
+      "group": "G3",
+      "node": "$.repository_lifecycle",
+      "proposed_at_362": "unresolved",
+      "source_class": "repository_registry"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "requirement_model"
+    },
+    {
+      "basis": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing reco",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "resolution_model"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.binding_rules",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.capability_classes",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.global_rules",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.registration_requirements",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.technologies[?(@.id==\"python\")]",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.technologies[?(@.id==\"pytest\")]",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.technologies[?(@.id==\"mongodb\")]",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.technologies[?(@.id==\"postgresql\")]",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.technologies[?(@.id==\"gate-sdk\")]",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.technologies[?(@.id==\"graphiti-mcp\")]",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies doma",
+      "derived": "removed",
+      "node": "$.technologies[?(@.id==\"zep\")]",
+      "proposed_at_362": "removed",
+      "source_class": "technology_capabilities"
+    },
+    {
+      "basis": "Technology profile shapes and resolution; realization-time binding input, as above.",
+      "derived": "removed",
+      "node": "$.global_rules",
+      "proposed_at_362": "removed",
+      "source_class": "technology_profiles"
+    },
+    {
+      "basis": "Technology profile shapes and resolution; realization-time binding input, as above.",
+      "derived": "removed",
+      "node": "$.governed_by",
+      "proposed_at_362": "removed",
+      "source_class": "technology_profiles"
+    },
+    {
+      "basis": "Technology profile shapes and resolution; realization-time binding input, as above.",
+      "derived": "removed",
+      "node": "$.profile_shape",
+      "proposed_at_362": "removed",
+      "source_class": "technology_profiles"
+    },
+    {
+      "basis": "Technology profile shapes and resolution; realization-time binding input, as above.",
+      "derived": "removed",
+      "node": "$.profiles",
+      "proposed_at_362": "removed",
+      "source_class": "technology_profiles"
+    },
+    {
+      "basis": "Technology profile shapes and resolution; realization-time binding input, as above.",
+      "derived": "removed",
+      "node": "$.resolution",
+      "proposed_at_362": "removed",
+      "source_class": "technology_profiles"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.authority_flow",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.binding_lowering_relationship",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.compilation_relationship",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.harvest_promotion_flow",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.identity_resolution_flow",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.project_contract_flow",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.projection_derivation_distinction",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.relationships.surgical_repair_flow",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.adapter",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.admission",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.authority",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.binding",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.capability",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.capability_closure",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.constraint",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.contract",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.dependency",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.derivation",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.globalization_candidate",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.hard_constraint",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.harvest",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.identity_assertion",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.invariant",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.lowering",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.node",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.objective",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.port",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.product",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.product_archetype",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.product_kind",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.product_kind_exception",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.product_manifest",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.product_relationship",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.product_topology",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.project_contract",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.projection",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.provenance",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.provider",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.rendering",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.requirement",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.requirement_closure",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.resolution",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.semantic_owner",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.synthesis",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    },
+    {
+      "basis": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect reso",
+      "derived": "removed",
+      "node": "$.terms.technology_profile",
+      "proposed_at_362": "removed",
+      "source_class": "vocabulary"
+    }
+  ],
+  "schema": "fnd-a48.gar-derivation/v1",
+  "tally": {
+    "carried": 4,
+    "removed": 93,
+    "unresolved": 46
+  }
+}
