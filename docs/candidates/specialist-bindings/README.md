@@ -70,12 +70,30 @@ conditional domain, and authority are gar@1's unchanged. The one change is
 `contracts-conformance@1 → @2` (carries `L9-AUDIT-001`). `predecessor_migration_dispositions`
 stays unresolved until the owner decides the table.
 
-**Blocker for the apply (CTO question raised):** RC-034 hard-codes `@1` for a binding's domain
-profiles (`scripts/validate-semantics.py` BINDING-001 and COMPOSE-002, `removesuffix("@1")`), and
-`domain_projection_model.yaml` maps `l9.domain/contracts-conformance@1` to profile @1 only. With
-the candidate applied, `validate-semantics.py` fails BINDING-001 and COMPOSE-002 for gar@2. The
-fallback (gar@2 on `contracts-conformance@1`, `L9-AUDIT-001` stays undisposed) validates clean
-apart from the expected SC-008 release-HASHES mismatch, which release sequencing regenerates.
+**Validator delta for the apply (CTO ANSWER [FND-A16]: @2 is primary; the delta is a
+shared-file change the CTO folds into the binding apply PR).** Today RC-034 accepts only `@1`
+domain profiles in a binding: `_rc034_bindings` builds `domain_profile_ids` from
+`DOMAIN_NAMES` at `@1` (BINDING-001), and COMPOSE-002 derives the domain name with
+`removesuffix("@1")`. So `contracts-conformance@2` fails BINDING-001, and the cross-domain
+references of the bound domains fail COMPOSE-002. The minimal delta is `validator_delta.patch`
+(against main `1755685`, `scripts/validate-semantics.py` only, +13/−2):
+
+1. `DOMAIN_BINDING_IDS` gains `l9.domain-consumer-binding/gar@2`.
+2. `domain_profile_ids` also maps each successor already declared in `DOMAIN_SUCCESSORS`
+   (`contracts-conformance@2`) to its domain name. No new successor is admitted by this.
+3. COMPOSE-002 reads the bound domains through that map (`bound_domains`), so a declared
+   successor binds its domain. COMPOSE-001 keeps its per-profile keys and so compares
+   `contracts-conformance@2`'s own records.
+
+With the candidate and the delta applied in a scratch clone of main, `validate-semantics.py`
+passes RC-034 (including the 47 RC-034-NEG cases) and every other rule except SC-008, the
+v3.55.0 `HASHES.sha256` row for `semantics/domain_consumer_bindings.yaml`, which release
+sequencing regenerates. One message string, "must declare exactly the seven v1 bindings and
+the claude-code@2 successor once each", goes stale with gar@2 added; the CTO may reword it in
+the same apply.
+
+**Fallback (kept as an alternative):** gar@2 on `contracts-conformance@1` needs only step 1. It
+validates with the same single SC-008 row, and `L9-AUDIT-001` is left to its owner.
 
 ### Predicted subject (reproducible)
 
@@ -83,6 +101,10 @@ apart from the expected SC-008 release-HASHES mismatch, which release sequencing
 python3 docs/candidates/specialist-bindings/tools/gar_dispositions.py --check
 python3 docs/candidates/specialist-bindings/tools/predict_subject.py --scratch "$SCRATCH/gar2" \
   --candidate docs/candidates/specialist-bindings/gar2_binding.candidate.yaml --out "$SCRATCH/subject.json"
+# the validator delta replaces predict_subject's one-line DOMAIN_BINDING_IDS edit:
+git -C "$SCRATCH/gar2" restore scripts/validate-semantics.py
+git -C "$SCRATCH/gar2" apply "$PWD/docs/candidates/specialist-bindings/validator_delta.patch"
+(cd "$SCRATCH/gar2" && python3 scripts/validate-semantics.py)   # only SC-008 fails
 ```
 
 `evidence/gar2_predicted_subject.json`, discovered against the admitted base

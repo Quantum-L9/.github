@@ -1,0 +1,47 @@
+diff --git a/scripts/validate-semantics.py b/scripts/validate-semantics.py
+index 77a382c..b42302e 100755
+--- a/scripts/validate-semantics.py
++++ b/scripts/validate-semantics.py
+@@ -15512,6 +15512,7 @@ DOMAIN_BINDING_IDS = tuple(
+     # host has exactly the surfaces claude-code-cli and claude-code-web. The
+     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
+     "l9.domain-consumer-binding/claude-code@2",
++    "l9.domain-consumer-binding/gar@2",
+ )
+ DOMAIN_BINDING_VERSION = re.compile(
+     r"^(l9\.domain-consumer-binding/[a-z0-9-]+)@([1-9]\d*)$"
+@@ -16558,7 +16559,11 @@ def _rc034_bindings(
+         or []
+         if isinstance(r, dict)
+     }
+-    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}
++    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES} | {
++        f"l9.projection/{n}@{v}": n
++        for n, versions in DOMAIN_SUCCESSORS.items()
++        for v in versions
++    }
+     sources = _rc034_source_docs(docs)
+     bindings = [b for b in catalog.get("bindings") or [] if isinstance(b, dict)]
+     ids = [b.get("id") for b in bindings]
+@@ -16809,13 +16814,19 @@ def _rc034_bindings(
+             for r in list(requires) + conditional
+             if isinstance(r, str)
+         }
++        # A declared domain successor binds its domain (DOMAIN_SUCCESSORS).
++        bound_domains = {
++            domain_profile_ids[r]
++            for r in list(requires) + conditional
++            if r in domain_profile_ids
++        }
+         for ref in requires:
+-            name = str(ref).removeprefix("l9.projection/").removesuffix("@1")
++            name = domain_profile_ids.get(ref, "")
+             for other in (
+                 _mapping(records.get(name)).get("cross_domain_references") or []
+             ):
+                 other_name = str(other).removeprefix("l9.domain/").removesuffix("@1")
+-                if other_name not in bound:
++                if other_name not in bound_domains:
+                     _rc034_fail(
+                         path,
+                         f"{field}.requires",
