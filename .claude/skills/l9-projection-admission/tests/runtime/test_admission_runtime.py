@@ -12,7 +12,7 @@ recorded rule (test-integrity policy) is:
   failing XPASS. Each marker also pins ``raises=`` to the exception its stated reason
   produces today, so a failure for any other reason fails the test instead of hiding.
 
-Today eight tests fail with ``ModuleNotFoundError``, because ``admission_runtime`` (the M5
+Today T1-T7, T9, G1 and G2 fail with ``ModuleNotFoundError``, because ``admission_runtime`` (the M5
 runner) does not exist. T8 fails with ``AssertionError``, because decision-prose and selector
 matching are still defined in the successor admission path.
 
@@ -155,7 +155,7 @@ def _release(
     adr_dir = tmp_path / "docs" / "adr"
     adr_dir.mkdir(parents=True)
     (adr_dir / "ADR-999-successor.md").write_text(
-        (adr or ADR047_STATUS.format(version=version, **subject)) + "\n",
+        (adr or ADR047_STATUS.format(**subject)) + "\n",
         encoding="utf-8",
     )
     return tmp_path
@@ -171,11 +171,15 @@ def _release(
         "**Status:** Accepted for semantic-foundation v9.0.0. “The candidate is pending.”",
         "**Status:** Accepted for semantic-foundation v9.0.0. The cаndidate is withdrawn.",
         "Withdrawn. Superseded.\n\n**Status:** Accepted for semantic-foundation v9.0.0.",
+        # The literal ADR-047 case (CTO directive M-ASN-FND-04): the bare unquoted word
+        # "candidate" next to a PR reference, "The candidate is Quantum-L9/.github#358, head …".
+        ADR047_STATUS,
     ],
 )
 def test_t1_prose_immunity(tmp_path, prose):
     rt = runtime()
     subject = _subject()
+    prose = prose.format(**subject)
     checkout = _release(
         tmp_path,
         subject,
@@ -360,3 +364,84 @@ def test_t9_effectiveness(tmp_path, case):
         github = _github(rt, subject, author="an-agent")
     verdict = rt.evaluate_release(checkout, subject["version"], github=github)
     assert verdict.status != "ADMITTED", verdict
+
+
+# ------------------------------------------------------------- G1 / G2 (audit of .github#360)
+# Two successor-path gaps recorded by the master audit M-ASN-FND-04. They are fixed only in the
+# successor runtime (M5) and never in the frozen legacy reader, whose bytes stay pinned (T6).
+# The legacy defects, read at 8dfbd788 in scripts/verify_admission_evidence.py:
+#   G1: ProjectionContext._close_membership reads canonical[record["id"]]["source_invariants"]
+#       unguarded (:1570): a root contract without that key raises KeyError, not UNRESOLVED.
+#   G2: by_class = {s["class"]: ... for ... in self.by_source.items()} (:1524) keeps the last of
+#       two sources declaring the same class, silently, instead of failing closed.
+#
+# Runtime contract (lane-local, Phase C may refine):
+#   admission_runtime.close_membership(profile, sources) -> Closure, where `sources` is a list
+#   of {"id", "class", "document", "selectors"}. Closure.status is RESOLVED or UNRESOLVED and
+#   Closure.gaps lists the reasons. It never raises for malformed authority input.
+
+CLOSURE_PROFILE = {
+    "id": "l9.projection/fixture@1",
+    "sources": {
+        "invariants": {
+            "selectors": [
+                "$.invariants[?(@.id in $sources.contracts[*].source_invariants)]"
+            ]
+        },
+        "contracts": {"selectors": ['$.contracts[?(@.id=="l9.contract/fixture@1")]']},
+    },
+}
+INVARIANTS_DOC = {"invariants": [{"id": "L9-FIX-001", "statement": "fixture"}]}
+
+
+@xfail("G1")
+def test_g1_missing_source_invariants_is_unresolved_not_keyerror():
+    rt = runtime()
+    contracts = {
+        "contracts": [{"id": "l9.contract/fixture@1"}]
+    }  # no source_invariants key
+    closure = rt.close_membership(
+        CLOSURE_PROFILE,
+        [
+            {
+                "id": "l9.source/invariants@1",
+                "class": "invariants",
+                "document": INVARIANTS_DOC,
+            },
+            {
+                "id": "l9.source/contracts@1",
+                "class": "contracts",
+                "document": contracts,
+            },
+        ],
+    )
+    assert closure.status == "UNRESOLVED"
+    assert any("source_invariants" in gap for gap in closure.gaps), closure.gaps
+
+
+@xfail("G2")
+@pytest.mark.parametrize("duplicated", ["invariants", "contracts"])
+def test_g2_duplicate_class_source_fails_closed(duplicated):
+    rt = runtime()
+    contracts = {
+        "contracts": [
+            {"id": "l9.contract/fixture@1", "source_invariants": ["L9-FIX-001"]}
+        ]
+    }
+    documents = {"invariants": INVARIANTS_DOC, "contracts": contracts}
+    sources = [
+        {
+            "id": "l9.source/invariants@1",
+            "class": "invariants",
+            "document": INVARIANTS_DOC,
+        },
+        {"id": "l9.source/contracts@1", "class": "contracts", "document": contracts},
+        {
+            "id": f"l9.source/{duplicated}-copy@1",
+            "class": duplicated,
+            "document": documents[duplicated],
+        },
+    ]
+    closure = rt.close_membership(CLOSURE_PROFILE, sources)
+    assert closure.status == "UNRESOLVED"
+    assert any(duplicated in gap for gap in closure.gaps), closure.gaps

@@ -153,9 +153,11 @@ as unaccepted. T7 replays that sentence.
 | **M2** | One `l9.workflow-spec/v1` instance for admission, shaped on SCE's `workflow-spec.yaml`. Its `validation` section names M1's digest and `schema-contract-validator/v1` | Foundation semantic; the Founder admits | B |
 | **M4** | A generic SCE `validate-instance` entry point (library + CLI) that reports complete violations and emits an `l9.receipt/validation@1` receipt | SCE, by work request | SCE release before C |
 | **M5** | A thin Foundation runner that walks M2, calls SCE at the admitted pin, persists packet-bound outcomes and freezes the legacy reader | Foundation (`.claude/skills/l9-projection-admission/scripts`) | C |
+| **G1** | Successor-path membership closure must report a missing `source_invariants` as a typed UNRESOLVED. Legacy: `verify_admission_evidence.py:1570` reads `canonical[record["id"]]["source_invariants"]` unguarded, so a missing key raises `KeyError` (FACT). Recorded by master audit M-ASN-FND-04 of .github#360 | Foundation, inside M5 only; the frozen legacy reader is never edited | C |
+| **G2** | Successor-path closure must fail closed on two sources of the same class. Legacy: `by_class = {s["class"]: … }` (`verify_admission_evidence.py:1524`) keeps the last source of a duplicated `invariants` or `contracts` class with no gap (FACT: the comprehension has no duplicate check). Same audit | Foundation, inside M5 only | C |
 
 M3 is **removed**: existing semantics (`receipt_catalog.yaml:137` plus `solver_catalog.yaml:21-31`)
-cover it. No other gap is proposed.
+cover it. G1 and G2 were added by the master audit (see below). No other gap is proposed.
 
 ### Founder decisions needed with the gap list (not gaps)
 
@@ -170,17 +172,35 @@ cover it. No other gap is proposed.
   and the `main` ruleset requires the merge queue at that time (`rulesets/`). Phase C confirms the
   REST shape.
 
-### Tests T1–T9 (Phase A state)
+### Tests T1–T9, G1, G2 (Phase A state)
 
-`.claude/skills/l9-projection-admission/tests/runtime/test_admission_runtime.py`: 9 tests, 24 cases,
+`.claude/skills/l9-projection-admission/tests/runtime/test_admission_runtime.py`: 11 tests, 28 cases,
 all `pytest.mark.xfail(strict=True, raises=…)`.
 
-- T1–T7 and T9 fail with `ModuleNotFoundError: admission_runtime` (M5 absent).
+- T1–T7, T9, G1 and G2 fail with `ModuleNotFoundError: admission_runtime` (M5 absent). T1 includes the literal ADR-047 status line.
 - T8 fails with `AssertionError`, naming the prose and selector definitions that still sit in
   `scripts/check_admission_closure.py`.
-- `pytest -rxX` gives 24 xfailed. A failure for any other reason fails the test (`raises=` pinned).
+- `pytest -rxX` gives 28 xfailed. A failure for any other reason fails the test (`raises=` pinned).
 
 **Removal trigger:** Phase C [FND-A141]. **Owner:** FND-L7. CI note: `make validate` runs
 `unittest discover` on `tests/`, which does not collect `tests/runtime/` (no package `__init__`).
 These tests are inert in CI, not red. Wiring them in needs `Repo.mk`, which is outside the lane
 paths (CTO-QUESTION).
+
+### CTO directives applied
+
+- **[FND-L7 audited brief, sha256 44dba98a…0f2e82]:**
+  1. **Effectiveness.** An admission is effective only when an owner-authored GitHub record binds
+     the exact subject digest (`authority_ref`, read over REST) AND the admission PR is merged
+     into main through the merge queue. `merged_by` is never authority. This is applied in delta
+     §2 M1, §7 and T9 above. T9 covers `no_owner_record`, `not_merged`, `not_via_queue` and
+     `merged_by_only`, and the fixture sets `merged_by` to the owner so that reading it would be
+     caught. FD-2 records how the merge-queue proof is read without `merged_by`.
+  2. **Tests.** Every test carries
+     `pytest.mark.xfail(strict=True, reason="FND-L7 <gap id>: runtime lands in Phase C [FND-A141]")`,
+     plus a pinned `raises=`. No skip is used.
+  3. **SCE request.** It is `docs/candidates/admission-runtime/SCE-REQUEST.md`, raised as a
+     CTO-QUESTION. The recipient is never contacted directly.
+- **[M-ASN-FND-04]:**
+  1. T1 includes the literal ADR-047 status line ("The candidate is Quantum-L9/.github#358, head …").
+  2. G1 and G2 are in the gap list, each with a strict-xfail witness (`test_g1_…`, `test_g2_…[invariants|contracts]`).
