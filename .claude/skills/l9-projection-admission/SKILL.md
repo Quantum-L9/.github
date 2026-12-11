@@ -83,13 +83,13 @@ python3 $S/check_admission_closure.py --checkout . --subject subject.json --requ
 
 - **At or below the cutover:** the release goes to the frozen legacy reader. That reader is `verify_admission_evidence.py` exactly as pinned in `LEGACY_READER_PIN` (commit and file sha256s). It is extracted from git and digest-checked, never run from the working copy, and run against main's history (`MAIN_REF`, `origin/main`). Its evidence for every such release is byte-identical to before (T6, W3). No packet is written for history.
 - **Above the cutover:** a release is admitted only by exactly one AdmissionDecisionPacket in its release directory (`admission-decision.json`). Its fields are read from the *base* `semantics/packet_catalog.yaml`, never the candidate's (trust bootstrap). Admission also needs two GitHub records, read over REST:
-  - an owner-authored record (a human with admin permission, not an app) carrying exactly `ADMIT-SUBJECT <version> <commit> sha256:<digest> verify=PASS`;
-  - a merge of the admission PR into main through the merge queue.
+  - an owner-authored record (a human with admin permission, not an app) carrying exactly `ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`, where the tree is the approved `semantics/` tree of the packet's `candidate_ref.commit`;
+  - the admission PR merged into main, its merge commit carrying exactly that tree, and the merge evidenced by the queue state on main at that merge: with a merge queue active, that PR's own `merge_group` run built the merge commit; with none, every required check succeeded on the commit GitHub tested; with the state unknown, only the queue's evidence counts.
 
   `merged_by` is never read. With no packet the release is `NOT_ADMITTED`, and the legacy reader is not consulted. No ADR or README wording changes the result.
 - **Legacy grammar:** the decision-prose grammar (status lines, `Accepted for vX`) and the hand-written `l9.selector/v1` mirror live only under `scripts/legacy/`. They are frozen: add nothing there. `tests/runtime` T8 fails if they reappear elsewhere.
 
-`check_admission_closure.py` and `verify_admission_evidence.py` remain the stage tools above. Above the cutover, their prose-based `ADMITTED` rung is evidence for the record, and the packet decides.
+Every entry point decides a successor through the runtime. `check_admission_closure.py`, `verify_admission_evidence.py` and `discover_admission_subject.py` call `release_status`, `release_decision`, `admission_commit` and `release_admission`. Above the cutover, each of those returns the runtime's verdict (`check_admission_closure.successor_verdict`): the release is `ADMITTED` or a `CANDIDATE`, its decision record is its packet, and its admission commit is the admission PR's merge commit. The README status line and the ADR are documentation there. The make target (`repo-validate`) and CI (`projection-admission-tests`) run this suite, and `tests/runtime` `EntryPointsUseThePacketRuntime` fails if any entry point reaches the legacy grammar for a successor.
 
 ## Verdicts
 

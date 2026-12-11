@@ -1234,8 +1234,66 @@ def _admission_correction(
     return result
 
 
+def _successor_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
+    """Admission evidence for a release above the cutover, from the packet runtime only.
+
+    The decision is the release's AdmissionDecisionPacket, the owner record bound to its
+    digest and the evidenced merge (``admission_runtime.evaluate_release``). No ADR or
+    README prose is read. The admission commit is the admission pull request's merge
+    commit, whose ``semantics/`` the runtime proved is the approved tree, so it is also the
+    subject commit; the candidate commit the owner approved is kept beside it.
+    """
+    verdict = cac.successor_verdict(main, version)
+    gaps = [f"{version}: {reason}" for reason in verdict.reasons]
+    commit = verdict.merge_commit if verdict.status == "ADMITTED" else None
+    proof: dict[str, Any] = {
+        "schema": EVIDENCE_SCHEMA,
+        "admission_release": version,
+        "decision_basis": "AdmissionDecisionPacket",
+        "decision_packet": verdict.packet,
+        "decision_verdict": verdict.status,
+        "verifier_base": verdict.verifier_base,
+        "target_authority_class": (
+            "canonical_global_semantics" if commit is not None else None
+        ),
+        "authorized_decision_ref": (
+            [verdict.authority_ref] if verdict.authority_ref is not None else []
+        ),
+        "admission_commit": commit,
+        "admitted_semantics_tree": verdict.approved_tree,
+        "candidate_revision": (
+            [{"commit": verdict.subject_commit, "resolved": True}]
+            if verdict.subject_commit
+            else []
+        ),
+        "candidate_commit": verdict.subject_commit,
+        "subject_commit": commit,
+        "adr": None,
+    }
+    if commit is not None:
+        if main.ref is not None:
+            later = _later_commits(repo, commit, main.ref, f"{cac.RELEASES}/{version}")
+            if later:
+                gaps.append(
+                    f"{version}: release record edited after admission: {later}"
+                )
+        inventory = cac.release_inventory(cac.Tree(repo, commit), version)
+        gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
+    elif not gaps:
+        gaps.append(f"{version}: the packet runtime did not admit this release")
+    proof["status"] = "pass" if not gaps else "fail"
+    proof["gaps"] = gaps
+    return proof
+
+
 def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
-    """Subject-independent admission evidence for one release on main."""
+    """Subject-independent admission evidence for one release on main.
+
+    Above the cutover this is the packet runtime's evidence (``_successor_admission``); the
+    ADR grammar below reads only releases at or below it.
+    """
+    if cac.successor(version):
+        return _successor_admission(repo, main, version)
     gaps: list[str] = []
     proof: dict[str, Any] = {
         "schema": EVIDENCE_SCHEMA,
@@ -1603,8 +1661,14 @@ def _adr_admits(
     prior: cac.Tree | None,
     subject: dict[str, list[str]],
 ) -> bool:
-    """The admitted ADR of `release`, which introduced `key`, names it."""
+    """The admitted ADR of `release`, which introduced `key`, names it.
+
+    A release above the cutover admitted its whole approved tree by its packet: an
+    identity it introduced is decided by that packet, and no ADR is read.
+    """
     proof = _admission_proof(repo, main, release)
+    if cac.successor(release):
+        return proof.get("status") == "pass"
     commit, adr = proof.get("admission_commit"), proof.get("adr")
     if not commit or not adr:
         return False
@@ -1736,13 +1800,42 @@ def decision_scope(
     subject: dict[str, list[str]],
     records: dict[str, Any],
 ) -> dict[str, Any]:
-    """The ADR's admitted definitions name every subject identity the release introduced."""
+    """The ADR's admitted definitions name every subject identity the release introduced.
+
+    Above the cutover the decision is the packet: the owner admitted the exact approved
+    ``semantics/`` tree by its digest, and the admission commit carries that tree, so every
+    identity the release introduced is decided by it. No ADR prose is read for coverage.
+    """
     commit = proof["admission_commit"]
-    at = cac.Tree(repo, commit)
-    text = (at.read(f"docs/adr/{proof['adr']}") or b"").decode("utf-8", "replace")
     prior, prior_commit, prior_tree, refusal, findings = _predecessor_state(
         repo, main, version, commit
     )
+    if cac.successor(version):
+        introduced = _introduced(prior_tree, subject, records)
+        gaps = (
+            [
+                f"{version}: refused: {refusal}; what this release introduced cannot be measured"
+            ]
+            if refusal is not None
+            else []
+        )
+        if proof.get("decision_basis") != "AdmissionDecisionPacket":
+            gaps.append(f"{version}: no admitted decision packet decides this release")
+        return {
+            "status": "pass" if not gaps else "fail",
+            "gaps": gaps,
+            "decision_basis": "AdmissionDecisionPacket",
+            "introduced": introduced,
+            "predecessor_release": prior,
+            "predecessor_admission_commit": prior_commit,
+            "predecessor_findings": findings,
+            "criterion_iii": "not_applicable",
+            "unadmitted_in_predecessor": [],
+            "decision_scope": sorted({k.partition(":")[2] for k in introduced}),
+            "subject_digest": cac.digest(records),
+        }
+    at = cac.Tree(repo, commit)
+    text = (at.read(f"docs/adr/{proof['adr']}") or b"").decode("utf-8", "replace")
     if refusal is not None:
         return {
             "status": "fail",

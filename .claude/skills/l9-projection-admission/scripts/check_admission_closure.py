@@ -74,6 +74,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
+import admission_runtime as runtime
 import yaml
 
 # The error types are shared with the frozen legacy grammar; the decision-prose grammar and
@@ -1579,10 +1580,48 @@ def release_versions(tree: Tree) -> list[str]:
     return sorted(names, key=version_key)
 
 
+def successor(version: str) -> bool:
+    """Whether *version* is above the cutover, where only its decision packet admits it."""
+    try:
+        return runtime.is_successor(version)
+    except runtime.RuntimeInputError:
+        return False  # not a release version: no release reads it either way
+
+
+def successor_verdict(tree: Tree, version: str) -> runtime.Verdict:
+    """The packet runtime's verdict for a successor release, read at *tree*'s revision.
+
+    Every acceptance decision for a release above the cutover comes from here: its decision
+    packet, the owner record bound to its digest, and the evidenced merge. No prose is read.
+    """
+    if not successor(version):
+        raise InputError(f"{version} is at or below the cutover: not a packet release")
+    return runtime.evaluate_release(
+        tree.repo, version, github=runtime.default_github(), ref=tree.ref
+    )
+
+
+def release_decision(tree: Tree, version: str) -> str | None:
+    """The record that decides *version*: its packet above the cutover, else its ADR.
+
+    At or below the cutover this is the frozen ADR grammar (``legacy.status_grammar``).
+    Above it, the decision packet the runtime admitted; prose never decides a successor.
+    """
+    if successor(version):
+        verdict = successor_verdict(tree, version)
+        return verdict.packet if verdict.status == runtime.ADMITTED else None
+    return accepted_adr(tree, version)
+
+
 def release_status(tree: Tree, version: str) -> str:
     data = tree.read(f"{RELEASES}/{version}/README.md")
     if data is None:
         return "MISSING"
+    if successor(version):
+        # Above the cutover the README's status line is documentation: ADMITTED only on the
+        # runtime's verdict, and an unadmitted successor is a candidate.
+        verdict = successor_verdict(tree, version)
+        return "ADMITTED" if verdict.status == runtime.ADMITTED else "CANDIDATE"
     where = f"{tree.label()}:{RELEASES}/{version}/README.md"
     for line in data.decode("utf-8", "replace").splitlines():
         if STATUS_LINE.match(line):
@@ -1751,7 +1790,13 @@ def admission_commit(repo: Path, main: str, version: str) -> str | None:
     Mainline is the first-parent history: what `main` itself recorded, one commit per
     landing. A pull request's own commits were never on `main`; its admission takes
     effect at the commit that lands it, whether that is a squash or a merge commit.
+
+    Above the cutover it is the merge commit of the admission pull request the runtime
+    verified, never a README status flip.
     """
+    if successor(version):
+        verdict = successor_verdict(Tree(repo, main), version)
+        return verdict.merge_commit if verdict.status == runtime.ADMITTED else None
     log = git_out(
         repo,
         "log",
@@ -1792,7 +1837,7 @@ def admission(
     tried: list[dict[str, Any]] = []
     for version in reversed(release_versions(main)):
         status = release_status(main, version)
-        adr = accepted_adr(main, version)
+        adr = release_decision(main, version)
         entry: dict[str, Any] = {
             "release": version,
             "release_status": status,
