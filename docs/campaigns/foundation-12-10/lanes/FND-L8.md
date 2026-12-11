@@ -102,61 +102,14 @@ exact action.
 7. `allow_auto_merge` remains a separate decision. To set it, declare the value
    in this file through a PR, then repeat steps 2–5.
 
-### .github merge queue (CTO directive, evidence and candidate only)
+### .github merge queue (closed by operator ruling)
 
-Evidence (read 2026-12-11 ~20:25Z):
+Operator ruling relayed 2026-12-11 (master M-DIR-FND-118): `.github` has no
+merge queue and never will. This lane makes no proposal for `.github`'s
+disabled ruleset `merge-que` (29021788), and none follows from it. The
+Cursor-Governance declaration above, which restores Cursor-Governance's own
+queue, is unaffected.
 
-- `.github` is declared: `settings/repos/.github.yml` (observed 2026-11-20). It
-  lists only the ruleset "Code Quality Copilot review for default branch".
-- Live ruleset `merge-que` (29021788): created 2026-12-08T13:37:10Z, updated
-  2026-12-09T19:23:57Z, `enforcement: disabled`, target `~DEFAULT_BRANCH`.
-  Rules: `pull_request` (0 approvals, thread resolution false, merge/squash/rebase)
-  and `merge_queue` (MERGE, ALLGREEN, build 5, min 1, max 20, wait 0, timeout 60).
-  Active rules on `main` are only the org ruleset 21895545 (`workflows`,
-  `required_status_checks`).
-- settings-apply never wrote it. The 12-10 19:09Z dispatch (dry run) and the
-  12-11 06:56Z apply both log "Quantum-L9/.github ruleset 'merge-que' is not
-  declared (left alone)". The engine never writes an undeclared ruleset, and no
-  settings-apply run exists near 12-09 19:23Z (schedule runs 12-09 06:56Z and
-  12-10 06:57Z failed). Who disabled it is UNKNOWN: ruleset history returns HTTP 403 here.
-
-Candidate declaration (NOT committed to `settings/`, never applied), appended to
-`settings/repos/.github.yml` `rulesets:` with `observed.at` refreshed:
-
-```yaml
-- name: merge-que
-  target: branch
-  enforcement: active
-  conditions:
-    ref_name:
-      exclude: []
-      include:
-      - ~DEFAULT_BRANCH
-  rules:
-  - type: pull_request
-    parameters:
-      required_approving_review_count: 0
-      dismiss_stale_reviews_on_push: false
-      required_reviewers: []
-      require_code_owner_review: false
-      dismissal_restriction:
-        enabled: false
-        allowed_actors: []
-      require_last_push_approval: false
-      required_review_thread_resolution: false
-      require_extra_approval_for_unattributed_changes: false
-      allowed_merge_methods:
-      - merge
-      - squash
-      - rebase
-  - type: merge_queue
-    parameters:
-      merge_method: MERGE
-      max_entries_to_build: 5
-      min_entries_to_merge: 1
-      max_entries_to_merge: 20
-      min_entries_to_merge_wait_minutes: 0
-      grouping_strategy: ALLGREEN
-      check_response_timeout_minutes: 60
-  bypass_actors: []
-```
+Observation kept for the record (read 2026-12-11 ~20:25Z): settings-apply has
+never written `merge-que`. The 12-10 19:09Z dispatch and the 12-11 06:56Z apply
+both log "Quantum-L9/.github ruleset 'merge-que' is not declared (left alone)".
