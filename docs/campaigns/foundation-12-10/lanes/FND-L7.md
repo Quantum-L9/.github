@@ -175,17 +175,19 @@ cover it. G1 and G2 were added by the master audit (see below). No other gap is 
 ### Tests T1–T9, G1, G2 (Phase A state)
 
 `.claude/skills/l9-projection-admission/tests/runtime/test_admission_runtime.py`: 11 tests, 28 cases,
-all `pytest.mark.xfail(strict=True, raises=…)`.
+all strict expected failures pinned to one exception type: `pytest.mark.xfail(strict=True, raises=…)`
+under pytest, and under `unittest` an `expectedFailure` that passes only on that exception type (any
+other exception, or a pass, makes the run fail).
 
 - T1–T7, T9, G1 and G2 fail with `ModuleNotFoundError: admission_runtime` (M5 absent). T1 includes the literal ADR-047 status line.
 - T8 fails with `AssertionError`, naming the prose and selector definitions that still sit in
   `scripts/check_admission_closure.py`.
 - `pytest -rxX` gives 28 xfailed. A failure for any other reason fails the test (`raises=` pinned).
+- `python -m unittest discover` over the skill's `tests/` collects them through
+  `tests/runtime/__init__.py` (CTO ANSWER [FND-L7] point 4): 28 tests, `OK (expected failures=28)`.
 
-**Removal trigger:** Phase C [FND-A141]. **Owner:** FND-L7. CI note: `make validate` runs
-`unittest discover` on `tests/`, which does not collect `tests/runtime/` (no package `__init__`).
-These tests are inert in CI, not red. Wiring them in needs `Repo.mk`, which is outside the lane
-paths (CTO-QUESTION).
+**Removal trigger:** Phase C [FND-A141]. **Owner:** FND-L7. CI note: the tests run in the skill's
+existing `unittest discover` suite. No `Repo.mk` or workflow change is needed.
 
 ### CTO directives applied
 

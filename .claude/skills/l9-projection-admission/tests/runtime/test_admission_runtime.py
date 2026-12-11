@@ -1,4 +1,4 @@
-"""FND-L7 acceptance tests T1-T9 for the packet-based admission runtime.
+"""FND-L7 acceptance tests T1-T9, G1 and G2 for the packet-based admission runtime.
 
 Phase A (campaign foundation-12-10) commits these tests as strict expected failures. The
 recorded rule (test-integrity policy) is:
@@ -8,12 +8,22 @@ recorded rule (test-integrity policy) is:
   schema, M2 admission WorkflowSpec) and pins the SCE release that carries the generic
   validate entry point (M4);
 * owner: lane FND-L7;
-* removal trigger: Phase C removes every marker. ``strict=True`` turns an early pass into a
-  failing XPASS. Each marker also pins ``raises=`` to the exception its stated reason
-  produces today, so a failure for any other reason fails the test instead of hiding.
+* removal trigger: Phase C removes every marker.
 
-Today T1-T7, T9, G1 and G2 fail with ``ModuleNotFoundError``, because ``admission_runtime`` (the M5
-runner) does not exist. T8 fails with ``AssertionError``, because decision-prose and selector
+Both runners enforce the rule. The skill's suite command
+(``python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests``) collects
+this package through ``runtime/__init__.py`` and needs only the standard library:
+
+* Under pytest, each case carries ``pytest.mark.xfail(strict=True, raises=..., reason=
+  "FND-L7 <gap>: runtime lands in Phase C [FND-A141]")``. ``strict=True`` turns an early pass
+  into a failing XPASS.
+* Under unittest, each case is a ``unittest.expectedFailure``, and an unexpected success fails
+  the run. The expected exception is pinned there as well: an exception of any other type is
+  reported on stderr and ends the case as an unexpected success, so the run fails instead of
+  hiding it.
+
+Today T1-T7, T9, G1 and G2 fail with ``ModuleNotFoundError``, because ``admission_runtime`` (the
+M5 runner) does not exist. T8 fails with ``AssertionError``, because decision-prose and selector
 matching are still defined in the successor admission path.
 
 The runtime contract below is a lane-local choice. It is recorded in the FND-L7 PR, and Phase C
@@ -30,26 +40,36 @@ may refine it while removing the markers:
 ``admission_runtime.CUTOVER_VERSION`` and ``admission_runtime.LEGACY_READER_PIN``
     ``LEGACY_READER_PIN`` maps ``commit`` and ``files`` (path to sha256) for the frozen legacy
     reader (delta section 6).
+``admission_runtime.close_membership(profile, sources) -> Closure``
+    ``sources`` is a list of ``{"id", "class", "document", "selectors"}``. ``Closure.status`` is
+    RESOLVED or UNRESOLVED and ``Closure.gaps`` lists the reasons. It never raises for
+    malformed authority input (G1, G2).
 """
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import importlib
 import json
 import re
 import subprocess
 import sys
+import tempfile
+import unittest
+from collections.abc import Callable
 from pathlib import Path
-
-import pytest
+from typing import Any
 
 SKILL = Path(__file__).resolve().parents[2]
 SCRIPTS = SKILL / "scripts"
 REPO = Path(__file__).resolve().parents[5]
-sys.path.insert(0, str(SCRIPTS))
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
 
 PHASE_C = "runtime lands in Phase C [FND-A141]"
+# The runner is decided once, at import: pytest imports itself before it collects.
+UNDER_PYTEST = "pytest" in sys.modules
 
 # The status line of ADR-047 as first recorded (commit 2335a17). Its unquoted
 # "The candidate is Quantum-L9/.github#358" is what made the prose verifier refuse an
@@ -67,25 +87,48 @@ OWNER = (
 AGENT_APP = {"id": 1, "slug": "claude"}
 
 
-def runtime():
+def runtime() -> Any:
     """The M5 runner. It is absent until Phase C, so this raises ModuleNotFoundError today."""
     return importlib.import_module("admission_runtime")
 
 
-def xfail(gap: str, raises: type[BaseException] = ModuleNotFoundError):
-    return pytest.mark.xfail(
-        strict=True, raises=raises, reason=f"FND-L7 {gap}: {PHASE_C}"
-    )
+def xfail(
+    gap: str, raises: type[BaseException] = ModuleNotFoundError
+) -> Callable[[Callable[..., None]], Callable[..., None]]:
+    """Strict expected failure for `gap`, pinned to `raises`, under pytest and unittest."""
+    reason = f"FND-L7 {gap}: {PHASE_C}"
+
+    def mark(test: Callable[..., None]) -> Callable[..., None]:
+        if UNDER_PYTEST:
+            import pytest
+
+            return pytest.mark.xfail(strict=True, raises=raises, reason=reason)(test)
+
+        @functools.wraps(test)
+        def pinned(self: unittest.TestCase) -> None:
+            try:
+                test(self)
+            except raises:
+                raise
+            except Exception as exc:  # noqa: BLE001 - any other type must not count
+                sys.stderr.write(
+                    f"{self.id()}: expected {raises.__name__} ({reason}), got {exc!r}\n"
+                )
+                return  # an unexpected success, which fails the run
+
+        return unittest.expectedFailure(pinned)
+
+    return mark
 
 
-def _subject(version: str = "v9.0.0") -> dict:
+def _subject(version: str = "v9.0.0") -> dict[str, str]:
     commit = "1" * 40
     digest = hashlib.sha256(f"subject:{version}".encode()).hexdigest()
     return {"version": version, "commit": commit, "digest": digest}
 
 
-def _packet(subject: dict, **override) -> dict:
-    packet = {
+def _packet(subject: dict[str, str], **override: Any) -> dict[str, Any]:
+    packet: dict[str, Any] = {
         "candidate_ref": {"version": subject["version"], "commit": subject["commit"]},
         "candidate_digest": f"sha256:{subject['digest']}",
         "decision": "admit",
@@ -99,7 +142,7 @@ def _packet(subject: dict, **override) -> dict:
     return packet
 
 
-def _owner_line(subject: dict) -> str:
+def _owner_line(subject: dict[str, str]) -> str:
     return (
         f"ADMIT-SUBJECT {subject['version']} {subject['commit']} "
         f"sha256:{subject['digest']} verify=PASS"
@@ -107,8 +150,15 @@ def _owner_line(subject: dict) -> str:
 
 
 def _github(
-    rt, subject: dict, *, author=OWNER, app=None, line=None, merged=True, queue=True
-):
+    rt: Any,
+    subject: dict[str, str],
+    *,
+    author: str = OWNER,
+    app: dict[str, Any] | None = None,
+    line: str | None = None,
+    merged: bool = True,
+    queue: bool = True,
+) -> Any:
     """A recorded GitHub in which comment 1 carries the owner's decision for `subject`."""
     return rt.RecordedGitHub(
         pulls={
@@ -136,11 +186,16 @@ def _github(
 
 
 def _release(
-    tmp_path: Path, subject: dict, *, packets=(), adr=None, readme=None
+    root: Path,
+    subject: dict[str, str],
+    *,
+    packets: tuple[dict[str, Any], ...] | list[dict[str, Any]] = (),
+    adr: str | None = None,
+    readme: str | None = None,
 ) -> Path:
     """A minimal checkout holding one successor release above the cutover."""
     version = subject["version"]
-    rel = tmp_path / "docs" / "semantic-foundation" / version
+    rel = root / "docs" / "semantic-foundation" / version
     rel.mkdir(parents=True)
     (rel / "README.md").write_text(
         readme or "Release status: **admitted additive successor**\n", encoding="utf-8"
@@ -152,36 +207,70 @@ def _release(
             else f"admission-decision-{index}.json"
         )
         (rel / name).write_text(json.dumps(packet), encoding="utf-8")
-    adr_dir = tmp_path / "docs" / "adr"
+    adr_dir = root / "docs" / "adr"
     adr_dir.mkdir(parents=True)
     (adr_dir / "ADR-999-successor.md").write_text(
-        (adr or ADR047_STATUS.format(**subject)) + "\n",
-        encoding="utf-8",
+        (adr or ADR047_STATUS.format(**subject)) + "\n", encoding="utf-8"
     )
-    return tmp_path
+    return root
+
+
+class _Case(unittest.TestCase):
+    """A fresh temporary checkout root per case."""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.root = Path(holder.name)
+
+
+def _cases(
+    cls: type[unittest.TestCase],
+    stem: str,
+    gap: str,
+    cases: dict[str, Any],
+    body: Callable[[Any, Any], None],
+) -> None:
+    """One strict-xfail test method per case, so each case's state is its own."""
+    for label, value in cases.items():
+
+        def test(self: Any, value: Any = value) -> None:
+            body(self, value)
+
+        test.__name__ = f"test_{stem}_{label}"
+        setattr(cls, test.__name__, xfail(gap)(test))
 
 
 # --------------------------------------------------------------------------- T1
-@xfail("M1+M5")
-@pytest.mark.parametrize(
-    "prose",
-    [
-        "**Status:** Accepted for semantic-foundation v9.0.0 candidate.",
-        "**Status:** Accepted for semantic-foundation v9.0.0. This is not admitted.",
-        "**Status:** Accepted for semantic-foundation v9.0.0. “The candidate is pending.”",
-        "**Status:** Accepted for semantic-foundation v9.0.0. The cаndidate is withdrawn.",
-        "Withdrawn. Superseded.\n\n**Status:** Accepted for semantic-foundation v9.0.0.",
-        # The literal ADR-047 case (CTO directive M-ASN-FND-04): the bare unquoted word
-        # "candidate" next to a PR reference, "The candidate is Quantum-L9/.github#358, head …".
-        ADR047_STATUS,
-    ],
-)
-def test_t1_prose_immunity(tmp_path, prose):
+T1_PROSE = {
+    "trailing_candidate": "**Status:** Accepted for semantic-foundation {version} candidate.",
+    "not_admitted": "**Status:** Accepted for semantic-foundation {version}. This is not admitted.",
+    "quoted_pending": (
+        "**Status:** Accepted for semantic-foundation {version}. "
+        "“The candidate is pending.”"
+    ),
+    "homoglyph_withdrawn": (
+        "**Status:** Accepted for semantic-foundation {version}. The cаndidate is withdrawn."
+    ),
+    "relocated_sentence": (
+        "Withdrawn. Superseded.\n\n**Status:** Accepted for semantic-foundation {version}."
+    ),
+    # The literal ADR-047 case (CTO directive M-ASN-FND-04): the bare unquoted word
+    # "candidate" next to a PR reference, "The candidate is Quantum-L9/.github#358, head ...".
+    "adr047_literal": ADR047_STATUS,
+}
+
+
+class T1ProseImmunity(_Case):
+    """Successor acceptance reads no prose: denial or candidate words change nothing."""
+
+
+def _t1(self: _Case, template: str) -> None:
     rt = runtime()
     subject = _subject()
-    prose = prose.format(**subject)
+    prose = template.format(**subject)
     checkout = _release(
-        tmp_path,
+        self.root,
         subject,
         packets=[_packet(subject)],
         adr=prose,
@@ -190,16 +279,18 @@ def test_t1_prose_immunity(tmp_path, prose):
     verdict = rt.evaluate_release(
         checkout, subject["version"], github=_github(rt, subject)
     )
-    assert verdict.status == "ADMITTED", verdict.reasons
+    self.assertEqual(verdict.status, "ADMITTED", verdict.reasons)
+
+
+_cases(T1ProseImmunity, "t1_prose_immunity", "M1+M5", T1_PROSE, _t1)
 
 
 # --------------------------------------------------------------------------- T2
-@xfail("M1")
-@pytest.mark.parametrize(
-    "mutate",
-    ["commit", "digest", "version", "decision", "schema", "two_packets"],
-)
-def test_t2_packet_binding(tmp_path, mutate):
+class T2PacketBinding(_Case):
+    """A mismatched or schema-invalid packet, or two packets, is refused."""
+
+
+def _t2(self: _Case, mutate: str) -> None:
     rt = runtime()
     subject = _subject()
     packet = _packet(subject)
@@ -216,23 +307,34 @@ def test_t2_packet_binding(tmp_path, mutate):
         del packet["authority_ref"]
     else:
         packets = [packet, _packet(subject)]
-    checkout = _release(tmp_path, subject, packets=packets)
+    checkout = _release(self.root, subject, packets=packets)
     verdict = rt.evaluate_release(
         checkout, subject["version"], github=_github(rt, subject)
     )
-    assert verdict.status in {"REFUSED", "NOT_ADMITTED"}, verdict
-    assert verdict.status != "ADMITTED"
+    self.assertIn(verdict.status, {"REFUSED", "NOT_ADMITTED"}, verdict)
+
+
+_cases(
+    T2PacketBinding,
+    "t2_packet_binding",
+    "M1",
+    {
+        m: m
+        for m in ("commit", "digest", "version", "decision", "schema", "two_packets")
+    },
+    _t2,
+)
 
 
 # --------------------------------------------------------------------------- T3
-@xfail("M1")
-@pytest.mark.parametrize(
-    "case", ["agent_author", "app_mediated", "wrong_digest", "no_record"]
-)
-def test_t3_authority(tmp_path, case):
+class T3Authority(_Case):
+    """Only an owner-authored GitHub record bound to the digest is authority."""
+
+
+def _t3(self: _Case, case: str) -> None:
     rt = runtime()
     subject = _subject()
-    checkout = _release(tmp_path, subject, packets=[_packet(subject)])
+    checkout = _release(self.root, subject, packets=[_packet(subject)])
     if case == "agent_author":
         github = _github(rt, subject, author="an-agent")
     elif case == "app_mediated":
@@ -242,75 +344,83 @@ def test_t3_authority(tmp_path, case):
     else:
         github = _github(rt, subject, line="looks good")
     verdict = rt.evaluate_release(checkout, subject["version"], github=github)
-    assert verdict.status != "ADMITTED", verdict
+    self.assertNotEqual(verdict.status, "ADMITTED", verdict)
 
 
-# --------------------------------------------------------------------------- T4
-@xfail("M5")
-def test_t4_bootstrap_uses_base_machinery(tmp_path):
-    rt = runtime()
-    subject = _subject()
-    checkout = _release(tmp_path, subject, packets=[_packet(subject, decision="maybe")])
-    # The candidate edits its own machinery so that its invalid packet would pass.
-    for rel in (
-        "semantics/admission_decision_packet.schema.yaml",
-        "semantics/admission_workflow.workflow-spec.yaml",
-        "semantics/admission_runtime.lock.yaml",
-    ):
-        path = checkout / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            "# candidate machinery that accepts anything\n", encoding="utf-8"
+_cases(
+    T3Authority,
+    "t3_authority",
+    "M1",
+    {c: c for c in ("agent_author", "app_mediated", "wrong_digest", "no_record")},
+    _t3,
+)
+
+
+# --------------------------------------------------------------------------- T4-T7
+class T4ToT7Runtime(_Case):
+    @xfail("M5")
+    def test_t4_bootstrap_uses_base_machinery(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(
+            self.root, subject, packets=[_packet(subject, decision="maybe")]
         )
-    verdict = rt.evaluate_release(
-        checkout, subject["version"], github=_github(rt, subject)
-    )
-    assert verdict.verifier_base != subject["version"]
-    assert verdict.status != "ADMITTED", verdict
+        # The candidate edits its own machinery so that its invalid packet would pass.
+        for rel in (
+            "semantics/admission_decision_packet.schema.yaml",
+            "semantics/admission_workflow.workflow-spec.yaml",
+            "semantics/admission_runtime.lock.yaml",
+        ):
+            path = checkout / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                "# candidate machinery that accepts anything\n", encoding="utf-8"
+            )
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertNotEqual(verdict.verifier_base, subject["version"])
+        self.assertNotEqual(verdict.status, "ADMITTED", verdict)
 
+    @xfail("M5")
+    def test_t5_no_fallback_above_cutover(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[])
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, "NOT_ADMITTED")
+        self.assertIs(verdict.legacy_reader_consulted, False)
 
-# --------------------------------------------------------------------------- T5
-@xfail("M5")
-def test_t5_no_fallback_above_cutover(tmp_path):
-    rt = runtime()
-    subject = _subject()
-    checkout = _release(tmp_path, subject, packets=[])
-    verdict = rt.evaluate_release(
-        checkout, subject["version"], github=_github(rt, subject)
-    )
-    assert verdict.status == "NOT_ADMITTED"
-    assert verdict.legacy_reader_consulted is False
+    @xfail("M5")
+    def test_t6_history_is_byte_identical_through_the_pinned_legacy_reader(
+        self,
+    ) -> None:
+        rt = runtime()
+        pin = rt.LEGACY_READER_PIN
+        for rel, sha in pin["files"].items():
+            raw = subprocess.run(
+                ["git", "-C", str(REPO), "show", f"{pin['commit']}:{rel}"],
+                check=True,
+                capture_output=True,
+            ).stdout
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), sha, rel)
+        for version in rt.admitted_versions_at_or_below_cutover(REPO):
+            before = rt.legacy_evidence(REPO, version, reader="pinned")
+            after = rt.evaluate_release(REPO, version, github=None).evidence_bytes
+            self.assertEqual(before, after, version)
 
-
-# --------------------------------------------------------------------------- T6
-@xfail("M5")
-def test_t6_history_is_byte_identical_through_the_pinned_legacy_reader():
-    rt = runtime()
-    pin = rt.LEGACY_READER_PIN
-    for rel, sha in pin["files"].items():
-        raw = subprocess.run(
-            ["git", "-C", str(REPO), "show", f"{pin['commit']}:{rel}"],
-            check=True,
-            capture_output=True,
-        ).stdout
-        assert hashlib.sha256(raw).hexdigest() == sha, rel
-    for version in rt.admitted_versions_at_or_below_cutover(REPO):
-        before = rt.legacy_evidence(REPO, version, reader="pinned")
-        after = rt.evaluate_release(REPO, version, github=None).evidence_bytes
-        assert before == after, version
-
-
-# --------------------------------------------------------------------------- T7
-@xfail("M1+M5")
-def test_t7_adr047_replay_is_admitted_without_correction(tmp_path):
-    rt = runtime()
-    subject = _subject()
-    checkout = _release(tmp_path, subject, packets=[_packet(subject)])
-    verdict = rt.evaluate_release(
-        checkout, subject["version"], github=_github(rt, subject)
-    )
-    assert verdict.status == "ADMITTED", verdict.reasons
-    assert verdict.correction_record_required is False
+    @xfail("M1+M5")
+    def test_t7_adr047_replay_is_admitted_without_correction(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, "ADMITTED", verdict.reasons)
+        self.assertIs(verdict.correction_record_required, False)
 
 
 # --------------------------------------------------------------------------- T8
@@ -331,28 +441,29 @@ FORBIDDEN_DEFINITIONS = {
 LEGACY_DIR = SCRIPTS / "legacy"
 
 
-@xfail("M5 (delta §5)", raises=AssertionError)
-def test_t8_single_implementation():
-    offenders = []
-    for path in sorted(SCRIPTS.rglob("*.py")):
-        if LEGACY_DIR in path.parents:
-            continue
-        text = path.read_text(encoding="utf-8")
-        for name, pattern in FORBIDDEN_DEFINITIONS.items():
-            if pattern.search(text):
-                offenders.append(f"{path.relative_to(SKILL)}: {name}")
-    assert not offenders, offenders
+class T8SingleImplementation(unittest.TestCase):
+    @xfail("M5 (delta §5)", raises=AssertionError)
+    def test_t8_single_implementation(self) -> None:
+        offenders = []
+        for path in sorted(SCRIPTS.rglob("*.py")):
+            if LEGACY_DIR in path.parents:
+                continue
+            text = path.read_text(encoding="utf-8")
+            for name, pattern in FORBIDDEN_DEFINITIONS.items():
+                if pattern.search(text):
+                    offenders.append(f"{path.relative_to(SKILL)}: {name}")
+        self.assertEqual(offenders, [])
 
 
 # --------------------------------------------------------------------------- T9
-@xfail("M1")
-@pytest.mark.parametrize(
-    "case", ["no_owner_record", "not_merged", "not_via_queue", "merged_by_only"]
-)
-def test_t9_effectiveness(tmp_path, case):
+class T9Effectiveness(_Case):
+    """Effective only with an owner record bound to the digest AND a merge-queue merge."""
+
+
+def _t9(self: _Case, case: str) -> None:
     rt = runtime()
     subject = _subject()
-    checkout = _release(tmp_path, subject, packets=[_packet(subject)])
+    checkout = _release(self.root, subject, packets=[_packet(subject)])
     if case == "no_owner_record":
         github = _github(rt, subject, line="")
     elif case == "not_merged":
@@ -363,7 +474,19 @@ def test_t9_effectiveness(tmp_path, case):
         # merged_by names the owner, but no owner record binds the digest.
         github = _github(rt, subject, author="an-agent")
     verdict = rt.evaluate_release(checkout, subject["version"], github=github)
-    assert verdict.status != "ADMITTED", verdict
+    self.assertNotEqual(verdict.status, "ADMITTED", verdict)
+
+
+_cases(
+    T9Effectiveness,
+    "t9_effectiveness",
+    "M1",
+    {
+        c: c
+        for c in ("no_owner_record", "not_merged", "not_via_queue", "merged_by_only")
+    },
+    _t9,
+)
 
 
 # ------------------------------------------------------------- G1 / G2 (audit of .github#360)
@@ -374,11 +497,6 @@ def test_t9_effectiveness(tmp_path, case):
 #       unguarded (:1570): a root contract without that key raises KeyError, not UNRESOLVED.
 #   G2: by_class = {s["class"]: ... for ... in self.by_source.items()} (:1524) keeps the last of
 #       two sources declaring the same class, silently, instead of failing closed.
-#
-# Runtime contract (lane-local, Phase C may refine):
-#   admission_runtime.close_membership(profile, sources) -> Closure, where `sources` is a list
-#   of {"id", "class", "document", "selectors"}. Closure.status is RESOLVED or UNRESOLVED and
-#   Closure.gaps lists the reasons. It never raises for malformed authority input.
 
 CLOSURE_PROFILE = {
     "id": "l9.projection/fixture@1",
@@ -394,34 +512,37 @@ CLOSURE_PROFILE = {
 INVARIANTS_DOC = {"invariants": [{"id": "L9-FIX-001", "statement": "fixture"}]}
 
 
-@xfail("G1")
-def test_g1_missing_source_invariants_is_unresolved_not_keyerror():
-    rt = runtime()
-    contracts = {
-        "contracts": [{"id": "l9.contract/fixture@1"}]
-    }  # no source_invariants key
-    closure = rt.close_membership(
-        CLOSURE_PROFILE,
-        [
-            {
-                "id": "l9.source/invariants@1",
-                "class": "invariants",
-                "document": INVARIANTS_DOC,
-            },
-            {
-                "id": "l9.source/contracts@1",
-                "class": "contracts",
-                "document": contracts,
-            },
-        ],
-    )
-    assert closure.status == "UNRESOLVED"
-    assert any("source_invariants" in gap for gap in closure.gaps), closure.gaps
+class G1MembershipKeyError(unittest.TestCase):
+    @xfail("G1")
+    def test_g1_missing_source_invariants_is_unresolved_not_keyerror(self) -> None:
+        rt = runtime()
+        contracts = {"contracts": [{"id": "l9.contract/fixture@1"}]}  # no key
+        closure = rt.close_membership(
+            CLOSURE_PROFILE,
+            [
+                {
+                    "id": "l9.source/invariants@1",
+                    "class": "invariants",
+                    "document": INVARIANTS_DOC,
+                },
+                {
+                    "id": "l9.source/contracts@1",
+                    "class": "contracts",
+                    "document": contracts,
+                },
+            ],
+        )
+        self.assertEqual(closure.status, "UNRESOLVED")
+        self.assertTrue(
+            any("source_invariants" in gap for gap in closure.gaps), closure.gaps
+        )
 
 
-@xfail("G2")
-@pytest.mark.parametrize("duplicated", ["invariants", "contracts"])
-def test_g2_duplicate_class_source_fails_closed(duplicated):
+class G2DuplicateClass(unittest.TestCase):
+    """Two sources of one class fail closed instead of keeping the last."""
+
+
+def _g2(self: unittest.TestCase, duplicated: str) -> None:
     rt = runtime()
     contracts = {
         "contracts": [
@@ -443,5 +564,14 @@ def test_g2_duplicate_class_source_fails_closed(duplicated):
         },
     ]
     closure = rt.close_membership(CLOSURE_PROFILE, sources)
-    assert closure.status == "UNRESOLVED"
-    assert any(duplicated in gap for gap in closure.gaps), closure.gaps
+    self.assertEqual(closure.status, "UNRESOLVED")
+    self.assertTrue(any(duplicated in gap for gap in closure.gaps), closure.gaps)
+
+
+_cases(
+    G2DuplicateClass,
+    "g2_duplicate_class_source_fails_closed",
+    "G2",
+    {"invariants": "invariants", "contracts": "contracts"},
+    _g2,
+)
