@@ -24,8 +24,10 @@ authority:
 unresolved:
 - coordinate: entrypoint
   reason: >-
-    skills/l9-pr-audit/SKILL.md (Cursor-Governance 715f4869) declares no skill version, so the
-    entrypoint cannot be an exact path, skill name and version; the consumer's owner declares one.
+    Waiting on Cursor-Governance's publication of an l9-pr-audit skill version (M-ASN-CG-140).
+    skills/l9-pr-audit/SKILL.md declares no skill version at Cursor-Governance main
+    53cce6ff09f204c44ccb2a5919da4ee68e5ac76f (also not at 715f4869), so the entrypoint cannot yet
+    be an exact path, skill name and version; it is bound to the version CG publishes there.
   blocks: binding_activation
 - coordinate: predecessor_migration_dispositions
   reason: >-
