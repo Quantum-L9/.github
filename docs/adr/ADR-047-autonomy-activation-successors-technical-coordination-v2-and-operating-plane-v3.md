@@ -52,12 +52,22 @@ No invariant, vocabulary term, contract, source class, canonical source or compi
 
 | Item | Value |
 |---|---|
-| Candidate `semantics/` tree | `8c8de16a2547f3cb7df86d148dd919ae66d487c7` |
+| Approved semantic tree | `semantics/` tree `8c8de16a2547f3cb7df86d148dd919ae66d487c7`. It is carried by the candidate head `5bf26f004e10ac94a59ad84281ad4205775bffa9` (Quantum-L9/.github#358, the decision revision) and first reaches `main` at `e2e0bab9fbc3da919c63e84d938eea3553b3f7e3` (merge of #358). The admission commit changes no `semantics/` file. |
 | Subject digest | `sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963` (22 records; ADR-046's method) |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 | Release | Semantic Foundation **v3.56.0**, additive successor to v3.55.0. |
 | Candidate pull request | Quantum-L9/.github#358, head `5bf26f004e10ac94a59ad84281ad4205775bffa9` (the approved tree, unchanged by every later commit). |
 | Admitted base | v3.55.0 (ADR-046): admission commit `88f6f96c2c1d7b61d7be3ede05df603f2174110b`, `semantics/` tree `4ab86c409d815ff912b5c2d5ceb8bea290281dd2`. |
+
+## Admitted definitions
+
+New since the admitted base, v3.55.0 (`discover_admission_subject.py` with the automatic base: status `pass`, no gaps, no unclassified changes):
+
+- `l9.projection/technical-coordination@2` and `l9.projection/cursor-governance-operating-plane@3` (projection profiles).
+- `l9.compose/technical-coordination@2` (composition profile).
+- Payload schemas: `technical_coordination_v2_projection.schema.yaml`, `technical_coordination_v2_composition.schema.yaml`, `cursor_governance_operating_plane_v3_projection.schema.yaml`.
+
+There are no declared revisions. No invariant, vocabulary term, contract, source class, canonical source or compiler artifact is new or changed. The `generic_compiler_manifest.yaml` diff since the base consists of three registration-list entries, each naming a schema admitted above, so it is not a manifest revision.
 
 ## Evidence relied on
 
