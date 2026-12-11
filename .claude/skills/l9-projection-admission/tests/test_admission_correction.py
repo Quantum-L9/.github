@@ -30,7 +30,10 @@ from test_check_admission_closure import (
 
 SENTENCE = "The candidate is Quantum-L9/.github#9."
 REF = "The owner decided in session `session_fixture000001` (Quantum-L9/.github#1)."
-STATUS = f"**Status:** Accepted for semantic-foundation v1.0.0. {SENTENCE} {REF}"
+EFFECT = "It is in force only from the main commit that merges it."
+STATUS = (
+    f"**Status:** Accepted for semantic-foundation v1.0.0. {SENTENCE} {EFFECT} {REF}"
+)
 CORRECTED = f'Status line: the sentence "{SENTENCE}" moved, verbatim, into the body.'
 REASON = "Clerical: the fail-closed check reads the unquoted word as a disclaimer."
 NOT_ACCEPTING = "no ADR accepting exactly this version existed at the admission commit"
@@ -279,6 +282,48 @@ class AdmissionCorrection(unittest.TestCase):
         self.assertEqual(proof["status"], "fail")
         self.assertIn(NOT_ACCEPTING, "\n".join(proof["gaps"]))
         self.assertNotIn("admission_correction", proof)
+
+    def test_word_removed_as_a_fragment_is_refused(self):  # FND-L4 F-A5
+        self.correct(
+            corrected=CORRECTED + ' And "only".',
+            edit=lambda t: t.replace("in force only from", "in force from", 1),
+        )
+        self.repo.commit("correction that drops 'only' from the effective-date clause")
+        self.assert_refused(self.proof(), "'only' is not a whole sentence")
+
+    def test_sentence_fragment_relocation_is_refused(self):  # FND-L3 L1
+        fragment = "(Quantum-L9/.github#1)."
+        self.correct(
+            corrected=CORRECTED + f' And "{fragment}".',
+            edit=lambda t: t.replace(f" {fragment}", "", 1).replace(
+                "\n## Subject", f"\n{fragment}\n\n## Subject", 1
+            ),
+        )
+        self.repo.commit("correction that relocates a fragment of a sentence")
+        self.assert_refused(self.proof(), "is not a whole sentence")
+
+    def test_relocation_inside_the_table_is_refused(self):  # FND-L3 L2
+        self.correct(
+            edit=lambda t: t.replace(
+                f"\n{SENTENCE}\n\n## Subject", "\n## Subject", 1
+            ).replace("|---|---|\n", f"|---|---|\n{SENTENCE}\n", 1)
+        )
+        self.repo.commit("correction that places the sentence inside the table")
+        self.assert_refused(self.proof(), "is not its own paragraph")
+
+    def test_relocation_inside_the_quote_is_refused(self):  # FND-L3 L2
+        self.correct(
+            edit=lambda t: t.replace(
+                f"\n{SENTENCE}\n\n## Subject", "\n## Subject", 1
+            ).replace("> I admit v1.0.0.\n", f"> I admit v1.0.0.\n{SENTENCE}\n", 1)
+        )
+        self.repo.commit("correction that continues the owner's quote")
+        self.assert_refused(self.proof(), "is not its own paragraph")
+
+    def test_line_ending_conversion_is_refused(self):  # FND-L3 L3
+        self.correct(edit=lambda t: t.replace("\n", "\r\n"))
+        self.repo.commit("correction that converts the ADR to CRLF")
+        self.assert_refused(self.proof(), SHAPE)
 
     def test_later_edit_after_the_correction_is_refused(self):
         self.correct()

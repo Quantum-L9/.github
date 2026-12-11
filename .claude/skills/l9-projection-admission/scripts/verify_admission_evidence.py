@@ -732,9 +732,14 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
     """How the corrected ADR differs from its admission bytes beyond the declared shape.
 
     Allowed, and nothing else: each sentence quoted ("...") in the record's "Corrected
-    lines" cell is removed from the status line (with one adjoining space) and appears
-    verbatim as its own line in the body; blank lines may surround it; the
-    `## Admission correction` section is appended as the last section.
+    lines" cell is a WHOLE sentence of the admitted status line (it follows ". " and
+    ends with "." at a space or the line end; never the first, accepting sentence); it
+    is removed together with one adjoining space, and the remaining status line is the
+    admitted one minus exactly those sentences. Each appears verbatim, once, as its own
+    paragraph in the body (a blank line before and after), so never inside a table row
+    or a blockquote. The `## Admission correction` section (its record table only) is
+    appended as the last section. Lines are compared with their line endings, so a
+    re-encoding (CRLF) is a change.
     """
     gaps: list[str] = []
     moved = [s.strip() for s in re.findall(r'"([^"\n]+)"', corrected) if s.strip()]
@@ -746,21 +751,33 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
         return ["the correction section is not the appended last section"]
     if any(line.strip() and not line.startswith("|") for line in tail.splitlines()):
         return ["the correction section holds more than its record table"]
+    # split("\n") keeps any "\r": a line-ending change is a changed line.
     old_lines, new_lines = (
-        before.rstrip("\n").splitlines(),
-        head.rstrip("\n").splitlines(),
+        before.rstrip("\n").split("\n"),
+        head.rstrip("\n").split("\n"),
     )
     status = [i for i, line in enumerate(old_lines) if line.startswith("**Status:**")]
     if len(status) != 1:
         return ["the admitted ADR has no single status line"]
     expected = old_lines[status[0]]
     for sentence in moved:
-        if f"{sentence} " in expected:
-            expected = expected.replace(f"{sentence} ", "", 1)
-        elif f" {sentence}" in expected:
-            expected = expected.replace(f" {sentence}", "", 1)
+        at = expected.find(sentence)
+        end = at + len(sentence)
+        whole = (
+            at >= 2
+            and expected[at - 2 : at] == ". "
+            and sentence.endswith(".")
+            and (end == len(expected) or expected[end] == " ")
+        )
+        if at < 0 or not whole:
+            gaps.append(
+                f"{sentence!r} is not a whole sentence of the admitted status line"
+            )
+            continue
+        if end < len(expected):
+            expected = expected[:at] + expected[end + 1 :]
         else:
-            gaps.append(f"the status line never contained {sentence!r}")
+            expected = expected[: at - 1]
     new_status = [
         i for i, line in enumerate(new_lines) if line.startswith("**Status:**")
     ]
@@ -771,7 +788,7 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
         return gaps
     restored = list(new_lines)
     restored[new_status[0]] = old_lines[status[0]]
-    inserted: list[str] = []
+    inserted: list[int] = []
     matcher = difflib.SequenceMatcher(a=old_lines, b=restored, autojunk=False)
     for op, a0, a1, b0, b1 in matcher.get_opcodes():
         if op == "equal":
@@ -779,13 +796,26 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
         if op != "insert":
             gaps.append(f"admitted lines {a0 + 1}-{a1} changed or removed")
             continue
-        inserted += restored[b0:b1]
-    stray = [line for line in inserted if line.strip() and line not in moved]
+        inserted += range(b0, b1)
+    stray = [restored[j] for j in inserted if restored[j] and restored[j] not in moved]
     if stray:
         gaps.append(f"lines added beyond the relocated sentences: {stray[:3]}")
     for sentence in moved:
-        if inserted.count(sentence) != 1:
+        placed = [j for j in inserted if restored[j] == sentence]
+        if len(placed) != 1:
             gaps.append(f"{sentence!r} is not placed verbatim once in the body")
+            continue
+        j = placed[0]
+        own_paragraph = (
+            j > 0
+            and restored[j - 1] == ""
+            and (j + 1 == len(restored) or restored[j + 1] == "")
+        )
+        if not own_paragraph:
+            gaps.append(
+                f"{sentence!r} is not its own paragraph (inside a table, quote or "
+                "other block)"
+            )
     return gaps
 
 
