@@ -1,0 +1,18 @@
+BASE f45e1d3407ef0a21f407f4eb82ccff349b70a17a
+CASE current-A expect=pass outcome=pass make_validate_rc=2
+CASE current-B expect=pass outcome=pass make_validate_rc=2
+CASE structural-A expect=pass outcome=pass make_validate_rc=2
+CASE structural-B expect=pass outcome=pass make_validate_rc=2
+CASE neg-identity-renamed expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].successor_of='l9.domain-consumer-binding/strategic-planner@1': a successor binding names its declared predecess
+CASE neg-skill-version-missing expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].consumer.entrypoint={'path': 'skills/l9-strategic-plan/SKILL.md', 'skill_name': 'l9-strategic-plan'}: BINDING-0
+CASE neg-successor-without-resolution expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].profiles='l9.projection/contracts-conformance@2': BINDING-001 must resolve to exactly one domain profile
+CASE neg-wrong-predecessor expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].successor_of='l9.domain-consumer-binding/gar@1': a successor binding names its declared predecessor l9.domain-c
+CASE neg-unregistered-repository expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].consumer.repository_ref='l9.repository-registry/global@1#l9-strategic-plan': BINDING-003 must name a registered
+CASE neg-grants-permissions expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].authority={'binding_grants_permissions': True, 'action_authority': 'externally_resolved'}: BINDING-004 a bindin
+CASE neg-skill-carries-actor expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].consumer='actor_ref': BINDING-003 host and skill identities must not be mixed
+SUBJECT {"schema":"l9.projection-admission-subject/v1","description":"discoveredagainstbase88f6f96c2c1d7b61d7be3ede05df603f2174110b","canonical_sources":["l9.source/domain-consumer-bindings@1"]}
+DIGEST current-A 33928a0db7b2f33c0a45c93f8814749fe5d367d3b03fb9c0c04b221754310282
+DIGEST current-B f41b99012dd20b695595367317c03b0f456aeccee564eb2d66edde9dfdf37af6
+DIGEST structural-A b4dbe727e4dd3ffdd0e817dbdeb39595e75e95965455800bb89b09f0bbccdbf4
+DIGEST structural-B ce34260bf8c99a06d674f5ce85f458bad99e2c929a6adaf59292a0ab371bfa67
+exit=0

@@ -143,7 +143,7 @@ The release contains **135** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`, and this count includes ADR-047 (the v3.56.0 candidate's record, Quantum-L9/.github#358), which is **Proposed**, not accepted. This candidate adds no ADR: its decision record is written by the v3.57.0 finalize, together with its ADR index line, once the owner decides each exact subject.
+The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`, and this count includes ADR-047, the decision record accepting v3.56.0 (Quantum-L9/.github#368, corrected by Quantum-L9/.github#371). This candidate adds no ADR: its decision record is written by the v3.57.0 finalize, together with its ADR index line, once the owner decides each exact subject.
 
 ## Semantic changes
 Additive. Nothing is removed or renamed, and no admitted schema changes in place.
@@ -156,8 +156,8 @@ Additive. Nothing is removed or renamed, and no admitted schema changes in place
 
 ## Lineage
 
-- Last admission on record: `docs/semantic-foundation/v3.55.0/` (ADR-046), the admitted base.
-- Follows the candidate `docs/semantic-foundation/v3.56.0/` (autonomy activation successors, ADR-047, Quantum-L9/.github#358, merged at `e2e0bab9`), preserved unchanged. The subjects are disjoint.
+- Last admission on record: `docs/semantic-foundation/v3.56.0/` (ADR-047, admission commit `8dfbd788`), the admitted base.
+- Follows the admitted `docs/semantic-foundation/v3.56.0/` (autonomy activation successors, ADR-047, Quantum-L9/.github#358, merged at `e2e0bab9`), preserved unchanged apart from the ADR-047 entry of its `HASHES.sha256`, which Quantum-L9/.github#371 corrected. The subjects are disjoint.
 
 ## Replacement basis
 
