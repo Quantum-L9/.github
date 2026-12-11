@@ -1,8 +1,8 @@
 BASE f45e1d3407ef0a21f407f4eb82ccff349b70a17a
-CASE current-A expect=pass outcome=pass make_validate_rc=2 
-CASE current-B expect=pass outcome=pass make_validate_rc=2 
-CASE structural-A expect=pass outcome=pass make_validate_rc=2 
-CASE structural-B expect=pass outcome=pass make_validate_rc=2 
+CASE current-A expect=pass outcome=pass make_validate_rc=2
+CASE current-B expect=pass outcome=pass make_validate_rc=2
+CASE structural-A expect=pass outcome=pass make_validate_rc=2
+CASE structural-B expect=pass outcome=pass make_validate_rc=2
 CASE neg-identity-renamed expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].successor_of='l9.domain-consumer-binding/strategic-planner@1': a successor binding names its declared predecess
 CASE neg-skill-version-missing expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].consumer.entrypoint={'path': 'skills/l9-strategic-plan/SKILL.md', 'skill_name': 'l9-strategic-plan'}: BINDING-0
 CASE neg-successor-without-resolution expect=fail outcome=fail make_validate_rc=2 FAIL RC-034 semantics/domain_consumer_bindings.yaml bindings[l9.domain-consumer-binding/strategic-planner@2].profiles='l9.projection/contracts-conformance@2': BINDING-001 must resolve to exactly one domain profile

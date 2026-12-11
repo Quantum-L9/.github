@@ -114,7 +114,9 @@ def render(variant: str, skill_version: str | None) -> str:
     return out + UNRESOLVED_MIGRATION
 
 
-BINDING_001_OLD = '    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}\n'
+BINDING_001_OLD = (
+    '    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}\n'
+)
 BINDING_001_NEW = (
     '    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}\n'
     "    # A binding may select an admitted domain successor (ADR-043 D6/D12); it resolves\n"
@@ -169,7 +171,9 @@ INVENTORY_MESSAGE = (
 
 def _replace_once(text: str, old: str, new: str, label: str) -> str:
     if text.count(old) != 1:
-        raise SystemExit(f"FAIL: {label}: expected exactly one anchor, found {text.count(old)}")
+        raise SystemExit(
+            f"FAIL: {label}: expected exactly one anchor, found {text.count(old)}"
+        )
     return text.replace(old, new, 1)
 
 
@@ -179,7 +183,12 @@ def apply(checkout: Path, block: str, variant: str) -> None:
     catalog = bindings.read_text("utf-8")
     if BINDING_ID in catalog:
         raise SystemExit(f"FAIL: {BINDING_ID} already present in {bindings}")
-    catalog = _replace_once(catalog, "\nvalidation_rules:\n", "\n" + block + "validation_rules:\n", "catalog anchor")
+    catalog = _replace_once(
+        catalog,
+        "\nvalidation_rules:\n",
+        "\n" + block + "validation_rules:\n",
+        "catalog anchor",
+    )
     code = validator.read_text("utf-8")
     code = _replace_once(code, INVENTORY_OLD, INVENTORY_NEW, "DOMAIN_BINDING_IDS")
     code = _replace_once(code, *INVENTORY_MESSAGE, "inventory message")
@@ -209,11 +218,17 @@ def main(argv: list[str]) -> int:
         if args.skill_md:
             version = _frontmatter_version(args.skill_md)
             if version is None:
-                print(f"UNRESOLVED: {args.skill_md} declares no metadata.version", file=sys.stderr)
+                print(
+                    f"UNRESOLVED: {args.skill_md} declares no metadata.version",
+                    file=sys.stderr,
+                )
         elif args.structural_skill_version:
             version = args.structural_skill_version
         if version is not None and not VERSION.match(version):
-            print(f"FAIL: skill version {version!r} is not MAJOR.MINOR.PATCH", file=sys.stderr)
+            print(
+                f"FAIL: skill version {version!r} is not MAJOR.MINOR.PATCH",
+                file=sys.stderr,
+            )
             return 1
         block = render(args.variant, version)
         if args.out:
