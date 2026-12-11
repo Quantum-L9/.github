@@ -8,9 +8,15 @@ The decision input is an AdmissionDecisionPacket (``semantics/packet_catalog.yam
    machinery), never from the release under evaluation (trust bootstrap, delta section 7);
 2. the owner record ``authority_ref`` names, read over REST: a human-authored record, not
    app-mediated, whose author holds admin permission on the repository, carrying the exact
-   ``ADMIT-SUBJECT <version> <commit> sha256:<digest> verify=PASS`` line the packet binds;
+   ``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`` line the packet
+   binds. The 40-hex is the approved ``semantics/`` tree, as in the owner's decisions to
+   date (v3.56.0 RELEASE_VALIDATION.md): the tree of ``candidate_ref.commit``;
 3. effectiveness: the pull request holding that record is merged, its merge commit is on
-   ``main``, and the merge went through the merge queue. ``merged_by`` is never read.
+   ``main``, and that very merge was built by the merge queue (a ``merge_group`` run of that
+   pull request whose head is the merge commit). ``merged_by`` is never read;
+4. subject binding: the merge commit's ``semantics/`` tree is the approved tree, so the
+   owner's decision cannot admit any other semantics. A checkout that is not a git
+   repository holding both commits is never admitted.
 
 Releases at or below ``CUTOVER_VERSION`` are history: they are evaluated only by the frozen
 legacy reader, pinned by commit and file digests (delta section 6), and no packet is read or
@@ -188,8 +194,24 @@ class RestGitHub:
         return compare.get("status") in {"identical", "ahead"}
 
     def merged_via_queue(self, number: int) -> bool:
-        rules = self._get(f"rules/branches/{self.main_ref}")
-        return any(rule.get("type") == "merge_queue" for rule in rules)
+        """Whether this pull request's own merge was built by the merge queue.
+
+        Branch policy says nothing about how one pull request merged (a bypass, or a merge
+        before the rule existed), so this reads the record of that merge: a successful
+        ``merge_group`` run on ``gh-readonly-queue/<main>/pr-<number>-…`` whose head is the
+        pull request's merge commit (the queue moves main to the group's commit).
+        """
+        sha = (self.pull(number) or {}).get("merge_commit_sha")
+        if not isinstance(sha, str) or not _SHA.match(sha):
+            return False
+        runs = self._get(f"actions/runs?event=merge_group&head_sha={sha}&per_page=100")
+        prefix = f"gh-readonly-queue/{self.main_ref}/pr-{number}-"
+        return any(
+            run.get("head_sha") == sha
+            and str(run.get("head_branch") or "").startswith(prefix)
+            and run.get("conclusion") == "success"
+            for run in runs.get("workflow_runs") or []
+        )
 
 
 # --------------------------------------------------------------------------- versions
@@ -279,13 +301,36 @@ def packet_problems(packet: Any, fields: list[str], version: str) -> list[str]:
     return problems
 
 
-def owner_line(packet: dict[str, Any]) -> str:
+def semantics_tree(repo: Path, commit: str) -> str | None:
+    """The ``semantics/`` tree of *commit* in *repo*, or None when it cannot be resolved."""
+    if not isinstance(commit, str) or not _SHA.match(commit):
+        return None
+    done = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{commit}:semantics",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    tree = done.stdout.strip()
+    return tree if done.returncode == 0 and _SHA.match(tree) else None
+
+
+def owner_line(packet: dict[str, Any], tree: str) -> str:
+    """The exact line the owner writes: version, approved ``semantics/`` tree, subject digest."""
     ref = packet["candidate_ref"]
-    return f"ADMIT-SUBJECT {ref['version']} {ref['commit']} {packet['candidate_digest']} verify=PASS"
+    return f"ADMIT-SUBJECT {ref['version']} {tree} {packet['candidate_digest']} verify=PASS"
 
 
 def authority_problems(
-    packet: dict[str, Any], github: GitHub
+    packet: dict[str, Any], github: GitHub, tree: str
 ) -> tuple[list[str], int | None]:
     found = github.comment(packet["authority_ref"]["id"])
     if found is None:
@@ -301,14 +346,15 @@ def authority_problems(
     if github.permission(login) != "admin":
         problems.append(f"authority record author {login!r} lacks admin permission")
     lines = str(record.get("body") or "").splitlines()
-    if owner_line(packet) not in (line.strip() for line in lines):
+    if owner_line(packet, tree) not in (line.strip() for line in lines):
         problems.append(
             "authority record does not carry the packet's ADMIT-SUBJECT line"
         )
     return problems, number
 
 
-def effectiveness_problems(number: int, github: GitHub) -> list[str]:
+def effectiveness_problems(number: int, github: GitHub) -> tuple[list[str], str | None]:
+    """Problems with the decision's merge, and the merge commit when there is one."""
     pull = github.pull(number) or {}
     problems = []
     if pull.get("merged") is not True:
@@ -316,11 +362,27 @@ def effectiveness_problems(number: int, github: GitHub) -> list[str]:
     sha = pull.get("merge_commit_sha")
     if not isinstance(sha, str) or not github.on_main(sha):
         problems.append(f"pull request #{number} merge commit is not on main")
+        sha = None
     if not github.merged_via_queue(number):
         problems.append(
             f"pull request #{number} was not merged through the merge queue"
         )
-    return problems
+    return problems, sha
+
+
+def binding_problems(checkout: Path, tree: str, merge_sha: str) -> list[str]:
+    """The merged ``semantics/`` must be exactly the approved tree."""
+    merged = semantics_tree(checkout, merge_sha)
+    if merged is None:
+        return [f"merge commit {merge_sha} has no semantics/ tree in the checkout"]
+    if merged != tree:
+        return [
+            (
+                f"merge commit {merge_sha} carries semantics/ tree {merged}, "
+                f"not the approved tree {tree}"
+            )
+        ]
+    return []
 
 
 # --------------------------------------------------------------------------- evaluation
@@ -372,13 +434,28 @@ def evaluate_release(
         return verdict(REFUSED, [f"packet unreadable: {exc}"])
     if problems:
         return verdict(REFUSED, problems)
+    commit = packet["candidate_ref"]["commit"]
+    tree = semantics_tree(checkout, commit)
+    if tree is None:
+        return verdict(
+            NOT_ADMITTED,
+            [
+                (
+                    f"candidate_ref.commit {commit} has no semantics/ tree in the "
+                    "checkout: the approved subject cannot be bound"
+                )
+            ],
+        )
     if github is None:
         return verdict(
             NOT_ADMITTED, ["no GitHub reader: the owner record cannot be read"]
         )
-    problems, number = authority_problems(packet, github)
+    problems, number = authority_problems(packet, github, tree)
     if number is not None:
-        problems += effectiveness_problems(number, github)
+        merge_problems, merge_sha = effectiveness_problems(number, github)
+        problems += merge_problems
+        if merge_sha is not None:
+            problems += binding_problems(checkout, tree, merge_sha)
     if problems:
         return verdict(NOT_ADMITTED, problems)
     if packet["decision"] != "admit":
@@ -442,6 +519,25 @@ def legacy_evidence(
 # --------------------------------------------------------------------------- closure
 
 
+def _shape_gaps(profile: Any, sources: Any) -> list[str]:
+    """Structural refusals for the closure inputs, so malformed authority is a gap."""
+    if not isinstance(profile, dict) or not isinstance(profile.get("sources"), dict):
+        return ["profile is not a mapping with a mapping of sources"]
+    if not isinstance(sources, list) or not all(isinstance(s, dict) for s in sources):
+        return ["sources is not a list of mappings"]
+    gaps = []
+    for cls in ("contracts", "invariants"):
+        entry = profile["sources"].get(cls)
+        if not isinstance(entry, dict) or not isinstance(entry.get("selectors"), list):
+            gaps.append(f"profile source {cls} declares no selector list")
+    for source in sources:
+        if source.get("class") in ("contracts", "invariants") and not isinstance(
+            source.get("document"), dict
+        ):
+            gaps.append(f"the {source.get('class')} source document is not a mapping")
+    return gaps
+
+
 def _source_shape_gaps(
     profile: dict[str, Any], sources: Iterable[dict[str, Any]]
 ) -> tuple[list[str], dict[str, Any]]:
@@ -456,7 +552,9 @@ def _source_shape_gaps(
     for cls in profile.get("sources") or {}:
         if cls not in by_class:
             gaps.append(f"no source declares the {cls} class")
-    for record in (by_class.get("contracts") or {}).get("contracts") or []:
+    contracts = by_class.get("contracts")
+    records = contracts.get("contracts") if isinstance(contracts, dict) else None
+    for record in records if isinstance(records, list) else []:
         if isinstance(record, dict) and "source_invariants" not in record:
             gaps.append(f"contract {record.get('id')!r} declares no source_invariants")
     return gaps, by_class
@@ -482,6 +580,9 @@ def close_membership(
     mechanics: Callable[[Path | None], Any] = _mechanics,
 ) -> Closure:
     """The profile's membership closure. Never raises for malformed authority input."""
+    gaps = _shape_gaps(profile, sources)
+    if gaps:
+        return Closure(UNRESOLVED, gaps)
     gaps, by_class = _source_shape_gaps(profile, sources)
     if gaps:
         return Closure(UNRESOLVED, gaps)

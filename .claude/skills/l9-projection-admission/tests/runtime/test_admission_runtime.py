@@ -110,10 +110,60 @@ def xfail(
     return mark
 
 
+# Fixed identity and dates, so the subject commit is the same object in every fixture repo.
+_GIT_ENV = {
+    "GIT_AUTHOR_NAME": "fixture",
+    "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+    "GIT_AUTHOR_DATE": "2026-12-11T00:00:00+00:00",
+    "GIT_COMMITTER_NAME": "fixture",
+    "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+    "GIT_COMMITTER_DATE": "2026-12-11T00:00:00+00:00",
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "HOME": "/nonexistent",
+    "GIT_CONFIG_NOSYSTEM": "1",
+}
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=_GIT_ENV,
+    ).stdout.strip()
+
+
+def _commit(repo: Path, message: str, parent: str | None = None) -> str:
+    """Commit the index with plumbing (no hooks, no signing); return the commit id."""
+    _git(repo, "add", "-A")
+    tree = _git(repo, "write-tree")
+    parents = ["-p", parent] if parent else []
+    commit = _git(repo, "commit-tree", "--no-gpg-sign", tree, *parents, "-m", message)
+    _git(repo, "update-ref", "HEAD", commit)
+    return commit
+
+
+def _subject_commit(repo: Path, semantics: str = "fixture: approved\n") -> str:
+    """The approved subject: one root commit holding ``semantics/``."""
+    _git(repo, "init", "--quiet")
+    (repo / "semantics").mkdir(exist_ok=True)
+    (repo / "semantics" / "subject.yaml").write_text(semantics, encoding="utf-8")
+    return _commit(repo, "subject")
+
+
+@functools.cache
+def _approved() -> tuple[str, str]:
+    """(commit, semantics tree) of the approved subject, computed once."""
+    with tempfile.TemporaryDirectory() as tmp:
+        commit = _subject_commit(Path(tmp))
+        return commit, _git(Path(tmp), "rev-parse", f"{commit}:semantics")
+
+
 def _subject(version: str = "v9.0.0") -> dict[str, str]:
-    commit = "1" * 40
+    commit, tree = _approved()
     digest = hashlib.sha256(f"subject:{version}".encode()).hexdigest()
-    return {"version": version, "commit": commit, "digest": digest}
+    return {"version": version, "commit": commit, "tree": tree, "digest": digest}
 
 
 def _packet(subject: dict[str, str], **override: Any) -> dict[str, Any]:
@@ -132,8 +182,9 @@ def _packet(subject: dict[str, str], **override: Any) -> dict[str, Any]:
 
 
 def _owner_line(subject: dict[str, str]) -> str:
+    """The owner's line names the approved ``semantics/`` tree (v3.56.0 precedent)."""
     return (
-        f"ADMIT-SUBJECT {subject['version']} {subject['commit']} "
+        f"ADMIT-SUBJECT {subject['version']} {subject['tree']} "
         f"sha256:{subject['digest']} verify=PASS"
     )
 
@@ -148,12 +199,17 @@ def _github(
     merged: bool = True,
     queue: bool = True,
 ) -> Any:
-    """A recorded GitHub in which comment 1 carries the owner's decision for `subject`."""
+    """A recorded GitHub in which comment 1 carries the owner's decision for `subject`.
+
+    The admission pull request's merge commit is the fixture checkout's HEAD (set by
+    ``_release``), so the subject binding is checked against real git objects.
+    """
+    merge = subject.get("merge", "2" * 40)
     return rt.RecordedGitHub(
         pulls={
             900: {
                 "merged": merged,
-                "merge_commit_sha": "2" * 40,
+                "merge_commit_sha": merge,
                 "merged_by": {"login": OWNER},  # must never be consulted
                 "via_merge_queue": queue,
             }
@@ -170,7 +226,7 @@ def _github(
             ]
         },
         permissions={OWNER: "admin", "an-agent": "write"},
-        main_commits={"2" * 40} if merged else set(),
+        main_commits={merge} if merged else set(),
     )
 
 
@@ -181,8 +237,19 @@ def _release(
     packets: tuple[dict[str, Any], ...] | list[dict[str, Any]] = (),
     adr: str | None = None,
     readme: str | None = None,
+    merged_semantics: str | None = None,
 ) -> Path:
-    """A minimal checkout holding one successor release above the cutover."""
+    """A git checkout holding one successor release above the cutover.
+
+    The approved subject is its root commit; the release lands in a second commit, the
+    admission pull request's merge commit, recorded as ``subject["merge"]``.
+    *merged_semantics* changes ``semantics/`` in that merge, so it no longer is the subject.
+    """
+    _subject_commit(root)
+    if merged_semantics is not None:
+        (root / "semantics" / "subject.yaml").write_text(
+            merged_semantics, encoding="utf-8"
+        )
     version = subject["version"]
     rel = root / "docs" / "semantic-foundation" / version
     rel.mkdir(parents=True)
@@ -201,6 +268,7 @@ def _release(
     (adr_dir / "ADR-999-successor.md").write_text(
         (adr or ADR047_STATUS.format(**subject)) + "\n", encoding="utf-8"
     )
+    subject["merge"] = _commit(root, "admission", parent=subject["commit"])
     return root
 
 
@@ -509,6 +577,105 @@ _cases(
 )
 
 
+# ------------------------------------------------------------- review of .github#381
+class SubjectBinding(_Case):
+    """The owner's decision admits exactly the approved ``semantics/`` tree, nothing else."""
+
+    def test_merge_carrying_other_semantics_is_not_admitted(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(
+            self.root,
+            subject,
+            packets=[_packet(subject)],
+            merged_semantics="fixture: edited after approval\n",
+        )
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        self.assertTrue(any("approved tree" in r for r in verdict.reasons), verdict)
+
+    def test_checkout_without_the_subject_commit_is_not_admitted(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        other = _subject()
+        other["commit"] = "4" * 40
+        packet = _packet(other)
+        name = checkout / "docs" / "semantic-foundation" / subject["version"]
+        (name / "admission-decision.json").write_text(
+            json.dumps(packet), encoding="utf-8"
+        )
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+
+    def test_non_git_checkout_is_never_admitted(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        plain = Path(holder.name)
+        release = Path("docs") / "semantic-foundation" / subject["version"]
+        (plain / release).mkdir(parents=True)
+        for item in (checkout / release).iterdir():
+            (plain / release / item.name).write_bytes(item.read_bytes())
+        verdict = rt.evaluate_release(
+            plain, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+
+
+class _Runs:
+    """A RestGitHub whose REST reads are recorded, so queue evidence is checked offline."""
+
+    def __init__(self, rt: Any, merge: str, runs: list[dict[str, Any]]) -> None:
+        reader = rt.RestGitHub()
+        records = {
+            "pulls/381": {"merged": True, "merge_commit_sha": merge},
+            f"actions/runs?event=merge_group&head_sha={merge}&per_page=100": {
+                "workflow_runs": runs
+            },
+        }
+        reader._get = lambda path: records.get(path, {})
+        self.reader = reader
+
+
+class MergeQueueEvidence(unittest.TestCase):
+    """Queue proof is the record of this PR's own merge, never the branch's current rules."""
+
+    MERGE = "5" * 40
+
+    def _queued(self, **run: Any) -> bool:
+        record = {
+            "head_sha": self.MERGE,
+            "head_branch": f"gh-readonly-queue/main/pr-381-{'6' * 40}",
+            "conclusion": "success",
+        }
+        record.update(run)
+        return _Runs(runtime(), self.MERGE, [record]).reader.merged_via_queue(381)
+
+    def test_this_prs_successful_merge_group_is_proof(self) -> None:
+        self.assertTrue(self._queued())
+
+    def test_another_prs_merge_group_is_not_proof(self) -> None:
+        self.assertFalse(
+            self._queued(head_branch=f"gh-readonly-queue/main/pr-3810-{'6' * 40}")
+        )
+
+    def test_a_group_on_another_commit_is_not_proof(self) -> None:
+        self.assertFalse(self._queued(head_sha="7" * 40))
+
+    def test_a_failed_group_is_not_proof(self) -> None:
+        self.assertFalse(self._queued(conclusion="failure"))
+
+    def test_no_merge_group_run_is_not_proof(self) -> None:
+        self.assertFalse(_Runs(runtime(), self.MERGE, []).reader.merged_via_queue(381))
+
+
 # ------------------------------------------------------------- G1 / G2 (audit of .github#360)
 # Two successor-path gaps recorded by the master audit M-ASN-FND-04. They are fixed only in the
 # successor runtime (M5) and never in the frozen legacy reader, whose bytes stay pinned (T6).
@@ -593,4 +760,53 @@ _cases(
     "G2",
     {"invariants": "invariants", "contracts": "contracts"},
     _g2,
+)
+
+
+# ------------------------------------------------------------- review of .github#381
+class G3MalformedClosureInput(unittest.TestCase):
+    """Malformed authority input is an UNRESOLVED closure, never an exception."""
+
+
+def _g3(self: unittest.TestCase, case: str) -> None:
+    rt = runtime()
+    good = [
+        {"id": "i", "class": "invariants", "document": INVARIANTS_DOC},
+        {"id": "c", "class": "contracts", "document": {"contracts": []}},
+    ]
+    profile: Any = CLOSURE_PROFILE
+    sources: Any = good
+    if case == "empty_profile":
+        profile = {}
+    elif case == "profile_not_mapping":
+        profile = ["sources"]
+    elif case == "selectors_not_list":
+        profile = {"sources": {"invariants": {"selectors": "$"}, "contracts": {}}}
+    elif case == "sources_not_list":
+        sources = {"invariants": INVARIANTS_DOC}
+    elif case == "source_not_mapping":
+        sources = [*good[:1], "contracts"]
+    else:
+        sources = [good[0], {"id": "c", "class": "contracts", "document": []}]
+    closure = rt.close_membership(profile, sources)
+    self.assertEqual(closure.status, "UNRESOLVED", closure)
+    self.assertTrue(closure.gaps, closure)
+
+
+_cases(
+    G3MalformedClosureInput,
+    "g3_malformed_closure_input_is_unresolved",
+    "review .github#381",
+    {
+        c: c
+        for c in (
+            "empty_profile",
+            "profile_not_mapping",
+            "selectors_not_list",
+            "sources_not_list",
+            "source_not_mapping",
+            "document_is_list",
+        )
+    },
+    _g3,
 )
