@@ -51,6 +51,32 @@ was cancelled while the other (run 48763280692) succeeded. FND-L6 re-ran the can
 
 Run posted on #371: comment 7633715589.
 
+### Which part of #371 clears which refusal (CTO directive, master M-ST-FND-10)
+
+Reproduced with `_predecessor_subject` and `_unadmitted_in_predecessor` from
+`verify_admission_evidence.py`, using the verifier code as it was at `8dfbd788` (the session clone at
+`8dfbd788`), against tree `8dfbd788` and against `main` `34616cf4`:
+
+| Predecessor | At `8dfbd788` (code and tree) | Cleared at `52244386` by |
+|---|---|---|
+| v3.56.0 | refused: `predecessor v3.56.0: its decision record binds no approved semantics/ tree` (all 4 of the test's gaps name it) | Three parts, all from commit `0726a75` ("governed admission correction; correct ADR-047; real-history test reads HEAD") and hardened in `d82197c`, `7392c66`, `2d5d81b`, `b616104`, `91523f5`, `333ec55`: (1) the ADR-047 bytes, where the status-line sentence "The candidate is …#358…" moves to its own paragraph and an `## Admission correction` table is appended; (2) the verifier rule `_admission_correction` (`.claude/skills/l9-projection-admission/scripts/verify_admission_evidence.py` lines 1082–1235 at `52244386`, called from `release_admission` at line 1267), which reads the admission commit's ADR, accepts the corrected bytes only when the correction table, the owner's quoted ADMIT-SUBJECT block and the residual allow-grammar (`_residual_grammar_gaps`, `_correction_shape_gaps`, `_pin_gaps`, `_admitted_denial_gaps`) hold, and lets the accepting status line bind the approved tree; (3) the v3.56.0 `HASHES.sha256` entry for ADR-047. With the 8dfbd788 verifier code, `origin/main` at `34616cf4` (which carries the corrected ADR) still refuses v3.56.0, so the ADR bytes alone do not clear it: the verifier rule is required. |
+| v3.47.0 | **Not refused.** `_predecessor_subject(…, "v3.47.0")` returns `refusal=None` at `8dfbd788`, with the 8dfbd788 code and with the #371 code, and at `34616cf4`. | Nothing in #371 clears a v3.47.0 refusal, because none was observed. The directive's description (v3.47.0 `HASHES.sha256` lists `./docs/adr/README.md`, absent at approved tree `c2780e75`) was not reproduced locally. Whether CI's checkout sees it differently is UNKNOWN. |
+
+The test change, `RealHistoryCriterionIII` reading `HEAD` instead of `origin/main`
+(`.claude/skills/l9-projection-admission/tests/test_admission_evidence.py`, 4 lines in
+`0726a75`), clears no refusal. It makes the test read the tree under test. In a
+`pull_request` run `origin/main` is the base without the change, so with `origin/main`
+#371's own CI could not have shown the correction passing. On `main` after the merge,
+`HEAD` and `origin/main` are the same commit.
+
+Tests that fail at `8dfbd788` and pass at `52244386`:
+
+| Refusal | Test | At `8dfbd788` | At `52244386` |
+|---|---|---|---|
+| v3.56.0 | `test_admission_evidence.RealHistoryCriterionIII.test_only_the_never_admitted_identity_is_reclassified` | FAIL (4 gaps, all v3.56.0) | OK |
+| v3.56.0 correction rule | `test_admission_correction` (new in `0726a75`; absent at `8dfbd788`) | absent | OK, within the 607-test run |
+| v3.47.0 | none: no refusal at either tree | — | — |
+
 ## What merging changes
 
 In admitted history (release records and decision records):
@@ -72,7 +98,17 @@ and `.claude/skills/l9-projection-admission/tests/test_admission_evidence.py` (6
 
 ## Instruction lines
 
-Merge (chat instruction form):
+Merge queue: the `merge-que` ruleset (id 29021788, rules `pull_request` and `merge_queue`) has
+`enforcement: disabled`, so a queue merge is not possible today. Lane FND-L8 owns that
+reconciliation; the operator decides how to merge.
+
+Queue form (only once ruleset 29021788 is enforced):
+
+```text
+merge Quantum-L9/.github#371 at head 52244386efdd93f2456bcd33a25f4beb6d3bcee4 through the merge queue
+```
+
+Direct form (chat instruction):
 
 ```text
 merge Quantum-L9/.github#371 at head 52244386efdd93f2456bcd33a25f4beb6d3bcee4
@@ -85,3 +121,9 @@ authorize merge Quantum-L9/.github#371@52244386efdd93f2456bcd33a25f4beb6d3bcee4
 ```
 
 Either line binds this exact head. A new commit on #371 voids it and needs a new packet.
+
+## Outcome
+
+The operator merged #371 at `52244386efdd93f2456bcd33a25f4beb6d3bcee4` (merge commit
+`4eeb77b495275a23811c87ae4516b49f2cb5f237`, 2026-12-11T20:19:50Z). At `main` `34616cf4`,
+`verify_admission_evidence.py --release v3.56.0` reports `status: pass`, no gaps.
