@@ -52,6 +52,9 @@ and `:15612`.
 | #359 | Closed as superseded by #369 (FND-A35); comment names FND-A35 and #369. Branch kept. | #359 comment 7633197561 |
 | #352 | Still campaign record (FND-L1 task 1 adopted it; no superseding artifact on `main`). `check` failed because every unchecked Gates reason (`— n/a — no code change`) had no token of 4+ characters after a marker, which `pr-gates.yml` requires. Body Gates lines changed to `— n/a — reason: …`; documents untouched. `check` success at 2026-12-11T20:10:36Z. | PR body |
 | #355 | Still campaign record (roadmap analysis; no superseding artifact on `main`). Same root cause and repair as #352; documents untouched. `check` success at 2026-12-11T20:10:37Z. | PR body |
-| #369 | Step 3: waits on #371's merge (Founder). | — |
+| #352, #355 (outcome) | Merged by the operator (`3fa7b24`, `d69468f`). | `main` |
+| #371 (outcome) | Merged by the operator at `52244386` (`4eeb77b`). v3.56.0 admission evidence `pass` at `main` `34616cf4`. | FND-D8.md |
+| #369 | Merged by the operator at its pre-#371 head `d8ad1454` (`34616cf`), so step 3's main-merge on its branch never ran. On `main` the v3.57.0 record failed SC-008 (stale ADR-047 and ADR-index hashes). Repaired in this PR: `docs/semantic-foundation/v3.57.0/` regenerated (5 HASHES entries; text names v3.56.0 as the admitted base). | `docs/candidates/founder-decisions/v3.57.0.md` |
+| Local test topology | `RealHistoryCriterionIII` reads `HEAD`'s first-parent history. On this branch's own HEAD (first parent: this branch) it refuses v3.56.0; on the merge CI tests (first parent `main`) it passes. Classified as an environment artifact of local branch topology, not a product defect; verified on a local merge with first parent `main` `6759347`. | v3.57.0.md |
 | #361, #362, #363, #364, #372 | Out of scope (FND-L9/FND-L10). | — |
 | #373, #374 | Out of scope: opened after this brief by lanes FND-L7 and FND-L10. | — |
