@@ -109,3 +109,78 @@ Selector evaluation, including `reference_closure`; reference resolution; schema
 - T7 **ADR-047 replay:** a successor whose ADR contains the original unquoted "candidate" sentence, with a valid packet, is ADMITTED with no correction record.
 - T8 **Single implementation:** a static test fails if selector or decision-prose matching appears in the .github admission path outside the legacy reader.
 - T9 **Effectiveness:** a packet is effective only when an owner-authored GitHub record binds the exact subject digest AND the admission PR is merged into main through the merge queue. A packet lacking either is not effective, and merged_by is never consulted.
+
+---
+
+## Phase A result
+
+Read at .github main `8dfbd788` (lane worktree base), SCE main `0f3e789`, and Cursor-Governance
+main `97c7fb2` (read-only). Coding-agent mode ACTIVE: `l9.projection/coding-agent-execution@1`,
+bundle `acbd296b`, sources `l9.source/invariants@1`, `l9.source/contracts@1` and
+`l9.source/authority-model@1`. Marks: FACT is read here, INFERENCE is reasoned from facts, and
+FD is a Founder decision.
+
+### CHECK / GAP rows resolved
+
+| Row | Verdict | Evidence |
+|---|---|---|
+| §1 owner provenance (CHECK) | **Pattern reusable; it is not Foundation authority.** One residual Founder decision, FD-1 | Cursor-Governance `ops/autonomy/github_merge_authorization.py`. `evaluate_evidence` (:148-256) accepts an APPROVED review whose `commit_id` equals the exact head, keeping only the latest review per login (:178-206). It also accepts an issue comment carrying one exact line (`_LINE` :42-45, `_line_authorizes` :132-145). The author must be a human (`_is_human_identity` :72-79: `type == User`, not `[bot]`, not in `_BOT_LOGINS` :48-55) and must have write permission or higher, read from `GET repos/{r}/collaborators/{login}/permission` (:349-356). `author_association` is not used (:158). App-mediated records are refused (`app_mediated` :82-88). `merged_by` is never read; it is recorded after merge only (`stack_safe_merge.py:934`). Adaptations Foundation needs (INFERENCE): bind the line to the **subject digest**, not the PR head. The `ADMIT-SUBJECT <version> <commit> sha256:<digest> verify=PASS` line the owner already used (ADR-047:3,5) is that binding grammar. The principal set must be the target-class authority (FD-1), not every write-capable account |
+| M1 packet schema (GAP) | **CONFIRMED** | `semantics/packet_catalog.yaml:65-72` declares semantics only. No `l9.schema-definition/v1` in `semantics/` defines a packet instance: every `admission_decision` hit outside the catalog is a projection of the catalog entry (`pr_audit_projection.schema.yaml:44`, `projection_profiles.yaml:693`) or a flag (`receipt_catalog.yaml:95`) |
+| M2 admission WorkflowSpec (GAP) | **CONFIRMED, minimal** | The only `l9.workflow-spec/v1` instances are SCE's own (`l9-semantic-compiler-engine/workflow-spec.yaml`; witness copy `ops/fixtures/workflow-spec/witnesses/l9-semantic-compiler-engine.workflow-spec.yaml:1-10`) and the schema witness. None covers admission. The SCE instance is the shape template (`calculus_ref: l9.workflow-calculus/global@1`) |
+| M3 validation profile (CHECK) | **CLOSED: no gap, nothing new** | A validation-profile representation does exist, but it is in the **policy plane**: `policies/ORG_INVARIANTS.yaml:1381-1428` (`validation_profiles.<name>.required_checks`), owned by `owner.team: governance-admins` (:55-57), with schema `policies/org-invariants.schema.json:95` (`type: object`). Reusing it for semantic admission would make org policy a competing owner of semantic acceptance criteria (L9-OWNER-001, monotonic-subordination@1). No semantic-plane representation exists in `.github/semantics` or SCE `src/` (grep: only `compiler_passes.yaml:96`, `receipt_catalog.yaml:137`, `contracts.yaml:512`). Existing semantics already suffice: the receipt field is `validation_profile_or_ruleset_digest` (`receipt_catalog.yaml:137`), so the M1 schema-definition's digest **is** the ruleset, and the registered `schema-contract-validator/v1` (`solver_catalog.yaml:21-31`) is the solver. The M2 WorkflowSpec names both under its `validation` section. No profile family is proposed |
+| M4 SCE entry point (GAP) | **CONFIRMED and corrected: larger than the delta states** | Public API is compiler-only (`src/l9_semantic_compiler/__init__.py:10-17`). The CLI has no generic instance-validate subcommand (`cli.py:281-600`). `schema_violations` (`passes/validate.py:205`) returns only the **first** violation (:206). `emit_receipt` (`engine/receipts.py:10-63`) emits only `l9.receipt/compilation@1` (:25), and nothing in SCE `src/` emits `l9.receipt/validation@1`. Pinned registered-schema resolution exists (`engine/registry.py:584,845`) but is profile-bound in `resolve_registered_schema` (`passes/payload_validation.py:275`). The request is in `docs/candidates/admission-runtime/SCE-REQUEST.md` |
+| M5 executor (CHECK) | **CONFIRMED GAP: nothing in Cursor-Governance runs workflow-spec@1** | Program Execution `environment/program-execution/scripts/run_campaign.py` (`run_campaign` :7796, `main` :9534) accepts only its own input kinds (`scripts/campaign_input.py:36-68`) and rejects anything else (`PE_CAMPAIGN_INPUT_REJECTED` :51). The DAG runner `workflows/runner.py` has fixed step types (:72-79) and no transitions, receipts or unknowns. The PEC controller has internal transitions only (`scripts/pe_prepare_state.py:42`). Cursor-Governance is also not Foundation authority. A thin Foundation runner stays the minimal form |
+
+### Line corrections to the delta (FACT; the meaning is unchanged)
+
+- §5 `_FILTER` is `check_admission_closure.py:554-557` (the delta says :551-560). The grammar comment is at :550-553.
+- §5 `classify_status_line` is `:1754` (the delta says :1743). `NOT_ACCEPTED` :288, `QUOTED` :294, `select_payload` :668, `REFERENCE_CLOSURE_SELECTOR` :562, `uses_reference_closure` :895, `_reference_closure` :1402 and `accepted_adr` :1792 are as stated.
+- §1 the admission contract is `contracts.yaml:138` and validation-and-correctness is `:495`.
+
+### ADR-047 class, demonstrated (FACT)
+
+The first-recorded ADR-047 status line (commit `2335a17`, `docs/adr/ADR-047-*.md:3`) contains the
+unquoted sentence "The candidate is Quantum-L9/.github#358". `accepted_adr`
+(`check_admission_closure.py:1792-1808`) applies `NOT_ACCEPTED` (:288-291, `\bcandidate\b`) to the
+line after removing quoted spans only, so it rejects the line, and an owner-admitted release reads
+as unaccepted. T7 replays that sentence.
+
+### Final minimal gap list
+
+| # | Gap | Owner | Phase |
+|---|---|---|---|
+| **M1** | `l9.schema-definition/v1` for AdmissionDecisionPacket. It binds the four admitted fields. Its digest is also the validation ruleset (this absorbs M3) | Foundation semantic; the Founder admits | B |
+| **M2** | One `l9.workflow-spec/v1` instance for admission, shaped on SCE's `workflow-spec.yaml`. Its `validation` section names M1's digest and `schema-contract-validator/v1` | Foundation semantic; the Founder admits | B |
+| **M4** | A generic SCE `validate-instance` entry point (library + CLI) that reports complete violations and emits an `l9.receipt/validation@1` receipt | SCE, by work request | SCE release before C |
+| **M5** | A thin Foundation runner that walks M2, calls SCE at the admitted pin, persists packet-bound outcomes and freezes the legacy reader | Foundation (`.claude/skills/l9-projection-admission/scripts`) | C |
+
+M3 is **removed**: existing semantics (`receipt_catalog.yaml:137` plus `solver_catalog.yaml:21-31`)
+cover it. No other gap is proposed.
+
+### Founder decisions needed with the gap list (not gaps)
+
+- **FD-1 (target-class authority principal):** which GitHub principals may author the packet's
+  `authority_ref`. The reusable pattern grants any human with write permission or higher, which is
+  broader than "owner". Existing candidates, all FACT: the org-policy owner team `governance-admins`
+  (`policies/ORG_INVARIANTS.yaml:55-57`), or the CODEOWNERS blast-radius reviewer
+  (`.github/CODEOWNERS`). No semantic file binds a login to semantic-admission authority today. M1
+  only needs the resolution rule as a constraint, not a new semantic family.
+- **FD-2 (merge-queue proof without `merged_by`):** T9 needs "merged through the merge queue" to be
+  proven from records other than `merged_by`. Proposed: the PR's `merge_commit_sha` is on `main`,
+  and the `main` ruleset requires the merge queue at that time (`rulesets/`). Phase C confirms the
+  REST shape.
+
+### Tests T1–T9 (Phase A state)
+
+`.claude/skills/l9-projection-admission/tests/runtime/test_admission_runtime.py`: 9 tests, 24 cases,
+all `pytest.mark.xfail(strict=True, raises=…)`.
+
+- T1–T7 and T9 fail with `ModuleNotFoundError: admission_runtime` (M5 absent).
+- T8 fails with `AssertionError`, naming the prose and selector definitions that still sit in
+  `scripts/check_admission_closure.py`.
+- `pytest -rxX` gives 24 xfailed. A failure for any other reason fails the test (`raises=` pinned).
+
+**Removal trigger:** Phase C [FND-A141]. **Owner:** FND-L7. CI note: `make validate` runs
+`unittest discover` on `tests/`, which does not collect `tests/runtime/` (no package `__init__`).
+These tests are inert in CI, not red. Wiring them in needs `Repo.mk`, which is outside the lane
+paths (CTO-QUESTION).
