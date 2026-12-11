@@ -47,6 +47,9 @@ was cancelled while the other (run 48763280692) succeeded. FND-L6 re-ran the can
 |---|---|
 | `main` @ `8dfbd788` | FAIL — `predecessor v3.56.0: its decision record binds no approved semantics/ tree` (4 entries) |
 | #371 @ `52244386` | OK (1 test, 93.5 s) |
+| #371 @ `52244386`, whole suite (`unittest discover`) | OK — 607 tests, 1 skipped, 1189.5 s |
+
+Run posted on #371: comment 7633715589.
 
 ## What merging changes
 
