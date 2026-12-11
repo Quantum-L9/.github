@@ -23,3 +23,74 @@ ACCEPTANCE: root-cause table with evidence; declaration diff limited to Cursor-G
 
 PUBLICATION: one PR per repository via PR_REMEDIATE=0 make pr (l9 pr from each checkout).
 PROHIBITED: any live settings mutation, workflow dispatch with dry_run=false, ruleset API writes, bypass-actor changes, relaxing required checks, editing l9-repo-template, merging.
+
+---
+
+## Record (builder, 2026-12-11)
+
+### Step 0: next scheduled run
+
+Resolved without an operator guard. l9-repo-template #105 ("scheduled run is
+plan-only until FND-L8 (temporary)") merged 2026-12-11T19:53:59Z. On its main,
+`.github/workflows/settings-apply.yml` passes
+`dry-run: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}`,
+so the 06:41Z schedule plans only. #105 names its own revert: once this
+declaration is corrected.
+
+### Step 1: root cause (evidence)
+
+Run 48732281055 (l9-repo-template, `schedule`, 2026-12-11T06:56:44Z, head
+`012f5c96`), job 149804251478, Core `75a521f8`, stage `apply`, `dry-run: false`.
+Log lines 06:57:12.7256Z–.7269Z (plan) and .7286Z–.7299Z (`applied ~`). Every
+write landed on Quantum-L9/Cursor-Governance; the other three repositories
+planned no change. Live main-protection (ruleset 20855699) `updated_at`
+2026-12-11T06:57:12.248Z matches. Ruleset version history is unreadable on
+this surface (`rulesets/20855699/history`: HTTP 403).
+
+| Setting | Before (live) | After (applied) | Intended | Source |
+|---|---|---|---|---|
+| visibility | public | private | public | operator (public again at 2026-12-11T19:02:32Z, repo `updated_at`) |
+| merge.allow_auto_merge | true | false | UNKNOWN | no governed source; §6.2.17 governs the enqueue route, not this flag |
+| main-protection `merge_queue` rule | MERGE, ALLGREEN, build 15, min 1, max 30, wait 2, timeout 40 | removed | present, MERGE, ALLGREEN | `ops/config/merge-queue.json` (CG main); CANONICAL_LAW §6.2.17 / operator M10 (MERGE); merge-queue runbook §7 bar 1 (ALLGREEN). Numeric parameters: CTO-QUESTION (runbook §3 3/1/3/5/45 vs live 15/1/30/2/40) |
+| main-protection `deletion` rule | absent | present | present (unchanged from live) | no governed source for removal; runbook §3 (12-01) records it present |
+| main-protection `require_extra_approval_for_unattributed_changes` | false | true | true (unchanged from live) | no governed source |
+
+Mechanism: the applier treats every live difference as drift to converge. It
+had no notion of a declaration older than the live change. The declaration was
+observed 2026-11-20, and the queue (activated after 2026-12-01, M10) and later
+operator changes postdate it. Runs 12-01..12-10 (schedule) failed before this
+one; the 12-10 dispatch and the 12-11 schedule succeeded and wrote.
+
+Recurrence guard: Quantum-L9/l9-ci-core#550. A write to a managed live object
+whose `updated_at` is later than `observed.at` refuses the whole repository and
+prints the drift. It reaches settings-apply only when l9-repo-template's Core pin
+moves to a commit containing it.
+
+### Step 4: restoration plan (operator; after this PR merges)
+
+Nothing here is run by an agent. Each step names the repository, workflow and
+exact action.
+
+1. Confirm this PR is merged on Quantum-L9/.github `main` (the settings-runner
+   checks out `.github` main).
+2. Quantum-L9/l9-repo-template → Actions → "Settings apply"
+   (`.github/workflows/settings-apply.yml`, workflow 425343175) → Run workflow
+   on `main` with `dry_run` = true and `repo` = `Cursor-Governance`.
+3. Read the plan in the run summary. It must contain exactly one change line:
+   `~ Quantum-L9/Cursor-Governance rulesets[main-protection]: …` whose right-hand
+   side differs from live only by the added `merge_queue` rule with the merge
+   method, grouping strategy and numeric parameters this declaration states. No
+   `visibility` line (live public = declared public), no `merge.*` line
+   (allow_auto_merge is UNKNOWN), no Unreadable section. Notes may list the
+   unmanaged org ruleset and the `actions.access_level` public-repository note.
+   If any other change line appears, stop: live moved after `observed.at`,
+   so re-observe the declaration first.
+4. Run the same workflow again with `dry_run` = false and `repo` =
+   `Cursor-Governance`. The job log must show one `applied ~ … rulesets[main-protection]` line.
+5. Verify read-only: `GET repos/Quantum-L9/Cursor-Governance/rulesets/20855699`
+   carries a `merge_queue` rule with the declared parameters; `GET
+   repos/Quantum-L9/Cursor-Governance` shows `visibility: public`.
+6. Only after step 5: revert l9-repo-template #105 (its own revert note) so the
+   schedule applies again.
+7. `allow_auto_merge` remains a separate decision. To set it, declare the value
+   in this file through a PR, then repeat steps 2–5.
