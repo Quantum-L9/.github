@@ -135,10 +135,13 @@ Facts at `8dfbd78`:
 - Cursor-Governance's CTO and architect modes bind `@2`
   (`governance/cto-mode/MODE.yaml:68`, `governance/architect-mode/MODE.yaml:70`). A mode is not a
   domain-consumer binding, so it has no coordinate in this ledger.
-- Correction to the CTO directive: this lane's candidates do **not** select `@2`.
-  `coding_agent_binding.candidate.yaml:17` and `pr_audit_binding.candidate.yaml:11` both select
-  `@1`. They are consistent with the ledger, and they become inconsistent with the modes only if
-  those modes are counted as the hosts' binding.
+- This lane's candidates select `@2` under FND-D11-CC2 (CTO REMEDIATE, 2026-12-11):
+  `coding_agent_binding.candidate.yaml:17` and `pr_audit_binding.candidate.yaml:11`. The
+  regenerated equivalence evidence (`tools/binding_equivalence.py --write`, `--check` exit 0)
+  differs from the `@1` run only in the selecting profile id and in one added node,
+  `$.invariants[?(@.id=="L9-AUDIT-001")]`, which `@2` carries (pr-audit added 116 → 117,
+  coding-agent 133 → 134). Like the host successors below, they need the `contracts-conformance@2`
+  domain registration before RC-034 accepts them.
 
 **Settled, so not asked:** operator decision FND-D11-CC2, as relayed by the CTO (verbatim): "use
 @2 if @2 is the newest". `@2` is admitted (v3.46.0, ADR-043 D6) and is the newest. The successor

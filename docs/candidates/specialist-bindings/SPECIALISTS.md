@@ -57,7 +57,9 @@ semantics; that is the owner's call, so the table does not propose it.
 `added_selection_review` unresolved, blocking `consumer_migration`: its domains add 133
 selections nobody reviewed for authority neutrality. The candidate is the successor that
 records that review as done: identical to @1 (same consumer, entrypoint `1.3.0`, predecessor,
-domains, authority) except `unresolved: []`. It becomes admissible only if the owner accepts
+authority) except `unresolved: []` and, under FND-D11-CC2, `contracts-conformance@2` in place of
+`@1`. With `@2` its domains add 134 selections: the 133 above plus
+`$.invariants[?(@.id=="L9-AUDIT-001")]`, which `@2` carries. It becomes admissible only if the owner accepts
 the review below.
 
 Review (`evidence/coding_agent_equivalence.json`, every added node with its selecting domain):
@@ -66,14 +68,14 @@ Review (`evidence/coding_agent_equivalence.json`, every added node with its sele
   `execution_publication_or_merge_authority_grant` and `obligation_not_admitted_in_a_selected_source`
   under `forbidden`; the binding's authority is `binding_grants_permissions: false`,
   `action_authority: externally_resolved` (BINDING-004).
-- **118 of 133** added nodes come from source classes that state no authority or identity.
+- **119 of 134** added nodes come from source classes that state no authority or identity.
 - **15 are authority-describing**: `authority_model` `$.authority_classes`, `$.promotion_rules`
   (governance@1); `actor_registry` `$.actors`, `$.aliases`, `$.alias_rules`; `surface_registry`
   `$.surfaces`, `$.aliases`, `$.alias_rules`; `identity_model` seven sections
   (identity-attribution@1). They describe who holds authority and how identity resolves; none
   confers any (`a_binding_grants_no_permission_or_action_authority`).
 
-Proposed verdict: the 133 added selections are authority-neutral. **OWNER DECISION**: accept,
+Proposed verdict: the 134 added selections are authority-neutral. **OWNER DECISION**: accept,
 and admit `coding-agent@2` with `added_selection_review` closed, or keep @1's coordinate
 open.
 

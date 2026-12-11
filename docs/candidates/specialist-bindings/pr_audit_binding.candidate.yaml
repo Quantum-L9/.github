@@ -8,7 +8,7 @@ predecessor_profiles:
 - l9.projection/pr-audit@1
 requires:
 - l9.projection/architecture@1
-- l9.projection/contracts-conformance@1
+- l9.projection/contracts-conformance@2
 - l9.projection/governance@1
 - l9.projection/evidence-provenance@1
 - l9.projection/capabilities-dependencies@1

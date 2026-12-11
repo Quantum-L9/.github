@@ -180,7 +180,7 @@
 			"authority_describing": false,
 			"node": "$.output",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "conformance_model"
 		},
@@ -188,7 +188,7 @@
 			"authority_describing": false,
 			"node": "$.ownership_boundary",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "conformance_model"
 		},
@@ -196,7 +196,7 @@
 			"authority_describing": false,
 			"node": "$.requirement_derivation_inputs",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "conformance_model"
 		},
@@ -204,7 +204,7 @@
 			"authority_describing": false,
 			"node": "$.contracts",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "contracts"
 		},
@@ -212,7 +212,7 @@
 			"authority_describing": false,
 			"node": "$.contracts[?(@.id==\"l9.contract/identity-resolution@1\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/identity-attribution@1"
 			],
 			"source_class": "contracts"
@@ -221,7 +221,7 @@
 			"authority_describing": false,
 			"node": "$.contracts[?(@.id==\"l9.contract/identity-assertion@1\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/identity-attribution@1"
 			],
 			"source_class": "contracts"
@@ -230,7 +230,7 @@
 			"authority_describing": false,
 			"node": "$.contracts[?(@.id==\"l9.contract/strategic-value-assessment@1\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/strategic-value@1"
 			],
 			"source_class": "contracts"
@@ -239,7 +239,7 @@
 			"authority_describing": false,
 			"node": "$.contracts[?(@.id==\"l9.contract/domain-composition-provenance@1\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/evidence-provenance@1"
 			],
 			"source_class": "contracts"
@@ -322,7 +322,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-IDENTITY-002\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/identity-attribution@1"
 			],
 			"source_class": "invariants"
@@ -331,7 +331,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-IDENTITY-003\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/identity-attribution@1"
 			],
 			"source_class": "invariants"
@@ -340,7 +340,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-IDENTITY-004\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/identity-attribution@1"
 			],
 			"source_class": "invariants"
@@ -349,7 +349,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-IDENTITY-005\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/identity-attribution@1",
 				"l9.projection/signals@1"
 			],
@@ -359,7 +359,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-IDENTITY-006\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/evidence-provenance@1",
 				"l9.projection/identity-attribution@1"
 			],
@@ -369,7 +369,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-STRATEGY-001\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/strategic-value@1"
 			],
 			"source_class": "invariants"
@@ -378,7 +378,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-SV-001\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/strategic-value@1"
 			],
 			"source_class": "invariants"
@@ -387,7 +387,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-SV-002\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1",
+				"l9.projection/contracts-conformance@2",
 				"l9.projection/strategic-value@1"
 			],
 			"source_class": "invariants"
@@ -396,7 +396,7 @@
 			"authority_describing": false,
 			"node": "$.invariants[?(@.id==\"L9-GT-001\")]",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "invariants"
 		},
@@ -445,6 +445,14 @@
 			"node": "$.invariants[?(@.id==\"L9-SIGNAL-004\")]",
 			"selected_by": [
 				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-AUDIT-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "invariants"
 		},
@@ -572,7 +580,7 @@
 			"authority_describing": false,
 			"node": "$.closure_rules",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "requirement_model"
 		},
@@ -580,7 +588,7 @@
 			"authority_describing": false,
 			"node": "$.global_rules",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "requirement_model"
 		},
@@ -588,7 +596,7 @@
 			"authority_describing": false,
 			"node": "$.requirement_classes",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "requirement_model"
 		},
@@ -596,7 +604,7 @@
 			"authority_describing": false,
 			"node": "$.requirement_entry_contract",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "requirement_model"
 		},
@@ -604,7 +612,7 @@
 			"authority_describing": false,
 			"node": "$.global_rules",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "resolution_model"
 		},
@@ -612,7 +620,7 @@
 			"authority_describing": false,
 			"node": "$.resolution_record",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "resolution_model"
 		},
@@ -620,7 +628,7 @@
 			"authority_describing": false,
 			"node": "$.result_domain",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "resolution_model"
 		},
@@ -628,7 +636,7 @@
 			"authority_describing": false,
 			"node": "$.selection_rules",
 			"selected_by": [
-				"l9.projection/contracts-conformance@1"
+				"l9.projection/contracts-conformance@2"
 			],
 			"source_class": "resolution_model"
 		},
@@ -946,7 +954,7 @@
 			"source_class": "vocabulary"
 		}
 	],
-	"added_count": 116,
+	"added_count": 117,
 	"admission": "not_granted",
 	"authority_describing_added": 13,
 	"bound_domain_forbidden": {
@@ -963,7 +971,7 @@
 			"execution_publication_or_merge_authority_grant",
 			"obligation_not_admitted_in_a_selected_source"
 		],
-		"l9.projection/contracts-conformance@1": [
+		"l9.projection/contracts-conformance@2": [
 			"repository_local_policy_as_global_law",
 			"execution_publication_or_merge_authority_grant",
 			"obligation_not_admitted_in_a_selected_source"
@@ -996,7 +1004,7 @@
 	},
 	"bound_domains": [
 		"l9.projection/architecture@1",
-		"l9.projection/contracts-conformance@1",
+		"l9.projection/contracts-conformance@2",
 		"l9.projection/governance@1",
 		"l9.projection/evidence-provenance@1",
 		"l9.projection/capabilities-dependencies@1",
@@ -1273,7 +1281,7 @@
 		}
 	],
 	"missing_count": 33,
-	"new_nodes": 163,
+	"new_nodes": 164,
 	"old_nodes": 96,
 	"predecessor_profiles": [
 		"l9.projection/pr-audit@1"
