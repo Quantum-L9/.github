@@ -27,3 +27,31 @@ ACCEPTANCE
 PUBLICATION: PR_REMEDIATE=0 make pr for FND-L6 (brief + founder packets). Updates to #371/#369 are pushes to their existing open branches (allowed: advancing an open PR). One PR for FND-L6.
 
 PROHIBITED: any merge; any admission record, Accepted status or ADMIT-SUBJECT authored as owner; edits to semantics/ outside #369's existing paths; reopening v3.55.0 or v3.56.0 admission; new admission machinery; touching #362/#363/#364/#372/#361; rebase or force-push.
+
+---
+
+## CTO DIRECTIVE received (step 1a)
+
+`CTO DIRECTIVE [FND-L6 audited brief, sha256 5980f6d7…dda774]`, from session
+`session_017xwbxxRetfs6tkPoyirMe6`, master audit M-ASN-FND-04 of #368:
+
+1a. Confirm at #371's head that `RealHistoryCriterionIII` passes and paste the run in #371. A PR
+touching `docs/adr/**` or `docs/semantic-foundation/**` must trigger
+`.claude/skills/l9-projection-admission/tests`; a trigger outside #371's paths goes in this PR.
+Optional: correct the "successor candidate" wording at `scripts/validate-semantics.py:15604-15605`
+and `:15612`.
+
+## Record
+
+| Item | Disposition | Evidence |
+|---|---|---|
+| #371 | Owned to ready-to-merge. Cancelled `body / body` (run 48763280482) was a superseded duplicate under the `pr-body-*` concurrency group; job re-run, `success`. No design change. | `docs/candidates/founder-decisions/FND-D8.md` |
+| #371 regression guard | `RealHistoryCriterionIII` FAIL on `main` @ `8dfbd788`, OK at #371 @ `52244386`. | FND-D8.md; comment on #371 |
+| CI gap (1a) | `.github/workflows/projection-admission-tests.yml` runs the admission suite on PRs and `main` pushes touching `docs/adr/**`, `docs/semantic-foundation/**`, `semantics/**`, `scripts/validate-semantics.py` or the skill. | this PR |
+| Wording (1a, optional) | `scripts/validate-semantics.py` DOMAIN_010 comments for technical-coordination@2 (projection and composition) and cursor-governance-operating-plane@3 now read `v3.56.0 (ADR-047)`. | this PR |
+| #359 | Closed as superseded by #369 (FND-A35); comment names FND-A35 and #369. Branch kept. | #359 comment 7633197561 |
+| #352 | Still campaign record (FND-L1 task 1 adopted it; no superseding artifact on `main`). `check` failed because every unchecked Gates reason (`— n/a — no code change`) had no token of 4+ characters after a marker, which `pr-gates.yml` requires. Body Gates lines changed to `— n/a — reason: …`; documents untouched. `check` success at 2026-12-11T20:10:36Z. | PR body |
+| #355 | Still campaign record (roadmap analysis; no superseding artifact on `main`). Same root cause and repair as #352; documents untouched. `check` success at 2026-12-11T20:10:37Z. | PR body |
+| #369 | Step 3: waits on #371's merge (Founder). | — |
+| #361, #362, #363, #364, #372 | Out of scope (FND-L9/FND-L10). | — |
+| #373, #374 | Out of scope: opened after this brief by lanes FND-L7 and FND-L10. | — |
