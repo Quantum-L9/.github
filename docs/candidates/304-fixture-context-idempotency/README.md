@@ -1,5 +1,7 @@
 # #304 (G3): fixture-context term for the Gate transport idempotency key
 
+**Update 2026-12-10 (FND-L1c):** the operator chose Option A (CNV-18; section 9.1). The exact successor bytes, the registration diff, the predicted subject and the witnesses are now committed as files under [`candidate/`](candidate/README.md), re-measured on main `f45e1d3407ef0a21f407f4eb82ccff349b70a17a` against the admitted v3.55.0 base. The release-number claim is withdrawn (section 8).
+
 Candidate for owner decision. Prepared 2026-12-09 on `Quantum-L9/.github` main `d5e38fdcffb104ede3a98fadc117b5d388190061`. Nothing under `semantics/`, `scripts/` or `docs/semantic-foundation/` is changed by this candidate: every proposed byte below is text in this README. It is not admitted, not released, and grants no authority. It does not touch the v3.55.0 admission and is sequenced after it (section 8).
 
 Sources read for this packet, all at exact revisions:
@@ -909,7 +911,7 @@ Still to write at admission time, not drafted here because they are validator co
 | `scripts/validate-semantics.py` | a new RC (the next free number; RC-047 is the highest on `d5e38fd`, :23373) proving v2 is v1 plus exactly the section 3.2 delta, with `@1` pinned by canonical-JSON digest (`sha256:60ca32af6efd5aa8f4cf55d25da60d2c9f1dc5d70822868fc69d61cf8ea77cee`) as RC-041 pins harness-surface v1 (:20776-20875); free-text keys `purpose`, `witness`, `interim_law_input`, `harness` |
 | `scripts/fixture_conformance_ir.py` | `run_suite` loads `fixture_ir_v2.schema.yaml` beside v1 (:1334-1346, as `h2schema` does for harness-surface v2) and runs the v2 positives and negatives of section 4 |
 | `ops/fixtures/fixture-conformance-ir/` | the section 4 witnesses |
-| `docs/semantic-foundation/v3.56.0/` | `README.md`, `MANIFEST.md`, `HASHES.sha256`, `RELEASE_VALIDATION.md` (the v3.51.0 file set) |
+| `docs/semantic-foundation/<release version>/` | `README.md`, `MANIFEST.md`, `HASHES.sha256`, `RELEASE_VALIDATION.md` (the v3.51.0 file set); the version is computed at release cut (section 8) |
 | `fixture_ir.schema.yaml`, `conformance_ir.schema.yaml`, `harness_surface*.schema.yaml`, `binding_catalog.yaml`, `solver_catalog.yaml`, `projection_profiles.yaml` | byte-identical |
 
 Measured on the scratch clone (section 3.2 file plus the registration diff above):
@@ -1015,9 +1017,25 @@ The Stage 8 stage projection `l9.projection/stage-fixtures@1` selects only `$.ir
 
 ## 8. Release
 
-`v3.56.0`, an ADDITIVE SUCCESSOR CANDIDATE. It follows the v3.55.0 cumulative admission, which is proposed (ADR-046 on `agent/fnd-adm/v3.55.0-cumulative-admission-packet`) and not yet admitted. That packet lists #304 as "tracked separately; `fixture_ir.schema.yaml` is unchanged". Nothing here is cut. If another candidate takes v3.56.0 first, this folds into it or follows it (owner choice, per SC-008).
+An ADDITIVE SUCCESSOR CANDIDATE whose release number is not claimed here. It is computed at release cut by the admission tooling. It follows the v3.55.0 admission (#349), and its order relative to the autonomy-activation release (#353) is set by the Foundation CTO. The v3.56.0 claim of the earlier revision of this packet is withdrawn. The v3.55.0 packet lists #304 as "tracked separately; `fixture_ir.schema.yaml` is unchanged". Nothing here is cut.
 
 ## 9. Owner questions
+
+### 9.1 Resolution (FND-L1c, 2026-12-10)
+
+The operator chose Option A (decision CNV-18, 2026-12-10, binding, relayed by the Foundation CTO as `[FND-A8]`): "Proceed from your #346 candidate. Preserve fixture-ir@1; prepare the MINIMAL fixture-ir@2 successor that expresses the existing transport-idempotency obligation (context idempotency_key). No scenario deletion, no coverage reduction." The questions below are resolved from that decision and the evidence in 9.2. Only Q6 remains with the owner.
+
+| # | Resolution | Basis |
+|---|---|---|
+| Q0 | **A.** | CNV-18 |
+| Q1 | **Successor `l9.schema/fixture-ir@2`; `@1` byte-identical** (sha256 `8d9443ba…`, verified by `candidate/verify_successor.py`). | CNV-18 ("Preserve fixture-ir@1 … fixture-ir@2 successor"); lifecycle immutability; IR-schema precedent (section 3.1) |
+| Q2 | **#304 takes `@2`.** The law-ir successor that `@1`'s `interim_law_input.follow_up` anticipates becomes the next successor of `@2`. The `@2` text already says "a successor of l9.schema/fixture-ir@2", so no number is reserved twice. | CNV-18 names `fixture-ir@2` for this delta; no `law_ir` schema exists to fold in |
+| Q3 | **Keep the two `allowed_transitions` edges; no `stage-fixtures@2`.** Without the `law-ir/v1 → fixture-ir/v2` and `fixture-ir/v2 → conformance-ir/v1` edges, no declared transition produces or consumes a v2 document. The edges mirror v1's, as `591d9ea` did for `implementation-ir/v2`. Validation and the predicted subject are identical with and without them. A stage-projection successor is new projection machinery and falls outside the architecture freeze. `conformance-ir@1` consumes v2 unchanged. | precedent `591d9ea`; freeze; section 3.3/3.4, measured again in `candidate/` |
+| Q4 | **`idempotency_key: {type: string}`**. | Gate SDK parameter name; opaque transport token (section 9.2) |
+| Q5 | **No new rule.** The term is allowed wherever a Gate invocation context is, and `semantic_rules` and `enforcement` are unchanged (verified). | the "MINIMAL" clause of CNV-18; every Gate call carries a transport key; mutation-only is State's product meaning |
+| Q6 | **Owner-reserved, not in this candidate.** Whether the `.github` reference suite should also check the undeclared-field part of `fixture_ir_adds_no_law_and_is_never_semantic_authority`, with a v1 negative for F-304-1, is a validator change rather than a schema successor, and CNV-18 asks for the minimal successor. F-304-1 is recorded as a witness: the reference suite accepts a v1 document carrying the key, and the engine refuses it (`candidate/evidence/witness.jsonl`). | CNV-18 scope; freeze |
+
+### 9.2 Questions as prepared (2026-12-09)
 
 | # | Question | Status | Evidence | Remaining owner decision |
 |---|---|---|---|---|

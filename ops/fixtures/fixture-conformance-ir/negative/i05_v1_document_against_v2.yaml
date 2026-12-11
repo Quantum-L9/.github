@@ -1,0 +1,9 @@
+# Falsifying fixture (#304 N4): mutates the keyed positive/fixture_ir_v2.yaml; must be rejected under `violates`.
+# A document whose payload const is l9.fixture-ir/v1 is not a v2 document.
+document: fixture_ir_v2
+violates: structural
+mutation:
+- op: set
+  path:
+  - schema
+  value: l9.fixture-ir/v1

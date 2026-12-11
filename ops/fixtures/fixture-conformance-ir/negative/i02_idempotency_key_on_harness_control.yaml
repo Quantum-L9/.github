@@ -1,0 +1,17 @@
+# Falsifying fixture (#304 N2): mutates the keyed positive/fixture_ir_v2.yaml; must be rejected under `violates`.
+# A harness control step never carries a Gate invocation context, idempotency_key included.
+document: fixture_ir_v2
+violates: invocation_context_appears_only_on_gate_action_steps_and_interface_action_observations_and_its_values_are_fixture_literals_and_budget_ms_is_a_non_negative_integer
+mutation:
+- op: set
+  path:
+  - fixture_cases
+  - 3
+  - given
+  - steps
+  - 0
+  - context
+  value:
+    tenant_ref: tenant.a
+    principal_ref: agent.a
+    idempotency_key: op.mismatch
