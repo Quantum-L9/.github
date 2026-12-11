@@ -1,6 +1,6 @@
 # Semantic Foundation Manifest v3.56.0
 
-Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
+Release status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-047, 2026-12-11)
 
 ## Install surface
 
@@ -142,7 +142,9 @@ The release contains **134** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`, and this count includes ADR-047, which is **Proposed**, not accepted. It records this candidate and becomes an accepted record only with the owner's decision for the exact subject.
+The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`.
+
+v3.56.0 adds ADR-047, its admission record. ADR-047 admits technical-coordination@2, compose TC@2 and cursor-governance-operating-plane@3 with their three payload schemas, as the additive successor to v3.55.0 (ADR-046).
 
 ## Semantic changes
 Additive. Nothing is removed or renamed, and no admitted profile or schema changes in place.
@@ -155,7 +157,7 @@ Additive. Nothing is removed or renamed, and no admitted profile or schema chang
 
 ## Lineage
 
-- Last admission on record: `docs/semantic-foundation/v3.55.0/` (ADR-046), the admitted base.
+- Last admission on record before this one: `docs/semantic-foundation/v3.55.0/` (ADR-046), the admitted base. v3.56.0 is admitted by ADR-047.
 
 ## Replacement basis
 

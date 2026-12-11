@@ -1,5 +1,5 @@
 # Semantic Foundation v3.56.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. The proposed decision record is ADR-047.
+Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-047, 2026-12-11). Admission takes effect at the `main` commit that merges this record.
 ## What this release adds
 This release activates admitted autonomy semantics through two existing projection families (Foundation lane FND-L1d; candidate Quantum-L9/.github#353; scope Quantum-L9/Cursor-Governance `docs/campaigns/12-10-26/autonomy/04-…` at `2b7e557b`). It is activation, not development.
 - `l9.projection/technical-coordination@2` (successor of @1) adds `$.terms.bounded_replanning` and `$.invariants[?(@.id=="L9-AUTONOMY-003")]`. Together with @1's existing selections, the technical-coordination role now receives all of ADR-035's autonomy semantics.
