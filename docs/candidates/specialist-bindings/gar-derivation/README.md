@@ -1,22 +1,36 @@
 # gar@1 → gar@2 dispositions: derivation against admitted reference paths
 
 Status: **derivation, not registered, not admitted.** Foundation lane FND-L2e, CTO ASSIGN FND-A48.
-Docs only. This pack edits nothing under `semantics/`, decides no disposition and does not touch
-Quantum-L9/.github#362's files. It reads #362's inputs at their frozen head `e232eb9c` and the
-admitted ledgers on main `8dfbd78` (v3.56.0 admitted; identical result at `e2e0bab`), and replaces the node-by-node owner table with
-a derivation.
+Docs only. This pack edits nothing under `semantics/` and decides no disposition. It reads
+Quantum-L9/.github#362's inputs and the admitted ledgers on main `8dfbd78` (v3.56.0 admitted;
+`semantics/` tree `8c8de16`, the tree ADR-047 approves; regenerated on main `34616cf`, tree `436f9c6`, with identical rows), and replaces #362's node-by-node owner
+table with a derivation.
+
+**Convergence (FND-L9):** #362's files are carried into this PR byte-identical from its frozen
+head `e232eb9c` (`../README.md`, `../gar2_binding.candidate.yaml`, `../evidence/`, `../tools/`;
+`tools/gar_dispositions.py --check` reports `current`). Since then, `../README.md` has gained one
+banner marking its standalone validator delta superseded (Codex review on #375). Its other bytes
+are unchanged. This PR is the single gar@2 candidate:
+#362's binding draft, RC-034 validator delta, predicted subject and proposed vocabulary stand as
+written there; its per-node decision table is superseded by this derivation. #362 is closed as
+superseded.
 
 Principle (founder): preserve GAR's architectural reasoning and its access to applicable canonical
 law, without carrying legacy projection contents.
 
-Reproduce from a checkout that has both commits (writes nothing):
+Reproduce from the repository root of a full-history checkout (writes nothing):
 
 ```
 python3 -I docs/candidates/specialist-bindings/gar-derivation/tools/derive.py > gar_derivation.json
+python3 -m unittest discover -s docs/candidates/specialist-bindings/gar-derivation/tests
 ```
 
-`gar_derivation.json` is that output at `8dfbd78`. It holds every one of the 143 rows with its
-derived disposition, basis and file:line citation.
+`gar_derivation.json` is that output. It holds every one of the 143 rows with its derived
+disposition, basis and file:line citation. The output depends only on the pack files, the old
+receipt at `c908eca` (on main) and the `semantics/` tree it records as `inputs.semantics_tree`;
+it records no checkout head, so main and this branch (same `semantics/` tree) regenerate it
+byte-identically. `tests/test_derive_reproducible.py` asserts that, and fails, naming both trees,
+when the `semantics/` tree moves (L9-COORD-001).
 
 ## 1. Reconciliation: 123 vs 143
 
@@ -99,6 +113,16 @@ Re-checked against the same principle:
 | unresolved | 46 | 38 − 1 + 9: G1 39, G3 7 |
 | carried by reference | 0 | no admitted reference path reaches any row |
 | **Total** | **143** | |
+
+### Required domain profile change: `contracts-conformance@1` → `@2` (FND-L9, CTO M-ASN-FND-06)
+
+| Field | Value |
+| --- | --- |
+| Change | `requires`: `l9.projection/contracts-conformance@1` (gar@1, main `8dfbd78` `semantics/domain_consumer_bindings.yaml:117`) → `l9.projection/contracts-conformance@2` (`../gar2_binding.candidate.yaml`) |
+| Settled by | ADR-043 D12 (v3.46.0): `contracts-conformance@1` is non-producible after v3.46.0; new production uses @2; consumers re-bind at admission. ADR-043 "Consumer re-bind readiness" lists `.github` binding `gar@1` (`:117`) with re-bind step "`gar@2` naming @2". |
+| Selection change | ADR-043 D6: @2 is `successor_of` @1 with the same sources, selectors and forbidden set, plus `$.invariants[?(@.id=="L9-AUDIT-001")]` (`semantics/projection_profiles.yaml` @1 `:3284`, @2 `:3463`). Every @1 node stays selected. The one added node is why `L9-AUDIT-001`'s 4 rows derive `carried` (§Tally). |
+| Validator | RC-034 maps @2 to the same domain record (`DOMAIN_SUCCESSORS`). The binding-side successor resolution is the CTO's shared-file apply (`../../founder-decisions/FND-L9-apply.diff`). |
+| Owner decision | None. It is settled by an admitted record. |
 
 ## 3. Residue (owner decisions), by semantic concern
 

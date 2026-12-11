@@ -35,5 +35,7 @@ nothing.
 python3 -I docs/candidates/specialist-bindings/gar-derivation/tools/derive.py
 ```
 
-Run it from a checkout with `e232eb9c` and `c908eca`. The output equals `gar_derivation.json`
-at `8dfbd78`.
+Run it from a full-history checkout (it needs `c908eca`, on main). Since FND-L9 the pack inputs
+are read from this tree (carried byte-identical from `e232eb9c`), and the output equals
+`gar_derivation.json` on any checkout whose `semantics/` tree is `436f9c6` (main `34616cf`, v3.57.0 candidate merged)
+(`gar-derivation/tests/test_derive_reproducible.py`).

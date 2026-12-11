@@ -27,9 +27,10 @@
     "note": "No admitted record defines a migration disposition value; carried/removed/unresolved are #362's proposal (G2)."
   },
   "inputs": {
-    "checkout_head": "8dfbd788cd76d92ee2861ddd891815f8237baaea",
     "old_receipt_ref": "c908eca",
-    "pack_ref": "e232eb9c1119b33a329f83a15db2805d8804c37c"
+    "pack_origin": "e232eb9c1119b33a329f83a15db2805d8804c37c",
+    "pack_ref": "WORKTREE",
+    "semantics_tree": "436f9c6a9930bed519c2e9633514e2b4166cc8ed"
   },
   "mechanisms": {
     "binding_selects_domain_profiles_only": "semantics/domain_consumer_bindings.yaml:32",
@@ -98,7 +99,7 @@
       "added": 52,
       "new_nodes": 163,
       "old_nodes": 667,
-      "ref": "e232eb9c1119b33a329f83a15db2805d8804c37c",
+      "ref": "WORKTREE",
       "undisposed": 143
     }
   },
