@@ -1,0 +1,27 @@
+id: l9.domain-consumer-binding/claude-code@3
+successor_of: l9.domain-consumer-binding/claude-code@2
+consumer:
+  kind: host
+  identity: claude-code
+  actor_ref: l9.actor-registry/global@1#claude-code
+  surface_refs:
+  - l9.surface-registry/global@1#claude-code-cli
+  - l9.surface-registry/global@1#claude-code-web
+predecessor_profiles: []
+requires:
+- l9.projection/governance@1
+- l9.projection/identity-attribution@1
+- l9.projection/capabilities-dependencies@1
+- l9.projection/contracts-conformance@2
+- l9.projection/evidence-provenance@1
+conditional:
+- profile: l9.projection/architecture@1
+  activation: hosted_skill_requirement
+- profile: l9.projection/strategic-value@1
+  activation: explicit_task_requirement
+- profile: l9.projection/signals@1
+  activation: explicit_task_requirement
+authority:
+  binding_grants_permissions: false
+  action_authority: externally_resolved
+unresolved: []
