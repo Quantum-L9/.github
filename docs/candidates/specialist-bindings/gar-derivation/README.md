@@ -8,7 +8,9 @@ table with a derivation.
 
 **Convergence (FND-L9):** #362's files are carried into this PR byte-identical from its frozen
 head `e232eb9c` (`../README.md`, `../gar2_binding.candidate.yaml`, `../evidence/`, `../tools/`;
-`tools/gar_dispositions.py --check` reports `current`). This PR is the single gar@2 candidate:
+`tools/gar_dispositions.py --check` reports `current`). Since then, `../README.md` has gained one
+banner marking its standalone validator delta superseded (Codex review on #375). Its other bytes
+are unchanged. This PR is the single gar@2 candidate:
 #362's binding draft, RC-034 validator delta, predicted subject and proposed vocabulary stand as
 written there; its per-node decision table is superseded by this derivation. #362 is closed as
 superseded.

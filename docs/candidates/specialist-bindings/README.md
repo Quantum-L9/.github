@@ -70,6 +70,16 @@ conditional domain, and authority are gar@1's unchanged. The one change is
 `contracts-conformance@1 → @2` (carries `L9-AUDIT-001`). `predecessor_migration_dispositions`
 stays unresolved until the owner decides the table.
 
+> **Superseded (FND-L9): do not apply the standalone delta below.** It is incomplete. It adds
+> `contracts-conformance@2` to `domain_profile_ids` but leaves the BINDING-001 predicate
+> `ref.removeprefix("l9.projection/").removesuffix("@1") not in profiles`
+> (`scripts/validate-semantics.py:16640` at main `8dfbd78`), so `contracts-conformance@2` still
+> fails BINDING-001. The apply-ready delta is
+> `../founder-decisions/FND-L9-apply.diff`. It changes that predicate to
+> `domain_profile_ids[ref] not in profiles` and carries gar@2 together with strategic-planner@2.
+> With it applied to main `8dfbd78`, RC-034 and RC-034-NEG pass, and only SC-008 and SC-010 fail.
+> The rest of this section is kept as #362 wrote it, for provenance.
+
 **Validator delta for the apply (CTO ANSWER [FND-A16]: @2 is primary; the delta is a
 shared-file change the CTO folds into the binding apply PR).** Today RC-034 accepts only `@1`
 domain profiles in a binding: `_rc034_bindings` builds `domain_profile_ids` from
