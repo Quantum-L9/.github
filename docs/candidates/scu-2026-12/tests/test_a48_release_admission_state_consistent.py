@@ -81,7 +81,7 @@ class ReleaseAdmissionStateMatchesItsAdr(unittest.TestCase):
             for v, text in records.items()
             if STATUS.search(text) and _admission_state(text) is not None
         ]
-        for version in ("v3.48.0", "v3.55.0"):
+        for version in ("v3.48.0", "v3.55.0", "v3.56.0"):
             self.assertIn(version, checked, f"the {version} record must be checked")
         problems = [p for v, text in records.items() for p in inconsistencies(v, text)]
         self.assertEqual(problems, [])

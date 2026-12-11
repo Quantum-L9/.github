@@ -38,12 +38,14 @@ from __future__ import annotations
 
 import argparse
 import copy
+import difflib
 import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -703,6 +705,534 @@ def subject_untouched(
     return gaps
 
 
+ADMISSION_CORRECTION_HEADING = "## Admission correction"
+# FND-D8: the only sentence a correction may relocate is a candidate-provenance
+# pointer, exactly this grammar. It names the candidate pull request and its head and
+# nothing else, so moving it cannot change what the record decides. Any other sentence
+# (a denial, withdrawal, non-acceptance or acceptance clause) is substantive and stays.
+RELOCATABLE_PROVENANCE = re.compile(
+    r"^The candidate is Quantum-L9/\.github#[1-9][0-9]*, head `[0-9a-f]{40}`\.$"
+)
+# Named only to report why a refused sentence is substantive; the grammar above is the
+# sole acceptance criterion.
+_NON_ACCEPTANCE = re.compile(
+    r"\b(?:not|no|never|pending|proposed|withdrawn|withdraw|rejected|reject|"
+    r"superseded|supersede|draft|candidate)\b|does not admit",
+    re.IGNORECASE,
+)
+_ACCEPTANCE = re.compile(
+    r"\b(?:accept\w*|admi(?:t|ts|tted|ssion)|confirm\w*)\b", re.IGNORECASE
+)
+# FND-L3 F-D8-1: what the admitted status line may NOT say once the pointer is removed.
+# The correction exists only to lift a provenance pointer out of an otherwise pure
+# acceptance statement, so any denial, revocation or invalidity left behind fails closed.
+# Every NOT_ACCEPTED class (check_admission_closure.py) plus the words it lacks.
+_STATUS_DENIAL = re.compile(
+    r"\bcandidate\b|\bdoes not admit\b|\bnot admitted\b|\bnot accepted\b|\bpending\b|"
+    r"\bwithdraw\w*|\bsupersed\w*|\brescind\w*|\brevok\w*|\brevocation\b|"
+    r"\breject\w*|\bvoid\w*|\bannul\w*|\bretract\w*|\bcancel\w*|"
+    r"\bnot in force\b|\bno longer\b|\binvalid\w*|\bnull\w*|\bden(?:y|ie[ds]|ial)\w*",
+    re.IGNORECASE,
+)
+# The same denials inside a placeholder value (an id), where no word boundary or space
+# separates them: `session_01REVOKEDbyOWNER...` carries "revok".
+_VALUE_DENIAL = re.compile(
+    _STATUS_DENIAL.pattern.replace(r"\b", "").replace(" ", " ?"), re.IGNORECASE
+)
+# FND-A115 (founder: "VERIFIED NON-SUBSTANTIVE provenance relocation"): the decision is a
+# POSITIVE allow-grammar. Once the pointer is lifted, every sentence of the admitted
+# status line must fully match one of these closed forms (the ones ADR-047 uses), typed
+# placeholders only; anything else fails closed whatever its words. _STATUS_DENIAL above
+# stays as defence in depth.
+_SEMVER = r"v(?P<version>\d+\.\d+\.\d+)"
+# FND-A122: the real session-id format, nothing looser. ADR-047's two ids
+# (session_01X2K62Gh7V5LnmLoJUTdmBV, session_01X2K62JEPCnCdPGWqxz7JPJ) are "01" and 22
+# alphanumerics.
+_SESSION = "session_01[A-Za-z0-9]{22}"
+_RESIDUAL_FORMS = (
+    re.compile(rf"^\*\*Status:\*\* Accepted for semantic-foundation {_SEMVER}\.$"),
+    re.compile(
+        r"^On (?P<date>\d{4}-\d\d-\d\d) the repository owner confirmed admission for "
+        rf"the exact subject `ADMIT-SUBJECT {_SEMVER} (?P<tree>[0-9a-f]{{40}}) "
+        r"sha256:(?P<digest>[0-9a-f]{64}) verify=PASS`\.$"
+    ),
+    re.compile(
+        r"^The decision was relayed verbatim from the operator by the Master CTO "
+        rf"session `(?P<master>{_SESSION})` at "
+        r"(?P<timestamp>\d{4}-\d\d-\d\dT\d\d:\d\dZ), and by the Foundation CTO "
+        rf"session `(?P<foundation>{_SESSION})` \(`\[(?P<relay>FND-A\d+)\]`\) to the "
+        r"session that wrote this record\.$"
+    ),
+    re.compile(
+        r"^As the decision states, it takes effect upon the operator-approved merge of "
+        r"(?P<adr>ADR-\d{3}) following successful final qualification\.$"
+    ),
+    re.compile(
+        r"^This record is in force only from the `main` commit that merges the "
+        r"finalization pull request adding it\.$"
+    ),
+    re.compile(
+        r"^It is the explicit decision record that "
+        r"`semantics/authority_model\.yaml#admission_rules` requires\.$"
+    ),
+    re.compile(r"^The owner wrote:$"),
+)
+# FND-A128 (FND-L4): ASCII only, so fullwidth or Arabic-Indic digits never match \d.
+_RESIDUAL_FORMS = tuple(re.compile(f.pattern, re.ASCII) for f in _RESIDUAL_FORMS)
+# FND-A128 (FND-L3 option (a)): the same vocabulary over the admitted ADR's body and
+# owner-quoted lines. "candidate" alone is left out there: a decision record's subject
+# table names its "Candidate pull request" and its RELEASED_CANDIDATE evidence (ADR-047
+# does), so that noun is denial only on the status line, where the grammar and
+# _STATUS_DENIAL still refuse it.
+_ADMITTED_DENIAL = tuple(
+    re.compile(
+        p.pattern.replace(r"\bcandidate\b|", "").replace("candidate|", ""), p.flags
+    )
+    for p in (_STATUS_DENIAL, _VALUE_DENIAL)
+)
+# FND-A128 PINNED TARGETS: the only decision records a correction may apply to. Each
+# entry is a founder-reviewed change to this repository and binds the ADR path, its
+# admission commit, the sha256 of the ADR bytes admitted there and the sha256 of the one
+# relocated sentence; any other record is refused ("correction target not pinned").
+PINNED_CORRECTIONS: tuple[dict[str, str], ...] = (
+    {
+        "adr_path": (
+            "docs/adr/ADR-047-autonomy-activation-successors-technical-coordination-"
+            "v2-and-operating-plane-v3.md"
+        ),
+        "admission_commit": "8dfbd788cd76d92ee2861ddd891815f8237baaea",
+        "admitted_blob_sha256": (
+            "1186cb163f53918affb80ac8afe818b871c3cb4b80f478c6716ea3c981049644"
+        ),
+        # "The candidate is Quantum-L9/.github#358, head `5bf26f00…`."
+        "relocated_sentence_sha256": (
+            "9e72fc63c36ac61f797ac4ead7980f48c88f52308e4b64f050e5e771e4d7c8f3"
+        ),
+    },
+)
+
+
+def _residual_grammar_gaps(residual: str, version: str, adr: str) -> list[str]:
+    """Gaps when the status line minus the pointer is not pure, closed-form acceptance."""
+    sentences = re.split(r"(?<=[.:]) (?=\S)", residual.strip())
+    gaps: list[str] = []
+    first = _RESIDUAL_FORMS[0].match(sentences[0]) if sentences else None
+    if first is None or sum(1 for s in sentences if _RESIDUAL_FORMS[0].match(s)) != 1:
+        gaps.append(
+            "the accepting sentence (form 1) is not present exactly once, first"
+        )
+    previous = -1
+    for sentence in sentences:
+        matched = [form.match(sentence) for form in _RESIDUAL_FORMS]
+        hit = next((m for m in matched if m), None)
+        if hit is None:
+            gaps.append(
+                f"residual sentence outside the provenance allow-grammar: {sentence!r}"
+            )
+            continue
+        index = matched.index(hit)
+        # FND-A122: forms appear in canonical order 1..7, each at most once.
+        if index <= previous:
+            gaps.append(
+                f"residual sentence (form {index + 1}) is repeated or out of the "
+                f"canonical form order 1..7: {sentence!r}"
+            )
+        previous = max(previous, index)
+        values = hit.groupdict()
+        if "version" in values and values["version"] != version.lstrip("v"):
+            gaps.append(
+                f"residual sentence names version v{values['version']}, not "
+                f"{version}: {sentence!r}"
+            )
+        if "adr" in values and not adr.startswith(values["adr"] + "-"):
+            gaps.append(
+                f"residual sentence names {values['adr']}, not this record ({adr}): "
+                f"{sentence!r}"
+            )
+        for key, fmt in (("date", "%Y-%m-%d"), ("timestamp", "%Y-%m-%dT%H:%MZ")):
+            if key in values:
+                try:
+                    datetime.strptime(values[key], fmt).replace(tzinfo=timezone.utc)
+                except ValueError:
+                    gaps.append(
+                        f"residual sentence {key} {values[key]!r} is not a real "
+                        f"calendar value: {sentence!r}"
+                    )
+        # FND-A122: a placeholder value never smuggles a denial (no word boundaries).
+        for key, value in values.items():
+            found = _VALUE_DENIAL.findall(value or "")
+            if found:
+                gaps.append(
+                    f"residual sentence {key} value {value!r} carries non-acceptance "
+                    f"semantics: {sorted({w.lower() for w in found})}"
+                )
+    return gaps
+
+
+# Record paths a correction may touch, relative to which nothing else may change.
+_RECORD_ROOTS = ("semantics", "docs/adr", cac.RELEASES)
+
+
+def _correction_section(text: str) -> str | None:
+    """The `## Admission correction` section of an ADR, up to the next `## ` heading."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip() == ADMISSION_CORRECTION_HEADING:
+            body = []
+            for follow in lines[index + 1 :]:
+                if follow.startswith("## "):
+                    break
+                body.append(follow)
+            return "\n".join(body)
+    return None
+
+
+def _owner_quote(text: str) -> list[str]:
+    """Every blockquote line of an ADR: the owner's words, quoted verbatim."""
+    return [line for line in text.splitlines() if line.startswith(">")]
+
+
+def _correction_shape_gaps(
+    before: str, after: str, corrected: str, version: str, adr: str
+) -> list[str]:
+    """How the corrected ADR differs from its admission bytes beyond the declared shape.
+
+    Allowed, and nothing else: each sentence quoted ("...") in the record's "Corrected
+    lines" cell is a WHOLE sentence of the admitted status line (it follows ". " and
+    ends with "." at a space or the line end; never the first, accepting sentence); it
+    is removed together with one adjoining space, and the remaining status line is the
+    admitted one minus exactly those sentences. Each appears verbatim, once, as its own
+    paragraph in the body (a blank line before and after), so never inside a table row
+    or a blockquote. The `## Admission correction` section (its record table only) is
+    appended as the last section. Lines are compared with their line endings, so a
+    re-encoding (CRLF) is a change. What remains of the admitted status line must be
+    built only from the closed `_RESIDUAL_FORMS`, naming `version` and `adr` itself.
+    """
+    gaps: list[str] = []
+    moved = [s.strip() for s in re.findall(r'"([^"\n]+)"', corrected) if s.strip()]
+    if not moved:
+        return ['"Corrected lines" quotes no relocated sentence']
+    for sentence in moved:
+        if RELOCATABLE_PROVENANCE.match(sentence):
+            continue
+        if _NON_ACCEPTANCE.search(
+            sentence.replace("The candidate is Quantum-L9/.github#", "", 1)
+            if sentence.startswith("The candidate is ")
+            else sentence
+        ):
+            kind = "carries non-acceptance semantics (denial, withdrawal or disclaimer)"
+        elif _ACCEPTANCE.search(sentence):
+            kind = "carries acceptance or admission semantics"
+        else:
+            kind = "is not a candidate-provenance pointer"
+        gaps.append(
+            f"{sentence!r} {kind}; only 'The candidate is Quantum-L9/.github#<n>, "
+            "head `<40-hex>`.' may be relocated"
+        )
+    if gaps:
+        return gaps
+    marker = "\n" + ADMISSION_CORRECTION_HEADING + "\n"
+    head, sep, tail = after.rpartition(marker)
+    if not sep or any(line.startswith("## ") for line in tail.splitlines()):
+        return ["the correction section is not the appended last section"]
+    if any(line.strip() and not line.startswith("|") for line in tail.splitlines()):
+        return ["the correction section holds more than its record table"]
+    # split("\n") keeps any "\r": a line-ending change is a changed line.
+    old_lines, new_lines = (
+        before.rstrip("\n").split("\n"),
+        head.rstrip("\n").split("\n"),
+    )
+    status = [i for i, line in enumerate(old_lines) if line.startswith("**Status:**")]
+    if len(status) != 1:
+        return ["the admitted ADR has no single status line"]
+    expected = old_lines[status[0]]
+    for sentence in moved:
+        at = expected.find(sentence)
+        end = at + len(sentence)
+        whole = (
+            at >= 2
+            and expected[at - 2 : at] == ". "
+            and sentence.endswith(".")
+            and (end == len(expected) or expected[end] == " ")
+        )
+        if at < 0 or not whole:
+            gaps.append(
+                f"{sentence!r} is not a whole sentence of the admitted status line"
+            )
+            continue
+        if end < len(expected):
+            expected = expected[:at] + expected[end + 1 :]
+        else:
+            expected = expected[: at - 1]
+    # The admitted acceptance, without the pointer, must be pure acceptance. The decision
+    # is the closed allow-grammar (FND-A115); the deny-list, with quoted owner words and
+    # code spans set aside exactly as `accepted_adr` does, is defence in depth only.
+    gaps += _residual_grammar_gaps(expected, version, adr)
+    denial = _STATUS_DENIAL.findall(cac.QUOTED.sub("", expected))
+    if denial:
+        gaps.append(
+            "the admitted status line still carries non-acceptance semantics once the "
+            f"pointer is removed: {sorted({w.lower() for w in denial})}"
+        )
+    if gaps:
+        return gaps
+    new_status = [
+        i for i, line in enumerate(new_lines) if line.startswith("**Status:**")
+    ]
+    if len(new_status) != 1 or new_lines[new_status[0]] != expected:
+        gaps.append(
+            "the status line changed beyond removing the sentences the record names"
+        )
+        return gaps
+    restored = list(new_lines)
+    restored[new_status[0]] = old_lines[status[0]]
+    inserted: list[int] = []
+    matcher = difflib.SequenceMatcher(a=old_lines, b=restored, autojunk=False)
+    for op, a0, a1, b0, b1 in matcher.get_opcodes():
+        if op == "equal":
+            continue
+        if op != "insert":
+            gaps.append(f"admitted lines {a0 + 1}-{a1} changed or removed")
+            continue
+        inserted += range(b0, b1)
+    stray = [restored[j] for j in inserted if restored[j] and restored[j] not in moved]
+    if stray:
+        gaps.append(f"lines added beyond the relocated sentences: {stray[:3]}")
+    for sentence in moved:
+        placed = [j for j in inserted if restored[j] == sentence]
+        if len(placed) != 1:
+            gaps.append(f"{sentence!r} is not placed verbatim once in the body")
+            continue
+        j = placed[0]
+        own_paragraph = (
+            j > 0
+            and restored[j - 1] == ""
+            and (j + 1 == len(restored) or restored[j + 1] == "")
+        )
+        if not own_paragraph:
+            gaps.append(
+                f"{sentence!r} is not its own paragraph (inside a table, quote or "
+                "other block)"
+            )
+    return gaps
+
+
+def _relocated_sentences(corrected: str) -> list[str]:
+    """The sentences a correction record quotes under "Corrected lines"."""
+    return [s.strip() for s in re.findall(r'"([^"\n]+)"', corrected) if s.strip()]
+
+
+def _pin_gaps(adr_path: str, commit: str, before: bytes, corrected: str) -> list[str]:
+    """Gaps unless the correction is exactly one entry of PINNED_CORRECTIONS (FND-A128).
+
+    The entry binds the ADR path, the admission commit, the sha256 of the ADR bytes
+    admitted at that commit and the sha256 of the one relocated sentence. There is no
+    other way in: a record not on the committed list is refused.
+    """
+    blob = hashlib.sha256(before).hexdigest()
+    moved = _relocated_sentences(corrected)
+    entries = [
+        pin
+        for pin in PINNED_CORRECTIONS
+        if pin["adr_path"] == adr_path and pin["admission_commit"] == commit
+    ]
+    if len(entries) != 1:
+        where = "on more than one" if entries else "on no"
+        return [
+            (
+                f"correction target not pinned: {adr_path} admitted at {commit[:12]} "
+                f"is {where} entry of PINNED_CORRECTIONS"
+            )
+        ]
+    pin = entries[0]
+    gaps = []
+    if blob != pin["admitted_blob_sha256"]:
+        gaps.append(
+            f"correction target not pinned: the admitted bytes of {adr_path} hash to "
+            f"sha256:{blob}, not the pinned sha256:{pin['admitted_blob_sha256']}"
+        )
+    digests = [hashlib.sha256(s.encode("utf-8")).hexdigest() for s in moved]
+    if digests != [pin["relocated_sentence_sha256"]]:
+        gaps.append(
+            "correction target not pinned: the relocated sentences are not exactly the "
+            f"pinned sentence sha256:{pin['relocated_sentence_sha256']}"
+        )
+    return gaps
+
+
+def _admitted_denial_gaps(before: str, corrected: str) -> list[str]:
+    """FND-L3 option (a), defence in depth: the admitted ADR, minus the relocated
+    sentences and code, must carry no denial anywhere, owner-quoted lines included."""
+    text = before
+    for sentence in _relocated_sentences(corrected):
+        text = text.replace(sentence, "")
+    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    text = re.sub(r"`[^`\n]*`", "", text)
+    found = {w.lower() for pattern in _ADMITTED_DENIAL for w in pattern.findall(text)}
+    if not found:
+        return []
+    return [
+        (
+            "the admitted ADR carries non-acceptance semantics outside the relocated "
+            f"sentence (body or owner quote): {sorted(found)}"
+        )
+    ]
+
+
+def _admission_correction(
+    repo: Path, main: cac.Tree, commit: str, version: str
+) -> dict[str, Any] | None:
+    """A declared correction of the decision record admitted at `commit`, or None.
+
+    An accepted ADR whose acceptance check fails at its admission commit (for example a
+    status line the fail-closed `accepted_adr` reads as a disclaimer) may be corrected
+    only through an explicit `## Admission correction` section on main naming the
+    original admission commit, the corrected lines and the reason. The correction is
+    keyed on that declared record, never on a release or ADR name, and is accepted only
+    when all of these hold; any other shape fails closed with its gaps:
+
+    (a) every owner-quoted line (the `>` blockquote, which carries ADMIT-SUBJECT) is
+        byte-identical at the admission commit and at the correction commit;
+    (b) the `semantics/` tree is unchanged between the two commits;
+    (c) between the two commits no record path (`semantics/`, `docs/adr/`, the release
+        records) changed except that ADR and the release's HASHES.sha256, whose only
+        changed entry is that ADR's, now hashing the corrected bytes;
+    (d) at the correction commit (the newest mainline commit touching the ADR) the ADR
+        passes `accepted_adr` exactly as written;
+    (e) the ADR itself differs from its admission bytes only in shape
+        (`_correction_shape_gaps`): the sentences the record quotes under "Corrected
+        lines" leave the status line and reappear verbatim, each as its own body line,
+        and the correction section is appended at the end. Nothing else may change, so
+        every decision field (status-paragraph decision references, subject table,
+        approved tree, candidates, target class, admitted definitions) is the admitted
+        text; `release_admission` reads those fields from the admission bytes.
+
+    The admission commit itself never moves, and the evidence reports both commits.
+    """
+    declared = []
+    for name in main.listdir("docs/adr"):
+        if not name.startswith("ADR-"):
+            continue
+        text = (main.read(f"docs/adr/{name}") or b"").decode("utf-8", "replace")
+        section = _correction_section(text)
+        if section is None:
+            continue
+        original = _cell(section, r"Original admission commit") or ""
+        if commit in SHA40.findall(original):
+            declared.append((name, section))
+    if not declared:
+        return None
+    who = f"{version}: admission correction"
+    result: dict[str, Any] = {
+        "adr": None,
+        "original_admission_commit": commit,
+        "correction_commit": None,
+        "corrected_lines": None,
+        "reason": None,
+        "gaps": [],
+    }
+    gaps: list[str] = result["gaps"]
+    if len(declared) != 1:
+        gaps.append(
+            f"{who}: {len(declared)} ADRs declare a correction of {commit[:12]}, "
+            "not exactly one"
+        )
+        return result
+    name, section = declared[0]
+    adr_path = f"docs/adr/{name}"
+    result["adr"] = name
+    corrected = (_cell(section, r"Corrected lines") or "").strip()
+    reason = (_cell(section, r"Reason") or "").strip()
+    result["corrected_lines"], result["reason"] = corrected, reason
+    if not corrected:
+        gaps.append(f"{who} in {name} names no corrected lines")
+    if not reason:
+        gaps.append(f"{who} in {name} states no reason")
+    if not _later_commits(repo, commit, main.ref, adr_path):
+        gaps.append(f"{who}: {name} is not changed on main after {commit[:12]}")
+        return result
+    # The correction commit is the newest mainline commit touching the ADR or the
+    # release HASHES: the state main carries now. Everything up to it is judged
+    # cumulatively against the admission commit.
+    fix = cac.git_out(
+        repo,
+        "log",
+        "--first-parent",
+        "-1",
+        "--format=%H",
+        f"{commit}..{main.ref}",
+        "--",
+        adr_path,
+        f"{cac.RELEASES}/{version}/HASHES.sha256",
+    ).strip()
+    result["correction_commit"] = fix
+    at_fix = cac.Tree(repo, fix)
+    before = cac.Tree(repo, commit).read(adr_path)
+    after = at_fix.read(adr_path)
+    if before is None or after is None:
+        gaps.append(f"{who}: {name} is absent at the admission or correction commit")
+        return result
+    gaps += [f"{who}: {g}" for g in _pin_gaps(adr_path, commit, before, corrected)]
+    gaps += [
+        f"{who} in {name}: {g}"
+        for g in _admitted_denial_gaps(before.decode("utf-8", "replace"), corrected)
+    ]
+    if cac.accepted_adr(at_fix, version) != name:
+        gaps.append(
+            f"{who}: {name} does not accept exactly {version} at the correction "
+            f"commit {fix[:12]}"
+        )
+    gaps += [
+        f"{who} in {name}: {g}"
+        for g in _correction_shape_gaps(
+            before.decode("utf-8", "replace"),
+            after.decode("utf-8", "replace"),
+            corrected,
+            version,
+            name,
+        )
+    ]
+    quoted = _owner_quote(before.decode("utf-8", "replace"))
+    if (
+        not quoted
+        or not any("ADMIT-SUBJECT" in line for line in quoted)
+        or quoted != _owner_quote(after.decode("utf-8", "replace"))
+    ):
+        gaps.append(
+            f"{who}: the owner's quoted ADMIT-SUBJECT block is absent or changed in {name}"
+        )
+    tree_before = cac.git_out(repo, "rev-parse", f"{commit}:semantics")
+    if cac.git_out(repo, "rev-parse", f"{fix}:semantics") != tree_before:
+        gaps.append(
+            f"{who}: the semantics/ tree changed between admission and correction"
+        )
+    hashes_path = f"{cac.RELEASES}/{version}/HASHES.sha256"
+    changed = cac.git_out(
+        repo, "diff", "--name-only", commit, fix, "--", *_RECORD_ROOTS
+    ).split()
+    extra = sorted(set(changed) - {adr_path, hashes_path})
+    if extra:
+        gaps.append(
+            f"{who}: records other than {name} and {hashes_path} changed since "
+            f"admission: {extra[:10]}"
+        )
+    h_before, _ = cac._hash_lines(
+        cac.Tree(repo, commit).read(hashes_path) or b"", version
+    )
+    h_after, _ = cac._hash_lines(at_fix.read(hashes_path) or b"", version)
+    key = f"./{adr_path}"
+    if (
+        set(h_before) != set(h_after)
+        or any(h_before[k] != h_after[k] for k in h_before if k != key)
+        or h_after.get(key) != cac.sha_bytes(after)
+    ):
+        gaps.append(
+            f"{who}: {hashes_path} changes more than the {name} entry, or that entry "
+            "does not hash the corrected bytes"
+        )
+    return result
+
+
 def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
     """Subject-independent admission evidence for one release on main."""
     gaps: list[str] = []
@@ -728,28 +1258,72 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
         return done()
     proof["admission_commit"] = commit
     later = _later_commits(repo, commit, main.ref, f"{cac.RELEASES}/{version}")
-    if later:
-        gaps.append(f"{version}: release record edited after admission: {later}")
     at = cac.Tree(repo, commit)
     adr = cac.accepted_adr(at, version)
+    # The commit whose ADR bytes are the decision record: the admission commit, or a
+    # declared admission correction (`_admission_correction`). Nothing else moves.
+    record_commit = commit
     if adr is None:
-        inventory = cac.release_inventory(at, version)
-        if inventory["status"] != "pass":
-            gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
-        gaps.append(
-            f"{version}: no ADR accepting exactly this version existed at the admission "
-            f"commit {commit[:12]}"
-        )
-        return done()
+        correction = _admission_correction(repo, main, commit, version)
+        if correction is not None and not correction["gaps"]:
+            adr = correction["adr"]
+            record_commit = correction["correction_commit"]
+            proof["admission_correction"] = {
+                k: correction[k]
+                for k in (
+                    "original_admission_commit",
+                    "correction_commit",
+                    "corrected_lines",
+                    "reason",
+                )
+            }
+            # The release record up to the correction is proven (c); only later
+            # edits count against it.
+            later = _later_commits(
+                repo, record_commit, main.ref, f"{cac.RELEASES}/{version}"
+            )
+        else:
+            if later:
+                gaps.append(
+                    f"{version}: release record edited after admission: {later}"
+                )
+            inventory = cac.release_inventory(at, version)
+            if inventory["status"] != "pass":
+                gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
+            if correction is not None:
+                gaps += correction["gaps"]
+            gaps.append(
+                f"{version}: no ADR accepting exactly this version existed at the "
+                f"admission commit {commit[:12]}"
+            )
+            return done()
+    if later:
+        gaps.append(f"{version}: release record edited after admission: {later}")
     proof["adr"] = adr
     adr_path = f"docs/adr/{adr}"
-    raw = at.read(adr_path)
+    record = cac.Tree(repo, record_commit)
+    raw = record.read(adr_path)
     if raw is None:
-        raise cac.InputError(f"{adr_path} listed at {commit[:12]} but unreadable")
-    text = raw.decode("utf-8", "replace")
-    if main.read(adr_path) != raw or _later_commits(repo, commit, main.ref, adr_path):
-        gaps.append(f"{adr}: edited or removed on main after the admission commit")
-    hashes_raw = at.read(f"{cac.RELEASES}/{version}/HASHES.sha256") or b""
+        raise cac.InputError(
+            f"{adr_path} listed at {record_commit[:12]} but unreadable"
+        )
+    # Every decision field is read from the admitted bytes. A correction is proven to
+    # change only its declared shape (`_correction_shape_gaps`), so the admitted text
+    # is the decision record; the corrected bytes are only hashed and compared.
+    admitted_raw = at.read(adr_path) if record_commit != commit else raw
+    text = (admitted_raw or b"").decode("utf-8", "replace")
+    if main.read(adr_path) != raw or _later_commits(
+        repo, record_commit, main.ref, adr_path
+    ):
+        gaps.append(
+            f"{adr}: edited or removed on main after the "
+            + (
+                "admission correction"
+                if record_commit != commit
+                else "admission commit"
+            )
+        )
+    hashes_raw = record.read(f"{cac.RELEASES}/{version}/HASHES.sha256") or b""
     hashes, _ = cac._hash_lines(hashes_raw, version)
     if hashes.get(f"./{adr_path}") != cac.sha_bytes(raw):
         gaps.append(f"{adr}: not hashed by {version} at its admission bytes")
@@ -1498,11 +2072,117 @@ class ProjectionContext:
                 "document": cac.parse_yaml_mapping(data, rel),
                 "selectors": list((spec or {}).get("selectors") or []),
             }
+        # l9.selector/v2 reference_closure: the closure target is checked against the
+        # selectors the producer executes, and its receipt also names the roots source.
+        self.closure_gaps: list[str] = []
+        self.closure_roots: str | None = None
+        if cac.uses_reference_closure(profile):
+            self._close_membership(tree)
         schema_id = (profile.get("output") or {}).get("schema")
         names = cac.schema_registry(tree)["consts"].get(schema_id) or []
         self.schema = (
             cac.schema_registry(tree)["docs"][names[0]] if len(names) == 1 else None
         )
+
+    def _close_membership(self, tree: cac.Tree) -> None:
+        """Expand the one reference triple l9.selector/v2 admits, as the producer executes it.
+
+        Whether the closure resolves is the registration model's own judgement
+        (`cac.Registration._reference_closure`: model registered, a contracts source roots it,
+        every citation a declared global invariant owned here); any gap fails closed
+        (L9-UNKNOWN-001) and no selection is computed. Otherwise the executed invariants
+        selectors are the explicit ones, then one exact-id selector per cited id not already
+        selected, in root order: the roots are the contracts records the same profile's
+        contracts selectors select, and the edge is read from the canonical root record.
+        """
+        by_class = {s["class"]: (ident, s) for ident, s in self.by_source.items()}
+        target = by_class.get("invariants")
+        roots = by_class.get("contracts")
+        sources = self.profile.get("sources") or {}
+        model = _ClosureModel(tree)
+        cac.Registration._reference_closure(
+            model,  # type: ignore[arg-type]
+            f"projection profile {self.profile.get('id')}",
+            "invariants",
+            target[1]["document"] if target else {},
+            sources,
+        )
+        if target is None or roots is None:
+            model.gaps.append(
+                f"projection profile {self.profile.get('id')}: reference_closure needs "
+                "both its invariants target and its contracts roots source"
+            )
+        if model.gaps:
+            self.closure_gaps = model.gaps
+            return
+        target_source, root_source = target[1], roots[1]
+        explicit = [
+            s for s in target_source["selectors"] if s != cac.REFERENCE_CLOSURE_SELECTOR
+        ]
+        try:
+            selected = cac.select_payload(
+                root_source["document"], root_source["selectors"]
+            )
+            have = (
+                cac.select_payload(target_source["document"], explicit).get(
+                    "invariants"
+                )
+                if explicit
+                else []
+            )
+        except cac.SelectorError as exc:
+            self.closure_gaps = [f"reference_closure does not resolve: {exc}"]
+            return
+        canonical = {
+            c.get("id"): c
+            for c in root_source["document"].get("contracts") or []
+            if isinstance(c, dict)
+        }
+        selected_ids = {r.get("id") for r in have or [] if isinstance(r, dict)}
+        added: list[str] = []
+        for record in selected.get("contracts") or []:
+            for ref in canonical[record["id"]]["source_invariants"]:
+                if ref not in selected_ids and ref not in added:
+                    added.append(ref)
+        target_source["selectors"] = explicit + [
+            f'$.invariants[?(@.id=="{ref}")]' for ref in added
+        ]
+        self.closure_roots = roots[0]
+
+
+class _ClosureModel:
+    """The state `cac.Registration._reference_closure` reads and writes: a tree and gaps."""
+
+    def __init__(self, tree: cac.Tree) -> None:
+        self.tree = tree
+        self.gaps: list[str] = []
+
+
+def projection_receipt_inputs(
+    ctx: ProjectionContext, source_ref: Any, revision: str
+) -> list[dict[str, Any]]:
+    """The receipt inputs of one projection artifact: its source, and for a reference_closure
+    target also the roots source it was closed over (the producer's receipt binds both)."""
+    source = ctx.by_source.get(source_ref) or {}
+    inputs = [
+        {
+            "ref": source_ref,
+            "digest": source.get("digest"),
+            "revision": revision,
+            "path": source.get("path"),
+        }
+    ]
+    if ctx.closure_roots is not None and source.get("class") == "invariants":
+        roots = ctx.by_source[ctx.closure_roots]
+        inputs.append(
+            {
+                "ref": ctx.closure_roots,
+                "digest": roots["digest"],
+                "revision": revision,
+                "path": roots["path"],
+            }
+        )
+    return inputs
 
 
 def check_projection(
@@ -1534,6 +2214,8 @@ def check_projection(
     payload = doc.get("payload")
     if not isinstance(payload, dict):
         return [*gaps, f"{ref}: payload is not a mapping"]
+    if ctx.closure_gaps and source["class"] == "invariants":
+        return [*gaps, *(f"{ref}: {g}" for g in ctx.closure_gaps)]
     try:
         expected = cac.select_payload(source["document"], source["selectors"])
     except cac.SelectorError as exc:
@@ -1733,14 +2415,7 @@ def verify_outputs(
                 f"{what} receipt",
                 output={"ref": what, "digest": doc.get("projection_digest")},
                 profile={"ref": ref, "digest": ctx.profile_digest},
-                inputs=[
-                    {
-                        "ref": doc.get("source_ref"),
-                        "digest": source.get("digest"),
-                        "revision": revision,
-                        "path": source.get("path"),
-                    }
-                ],
+                inputs=projection_receipt_inputs(ctx, doc.get("source_ref"), revision),
                 stated_digest=art["receipt_digest"],
             )
             verified[ref][what] = doc
