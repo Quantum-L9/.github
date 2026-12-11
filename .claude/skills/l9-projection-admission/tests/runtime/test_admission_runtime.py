@@ -210,6 +210,8 @@ def _github(
     line: str | None = None,
     merged: bool = True,
     queue: bool = True,
+    queue_state: str = "active",
+    required_checks: bool = True,
 ) -> Any:
     """A recorded GitHub in which comment 1 carries the owner's decision for `subject`.
 
@@ -224,6 +226,8 @@ def _github(
                 "merge_commit_sha": merge,
                 "merged_by": {"login": OWNER},  # must never be consulted
                 "via_merge_queue": queue,
+                "queue_state": queue_state,
+                "required_checks": required_checks,
             }
         },
         reviews={900: []},
@@ -645,16 +649,205 @@ class SubjectBinding(_Case):
 class _Runs:
     """A RestGitHub whose REST reads are recorded, so queue evidence is checked offline."""
 
-    def __init__(self, rt: Any, merge: str, runs: list[dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        rt: Any,
+        merge: str,
+        runs: list[dict[str, Any]],
+        extra: dict[str, Any] | None = None,
+    ) -> None:
         reader = rt.RestGitHub()
         records = {
-            "pulls/381": {"merged": True, "merge_commit_sha": merge},
+            "pulls/381": {
+                "merged": True,
+                "merge_commit_sha": merge,
+                "merged_at": "2026-12-10T12:00:00Z",
+                "head": {"sha": "8" * 40},
+            },
             f"actions/runs?event=merge_group&head_sha={merge}&per_page=100": {
                 "workflow_runs": runs
             },
+            **(extra or {}),
         }
         reader._get = lambda path: records.get(path, {})
         self.reader = reader
+
+
+# Conditional merge evidence (M-DIR-FND-105 finding 2): with a queue active on main at the
+# merge, the queue's merge_group evidence; with none, the required checks of the commit
+# GitHub tested; with the state unknown, only the queue's evidence. Never merged_by.
+class ConditionalMergeEvidence(_Case):
+    def _verdict(self, **github: Any) -> Any:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        return rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject, **github)
+        )
+
+    def test_no_queue_and_required_checks_green_is_admitted(self) -> None:
+        verdict = self._verdict(queue=False, queue_state="inactive")
+        self.assertEqual(verdict.status, "ADMITTED", verdict)
+
+    def test_no_queue_and_a_required_check_red_is_not_admitted(self) -> None:
+        verdict = self._verdict(
+            queue=False, queue_state="inactive", required_checks=False
+        )
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+
+    def test_active_queue_requires_its_merge_group_evidence(self) -> None:
+        verdict = self._verdict(queue=False, queue_state="active")
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        self.assertTrue(any("merge_group" in r for r in verdict.reasons), verdict)
+
+    def test_active_queue_with_its_evidence_is_admitted(self) -> None:
+        verdict = self._verdict(queue=True, queue_state="active")
+        self.assertEqual(verdict.status, "ADMITTED", verdict)
+
+    def test_active_queue_ignores_green_checks_without_queue_evidence(self) -> None:
+        verdict = self._verdict(queue=False, queue_state="active", required_checks=True)
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+
+    def test_unknown_state_without_queue_evidence_is_not_admitted(self) -> None:
+        verdict = self._verdict(queue=False, queue_state="unknown")
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+
+    def test_unknown_state_with_queue_evidence_is_admitted(self) -> None:
+        verdict = self._verdict(queue=True, queue_state="unknown")
+        self.assertEqual(verdict.status, "ADMITTED", verdict)
+
+    def test_no_queue_merge_still_needs_the_owner_record(self) -> None:
+        verdict = self._verdict(queue=False, queue_state="inactive", author="an-agent")
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+
+
+_QUEUE_RULESET = {
+    "target": "branch",
+    "rules": [{"type": "pull_request"}, {"type": "merge_queue"}],
+    "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+}
+
+
+class RestQueueState(unittest.TestCase):
+    """The queue state at the merge, read from main's rulesets as they stood then."""
+
+    MERGE = "5" * 40
+
+    def _state(self, *rulesets: dict[str, Any]) -> str:
+        extra: dict[str, Any] = {
+            "rulesets?includes_parents=true&per_page=100": [
+                {"id": index} for index, _ in enumerate(rulesets)
+            ]
+        }
+        for index, ruleset in enumerate(rulesets):
+            extra[f"rulesets/{index}?includes_parents=true"] = ruleset
+        return _Runs(runtime(), self.MERGE, [], extra).reader.queue_state(381)
+
+    def test_queue_enabled_before_the_merge_is_active(self) -> None:
+        ruleset = {
+            **_QUEUE_RULESET,
+            "enforcement": "active",
+            "updated_at": "2026-12-01T00:00:00Z",
+        }
+        self.assertEqual(self._state(ruleset), "active")
+
+    def test_queue_disabled_before_the_merge_is_inactive(self) -> None:
+        ruleset = {
+            **_QUEUE_RULESET,
+            "enforcement": "disabled",
+            "updated_at": "2026-12-09T19:23:57.701Z",
+        }
+        self.assertEqual(self._state(ruleset), "inactive")
+
+    def test_queue_ruleset_changed_after_the_merge_is_unknown(self) -> None:
+        ruleset = {
+            **_QUEUE_RULESET,
+            "enforcement": "disabled",
+            "updated_at": "2026-12-11T00:00:00Z",
+        }
+        self.assertEqual(self._state(ruleset), "unknown")
+
+    def test_no_queue_ruleset_is_inactive(self) -> None:
+        other = {
+            "target": "branch",
+            "rules": [{"type": "required_status_checks"}],
+            "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"]}},
+            "enforcement": "active",
+            "updated_at": "2026-12-01T00:00:00Z",
+        }
+        self.assertEqual(self._state(other), "inactive")
+
+    def test_queue_on_another_branch_does_not_govern_main(self) -> None:
+        ruleset = {
+            **_QUEUE_RULESET,
+            "conditions": {"ref_name": {"include": ["refs/heads/release"]}},
+            "enforcement": "active",
+            "updated_at": "2026-12-01T00:00:00Z",
+        }
+        self.assertEqual(self._state(ruleset), "inactive")
+
+
+class RestRequiredChecks(unittest.TestCase):
+    """Required checks are read from main's rules and judged on the tested head commit."""
+
+    MERGE = "5" * 40
+    HEAD = "8" * 40
+    RULES = (
+        {
+            "type": "required_status_checks",
+            "parameters": {"required_status_checks": [{"context": "Analyze"}]},
+        },
+    )
+
+    def _passed(self, rules: Any, runs: list[dict[str, Any]]) -> bool:
+        extra = {
+            "rules/branches/main": rules,
+            f"commits/{self.HEAD}/check-runs?per_page=100": {"check_runs": runs},
+            f"commits/{self.HEAD}/status": {"statuses": []},
+        }
+        reader = _Runs(runtime(), self.MERGE, [], extra).reader
+        return reader.required_checks_passed(381)
+
+    def test_every_required_check_succeeded(self) -> None:
+        self.assertTrue(
+            self._passed(self.RULES, [{"name": "Analyze", "conclusion": "success"}])
+        )
+
+    def test_a_failed_required_check(self) -> None:
+        self.assertFalse(
+            self._passed(self.RULES, [{"name": "Analyze", "conclusion": "failure"}])
+        )
+
+    def test_a_missing_required_check(self) -> None:
+        self.assertFalse(
+            self._passed(self.RULES, [{"name": "lint", "conclusion": "success"}])
+        )
+
+    def test_no_required_check_proves_nothing(self) -> None:
+        self.assertFalse(
+            self._passed([], [{"name": "Analyze", "conclusion": "success"}])
+        )
+
+
+class PacketAtRef(_Case):
+    """Entry points read the successor's packet at main's revision, not the working copy."""
+
+    def test_packet_is_read_at_the_named_revision(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        release = checkout / "docs" / "semantic-foundation" / subject["version"]
+        (release / "admission-decision.json").unlink()
+        on_disk = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        at_ref = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject), ref="HEAD"
+        )
+        self.assertEqual(on_disk.status, "NOT_ADMITTED", on_disk)
+        self.assertEqual(at_ref.status, "ADMITTED", at_ref)
+        self.assertEqual(at_ref.merge_commit, subject["merge"])
+        self.assertEqual(at_ref.approved_tree, subject["tree"])
 
 
 class MergeQueueEvidence(unittest.TestCase):
