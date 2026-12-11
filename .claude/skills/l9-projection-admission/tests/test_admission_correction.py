@@ -459,7 +459,9 @@ class AdmissionCorrection(unittest.TestCase):
         self.repo, self.name, self.admitted = self.defective_admission(status, root)
         self.path = f"docs/adr/{self.name}"
         self.correct()
-        self.repo.commit("relocate only the pointer from a residual outside the grammar")
+        self.repo.commit(
+            "relocate only the pointer from a residual outside the grammar"
+        )
         proof = self.proof()
         self.assert_refused(proof, text)
         return proof

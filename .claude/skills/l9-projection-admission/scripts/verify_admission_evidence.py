@@ -774,9 +774,7 @@ def _residual_grammar_gaps(residual: str, version: str, adr: str) -> list[str]:
     sentences = re.split(r"(?<=[.:]) (?=\S)", residual.strip())
     gaps: list[str] = []
     first = _RESIDUAL_FORMS[0].match(sentences[0]) if sentences else None
-    if first is None or sum(
-        1 for s in sentences if _RESIDUAL_FORMS[0].match(s)
-    ) != 1:
+    if first is None or sum(1 for s in sentences if _RESIDUAL_FORMS[0].match(s)) != 1:
         gaps.append(
             "the accepting sentence (form 1) is not present exactly once, first"
         )
