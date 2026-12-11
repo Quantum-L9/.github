@@ -1,5 +1,5 @@
 # Release Validation v3.56.0
-Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-047, [PENDING owner decision date]).
+Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-047, 2026-12-11).
 ## Closure
 - **Subject** (against the admitted v3.55.0 base, ADR-046, admission commit `88f6f96c`, `semantics/` tree `4ab86c40`), from `discover_admission_subject.py`, with no gaps:
   - projection profiles `l9.projection/technical-coordination@2` and `l9.projection/cursor-governance-operating-plane@3`;
@@ -26,4 +26,4 @@ Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-047, [PENDING owner decision date])
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure (`sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`). Prior release directories are byte-identical. The inventory counts **47** ADRs (ADR-047 is this release's admission record).
 ## Admission state
-Admitted by ADR-047 on [PENDING owner decision date]: the repository owner confirmed admission of the exact subject `ADMIT-SUBJECT v3.56.0 8c8de16a2547f3cb7df86d148dd919ae66d487c7 sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963 verify=PASS` (the decision is quoted verbatim in ADR-047). It is the additive successor to v3.55.0. Approved `semantics/` tree `8c8de16a2547f3cb7df86d148dd919ae66d487c7` (Quantum-L9/.github#358 head `5bf26f00`). Subject digest `sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963` (22 records, registration `pass`, no gaps), measured from the v3.55.0 admitted base (`88f6f96c`, tree `4ab86c40`). Admission takes effect upon the operator-approved merge of ADR-047. Admission establishes no qualified compiler realization.
+Admitted by ADR-047 on 2026-12-11: the repository owner confirmed admission of the exact subject `ADMIT-SUBJECT v3.56.0 8c8de16a2547f3cb7df86d148dd919ae66d487c7 sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963 verify=PASS` (the decision is quoted verbatim in ADR-047). It is the additive successor to v3.55.0. Approved `semantics/` tree `8c8de16a2547f3cb7df86d148dd919ae66d487c7` (Quantum-L9/.github#358 head `5bf26f00`). Subject digest `sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963` (22 records, registration `pass`, no gaps), measured from the v3.55.0 admitted base (`88f6f96c`, tree `4ab86c40`). Admission takes effect upon the operator-approved merge of ADR-047. Admission establishes no qualified compiler realization.

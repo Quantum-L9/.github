@@ -1,9 +1,16 @@
 # ADR-047 — Autonomy activation successors: technical-coordination@2 and cursor-governance-operating-plane@3
 
-**Status:** Accepted for semantic-foundation v3.56.0. The repository owner's admission decision for the exact subject `ADMIT-SUBJECT v3.56.0 8c8de16a2547f3cb7df86d148dd919ae66d487c7 sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963 verify=PASS` is quoted verbatim below. It is the explicit decision record that `semantics/authority_model.yaml#admission_rules` requires. The record is in force only from the `main` commit that merges the finalization pull request adding it. The owner wrote:
+**Status:** Accepted for semantic-foundation v3.56.0. On 2026-12-11 the repository owner confirmed admission for the exact subject `ADMIT-SUBJECT v3.56.0 8c8de16a2547f3cb7df86d148dd919ae66d487c7 sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963 verify=PASS`. The decision was relayed verbatim from the operator by the Master CTO session `session_01X2K62Gh7V5LnmLoJUTdmBV` at 2026-12-11T02:03Z, and by the Foundation CTO session `session_01X2K62JEPCnCdPGWqxz7JPJ` (`[FND-A46]`) to the session that wrote this record. The candidate is Quantum-L9/.github#358, head `5bf26f004e10ac94a59ad84281ad4205775bffa9`. As the decision states, it takes effect upon the operator-approved merge of ADR-047 following successful final qualification. This record is in force only from the `main` commit that merges the finalization pull request adding it. It is the explicit decision record that `semantics/authority_model.yaml#admission_rules` requires. The owner wrote:
 
-<!-- OWNER-DECISION-PLACEHOLDER: replace this block with the repository owner's exact words, as relayed by the Foundation CTO, together with the relay reference (session or pull request). An agent never writes or paraphrases it. Until it is replaced, this record is NOT an admission and must not merge. -->
-> **[PENDING — owner's verbatim decision not yet relayed. Expected form: `ADMIT-SUBJECT v3.56.0 8c8de16a2547f3cb7df86d148dd919ae66d487c7 sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963 verify=PASS` plus the owner's statement.]**
+> ADMIT-SUBJECT v3.56.0 8c8de16a2547f3cb7df86d148dd919ae66d487c7 sha256:a7a15350aa62bc975ba70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963 verify=PASS
+>
+> I admit Semantic Foundation v3.56.0 as the additive successor to v3.55.0, covering l9.projection/technical-coordination@2 and the operating-plane@3 composition (22 subject records), exactly as bound by the approved semantic tree and subject digest above, at decision revision 5bf26f004e10ac94a59ad84281ad4205775bffa9.
+>
+> This decision takes effect upon the operator-approved merge of ADR-047 following successful final qualification.
+>
+> This admission grants no credential, Memory access, namespace, domain binding, execution, merge or deployment authority, and establishes no qualified compiler realization.
+
+The decision binds the approved tree and subject digest above. Those cover exactly the six identities listed under Subject: `l9.projection/technical-coordination@2`, `l9.compose/technical-coordination@2`, `l9.projection/cursor-governance-operating-plane@3` and the three payload schemas.
 
 ## Context
 

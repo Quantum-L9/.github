@@ -1,6 +1,6 @@
 # Semantic Foundation Manifest v3.56.0
 
-Release status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-047, [PENDING owner decision date])
+Release status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-047, 2026-12-11)
 
 ## Install surface
 
