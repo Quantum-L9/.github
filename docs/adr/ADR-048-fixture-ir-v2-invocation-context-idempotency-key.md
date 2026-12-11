@@ -1,6 +1,6 @@
 # ADR-048 — fixture-ir@2: the invocation-context idempotency_key
 
-**Status:** Proposed for semantic-foundation v3.57.0 (ADDITIVE SUCCESSOR CANDIDATE). Not accepted. This record states the candidate and its evidence. Admission needs the repository owner's explicit decision for the exact subject below (`semantics/authority_model.yaml#admission_rules`), recorded here verbatim before the status changes. No agent writes that decision.
+**Status:** Proposed for semantic-foundation v3.57.0 (ADDITIVE SUCCESSOR CANDIDATE, stacked on the v3.56.0 candidate). Not accepted. This record states the candidate and its evidence. Admission needs the repository owner's explicit decision for the exact subject below (`semantics/authority_model.yaml#admission_rules`), recorded here verbatim before the status changes. No agent writes that decision.
 
 ## Context
 
@@ -26,7 +26,7 @@ Registration and enforcement:
 
 ## Subject
 
-Measured from the admitted base v3.55.0 (ADR-046, admission commit `88f6f96c2c1d7b61d7be3ede05df603f2174110b`, `semantics/` tree `4ab86c409d815ff912b5c2d5ceb8bea290281dd2`) by `discover_admission_subject.py` (status `pass`, no gaps, no unclassified changes; `--declared` exits 0). It equals the subject the candidate predicted (`docs/candidates/304-fixture-context-idempotency/candidate/subject.json`).
+Measured by `discover_admission_subject.py` from the admitted base v3.55.0 (ADR-046, admission commit `88f6f96c2c1d7b61d7be3ede05df603f2174110b`, `semantics/` tree `4ab86c409d815ff912b5c2d5ceb8bea290281dd2`) and again from its stack parent, the v3.56.0 candidate head `5bf26f004e10ac94a59ad84281ad4205775bffa9` (Quantum-L9/.github#358, ADR-047), with the same result (status `pass`, no gaps, no unclassified changes; `--declared` exits 0). It equals the subject the candidate predicted (`docs/candidates/304-fixture-context-idempotency/candidate/subject.json`).
 
 - `schemas`: `fixture_ir_v2.schema.yaml` (new; `l9.schema/fixture-ir@2`)
 - `canonical_sources`: `l9.source/ir-catalog@1` (changed ledger content; no declared revision is needed)
@@ -35,7 +35,7 @@ No invariant, vocabulary term, contract, source class, projection or composition
 
 | Item | Value |
 |---|---|
-| Candidate `semantics/` tree | `b0016a9ae5f2e5979cac476cc64966c9a2dc924e` |
+| Candidate `semantics/` tree | `0eb39913f3c8aa0ece9679995a8cb23cc95c1d70` (stacked on v3.56.0; `b0016a9ae5f2e5979cac476cc64966c9a2dc924e` for this subject alone over main) |
 | `fixture_ir_v2.schema.yaml` | sha256 `e513d69947877ac90c1d533f080ec80ecf87ec6ddf901ffd7e4d733ef5e3550f` |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 

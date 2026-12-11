@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
 ## Install surface
 
-The release contains **132** canonical semantic YAML files:
+The release contains **135** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -36,6 +36,7 @@ The release contains **132** canonical semantic YAML files:
 - `semantics/conformance_model.yaml`
 - `semantics/contracts.yaml`
 - `semantics/cursor_governance_operating_plane_v2_projection.schema.yaml`
+- `semantics/cursor_governance_operating_plane_v3_projection.schema.yaml`
 - `semantics/dependency_archetypes.yaml`
 - `semantics/derivation_profiles.yaml`
 - `semantics/domain_architecture_composition.schema.yaml`
@@ -130,6 +131,8 @@ The release contains **132** canonical semantic YAML files:
 - `semantics/surface_registry.yaml`
 - `semantics/technical_coordination_composition.schema.yaml`
 - `semantics/technical_coordination_projection.schema.yaml`
+- `semantics/technical_coordination_v2_composition.schema.yaml`
+- `semantics/technical_coordination_v2_projection.schema.yaml`
 - `semantics/technology_capabilities.yaml`
 - `semantics/technology_profiles.yaml`
 - `semantics/vocabulary.yaml`
