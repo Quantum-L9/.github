@@ -1,4 +1,4 @@
-# Semantic Foundation Manifest v3.56.0
+# Semantic Foundation Manifest v3.57.0
 
 Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
@@ -140,7 +140,7 @@ The release contains **132** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`, and this count includes ADR-047, which is **Proposed**, not accepted. It records this candidate and becomes an accepted record only with the owner's decision for the exact subject.
+The release contains **48** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`, and this count includes two **Proposed** records that are not accepted: ADR-047 (the v3.56.0 candidate, Quantum-L9/.github#358) and ADR-048, which records this candidate. Each becomes an accepted record only with the owner's decision for its exact subject.
 
 ## Semantic changes
 Additive. Nothing is removed or renamed, and no admitted schema changes in place.
@@ -152,7 +152,8 @@ Additive. Nothing is removed or renamed, and no admitted schema changes in place
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.55.0/` (ADR-046), the admitted base.
+- Stacked on the open candidate `docs/semantic-foundation/v3.56.0/` (autonomy activation successors, ADR-047, Quantum-L9/.github#358), preserved unchanged. The two subjects are disjoint.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.55.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.56.0/`, preserved unchanged.

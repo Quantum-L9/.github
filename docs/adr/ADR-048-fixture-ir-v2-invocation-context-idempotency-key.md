@@ -1,6 +1,6 @@
-# ADR-047 — fixture-ir@2: the invocation-context idempotency_key
+# ADR-048 — fixture-ir@2: the invocation-context idempotency_key
 
-**Status:** Proposed for semantic-foundation v3.56.0 (ADDITIVE SUCCESSOR CANDIDATE). Not accepted. This record states the candidate and its evidence. Admission needs the repository owner's explicit decision for the exact subject below (`semantics/authority_model.yaml#admission_rules`), recorded here verbatim before the status changes. No agent writes that decision.
+**Status:** Proposed for semantic-foundation v3.57.0 (ADDITIVE SUCCESSOR CANDIDATE). Not accepted. This record states the candidate and its evidence. Admission needs the repository owner's explicit decision for the exact subject below (`semantics/authority_model.yaml#admission_rules`), recorded here verbatim before the status changes. No agent writes that decision.
 
 ## Context
 
@@ -31,7 +31,7 @@ Measured from the admitted base v3.55.0 (ADR-046, admission commit `88f6f96c2c1d
 - `schemas`: `fixture_ir_v2.schema.yaml` (new; `l9.schema/fixture-ir@2`)
 - `canonical_sources`: `l9.source/ir-catalog@1` (changed ledger content; no declared revision is needed)
 
-No invariant, vocabulary term, contract, source class, projection or composition profile, or compiler artifact changes. See `docs/semantic-foundation/v3.56.0/RELEASE_VALIDATION.md` for the approved tree, digests and gate verdicts.
+No invariant, vocabulary term, contract, source class, projection or composition profile, or compiler artifact changes. See `docs/semantic-foundation/v3.57.0/RELEASE_VALIDATION.md` for the approved tree, digests and gate verdicts.
 
 | Item | Value |
 |---|---|

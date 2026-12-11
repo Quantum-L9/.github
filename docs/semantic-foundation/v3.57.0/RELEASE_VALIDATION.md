@@ -1,4 +1,4 @@
-# Release Validation v3.56.0
+# Release Validation v3.57.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
 - **Subject** (against the admitted v3.55.0 base, ADR-046, admission commit `88f6f96c`, `semantics/` tree `4ab86c40`), from `discover_admission_subject.py`, status `pass`, with no gaps and no unclassified changes:
@@ -18,6 +18,6 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 - Phase 2: the compiler binding to `@2` is downstream work, not claimed here. No producer run at this head: **NOT RUN**.
 - Phases 3 and 4: not claimed.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure (`sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`). Prior release directories are byte-identical. The inventory counts **47** ADR records, ADR-047 (Proposed) included.
+`HASHES.sha256` was generated with the v3.21.0 procedure (`sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`). Prior release directories are byte-identical. The inventory counts **48** ADR records, ADR-047 and ADR-048 (both Proposed) included.
 ## Admission state
-Not admitted. The proposed record is ADR-047. Admission needs the owner's explicit decision for the exact subject and digest above.
+Not admitted. The proposed record is ADR-048. Admission needs the owner's explicit decision for the exact subject and digest above.
