@@ -705,6 +705,23 @@ def subject_untouched(
 
 
 ADMISSION_CORRECTION_HEADING = "## Admission correction"
+# FND-D8: the only sentence a correction may relocate is a candidate-provenance
+# pointer, exactly this grammar. It names the candidate pull request and its head and
+# nothing else, so moving it cannot change what the record decides. Any other sentence
+# (a denial, withdrawal, non-acceptance or acceptance clause) is substantive and stays.
+RELOCATABLE_PROVENANCE = re.compile(
+    r"^The candidate is Quantum-L9/\.github#[1-9][0-9]*, head `[0-9a-f]{40}`\.$"
+)
+# Named only to report why a refused sentence is substantive; the grammar above is the
+# sole acceptance criterion.
+_NON_ACCEPTANCE = re.compile(
+    r"\b(?:not|no|never|pending|proposed|withdrawn|withdraw|rejected|reject|"
+    r"superseded|supersede|draft|candidate)\b|does not admit",
+    re.IGNORECASE,
+)
+_ACCEPTANCE = re.compile(
+    r"\b(?:accept\w*|admi(?:t|ts|tted|ssion)|confirm\w*)\b", re.IGNORECASE
+)
 # Record paths a correction may touch, relative to which nothing else may change.
 _RECORD_ROOTS = ("semantics", "docs/adr", cac.RELEASES)
 
@@ -745,6 +762,25 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
     moved = [s.strip() for s in re.findall(r'"([^"\n]+)"', corrected) if s.strip()]
     if not moved:
         return ['"Corrected lines" quotes no relocated sentence']
+    for sentence in moved:
+        if RELOCATABLE_PROVENANCE.match(sentence):
+            continue
+        if _NON_ACCEPTANCE.search(
+            sentence.replace("The candidate is Quantum-L9/.github#", "", 1)
+            if sentence.startswith("The candidate is ")
+            else sentence
+        ):
+            kind = "carries non-acceptance semantics (denial, withdrawal or disclaimer)"
+        elif _ACCEPTANCE.search(sentence):
+            kind = "carries acceptance or admission semantics"
+        else:
+            kind = "is not a candidate-provenance pointer"
+        gaps.append(
+            f"{sentence!r} {kind}; only 'The candidate is Quantum-L9/.github#<n>, "
+            "head `<40-hex>`.' may be relocated"
+        )
+    if gaps:
+        return gaps
     marker = "\n" + ADMISSION_CORRECTION_HEADING + "\n"
     head, sep, tail = after.rpartition(marker)
     if not sep or any(line.startswith("## ") for line in tail.splitlines()):

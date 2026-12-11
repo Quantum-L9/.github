@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,7 +29,8 @@ from test_check_admission_closure import (
     Repo,
 )
 
-SENTENCE = "The candidate is Quantum-L9/.github#9."
+HEAD40 = "a" * 40
+SENTENCE = f"The candidate is Quantum-L9/.github#9, head `{HEAD40}`."
 REF = "The owner decided in session `session_fixture000001` (Quantum-L9/.github#1)."
 EFFECT = "It is in force only from the main commit that merges it."
 STATUS = (
@@ -47,8 +49,8 @@ class AdmissionCorrection(unittest.TestCase):
         self.repo, self.name, self.admitted = self.defective_admission()
         self.path = f"docs/adr/{self.name}"
 
-    def defective_admission(self):
-        repo = Repo(self.tmp / "repo")
+    def defective_admission(self, status=STATUS, root="repo"):
+        repo = Repo(self.tmp / root)
         repo.root.mkdir(parents=True)
         repo.git("init", "-q")
         repo.git("config", "user.email", "fixture@example.invalid")
@@ -58,12 +60,12 @@ class AdmissionCorrection(unittest.TestCase):
         repo.write("scripts/validate-semantics.py", VALIDATOR)
         repo.write("scripts/exit_code", "0")
         repo.write("Makefile", MAKEFILE)
-        name = repo.adr(1, "v1.0.0", ALL_NAMES, status=STATUS)
+        name = repo.adr(1, "v1.0.0", ALL_NAMES, status=status)
         path = f"docs/adr/{name}"
         tree = repo.semantics_tree()
         text = repo.read(path).replace(
-            STATUS,
-            STATUS
+            status,
+            status
             + f"\n\n> ADMIT-SUBJECT v1.0.0 {tree} verify=PASS\n>\n> I admit v1.0.0.",
         )
         repo.write(path, text)
@@ -289,7 +291,9 @@ class AdmissionCorrection(unittest.TestCase):
             edit=lambda t: t.replace("in force only from", "in force from", 1),
         )
         self.repo.commit("correction that drops 'only' from the effective-date clause")
-        self.assert_refused(self.proof(), "'only' is not a whole sentence")
+        self.assert_refused(
+            self.proof(), "'only' is not a candidate-provenance pointer"
+        )
 
     def test_sentence_fragment_relocation_is_refused(self):  # FND-L3 L1
         fragment = "(Quantum-L9/.github#1)."
@@ -300,7 +304,7 @@ class AdmissionCorrection(unittest.TestCase):
             ),
         )
         self.repo.commit("correction that relocates a fragment of a sentence")
-        self.assert_refused(self.proof(), "is not a whole sentence")
+        self.assert_refused(self.proof(), "may be relocated")
 
     def test_relocation_inside_the_table_is_refused(self):  # FND-L3 L2
         self.correct(
@@ -324,6 +328,65 @@ class AdmissionCorrection(unittest.TestCase):
         self.correct(edit=lambda t: t.replace("\n", "\r\n"))
         self.repo.commit("correction that converts the ADR to CRLF")
         self.assert_refused(self.proof(), SHAPE)
+
+    # ------------------------------------------- FND-D8: substantive sentences never move
+
+    # One actual denial, withdrawal or disclaimer per NOT_ACCEPTED word class. Each makes
+    # the admitted status line fail `accepted_adr`; relocating it out of the status line
+    # would make the corrected line accept, so it must never count as a correction.
+    DENIALS: ClassVar[dict] = {
+        "not accepted": "This candidate is not accepted until the owner confirms it.",
+        "withdrawn": "This decision is withdrawn by the owner.",
+        "pending": "Admission is pending the owner's final merge.",
+        "not admitted": "The release is not admitted yet.",
+        "does not admit": "This record does not admit the release.",
+        "superseded": "This decision is superseded by a later record.",
+        "candidate as disclaimer": "It remains a candidate.",
+    }
+
+    def relocate_out_of_status(self, sentence):
+        """A repository whose admitted status line carries `sentence`, then a correction
+        that relocates exactly that sentence in the otherwise accepted shape."""
+        status = (
+            f"**Status:** Accepted for semantic-foundation v1.0.0. {sentence} "
+            f"{EFFECT} {REF}"
+        )
+        root = "r-" + "".join(c if c.isalnum() else "-" for c in sentence)[:40]
+        self.repo, self.name, self.admitted = self.defective_admission(status, root)
+        self.path = f"docs/adr/{self.name}"
+        text = self.repo.read(self.path).replace(f"{sentence} ", "", 1)
+        text = text.replace("\n## Subject", f"\n{sentence}\n\n## Subject", 1)
+        text += (
+            "\n## Admission correction\n\n| Field | Value |\n|---|---|\n"
+            f"| Original admission commit | `{self.admitted}` |\n"
+            f'| Corrected lines | Status line: the sentence "{sentence}" moved into '
+            "the body. |\n"
+            f"| Reason | {REASON} |\n"
+        )
+        self.repo.write(self.path, text)
+        self.rehash_adr()
+        self.repo.commit("relocate a substantive sentence out of the status line")
+        return self.proof()
+
+    def test_relocating_a_denial_never_establishes_admission(self):
+        for word_class, sentence in self.DENIALS.items():
+            with self.subTest(word_class):
+                proof = self.relocate_out_of_status(sentence)
+                self.assert_refused(proof, "carries non-acceptance semantics")
+
+    def test_relocating_an_acceptance_sentence_is_refused(self):
+        sentence = "The owner confirmed this admission in session two."
+        self.correct(
+            corrected=CORRECTED + f' And "{sentence}".',
+        )
+        self.repo.commit("correction quoting an acceptance sentence")
+        self.assert_refused(self.proof(), "carries acceptance or admission semantics")
+
+    def test_provenance_pointer_without_a_head_is_refused(self):
+        bare = "The candidate is Quantum-L9/.github#9."
+        self.correct(corrected=f'Status line: the sentence "{bare}" moved.')
+        self.repo.commit("correction quoting a pointer outside the grammar")
+        self.assert_refused(self.proof(), "may be relocated")
 
     def test_later_edit_after_the_correction_is_refused(self):
         self.correct()
