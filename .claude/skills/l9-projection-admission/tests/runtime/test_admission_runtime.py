@@ -3,19 +3,18 @@
 Phase A (campaign foundation-12-10) commits these tests as strict expected failures. The
 recorded rule (test-integrity policy) is:
 
-* condition: the runtime they exercise lands in Phase C [FND-A141]. Phase C is held until
-  the Founder rules on the gap list [FND-A140], admits the Phase B candidates (M1 packet
-  schema, M2 admission WorkflowSpec) and pins the SCE release that carries the generic
-  validate entry point (M4);
+* condition: the runtime they exercise is the wired admission pipeline (M-DIR-FND-17): the
+  .github runner (W2) over the SCE mechanics seam (W1), not yet landed;
 * owner: lane FND-L7;
-* removal trigger: Phase C removes every marker.
+* removal trigger: the wiring lands and the v3.56.0 replay matches (W3); that change removes
+  every marker.
 
 Both runners enforce the rule. The skill's suite command
 (``python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests``) collects
 this package through ``runtime/__init__.py`` and needs only the standard library:
 
 * Under pytest, each case carries ``pytest.mark.xfail(strict=True, raises=..., reason=
-  "FND-L7 <gap>: runtime lands in Phase C [FND-A141]")``. ``strict=True`` turns an early pass
+  "FND-L7 <gap>: runtime lands with the FND-L7 wiring")``. ``strict=True`` turns an early pass
   into a failing XPASS.
 * Under unittest, each case is a ``unittest.expectedFailure``, and an unexpected success fails
   the run. The expected exception is pinned there as well: an exception of any other type is
@@ -26,8 +25,8 @@ Today T1-T7, T9, G1 and G2 fail with ``ModuleNotFoundError``, because ``admissio
 M5 runner) does not exist. T8 fails with ``AssertionError``, because decision-prose and selector
 matching are still defined in the successor admission path.
 
-The runtime contract below is a lane-local choice. It is recorded in the FND-L7 PR, and Phase C
-may refine it while removing the markers:
+The runtime contract below is a lane-local choice. It is recorded in the FND-L7 PR, and the
+wiring may refine it while removing the markers:
 
 ``admission_runtime.evaluate_release(checkout, version, *, github, base=None) -> Verdict``
     ``Verdict.status`` is one of ADMITTED, NOT_ADMITTED or REFUSED. ``Verdict.reasons`` is a
@@ -67,7 +66,7 @@ REPO = Path(__file__).resolve().parents[5]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-PHASE_C = "runtime lands in Phase C [FND-A141]"
+PHASE_C = "runtime lands with the FND-L7 wiring"
 # The runner is decided once, at import: pytest imports itself before it collects.
 UNDER_PYTEST = "pytest" in sys.modules
 
@@ -88,7 +87,7 @@ AGENT_APP = {"id": 1, "slug": "claude"}
 
 
 def runtime() -> Any:
-    """The M5 runner. It is absent until Phase C, so this raises ModuleNotFoundError today."""
+    """The M5 runner. It is absent until the wiring lands, so this raises ModuleNotFoundError today."""
     return importlib.import_module("admission_runtime")
 
 
@@ -425,7 +424,7 @@ class T4ToT7Runtime(_Case):
 
 # --------------------------------------------------------------------------- T8
 # Decision-prose grammar and l9.selector mirrors that the successor path must not define
-# (delta section 5). Phase C moves the survivors into the frozen legacy reader.
+# (delta section 5). The wiring moves the survivors into the frozen legacy reader.
 FORBIDDEN_DEFINITIONS = {
     "NOT_ACCEPTED": re.compile(r"^NOT_ACCEPTED\s*=", re.MULTILINE),
     "QUOTED": re.compile(r"^QUOTED\s*=", re.MULTILINE),

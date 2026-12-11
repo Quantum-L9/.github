@@ -19,20 +19,16 @@ PHASE A — confirm the delta (read-only, start now)
 1. For every row marked CHECK or GAP in the delta, prove or refute it with path:line evidence at current .github main and SCE main. Specifically: an existing validation-profile representation (M3); an existing WorkflowSpec executor in Cursor-Governance, e.g. Program Execution (M5); the reuse of the owner-provenance pattern (§1, last row); the exact SCE internals a generic validate entry point would expose (M4).
 2. Shrink the gap list wherever existing mechanisms suffice. Write the final list into FND-L7.md under "Phase A result".
 3. Draft the SCE work request (generic validate entry point only, or "none needed") as docs/candidates/admission-runtime/SCE-REQUEST.md.
-4. Write T1–T9 under .claude/skills/l9-projection-admission/tests/runtime/, each marked pytest.mark.xfail(strict=True, reason="FND-L7 <gap id>: runtime lands in Phase C [FND-A141]"). Each must genuinely fail today for the stated reason. strict=True turns an early pass into a failing XPASS. Phase C removes every marker. Never use skip, never leave an unmarked red check. This is the recorded rule (condition, owner FND-L7, removal trigger Phase C), per the test-integrity policy.
-5. When Phase A finishes, write the SCE work request as a CTO-QUESTION (the CTO routes it through the master CTO; never block Phase A on a recipient). Publish FND-L7 Phase A as one PR. Then CTO-STATUS with the final gap list and end your turn. Phase B starts only on CTO ASSIGN [FND-A140], issued after the Founder rules on the gap list.
+4. Write T1–T9 under .claude/skills/l9-projection-admission/tests/runtime/, each marked pytest.mark.xfail(strict=True, reason="FND-L7 <gap id>: runtime lands with the FND-L7 wiring"). Each must genuinely fail today for the stated reason. strict=True turns an early pass into a failing XPASS. The wiring removes every marker. Never use skip, never leave an unmarked red check. This is the recorded rule (condition, owner FND-L7, removal trigger: the wiring lands), per the test-integrity policy.
+5. When Phase A finishes, write the SCE work request as a CTO-QUESTION (the CTO routes it through the master CTO; never block Phase A on a recipient). Publish FND-L7 Phase A as one PR. Then CTO-STATUS with the final gap list and end your turn.
 
-PHASE B — candidate semantics (HOLD for [FND-A140])
-docs/candidates/admission-runtime/: the M1 packet schema-definition, the M2 admission WorkflowSpec instance, and M3 only if Phase A proved it necessary. Each with an apply-ready diff and the admission subject it would form. No semantics/ writes. The Founder admits.
+PHASES B and C — superseded by the scope correction below (M-DIR-FND-17): no candidate-semantics phase, no hold, no ruling. The lane wires existing capabilities.
 
-PHASE C — runtime (HOLD for [FND-A141], after the Phase B admission and any SCE release the request needs)
-Foundation runner: executes the admitted WorkflowSpec, calls SCE at the pinned revision, and persists packet-bound outcomes. It removes the duplicated logic listed in delta §5 from the successor path and freezes the legacy reader (§6). Tests T1–T9 pass, and all admitted releases re-verify byte-identically.
-
-WRITE PATHS: docs/campaigns/foundation-12-10/lanes/FND-L7.md, docs/candidates/admission-runtime/**, .claude/skills/l9-projection-admission/tests/runtime/**. Phase C adds .claude/skills/l9-projection-admission/{scripts,SKILL.md}. Everything else is a CTO-QUESTION.
+WRITE PATHS: docs/campaigns/foundation-12-10/lanes/FND-L7.md, docs/candidates/admission-runtime/**, .claude/skills/l9-projection-admission/tests/runtime/**. The wiring (W2-W4) adds .claude/skills/l9-projection-admission/{scripts,SKILL.md}. Everything else is a CTO-QUESTION.
 
 ACCEPTANCE (Phase A): every CHECK or GAP row resolved with evidence; a final minimal gap list; SCE request drafted; T1–T9 committed as strict xfail, each failing for its stated reason; all checks green.
 
-PROHIBITED: SCE code or PRs; an admission-specific compiler command; new semantics beyond the confirmed gaps; edits to admitted ADRs, HASHES or release directories; touching #371 or #369; fabricated or backfilled packets; any merge or admission.
+PROHIBITED (SCE clause superseded by M-ANS-FND-20: one adapter PR in SCE, scoped to the seam): SCE code or PRs; an admission-specific compiler command; new semantics beyond the confirmed gaps; edits to admitted ADRs, HASHES or release directories; touching #371 or #369; fabricated or backfilled packets; any merge or admission.
 
 ----- CTO DELTA (governing spec) -----
 # FND-L7 — Admission runtime: source-bound architectural delta
@@ -112,19 +108,50 @@ Selector evaluation, including `reference_closure`; reference resolution; schema
 
 ---
 
+## Scope correction (M-DIR-FND-17, M-ANS-FND-20, 2026-12-11): a wiring lane
+
+Operator ruling, verbatim: "what is there to rule on in the admission pipeline - i thought i was
+very clear - compiler already contains the capabilities - they must be wired together". FND-L7
+wires existing capabilities into one admission pipeline that .github invokes. It adds no engine
+and no semantics. There is no Founder decision in this lane; the semantic admission act stays the
+operator's.
+
+| Step | What is wired | Where |
+|---|---|---|
+| **W1** | Public seam over SCE capability that already exists: `select`, `select_records`, the one-hop `reference_closure` realization `close_membership`, `schema_violations`, the stage-1 WorkflowSpec check, schema definitions loaded at an exact revision through `CanonicalAuthority`, and a compiler receipt of the admitted family `l9.receipt/validation@1`. Generic `validate-instance` CLI subcommand | SCE `src/l9_semantic_compiler/mechanics.py`, `cli.py`, `tests/test_mechanics.py`; one SCE PR authored by FND-L7, State/SCE CTO notified |
+| **W2** | The .github runner: walks the admission WorkflowSpec (an instance of the admitted `l9.schema/workflow-spec@1`, held as runtime data and checked by the W1 WorkflowSpec seam) and calls W1 at a pinned SCE revision. The decision input is the AdmissionDecisionPacket, validated against the admitted `packet_catalog.yaml:65-72` `required_semantics` through W1 `select` | `.claude/skills/l9-projection-admission/scripts/`, in a pull request stacked on this one |
+| **W3** | Replay: the wired pipeline reproduces the v3.56.0 admission byte for byte (same verdict, subject digest and evidence record as `verify_admission_evidence` at `34616cf4`). T1–T9, G1 and G2 pass with their markers removed | same |
+| **W4** | Retire the hand-written prose grammar and the selector mirror (delta §5) from the successor path; freeze the legacy reader for history at or below the cutover; retire the skill's scripts once W3 matches | same |
+
+The Phase A result below stands as evidence. Where it named a Founder decision or a Phase B
+candidate, the lane decisions here replace it:
+
+- **M1 needs no new schema.** The packet is checked against the admitted field list
+  (`packet_catalog.yaml:65-72`) through W1, so nothing is added to `semantics/`.
+- **M2 needs no new semantics.** The admission WorkflowSpec is an instance of an admitted schema,
+  carried as runtime data and validated by W1.
+- **M4 is W1.** See `docs/candidates/admission-runtime/SCE-REQUEST.md` § Disposition.
+- **Authority principal (was FD-1), lane decision:** `authority_ref` must be a human-authored
+  GitHub record (the reused `github_merge_authorization.py` rules: `type == User`, not a bot, not
+  app-mediated) whose author holds **admin** permission on `Quantum-L9/.github`, read over REST
+  from `collaborators/{login}/permission`. This narrows the reused pattern from write to the
+  repository's owners; it reads no semantic file and adds none.
+- **Merge-queue proof (was FD-2), lane decision:** a packet is effective only when its PR's
+  `merge_commit_sha` is on `main`'s first-parent history and the `main` ruleset in force requires
+  the merge queue (`rulesets/`). `merged_by` is never read.
+
 ## Phase A result
 
 Read at .github main `8dfbd788` (lane worktree base), SCE main `0f3e789`, and Cursor-Governance
 main `97c7fb2` (read-only). Coding-agent mode ACTIVE: `l9.projection/coding-agent-execution@1`,
 bundle `acbd296b`, sources `l9.source/invariants@1`, `l9.source/contracts@1` and
-`l9.source/authority-model@1`. Marks: FACT is read here, INFERENCE is reasoned from facts, and
-FD is a Founder decision.
+`l9.source/authority-model@1`. Marks: FACT is read here, and INFERENCE is reasoned from facts.
 
 ### CHECK / GAP rows resolved
 
 | Row | Verdict | Evidence |
 |---|---|---|
-| §1 owner provenance (CHECK) | **Pattern reusable; it is not Foundation authority.** One residual Founder decision, FD-1 | Cursor-Governance `ops/autonomy/github_merge_authorization.py`. `evaluate_evidence` (:148-256) accepts an APPROVED review whose `commit_id` equals the exact head, keeping only the latest review per login (:178-206). It also accepts an issue comment carrying one exact line (`_LINE` :42-45, `_line_authorizes` :132-145). The author must be a human (`_is_human_identity` :72-79: `type == User`, not `[bot]`, not in `_BOT_LOGINS` :48-55) and must have write permission or higher, read from `GET repos/{r}/collaborators/{login}/permission` (:349-356). `author_association` is not used (:158). App-mediated records are refused (`app_mediated` :82-88). `merged_by` is never read; it is recorded after merge only (`stack_safe_merge.py:934`). Adaptations Foundation needs (INFERENCE): bind the line to the **subject digest**, not the PR head. The `ADMIT-SUBJECT <version> <commit> sha256:<digest> verify=PASS` line the owner already used (ADR-047:3,5) is that binding grammar. The principal set must be the target-class authority (FD-1), not every write-capable account |
+| §1 owner provenance (CHECK) | **Pattern reusable; it is not Foundation authority.** Principal set: lane decision in § Scope correction | Cursor-Governance `ops/autonomy/github_merge_authorization.py`. `evaluate_evidence` (:148-256) accepts an APPROVED review whose `commit_id` equals the exact head, keeping only the latest review per login (:178-206). It also accepts an issue comment carrying one exact line (`_LINE` :42-45, `_line_authorizes` :132-145). The author must be a human (`_is_human_identity` :72-79: `type == User`, not `[bot]`, not in `_BOT_LOGINS` :48-55) and must have write permission or higher, read from `GET repos/{r}/collaborators/{login}/permission` (:349-356). `author_association` is not used (:158). App-mediated records are refused (`app_mediated` :82-88). `merged_by` is never read; it is recorded after merge only (`stack_safe_merge.py:934`). Adaptations Foundation needs (INFERENCE): bind the line to the **subject digest**, not the PR head. The `ADMIT-SUBJECT <version> <commit> sha256:<digest> verify=PASS` line the owner already used (ADR-047:3,5) is that binding grammar. The principal set must be the target-class authority, not every write-capable account |
 | M1 packet schema (GAP) | **CONFIRMED** | `semantics/packet_catalog.yaml:65-72` declares semantics only. No `l9.schema-definition/v1` in `semantics/` defines a packet instance: every `admission_decision` hit outside the catalog is a projection of the catalog entry (`pr_audit_projection.schema.yaml:44`, `projection_profiles.yaml:693`) or a flag (`receipt_catalog.yaml:95`) |
 | M2 admission WorkflowSpec (GAP) | **CONFIRMED, minimal** | The only `l9.workflow-spec/v1` instances are SCE's own (`l9-semantic-compiler-engine/workflow-spec.yaml`; witness copy `ops/fixtures/workflow-spec/witnesses/l9-semantic-compiler-engine.workflow-spec.yaml:1-10`) and the schema witness. None covers admission. The SCE instance is the shape template (`calculus_ref: l9.workflow-calculus/global@1`) |
 | M3 validation profile (CHECK) | **CLOSED: no gap, nothing new** | A validation-profile representation does exist, but it is in the **policy plane**: `policies/ORG_INVARIANTS.yaml:1381-1428` (`validation_profiles.<name>.required_checks`), owned by `owner.team: governance-admins` (:55-57), with schema `policies/org-invariants.schema.json:95` (`type: object`). Reusing it for semantic admission would make org policy a competing owner of semantic acceptance criteria (L9-OWNER-001, monotonic-subordination@1). No semantic-plane representation exists in `.github/semantics` or SCE `src/` (grep: only `compiler_passes.yaml:96`, `receipt_catalog.yaml:137`, `contracts.yaml:512`). Existing semantics already suffice: the receipt field is `validation_profile_or_ruleset_digest` (`receipt_catalog.yaml:137`), so the M1 schema-definition's digest **is** the ruleset, and the registered `schema-contract-validator/v1` (`solver_catalog.yaml:21-31`) is the solver. The M2 WorkflowSpec names both under its `validation` section. No profile family is proposed |
@@ -147,30 +174,20 @@ as unaccepted. T7 replays that sentence.
 
 ### Final minimal gap list
 
-| # | Gap | Owner | Phase |
-|---|---|---|---|
-| **M1** | `l9.schema-definition/v1` for AdmissionDecisionPacket. It binds the four admitted fields. Its digest is also the validation ruleset (this absorbs M3) | Foundation semantic; the Founder admits | B |
-| **M2** | One `l9.workflow-spec/v1` instance for admission, shaped on SCE's `workflow-spec.yaml`. Its `validation` section names M1's digest and `schema-contract-validator/v1` | Foundation semantic; the Founder admits | B |
-| **M4** | A generic SCE `validate-instance` entry point (library + CLI) that reports complete violations and emits an `l9.receipt/validation@1` receipt | SCE, by work request | SCE release before C |
-| **M5** | A thin Foundation runner that walks M2, calls SCE at the admitted pin, persists packet-bound outcomes and freezes the legacy reader | Foundation (`.claude/skills/l9-projection-admission/scripts`) | C |
-| **G1** | Successor-path membership closure must report a missing `source_invariants` as a typed UNRESOLVED. Legacy: `verify_admission_evidence.py:1570` reads `canonical[record["id"]]["source_invariants"]` unguarded, so a missing key raises `KeyError` (FACT). Recorded by master audit M-ASN-FND-04 of .github#360 | Foundation, inside M5 only; the frozen legacy reader is never edited | C |
-| **G2** | Successor-path closure must fail closed on two sources of the same class. Legacy: `by_class = {s["class"]: … }` (`verify_admission_evidence.py:1524`) keeps the last source of a duplicated `invariants` or `contracts` class with no gap (FACT: the comprehension has no duplicate check). Same audit | Foundation, inside M5 only | C |
+Superseded as a list of things to admit by § Scope correction: each item is now a wiring seam.
+
+| # | Seam | Wired by |
+|---|---|---|
+| **M1** | AdmissionDecisionPacket checked against the admitted `packet_catalog.yaml:65-72` fields; no new schema | W2 over W1 `select` |
+| **M2** | The admission WorkflowSpec, an instance of the admitted `l9.schema/workflow-spec@1`, carried as runtime data; no new semantics | W2, checked by W1 |
+| **M4** | The SCE public seam over existing capability | W1 (SCE PR) |
+| **M5** | The thin .github runner: walks M2, calls SCE at its pinned revision, persists packet-bound outcomes and freezes the legacy reader | W2 (`.claude/skills/l9-projection-admission/scripts`) |
+| **G1** | Successor-path membership closure must report a missing `source_invariants` as a typed UNRESOLVED. Legacy: `verify_admission_evidence.py:1570` reads `canonical[record["id"]]["source_invariants"]` unguarded, so a missing key raises `KeyError` (FACT). Recorded by master audit M-ASN-FND-04 of .github#360. W1's `close_membership` already fails closed on an unresolved reference | W2 over W1; the frozen legacy reader is never edited |
+| **G2** | Successor-path closure must fail closed on two sources of the same class. Legacy: `by_class = {s["class"]: … }` (`verify_admission_evidence.py:1524`) keeps the last source of a duplicated `invariants` or `contracts` class with no gap (FACT: the comprehension has no duplicate check). Same audit | W2 |
 
 M3 is **removed**: existing semantics (`receipt_catalog.yaml:137` plus `solver_catalog.yaml:21-31`)
-cover it. G1 and G2 were added by the master audit (see below). No other gap is proposed.
-
-### Founder decisions needed with the gap list (not gaps)
-
-- **FD-1 (target-class authority principal):** which GitHub principals may author the packet's
-  `authority_ref`. The reusable pattern grants any human with write permission or higher, which is
-  broader than "owner". Existing candidates, all FACT: the org-policy owner team `governance-admins`
-  (`policies/ORG_INVARIANTS.yaml:55-57`), or the CODEOWNERS blast-radius reviewer
-  (`.github/CODEOWNERS`). No semantic file binds a login to semantic-admission authority today. M1
-  only needs the resolution rule as a constraint, not a new semantic family.
-- **FD-2 (merge-queue proof without `merged_by`):** T9 needs "merged through the merge queue" to be
-  proven from records other than `merged_by`. Proposed: the PR's `merge_commit_sha` is on `main`,
-  and the `main` ruleset requires the merge queue at that time (`rulesets/`). Phase C confirms the
-  REST shape.
+cover it. G1 and G2 were added by the master audit (see below). The former FD-1 and FD-2 are lane
+decisions in § Scope correction.
 
 ### Tests T1–T9, G1, G2 (Phase A state)
 
@@ -185,9 +202,12 @@ other exception, or a pass, makes the run fail).
 - `pytest -rxX` gives 28 xfailed. A failure for any other reason fails the test (`raises=` pinned).
 - `python -m unittest discover` over the skill's `tests/` collects them through
   `tests/runtime/__init__.py` (CTO ANSWER [FND-L7] point 4): 28 tests, `OK (expected failures=28)`.
+  The ADR-0052 footprint check refuses that new file in this pull request, so it lands with the
+  stacked W2 pull request; until then the runtime tests run under pytest only.
 
-**Removal trigger:** Phase C [FND-A141]. **Owner:** FND-L7. CI note: the tests run in the skill's
-existing `unittest discover` suite. No `Repo.mk` or workflow change is needed.
+**Removal trigger:** the wiring lands and W3 matches. **Owner:** FND-L7. CI note: once
+`tests/runtime/__init__.py` lands, the tests run in the skill's existing `unittest discover`
+suite. No `Repo.mk` or workflow change is needed.
 
 ### CTO directives applied
 
@@ -197,9 +217,9 @@ existing `unittest discover` suite. No `Repo.mk` or workflow change is needed.
      into main through the merge queue. `merged_by` is never authority. This is applied in delta
      §2 M1, §7 and T9 above. T9 covers `no_owner_record`, `not_merged`, `not_via_queue` and
      `merged_by_only`, and the fixture sets `merged_by` to the owner so that reading it would be
-     caught. FD-2 records how the merge-queue proof is read without `merged_by`.
+     caught. § Scope correction records how the merge-queue proof is read without `merged_by`.
   2. **Tests.** Every test carries
-     `pytest.mark.xfail(strict=True, reason="FND-L7 <gap id>: runtime lands in Phase C [FND-A141]")`,
+     `pytest.mark.xfail(strict=True, reason="FND-L7 <gap id>: runtime lands with the FND-L7 wiring")`,
      plus a pinned `raises=`. No skip is used.
   3. **SCE request.** It is `docs/candidates/admission-runtime/SCE-REQUEST.md`, raised as a
      CTO-QUESTION. The recipient is never contacted directly.

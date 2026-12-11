@@ -82,4 +82,21 @@ Why this is permitted: `receipt_catalog.yaml:146` (`compiler_validation_may_emit
 
 ## Dependency
 
-FND-L7 Phase C needs this. Phase A and Phase B do not.
+The FND-L7 wiring needs this. Phase A did not.
+
+## Disposition (M-DIR-FND-17, M-ANS-FND-20)
+
+This request is no longer routed to the State/SCE CTO for implementation. FND-L7 authors the
+seam itself as one SCE pull request that only exposes existing capability; the State/SCE CTO is
+notified, and its open SCE pull requests take precedence on file overlap. The seam is
+`l9_semantic_compiler.mechanics` plus the generic `validate-instance` CLI subcommand (SCE branch
+`agent/fnd-l7/sce-validate-api`). Against the acceptance above:
+
+1. and 2. Met: one generic entry point, library and CLI, with no admission-specific behaviour.
+3. Not taken: reporting every violation would change `schema_violations`, which returns the first
+   one (`passes/validate.py:205-206`). The seam re-exports it unchanged; a FAIL names the first
+   violation.
+4. Met: the receipt is a compiler receipt of the admitted family `l9.receipt/validation@1`
+   (`receipt_catalog.yaml` rule `compiler_validation_may_emit_a_compiler_receipt_conforming_to_this_family`),
+   with every additional required field and the `error_taxonomy.result_domains.validation` result.
+5. Follows from SCE's release process; the .github side pins the SCE revision it calls.
