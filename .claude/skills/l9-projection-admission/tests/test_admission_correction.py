@@ -40,8 +40,8 @@ CONFIRMED = (
 )
 RELAYED = (
     "The decision was relayed verbatim from the operator by the Master CTO session "
-    "`session_fixturemaster0000000001` at 2026-12-11T02:03Z, and by the Foundation CTO "
-    "session `session_fixturefoundation00001` (`[FND-A46]`) to the session that wrote "
+    "`session_01fixturemaster000000001` at 2026-12-11T02:03Z, and by the Foundation CTO "
+    "session `session_01fixturefoundation00001` (`[FND-A46]`) to the session that wrote "
     "this record."
 )
 TAKES_EFFECT = (
@@ -204,8 +204,8 @@ class AdmissionCorrection(unittest.TestCase):
             proof["authorized_decision_ref"],
             [
                 "Quantum-L9/.github#9",
-                "session_fixturefoundation00001",
-                "session_fixturemaster0000000001",
+                "session_01fixturefoundation00001",
+                "session_01fixturemaster000000001",
             ],
         )
 
@@ -227,7 +227,7 @@ class AdmissionCorrection(unittest.TestCase):
     def test_decision_reference_changed_is_refused(self):  # FND-L3 F1
         self.correct(
             edit=lambda t: t.replace(
-                "session_fixturemaster0000000001", "session_fixtureforged000000001"
+                "session_01fixturemaster000000001", "session_01fixtureforged000000001"
             )
         )
         self.repo.commit("correction that rewrites the decision reference")
@@ -533,6 +533,69 @@ class AdmissionCorrection(unittest.TestCase):
         )
         self.assertTrue(
             vae._residual_grammar_gaps(residual, "v3.56.0", "ADR-048-x.md"),
+        )
+
+    # FND-A122 hardening (FND-L4's four permissive cases).
+
+    def test_session_id_outside_the_real_format_is_refused(self):
+        for label, bad in {
+            "fnd-l4 revoked": "session_REVOKEDbyOWNER0000000000",
+            "no 01 prefix": "session_fixturemaster00000000001",
+            "too long": "session_01fixturemaster000000001x",
+            "too short": "session_01fixturemaster00000001",
+        }.items():
+            with self.subTest(label):
+                self.residual_refused(
+                    status_line(
+                        relayed=RELAYED.replace("session_01fixturemaster000000001", bad)
+                    ),
+                    "s-" + label.replace(" ", "-"),
+                )
+
+    def test_denial_inside_a_session_id_is_refused(self):
+        smuggled = "session_01REVOKEDbyOWNER00000000"
+        self.assertRegex(smuggled, f"^{vae._SESSION}$")
+        proof = self.residual_refused(
+            status_line(
+                relayed=RELAYED.replace("session_01fixturemaster000000001", smuggled)
+            ),
+            "s-smuggled",
+            "master value 'session_01REVOKEDbyOWNER00000000' carries non-acceptance",
+        )
+        self.assertNotIn(GRAMMAR, "\n".join(proof["gaps"]))
+
+    def test_impossible_calendar_values_are_refused(self):
+        self.residual_refused(
+            status_line(confirmed=CONFIRMED.replace("2026-12-11", "2026-99-99")),
+            "c-date",
+            "date '2026-99-99' is not a real calendar value",
+        )
+        self.residual_refused(
+            status_line(relayed=RELAYED.replace("T02:03Z", "T25:61Z")),
+            "c-time",
+            "timestamp '2026-12-11T25:61Z' is not a real calendar value",
+        )
+
+    def test_forms_out_of_canonical_order_are_refused(self):
+        self.residual_refused(
+            status_line(takes_effect=EFFECT, effect=TAKES_EFFECT),
+            "o-swap",
+            "out of the canonical form order",
+        )
+
+    def test_duplicated_form_is_refused(self):
+        self.residual_refused(
+            status_line(effect=f"{EFFECT} {EFFECT}"),
+            "o-dup",
+            "(form 5) is repeated or out of the canonical form order",
+        )
+        self.assertIn(
+            "form 1) is not present exactly once, first",
+            "\n".join(
+                vae._residual_grammar_gaps(
+                    f"{ACCEPT} {ACCEPT} {EFFECT}", "v1.0.0", "ADR-001-x.md"
+                )
+            ),
         )
 
     def test_later_edit_after_the_correction_is_refused(self):

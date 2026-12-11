@@ -45,6 +45,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -733,29 +734,38 @@ _STATUS_DENIAL = re.compile(
     r"\bnot in force\b|\bno longer\b|\binvalid\w*",
     re.IGNORECASE,
 )
+# The same denials inside a placeholder value (an id), where no word boundary or space
+# separates them: `session_01REVOKEDbyOWNER...` carries "revok".
+_VALUE_DENIAL = re.compile(
+    _STATUS_DENIAL.pattern.replace(r"\b", "").replace(" ", " ?"), re.IGNORECASE
+)
 # FND-A115 (founder: "VERIFIED NON-SUBSTANTIVE provenance relocation"): the decision is a
 # POSITIVE allow-grammar. Once the pointer is lifted, every sentence of the admitted
 # status line must fully match one of these closed forms (the ones ADR-047 uses), typed
 # placeholders only; anything else fails closed whatever its words. _STATUS_DENIAL above
 # stays as defence in depth.
-_SEMVER = r"v(\d+\.\d+\.\d+)"
-_SESSION = r"session_[A-Za-z0-9]{20,}"
+_SEMVER = r"v(?P<version>\d+\.\d+\.\d+)"
+# FND-A122: the real session-id format, nothing looser. ADR-047's two ids
+# (session_01X2K62Gh7V5LnmLoJUTdmBV, session_01X2K62JEPCnCdPGWqxz7JPJ) are "01" and 22
+# alphanumerics.
+_SESSION = "session_01[A-Za-z0-9]{22}"
 _RESIDUAL_FORMS = (
     re.compile(rf"^\*\*Status:\*\* Accepted for semantic-foundation {_SEMVER}\.$"),
     re.compile(
-        r"^On \d{4}-\d\d-\d\d the repository owner confirmed admission for the exact "
-        rf"subject `ADMIT-SUBJECT {_SEMVER} [0-9a-f]{{40}} sha256:[0-9a-f]{{64}} "
-        r"verify=PASS`\.$"
+        r"^On (?P<date>\d{4}-\d\d-\d\d) the repository owner confirmed admission for "
+        rf"the exact subject `ADMIT-SUBJECT {_SEMVER} (?P<tree>[0-9a-f]{{40}}) "
+        r"sha256:(?P<digest>[0-9a-f]{64}) verify=PASS`\.$"
     ),
     re.compile(
         r"^The decision was relayed verbatim from the operator by the Master CTO "
-        rf"session `{_SESSION}` at \d{{4}}-\d\d-\d\dT\d\d:\d\dZ, and by the Foundation "
-        rf"CTO session `{_SESSION}` \(`\[FND-A\d+\]`\) to the session that wrote this "
-        r"record\.$"
+        rf"session `(?P<master>{_SESSION})` at "
+        r"(?P<timestamp>\d{4}-\d\d-\d\dT\d\d:\d\dZ), and by the Foundation CTO "
+        rf"session `(?P<foundation>{_SESSION})` \(`\[(?P<relay>FND-A\d+)\]`\) to the "
+        r"session that wrote this record\.$"
     ),
     re.compile(
         r"^As the decision states, it takes effect upon the operator-approved merge of "
-        r"(ADR-\d{3}) following successful final qualification\.$"
+        r"(?P<adr>ADR-\d{3}) following successful final qualification\.$"
     ),
     re.compile(
         r"^This record is in force only from the `main` commit that merges the "
@@ -778,6 +788,7 @@ def _residual_grammar_gaps(residual: str, version: str, adr: str) -> list[str]:
         gaps.append(
             "the accepting sentence (form 1) is not present exactly once, first"
         )
+    previous = -1
     for sentence in sentences:
         matched = [form.match(sentence) for form in _RESIDUAL_FORMS]
         hit = next((m for m in matched if m), None)
@@ -787,16 +798,41 @@ def _residual_grammar_gaps(residual: str, version: str, adr: str) -> list[str]:
             )
             continue
         index = matched.index(hit)
-        if index in (0, 1) and hit.group(1) != version.lstrip("v"):
+        # FND-A122: forms appear in canonical order 1..7, each at most once.
+        if index <= previous:
             gaps.append(
-                f"residual sentence names version v{hit.group(1)}, not {version}: "
+                f"residual sentence (form {index + 1}) is repeated or out of the "
+                f"canonical form order 1..7: {sentence!r}"
+            )
+        previous = max(previous, index)
+        values = hit.groupdict()
+        if "version" in values and values["version"] != version.lstrip("v"):
+            gaps.append(
+                f"residual sentence names version v{values['version']}, not "
+                f"{version}: {sentence!r}"
+            )
+        if "adr" in values and not adr.startswith(values["adr"] + "-"):
+            gaps.append(
+                f"residual sentence names {values['adr']}, not this record ({adr}): "
                 f"{sentence!r}"
             )
-        if index == 3 and not adr.startswith(hit.group(1)):
-            gaps.append(
-                f"residual sentence names {hit.group(1)}, not this record ({adr}): "
-                f"{sentence!r}"
-            )
+        for key, fmt in (("date", "%Y-%m-%d"), ("timestamp", "%Y-%m-%dT%H:%MZ")):
+            if key in values:
+                try:
+                    datetime.strptime(values[key], fmt).replace(tzinfo=timezone.utc)
+                except ValueError:
+                    gaps.append(
+                        f"residual sentence {key} {values[key]!r} is not a real "
+                        f"calendar value: {sentence!r}"
+                    )
+        # FND-A122: a placeholder value never smuggles a denial (no word boundaries).
+        for key, value in values.items():
+            found = _VALUE_DENIAL.findall(value or "")
+            if found:
+                gaps.append(
+                    f"residual sentence {key} value {value!r} carries non-acceptance "
+                    f"semantics: {sorted({w.lower() for w in found})}"
+                )
     return gaps
 
 
