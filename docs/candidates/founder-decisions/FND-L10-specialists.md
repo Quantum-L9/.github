@@ -16,38 +16,41 @@ contracts, authority model.
 | Threads | 0. The Codex review did not run because of its usage limit, so it produced no findings. |
 | Re-verified at `8dfbd78` | `gate-sdk` is still at `semantics/technology_capabilities.yaml:86` and `semantics/repository_registry.yaml:418`. `l9.projection/architecture-intelligence@1` is still the only profile that selects both catalogs (`semantics/projection_profiles.yaml:1884`, `:1900`). v3.56.0 added no profile that selects both. I did NOT RUN a re-compose of the composition at `8dfbd78`. The PR's compose evidence is at `1755685`, compiler `00310d56`. |
 
-**Recommended, no change to admitted meaning:** keep both admitted `gate-sdk` records.
-`architecture-intelligence@1` stays admitted and stays non-composable at current main
-(L9-REVISION-001). Its only consumer, `l9-global-architect`, leaves the colliding composition by
-migrating to gar@2 (Quantum-L9/.github#362). Cursor-Governance's
-`generated/governance/architecture_intelligence/` bundle stays valid only at its locked authority
-revision. Replaying it at a revision that holds both records fails with `AMBIGUOUS_SEMANTICS`
-(FR-054).
+What #364 blocks, as relayed by the CTO and not independently verified here:
 
-**D1. Does `l9.compose/architecture-intelligence@1` have to compile at current main again?**
-(This decides whether Cursor-Governance #1960 can replay `architecture_intelligence` at a current
-revision, or has to pin to a locked revision, or retire the bundle.)
+- Cursor-Governance R1 (`auditor-execution@2`);
+- the rebuild of the `architecture_intelligence` bundle that #1960 depends on.
 
-- **D1 = no.** No `.github` change. #1960 keeps the bundle at its locked revision, or retires it
-  once gar@2 is admitted and bound. That retirement is a Cursor-Governance change.
-- **D1 = yes, option C.** The technology id becomes `gate-sdk-transport`
-  (`technology_capabilities.yaml:86`, `binding_catalog.yaml:160`). The repository id cannot
-  change: `repository_id_is_immutable` is set and the id is derived from the coordinate.
-  Mechanical consequences:
-  - It needs a new release declaring a revision of `l9.source/technology-capabilities@1`.
-  - The owner then picks one of two sub-options:
-    - **D1a:** a declared revision of the admitted `l9.binding/python-gate-node@1`;
-    - **D1b:** a `python-gate-node@2` successor.
-  - The artifacts of `stage-architecture@1`, `stage-provider-bindings@1/@2`,
-    `repository-operations-compiler@1` and `architecture-intelligence@1` are recomputed.
-  - ADR-026's candidate text is amended.
-  - Evidence: on a scratch clone at `1755685`, `check_admission_closure downstream` passes.
-- **D1 = yes, option A.** An admitted contract revision of the `source_class_namespace` identity
-  rule (`composition_engine_contract.yaml`). It changes the meaning of the admitted contract for
-  every composition. No delta is drafted for it.
+Both need `l9.compose/architecture-intelligence@1` to compose at a current revision. At
+`8dfbd78` it fails with `AMBIGUOUS_SEMANTICS`.
 
-Option B, a new placement strategy plus `architecture-intelligence@2`, is a new composition
-primitive. The campaign freeze excludes it.
+### FND-D9 (recorded owner question)
+
+- **A (recommended): lift the hold.** Foundation qualifies #364 on current main as its own
+  admission line, after #371 and #369, and does not fold it into v3.57.0. It returns an exact
+  admission packet, which is held for the operator's merge.
+- **B: keep the hold.** Cursor-Governance resolves R1 in its own scope, for example by pinning or
+  retiring the bundle at its locked authority revision. #364 merges, if at all, as candidate
+  documentation only.
+
+### If A: the admission packet, ready now
+
+| | |
+|---|---|
+| Candidate documentation | #364 head `f87460069d686ed7bd3ae9dd9b8547473bc20998`. All checks are green (see the table above). It changes no `semantics/` file. |
+| Semantic fix the line would admit | #364's option C (that PR's internal label): the technology id `gate-sdk` becomes `gate-sdk-transport` at `semantics/technology_capabilities.yaml:86`, and `transport_technology` changes to match at `semantics/binding_catalog.yaml:160`. Diff at `8dfbd78`: `evidence/fnd-l10/d9-optc.diff`. |
+| Why not the no-meaning-change path | It admits nothing. Both records stay, and `architecture-intelligence@1` stays non-composable at current main (L9-REVISION-001). The consumer leaves only through gar@2 (#362, FND-L9). Under FND-D9 A, that path unblocks neither R1 nor the bundle rebuild. |
+| Why the repository id does not move | `repository_id_is_immutable` (`repository_registry.yaml:31`), and the id is derived from the coordinate `Gate_SDK`. |
+| Admission subject (discovered at `8dfbd78`) | `{"schema":"l9.projection-admission-subject/v1","canonical_sources":["l9.source/binding-catalog@1","l9.source/technology-capabilities@1"]}`. `discover_admission_subject.py --base 8dfbd78`: `status: pass`, no required dependency, no changed derived coordinate, no unclassified change (`evidence/fnd-l10/d9-optc-subject.json`, `d9-optc-subject-closure.json`). |
+| Revisions | none to declare. Declaring both sources as revisions **fails** closure with "is declared as a revision but does not change an admitted identity" (`evidence/fnd-l10/d9-optc-declared-revisions.closure.json`). This corrects #364's own text, which says "declared revision of `l9.source/technology-capabilities@1`". The tool treats the change as a canonical-source change, not a redefinition of an admitted identity. |
+| Validator at `8dfbd78` with the diff | 77 PASS and 3 FAIL. The 3 failures are SC-008 for the two edited files (the v3.56.0 `HASHES.sha256` rows) and the SC-010 closure count that follows from them. Only the release record that the line cuts clears them. |
+| Mechanical consequences | <ul><li>`l9.binding/python-gate-node@1` changes its `target.transport_technology` value. Discovery reports no successor requirement. Whether the owner still wants a `python-gate-node@2` successor is part of authorizing this exact subject.</li><li>The artifacts of `stage-architecture@1`, `stage-provider-bindings@1/@2`, `repository-operations-compiler@1` and `architecture-intelligence@1` are recomputed.</li><li>ADR-026's candidate text is amended before any admission of its content.</li><li>`scripts/validate-semantics.py` pins are untouched (`6039`, `7168`, `7353`).</li></ul> |
+| Not run here | `check_admission_closure --require downstream` at `8dfbd78`. #364 records a pass at `1755685`, compiler `00310d56`. The qualifying lane re-runs it at the line's base. |
+| Order | after #371 and #369. The release number is computed then. |
+
+#364's option A, an admitted contract revision of the `source_class_namespace` identity rule,
+changes contract meaning for every composition, and no delta for it is drafted. #364's option B
+is a new composition primitive, which the freeze excludes. Neither is the subject under FND-D9 A.
 
 ## 2. #363: Auditor and Coding-Agent consumer bindings (FND-L4 task 3)
 
@@ -82,6 +85,42 @@ then becomes `{path, skill_name: l9-pr-audit, skill_version: <declared>}` before
   `provenance` and `receipt`. It would then cite undefined terms.
 - **D3c = carried by a domain successor that selects them.** This is new domain selection, not
   new semantics. Each affected domain profile needs a successor and a release.
+
+**D7. `contracts-conformance@1` vs `@2` across consumers.**
+
+Facts at `8dfbd78`:
+
+- Every domain-consumer binding pins `l9.projection/contracts-conformance@1`
+  (`semantics/domain_consumer_bindings.yaml`):
+  - `manus@1` :88, `gar@1` :117, `strategic-planner@1` :150, `cursor@1` :179,
+    `coding-agent@1` :214, `simple-plan@1` :251, `claude-code@1` :275, `claude-code@2` :302.
+- `contracts-conformance@2` is registered (`projection_profiles.yaml:3463`, `7ef057e`).
+- Cursor-Governance's CTO and architect modes bind `@2`
+  (`governance/cto-mode/MODE.yaml:68`, `governance/architect-mode/MODE.yaml:70`). A mode is not a
+  domain-consumer binding, so it has no coordinate in this ledger.
+- Correction to the CTO directive: this lane's candidates do **not** select `@2`.
+  `coding_agent_binding.candidate.yaml:17` and `pr_audit_binding.candidate.yaml:11` both select
+  `@1`. They are consistent with the ledger, and they become inconsistent with the modes only if
+  those modes are counted as the hosts' binding.
+
+Options (no successor is drafted here):
+
+- **D7a. Successors `claude-code@3` and `cursor@2` that select `@2`.**
+  - Each one is a new `domain-consumer-bindings` entry with `successor_of`, plus an equivalence
+    review of what `@2` adds or drops relative to `@1`.
+  - They become one release and one admission subject:
+    `canonical_sources: [l9.source/domain-consumer-bindings@1]`.
+  - Cursor-Governance then rebinds both hosts.
+  - The coding-agent and pr-audit candidates would follow, as `@2` selections or as their own
+    successors, for consistency. That is the owner's call.
+- **D7b. Cursor-Governance reverts its CTO and architect modes to `@1`.**
+  - No `.github` change.
+  - Cursor-Governance edits both `MODE.yaml` files and their projection-binding files, then
+    regenerates the bundles.
+  - Those modes lose whatever `@2` adds over `@1`.
+- **D7c. Keep the split.** The modes stay on `@2` and the bindings on `@1`. This is lawful only
+  if the owner rules that mode bindings and domain-consumer bindings are independent planes. The
+  CTO's directive treats the split as a defect.
 
 ## 3. G8: the four authoritative-state fixture profiles (FND-L5 task 2, supersedes #344)
 
@@ -201,6 +240,11 @@ picks the shape. This packet invents no binding or disposition.
   decision.
 
 Until D6 is decided, SCE#167's typed Unknown is the correct compiler state.
+
+## 5. Queued and not started: FND-D10 (rebuild of `conformance-system@2`)
+
+FND-D10 is queued after #364 and G8, and it starts only on the CTO's confirmation. Nothing has
+been drafted.
 
 ## Reproduce
 
