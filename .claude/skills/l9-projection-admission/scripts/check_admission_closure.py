@@ -268,6 +268,10 @@ PYTEST_JSON_OUTCOME = {
 # pytest-json summary keys that count failed or errored tests.
 PYTEST_JSON_FAILED = ("failed", "error", "errors")
 ARTIFACT_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+# A source class registered by records inline in projection_profiles.yaml rather than by a
+# canonical artifact (shape: `canonical_owner` + this list). Each record is keyed by its id.
+INLINE_RECORDS_KEY = "admitted_profiles"
+INLINE_RECORD_FIELDS = ("id", "digest", "distribution_path")
 JUNIT_TOTALS = ("tests", "failures", "errors", "skipped")
 ARTIFACT_MAX_BYTES = 64 * 1024 * 1024
 PYTEST_SUMMARY = re.compile(
@@ -1165,7 +1169,11 @@ class Registration:
 
     def source_class(self, cls: str) -> None:
         decl = self.classes.get(cls)
-        artifact = (decl or {}).get("canonical_artifact")
+        # A non-mapping declaration declares nothing: the same gap as an absent one.
+        artifact = decl.get("canonical_artifact") if isinstance(decl, dict) else None
+        if not artifact and isinstance(decl, dict) and INLINE_RECORDS_KEY in decl:
+            self.inline_source_class(cls, decl)
+            return
         if not artifact:
             self.gaps.append(
                 f"source class {cls}: not declared in projection_profiles source_classes"
@@ -1177,6 +1185,52 @@ class Registration:
             return
         if not self.file_record(f"source_class_file:{cls}", rel):
             self.gaps.append(f"source class {cls}: {rel} does not exist")
+
+    def inline_source_class(self, cls: str, decl: dict[str, Any]) -> None:
+        """A class whose records live in the ledger itself: `canonical_owner` + `admitted_profiles`.
+
+        Such a class has no canonical artifact to hash. Its subject is the declaration and
+        each inline record, keyed by the record id, so a change to any record (digest or
+        distribution path) is a change to the subject. A record set that cannot be keyed
+        exactly is a gap, never a partial registration.
+        """
+        who = f"source class {cls}"
+        start = len(self.gaps)
+        if not _nonempty_str(decl.get("canonical_owner")):
+            self.gaps.append(
+                f"{who}: inline {INLINE_RECORDS_KEY} without a canonical_owner"
+            )
+        records = decl.get(INLINE_RECORDS_KEY)
+        if not isinstance(records, list) or not records:
+            self.gaps.append(f"{who}: {INLINE_RECORDS_KEY} is not a non-empty list")
+            records = []
+        keyed: dict[str, dict[str, Any]] = {}
+        for i, entry in enumerate(records):
+            where = f"{who}: {INLINE_RECORDS_KEY}[{i}]"
+            if not isinstance(entry, dict):
+                self.gaps.append(f"{where} is not a mapping")
+                continue
+            missing = [
+                f for f in INLINE_RECORD_FIELDS if not _nonempty_str(entry.get(f))
+            ]
+            if missing:
+                self.gaps.append(f"{where}: missing or empty {missing}")
+                continue
+            if not ARTIFACT_DIGEST.match(entry["digest"]):
+                self.gaps.append(
+                    f"{where}: digest {entry['digest']!r} is not sha256:<64 hex>"
+                )
+            ident = entry["id"]
+            if ident in keyed:
+                self.gaps.append(
+                    f"{who}: {INLINE_RECORDS_KEY} id {ident} appears twice"
+                )
+            keyed[ident] = entry
+        if len(self.gaps) != start:
+            return
+        self.records[f"source_class:{cls}"] = decl
+        for ident, entry in keyed.items():
+            self.records[f"source_class_record:{cls}:{ident}"] = entry
 
     def projection_profile(self, ref: str) -> None:
         profile = self.unique("projection profile", ref, self.projections)
