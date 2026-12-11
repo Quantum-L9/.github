@@ -85,6 +85,31 @@ selections are unreviewed (G3).
 | OD-3 | Accept `retained_role_projection` by SPI@1 for the 12 GT terms | Conditional retention as admitted |
 | OD-4 | contracts-conformance `@2` (variant B, plus the BINDING-001 delta) or `@1` (variant A, non-producible) | **B, settled by CTO ANSWER FND-A15**: B is the primary candidate and A the documented fallback; the BINDING-001 delta is folded into the CTO's binding apply PR in the shared-file slot, never into this PR |
 
+### FND-L9 reduction (2026-12-11): OD-1..OD-4 → one owner question
+
+The table above is kept as written. Three of its four items are settled by records; one
+owner question remains. The founder packet is Quantum-L9/.github#372
+`docs/candidates/founder-decisions/FND-L9-gar-planner.md`.
+
+| Id | Status | Settled by |
+|---|---|---|
+| OD-1 | **Settled; not a Foundation decision.** `skill_version: 1.0.0` | The Cursor-Governance CTO answered Q1 on Cursor-Governance main, recorded in `docs/campaigns/convergence-12-10/lanes/PLANNER-SUCC-PRESTAGE.md` (Quantum-L9/Cursor-Governance#1974). The version lands in `od1-skill-version.patch` (sha256 `3db883d7…`) in the same apply PR as the @2 binding. That PR's pre-check requires the admitted @2 to carry a resolved entrypoint whose `skill_version` equals SKILL.md `metadata.version`. Bindings are immutable once admitted (`bindings_are_versioned_and_immutable_once_admitted`), so admitting @2 with `entrypoint: unresolved` would leave it permanently unable to activate. |
+| OD-4 | **Settled: `contracts-conformance@2`.** Variant A is not admissible | ADR-043 D12 (admitted v3.46.0): `contracts-conformance@1` is non-producible, and consumers re-bind to @2 at admission. The re-bind table names `strategic-planner@2` and `gar@2` "naming @2". The RC-034 successor resolution is a validator change that belongs to the CTO's apply, not an owner decision. |
+| OD-2 + OD-3 | **One owner question** (packet Q2): record acceptance of the 14 dispositions, so `predecessor_migration_dispositions` leaves `unresolved`, or keep it unresolved | Admitted facts only: SPV@2 (ADR-046) selects the two `authority_model` nodes, and SPI@1 (ADR-030) selects the 12 GT terms. Both are role projections of this same consumer. No disposition vocabulary is admitted, so none is proposed. Acceptance is recorded in the admission ADR (the explicit decision record `authority_model#admission_rules` requires) and the binding drops the coordinate. |
+
+**Primary candidate: `records/strategic-planner@2.candidate.yaml`.** It is variant B rendered
+with `tools/candidate.py render --variant B --skill-md <SKILL.md with od1-skill-version.patch>`
+from Cursor-Governance main `97c7fb29`. It is byte-identical to the witnessed `structural-B`
+render. At `.github` main `8dfbd78`, `scripts/validate-semantics.py` passes RC-034 and
+RC-034-NEG. The only failures are SC-008 for `semantics/domain_consumer_bindings.yaml`, because no
+release is cut, and its SC-010 summary. The delivered digest is `ce34260b…`, equal to
+`DIGEST structural-B`. It still lists `predecessor_migration_dispositions` under `unresolved`;
+the owner's answer to Q2 decides whether that entry stays. `variant-A`/`variant-B` stay as
+working renders. Variant A is contrary to ADR-043 D12.
+
+The combined apply-ready diff for both successor bindings, with one shared RC-034 successor
+delta, is in #372: `docs/candidates/founder-decisions/FND-L9-apply.diff`.
+
 ## Predicted subject and witnesses
 
 Reproduce: `bash docs/candidates/planner-binding/tools/witness.sh <scratch> origin/main`.
