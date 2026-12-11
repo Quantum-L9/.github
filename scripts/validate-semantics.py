@@ -20957,6 +20957,236 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-048 (Quantum-L9/.github#304, operator decision CNV-18 option A, 2026-12-10;
+# lifecycle phase 1 input contract). l9.schema/fixture-ir@2 is @1 plus exactly one
+# optional property, idempotency_key {type: string}, in each of the four Gate
+# invocation-context descriptors (given step, when, when.steps[], expect.observations[]).
+# No rule, requirement or enforcement changes, no default is declared, and @1 stays
+# byte-pinned. Free text that may differ: purpose, witness, harness.context and
+# interim_law_input.follow_up; every other harness and interim_law_input entry is
+# compared exactly.
+FIXTURE_V1 = "semantics/fixture_ir.schema.yaml"
+FIXTURE_V2 = "semantics/fixture_ir_v2.schema.yaml"
+# Canonical-JSON sha256 of fixture_ir.schema.yaml as admitted (v3.44.0, ADR-041).
+FIXTURE_V1_DIGEST = "60ca32af6efd5aa8f4cf55d25da60d2c9f1dc5d70822868fc69d61cf8ea77cee"
+FIXTURE_V1_CONTEXT_TERMS = ("tenant_ref", "principal_ref", "authorization_ref", "budget_ms")
+FIXTURE_V2_CONTEXT_TERM = "idempotency_key"
+FIXTURE_CONTEXT_DESCRIPTORS = 4
+
+
+def _rc048_context_descriptors(node: object, out: list) -> None:
+    """Collect every ``context`` object descriptor, in document order."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if (
+                key == "context"
+                and isinstance(value, dict)
+                and value.get("type") == "object"
+                and isinstance(value.get("properties"), dict)
+            ):
+                out.append(value)
+            _rc048_context_descriptors(value, out)
+    elif isinstance(node, list):
+        for item in node:
+            _rc048_context_descriptors(item, out)
+
+
+def _rc048_strip(doc: dict) -> dict:
+    got = copy.deepcopy(doc)
+    for key in ("purpose", "witness"):
+        got.pop(key, None)
+    _mapping(got.get("harness")).pop("context", None)
+    _mapping(got.get("interim_law_input")).pop("follow_up", None)
+    return got
+
+
+def _rc048_expected(v1: dict) -> dict:
+    exp = copy.deepcopy(v1)
+    exp["artifact_id"] = "l9.schema/fixture-ir@2"
+    exp["successor_of"] = "l9.schema/fixture-ir@1"
+    _mapping(exp.get("canonical_source"))["artifact"] = "fixture_ir_v2.schema.yaml"
+    _mapping(_mapping(exp.get("properties")).get("schema"))["const"] = "l9.fixture-ir/v2"
+    found: list = []
+    _rc048_context_descriptors(exp.get("properties"), found)
+    for descriptor in found:
+        descriptor["properties"][FIXTURE_V2_CONTEXT_TERM] = {"type": "string"}
+    return _rc048_strip(exp)
+
+
+def _evaluate_rc048(docs: dict[str, dict], report: Report) -> None:
+    v1 = _mapping(docs.get(FIXTURE_V1))
+    v2 = _mapping(docs.get(FIXTURE_V2))
+    if _rc034_digest(v1) != FIXTURE_V1_DIGEST:
+        report.fail(
+            "RC-048",
+            FIXTURE_V1,
+            "digest",
+            _rc034_digest(v1)[:16],
+            "fixture-ir@1 changed in place",
+        )
+    v1_contexts: list = []
+    _rc048_context_descriptors(v1.get("properties"), v1_contexts)
+    if len(v1_contexts) != FIXTURE_CONTEXT_DESCRIPTORS or any(
+        tuple(c["properties"]) != FIXTURE_V1_CONTEXT_TERMS for c in v1_contexts
+    ):
+        report.fail(
+            "RC-048",
+            FIXTURE_V1,
+            "context",
+            len(v1_contexts),
+            "expected four v1 Gate invocation-context descriptors",
+        )
+    if not v2:
+        report.fail(
+            "RC-048", FIXTURE_V2, "file", None, "fixture-ir@2 missing or unparsable"
+        )
+        return
+    witness = _mapping(v2.get("witness"))
+    for key in ("representation_loss", "source", "phases"):
+        if not str(witness.get(key) or "").strip():
+            report.fail(
+                "RC-048",
+                FIXTURE_V2,
+                f"witness.{key}",
+                None,
+                "representation-loss witness incomplete",
+            )
+    if FIXTURE_V2_CONTEXT_TERM not in str(
+        _mapping(v2.get("harness")).get("context") or ""
+    ):
+        report.fail(
+            "RC-048",
+            FIXTURE_V2,
+            "harness.context",
+            None,
+            "idempotency_key meaning undocumented",
+        )
+    v2_contexts: list = []
+    _rc048_context_descriptors(v2.get("properties"), v2_contexts)
+    for descriptor in v2_contexts:
+        if FIXTURE_V2_CONTEXT_TERM in _list(descriptor.get("required")):
+            report.fail(
+                "RC-048",
+                FIXTURE_V2,
+                "context.required",
+                FIXTURE_V2_CONTEXT_TERM,
+                "idempotency_key is optional",
+            )
+    got = _rc048_strip(v2)
+    exp = _rc048_expected(v1)
+    if _rc034_digest(got) != _rc034_digest(exp):
+        diff = sorted(k for k in set(got) | set(exp) if got.get(k) != exp.get(k))
+        report.fail(
+            "RC-048",
+            FIXTURE_V2,
+            "contract",
+            diff,
+            "v2 must be v1 plus only the optional context idempotency_key",
+        )
+    rec = [
+        _mapping(e)
+        for e in _list(_mapping(docs.get("semantics/ir_catalog.yaml")).get("irs"))
+        if _mapping(e).get("id") == "l9.fixture-ir/v2"
+    ]
+    if len(rec) != 1 or rec[0].get("semantic_class") != "fixture_ir":
+        report.fail(
+            "RC-048",
+            "semantics/ir_catalog.yaml",
+            "irs",
+            "l9.fixture-ir/v2",
+            "exactly one fixture_ir record required",
+        )
+
+
+def check_rc048(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    _evaluate_rc048(docs, report)
+    if len(report.failures) != before:
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d)
+        return d
+
+    def v2_contexts(d: dict) -> list:
+        out: list = []
+        _rc048_context_descriptors(d[FIXTURE_V2]["properties"], out)
+        return out
+
+    cases = [
+        ("@1 edited in place", lambda d: d[FIXTURE_V1]["semantic_rules"].append("x")),
+        (
+            "made required",
+            lambda d: v2_contexts(d)[0]["required"].append(FIXTURE_V2_CONTEXT_TERM),
+        ),
+        (
+            "missing from one descriptor",
+            lambda d: v2_contexts(d)[3]["properties"].pop(FIXTURE_V2_CONTEXT_TERM),
+        ),
+        (
+            "typed as a reference",
+            lambda d: v2_contexts(d)[1]["properties"].update(
+                {FIXTURE_V2_CONTEXT_TERM: {"type": "semantic_ref"}}
+            ),
+        ),
+        (
+            "second term added",
+            lambda d: v2_contexts(d)[2]["properties"].update(
+                transport_trace={"type": "string"}
+            ),
+        ),
+        ("new rule", lambda d: d[FIXTURE_V2]["semantic_rules"].append("x")),
+        (
+            "v1 field changed",
+            lambda d: d[FIXTURE_V2]["required"].remove("provenance"),
+        ),
+        (
+            "harness entry changed",
+            lambda d: d[FIXTURE_V2]["harness"].update(observations="x"),
+        ),
+        ("witness missing", lambda d: d[FIXTURE_V2].pop("witness")),
+        (
+            "wrong const",
+            lambda d: d[FIXTURE_V2]["properties"]["schema"].update(
+                const="l9.fixture-ir/v1"
+            ),
+        ),
+        (
+            "ir record missing",
+            lambda d: d["semantics/ir_catalog.yaml"]["irs"].__setitem__(
+                slice(None),
+                [
+                    e
+                    for e in d["semantics/ir_catalog.yaml"]["irs"]
+                    if e.get("id") != "l9.fixture-ir/v2"
+                ],
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc048(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-048",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-048",
+            "fixture-ir@2 is @1 (byte-pinned) plus only the optional string idempotency_key in each of the four Gate "
+            "invocation-context descriptors; no rule, requirement, default or enforcement change; "
+            f"{rejected} negative cases rejected",
+        )
+
+
 # RC-042 (scu-2026-12, Quantum-L9/.github#307, decision OWN-1 #307 (a); lifecycle
 # phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
 # seed (payload id l9.repository-semantics/v1) by the owner-governed grammar alone:
@@ -23554,6 +23784,7 @@ def main(argv: list[str]) -> int:
     check_rc040_selection(root, docs, report)
     check_rc040(docs, report)
     check_rc041(docs, report)
+    check_rc048(docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)
     check_rc044(docs, report)
