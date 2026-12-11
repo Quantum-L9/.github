@@ -1,13 +1,14 @@
 """FND-L7 acceptance tests T1-T9, G1 and G2 for the packet-based admission runtime.
 
-Phase A (campaign foundation-12-10) commits these tests as strict expected failures. The
-recorded rule (test-integrity policy) is:
+Phase A (campaign foundation-12-10) committed these tests as strict expected failures. The W2
+runner (``scripts/admission_runtime.py``) removed every marker but one. T8 keeps a strict
+expected failure under the recorded rule (test-integrity policy):
 
-* condition: the runtime they exercise is the wired admission pipeline (M-DIR-FND-17): the
-  .github runner (W2) over the SCE mechanics seam (W1), not yet landed;
+* condition: decision-prose and selector-mirror definitions still sit in the successor path,
+  in ``scripts/check_admission_closure.py`` and ``scripts/verify_admission_evidence.py``;
 * owner: lane FND-L7;
-* removal trigger: the wiring lands and the v3.56.0 replay matches (W3); that change removes
-  every marker.
+* removal trigger: W4 moves them into ``scripts/legacy/`` and retires the successor-path
+  copies; that change removes the marker.
 
 Both runners enforce the rule. The skill's suite command
 (``python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests``) collects
@@ -21,9 +22,8 @@ this package through ``runtime/__init__.py`` and needs only the standard library
   reported on stderr and ends the case as an unexpected success, so the run fails instead of
   hiding it.
 
-Today T1-T7, T9, G1 and G2 fail with ``ModuleNotFoundError``, because ``admission_runtime`` (the
-M5 runner) does not exist. T8 fails with ``AssertionError``, because decision-prose and selector
-matching are still defined in the successor admission path.
+T1-T7, T9, G1 and G2 pass. T8 fails with ``AssertionError``, because decision-prose and
+selector matching are still defined in the successor admission path.
 
 The runtime contract below is a lane-local choice. It is recorded in the FND-L7 PR, and the
 wiring may refine it while removing the markers:
@@ -230,14 +230,15 @@ def _cases(
     cases: dict[str, Any],
     body: Callable[[Any, Any], None],
 ) -> None:
-    """One strict-xfail test method per case, so each case's state is its own."""
+    """One test method per case, so each case's state is its own; *gap* names what it covers."""
     for label, value in cases.items():
 
         def test(self: Any, value: Any = value) -> None:
             body(self, value)
 
         test.__name__ = f"test_{stem}_{label}"
-        setattr(cls, test.__name__, xfail(gap)(test))
+        test.__doc__ = f"FND-L7 {gap}"
+        setattr(cls, test.__name__, test)
 
 
 # --------------------------------------------------------------------------- T1
@@ -357,7 +358,6 @@ _cases(
 
 # --------------------------------------------------------------------------- T4-T7
 class T4ToT7Runtime(_Case):
-    @xfail("M5")
     def test_t4_bootstrap_uses_base_machinery(self) -> None:
         rt = runtime()
         subject = _subject()
@@ -381,7 +381,6 @@ class T4ToT7Runtime(_Case):
         self.assertNotEqual(verdict.verifier_base, subject["version"])
         self.assertNotEqual(verdict.status, "ADMITTED", verdict)
 
-    @xfail("M5")
     def test_t5_no_fallback_above_cutover(self) -> None:
         rt = runtime()
         subject = _subject()
@@ -392,7 +391,6 @@ class T4ToT7Runtime(_Case):
         self.assertEqual(verdict.status, "NOT_ADMITTED")
         self.assertIs(verdict.legacy_reader_consulted, False)
 
-    @xfail("M5")
     def test_t6_history_is_byte_identical_through_the_pinned_legacy_reader(
         self,
     ) -> None:
@@ -410,7 +408,6 @@ class T4ToT7Runtime(_Case):
             after = rt.evaluate_release(REPO, version, github=None).evidence_bytes
             self.assertEqual(before, after, version)
 
-    @xfail("M1+M5")
     def test_t7_adr047_replay_is_admitted_without_correction(self) -> None:
         rt = runtime()
         subject = _subject()
@@ -512,7 +509,6 @@ INVARIANTS_DOC = {"invariants": [{"id": "L9-FIX-001", "statement": "fixture"}]}
 
 
 class G1MembershipKeyError(unittest.TestCase):
-    @xfail("G1")
     def test_g1_missing_source_invariants_is_unresolved_not_keyerror(self) -> None:
         rt = runtime()
         contracts = {"contracts": [{"id": "l9.contract/fixture@1"}]}  # no key
