@@ -35,7 +35,13 @@ Non-goals: no hand-written profile entries; no edit of l9-conformance or l9-stat
 
 | Task | Paths |
 |---|---|
-| 1 | `semantics/fixture_ir_v2.schema.yaml`, `semantics/generic_compiler_manifest.yaml`, `scripts/validate-semantics.py` (registration bookkeeping), `docs/semantic-foundation/<computed version>/**`, `docs/adr/ADR-0NN-*.md`, `docs/adr/README.md` |
+| 1 | `semantics/fixture_ir_v2.schema.yaml`, `semantics/generic_compiler_manifest.yaml`, `semantics/ir_catalog.yaml`, `scripts/validate-semantics.py` (registration bookkeeping and the new RC), `scripts/fixture_conformance_ir.py`, `ops/fixtures/fixture-conformance-ir/**`, `docs/semantic-foundation/<computed version>/**`, `docs/adr/ADR-0NN-*.md`, `docs/adr/README.md` |
+
+Task 1 input: CTO ASSIGN `[FND-A12]`, candidate Quantum-L9/.github#356 head
+`1555bfbd83d6ebaf5f51fd5432294bc661c90c47`. The `ir_catalog.yaml`, new-RC, reference-suite and
+fixture paths were added by the CTO's write-path ruling in that ASSIGN (registration surfaces an
+IR-schema successor requires; precedent `harness-surface@2` / RC-041). Publication waits for
+Quantum-L9/.github#358 to merge; the release number and ADR number are recomputed then.
 | 2 | `semantics/projection_profiles.yaml` (apply output only), `docs/semantic-foundation/<computed version>/**` |
 | all | this file |
 
