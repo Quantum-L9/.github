@@ -112,6 +112,16 @@ Re-checked against the same principle:
 | carried by reference | 0 | no admitted reference path reaches any row |
 | **Total** | **143** | |
 
+### Required domain profile change: `contracts-conformance@1` → `@2` (FND-L9, CTO M-ASN-FND-06)
+
+| Field | Value |
+| --- | --- |
+| Change | `requires`: `l9.projection/contracts-conformance@1` (gar@1, main `8dfbd78` `semantics/domain_consumer_bindings.yaml:117`) → `l9.projection/contracts-conformance@2` (`../gar2_binding.candidate.yaml`) |
+| Settled by | ADR-043 D12 (v3.46.0): `contracts-conformance@1` is non-producible after v3.46.0; new production uses @2; consumers re-bind at admission. ADR-043 "Consumer re-bind readiness" lists `.github` binding `gar@1` (`:117`) with re-bind step "`gar@2` naming @2". |
+| Selection change | ADR-043 D6: @2 is `successor_of` @1 with the same sources, selectors and forbidden set, plus `$.invariants[?(@.id=="L9-AUDIT-001")]` (`semantics/projection_profiles.yaml` @1 `:3284`, @2 `:3463`). Every @1 node stays selected. The one added node is why `L9-AUDIT-001`'s 4 rows derive `carried` (§Tally). |
+| Validator | RC-034 maps @2 to the same domain record (`DOMAIN_SUCCESSORS`). The binding-side successor resolution is the CTO's shared-file apply (`../../founder-decisions/FND-L9-apply.diff`). |
+| Owner decision | None. It is settled by an admitted record. |
+
 ## 3. Residue (owner decisions), by semantic concern
 
 ### G1: canonical law GAR reads that no bound domain carries (39 rows)
