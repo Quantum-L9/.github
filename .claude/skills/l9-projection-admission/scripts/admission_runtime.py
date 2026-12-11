@@ -47,6 +47,8 @@ REPOSITORY = "Quantum-L9/.github"
 
 # The last release the legacy reader governs. Above it, a packet is mandatory.
 CUTOVER_VERSION = "v3.56.0"
+# main's history, as verify_admission_evidence.py --main-ref defaults it.
+MAIN_REF = "origin/main"
 
 # The frozen legacy reader: the verifier exactly as merged by Quantum-L9/.github#371.
 LEGACY_READER_PIN: dict[str, Any] = {
@@ -330,11 +332,19 @@ def evaluate_release(
     *,
     github: GitHub | None,
     base: Path | None = None,
+    main_ref: str | None = None,
 ) -> Verdict:
-    """Evaluate one release. History goes to the pinned legacy reader; successors to packets."""
+    """Evaluate one release. History goes to the pinned legacy reader; successors to packets.
+
+    *main_ref* names main's history for the legacy reader, as its own CLI does (default
+    ``MAIN_REF``). A feature-branch head is not main: walking first parents from one that merged
+    main reads that merge as an edit to the release record.
+    """
     checkout = Path(checkout)
     if _key(version) <= _key(CUTOVER_VERSION):
-        evidence = legacy_evidence(checkout, version, reader="pinned")
+        evidence = legacy_evidence(
+            checkout, version, reader="pinned", main_ref=main_ref or MAIN_REF
+        )
         proof = json.loads(evidence)
         status = ADMITTED if proof.get("status") == "pass" else NOT_ADMITTED
         return Verdict(
@@ -397,7 +407,7 @@ def admitted_versions_at_or_below_cutover(repo: Path) -> list[str]:
 
 
 def legacy_evidence(
-    repo: Path, version: str, *, reader: str = "pinned", main_ref: str = "HEAD"
+    repo: Path, version: str, *, reader: str = "pinned", main_ref: str | None = None
 ) -> bytes:
     """The legacy reader's subject-independent admission evidence for *version*, as bytes.
 
@@ -416,7 +426,7 @@ def legacy_evidence(
                 str(SKILL_SCRIPTS / "legacy_reader_driver.py"),
                 tmp,
                 str(repo),
-                main_ref,
+                main_ref or MAIN_REF,
                 version,
             ],
             capture_output=True,

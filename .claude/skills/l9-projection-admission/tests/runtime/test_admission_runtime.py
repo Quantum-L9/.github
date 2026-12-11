@@ -63,6 +63,8 @@ from typing import Any
 SKILL = Path(__file__).resolve().parents[2]
 SCRIPTS = SKILL / "scripts"
 REPO = Path(__file__).resolve().parents[5]
+# main at the v3.56.0 admission, where verify_admission_evidence returned pass for it (W3).
+ADMITTING_READER = "34616cf413b55f26e01ff5820be02e227b2bc0a5"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
@@ -407,6 +409,41 @@ class T4ToT7Runtime(_Case):
             before = rt.legacy_evidence(REPO, version, reader="pinned")
             after = rt.evaluate_release(REPO, version, github=None).evidence_bytes
             self.assertEqual(before, after, version)
+
+    def test_w3_v3_56_0_replays_byte_identically_against_the_admitting_reader(
+        self,
+    ) -> None:
+        """W3: the wired pipeline reproduces v3.56.0 exactly as main's reader at its admission.
+
+        The reference is verify_admission_evidence as it stood at main 34616cf4, where v3.56.0
+        verified ADMITTED, extracted from git (never the working copy) and run through the same
+        driver; same status, subject digest and evidence record, byte for byte.
+        """
+        rt = runtime()
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel in rt.LEGACY_READER_PIN["files"]:
+                raw = subprocess.run(
+                    ["git", "-C", str(REPO), "show", f"{ADMITTING_READER}:{rel}"],
+                    check=True,
+                    capture_output=True,
+                ).stdout
+                (Path(tmp) / Path(rel).name).write_bytes(raw)
+            reference = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS / "legacy_reader_driver.py"),
+                    tmp,
+                    str(REPO),
+                    rt.MAIN_REF,
+                    "v3.56.0",
+                ],
+                check=True,
+                capture_output=True,
+            ).stdout
+        verdict = rt.evaluate_release(REPO, "v3.56.0", github=None)
+        self.assertEqual(verdict.status, "ADMITTED")
+        self.assertEqual(json.loads(reference)["status"], "pass")
+        self.assertEqual(verdict.evidence_bytes, reference)
 
     def test_t7_adr047_replay_is_admitted_without_correction(self) -> None:
         rt = runtime()
