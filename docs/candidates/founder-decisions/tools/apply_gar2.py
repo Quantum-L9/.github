@@ -29,7 +29,9 @@ MSG_NEW = (
 
 def replace_once(text: str, old: str, new: str, label: str) -> str:
     if text.count(old) != 1:
-        raise SystemExit(f"FAIL: {label}: expected exactly one anchor, found {text.count(old)}")
+        raise SystemExit(
+            f"FAIL: {label}: expected exactly one anchor, found {text.count(old)}"
+        )
     return text.replace(old, new, 1)
 
 
@@ -50,9 +52,19 @@ def main() -> None:
     catalog = bindings.read_text("utf-8")
     if GAR2 in catalog:
         raise SystemExit(f"FAIL: {GAR2} already present")
-    catalog = replace_once(catalog, "\nvalidation_rules:\n", "\n" + block() + "validation_rules:\n", "catalog anchor")
+    catalog = replace_once(
+        catalog,
+        "\nvalidation_rules:\n",
+        "\n" + block() + "validation_rules:\n",
+        "catalog anchor",
+    )
     code = validator.read_text("utf-8")
-    code = replace_once(code, f'    "{PLANNER2}",\n)\n', f'    "{PLANNER2}",\n    "{GAR2}",\n)\n', "DOMAIN_BINDING_IDS")
+    code = replace_once(
+        code,
+        f'    "{PLANNER2}",\n)\n',
+        f'    "{PLANNER2}",\n    "{GAR2}",\n)\n',
+        "DOMAIN_BINDING_IDS",
+    )
     code = replace_once(code, MSG_OLD, MSG_NEW, "inventory message")
     bindings.write_text(catalog, "utf-8")
     validator.write_text(code, "utf-8")
