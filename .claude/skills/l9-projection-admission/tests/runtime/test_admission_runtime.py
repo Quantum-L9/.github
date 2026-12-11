@@ -675,7 +675,8 @@ class _Runs:
 
 # Conditional merge evidence (M-DIR-FND-105 finding 2): with a queue active on main at the
 # merge, the queue's merge_group evidence; with none, the required checks of the commit
-# GitHub tested; with the state unknown, only the queue's evidence. Never merged_by.
+# GitHub tested. M-DIR-FND-118: .github never has a queue, so an unknown state depends on
+# no queue: the required checks suffice, and queue evidence also does. Never merged_by.
 class ConditionalMergeEvidence(_Case):
     def _verdict(self, **github: Any) -> Any:
         rt = runtime()
@@ -708,13 +709,29 @@ class ConditionalMergeEvidence(_Case):
         verdict = self._verdict(queue=False, queue_state="active", required_checks=True)
         self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
 
-    def test_unknown_state_without_queue_evidence_is_not_admitted(self) -> None:
-        verdict = self._verdict(queue=False, queue_state="unknown")
+    def test_unknown_state_with_required_checks_green_is_admitted(self) -> None:
+        verdict = self._verdict(
+            queue=False, queue_state="unknown", required_checks=True
+        )
+        self.assertEqual(verdict.status, "ADMITTED", verdict)
+
+    def test_unknown_state_with_neither_evidence_is_not_admitted(self) -> None:
+        verdict = self._verdict(
+            queue=False, queue_state="unknown", required_checks=False
+        )
         self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
 
     def test_unknown_state_with_queue_evidence_is_admitted(self) -> None:
-        verdict = self._verdict(queue=True, queue_state="unknown")
+        verdict = self._verdict(
+            queue=True, queue_state="unknown", required_checks=False
+        )
         self.assertEqual(verdict.status, "ADMITTED", verdict)
+
+    def test_no_queue_ignores_queue_evidence_without_green_checks(self) -> None:
+        verdict = self._verdict(
+            queue=True, queue_state="inactive", required_checks=False
+        )
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
 
     def test_no_queue_merge_still_needs_the_owner_record(self) -> None:
         verdict = self._verdict(queue=False, queue_state="inactive", author="an-agent")
