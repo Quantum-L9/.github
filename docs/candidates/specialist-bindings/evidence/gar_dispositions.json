@@ -1,0 +1,1298 @@
+{
+	"admission": "not_granted",
+	"candidate_binding": "l9.domain-consumer-binding/gar@2",
+	"carried_by_gar2": 4,
+	"class_recommendations": {
+		"authority_model": {
+			"proposed": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002)."
+		},
+		"contracts": {
+			"proposed": "unresolved",
+			"rationale": "$.outcome_semantics fixes how satisfied/violated/unresolved contract outcomes are read and $.derivation how contracts derive from invariants; an architect reports conformance through them. No domain selects either; the owner decides between removal and a contracts-conformance successor that selects them."
+		},
+		"invariants": {
+			"proposed": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it."
+		},
+		"product_manifest": {
+			"proposed": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over."
+		},
+		"repository_registry": {
+			"proposed": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348."
+		},
+		"technology_capabilities": {
+			"proposed": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model."
+		},
+		"technology_profiles": {
+			"proposed": "removed",
+			"rationale": "Technology profile shapes and resolution; realization-time binding input, as above."
+		},
+		"vocabulary": {
+			"proposed": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning."
+		}
+	},
+	"decision": "OWNER DECISION: every proposed_disposition is a proposal; none is recorded",
+	"default_recommendation": {
+		"proposed": "removed",
+		"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges."
+	},
+	"dispositions": [
+		"carried",
+		"removed",
+		"unresolved"
+	],
+	"gar1_bound_domains": [
+		"l9.projection/architecture@1",
+		"l9.projection/governance@1",
+		"l9.projection/evidence-provenance@1",
+		"l9.projection/contracts-conformance@1",
+		"l9.projection/capabilities-dependencies@1",
+		"l9.projection/strategic-value@1",
+		"l9.projection/signals@1",
+		"l9.projection/identity-attribution@1"
+	],
+	"gar2_bound_domains": [
+		"l9.projection/architecture@1",
+		"l9.projection/governance@1",
+		"l9.projection/evidence-provenance@1",
+		"l9.projection/contracts-conformance@2",
+		"l9.projection/capabilities-dependencies@1",
+		"l9.projection/strategic-value@1",
+		"l9.projection/signals@1",
+		"l9.projection/identity-attribution@1"
+	],
+	"predecessor_binding": "l9.domain-consumer-binding/gar@1",
+	"proposed_by_source_class": {
+		"architecture_patterns": {
+			"removed": 2
+		},
+		"architecture_rules": {
+			"removed": 1
+		},
+		"artifact_model": {
+			"removed": 1
+		},
+		"authority_model": {
+			"unresolved": 9
+		},
+		"binding_catalog": {
+			"removed": 2
+		},
+		"capabilities": {
+			"removed": 8
+		},
+		"capability_resolution": {
+			"removed": 1
+		},
+		"contracts": {
+			"unresolved": 2
+		},
+		"dependency_archetypes": {
+			"removed": 1
+		},
+		"identity_model": {
+			"removed": 2
+		},
+		"invariants": {
+			"carried": 4,
+			"unresolved": 20
+		},
+		"lifecycle": {
+			"removed": 3
+		},
+		"node_archetypes": {
+			"removed": 1
+		},
+		"port_catalog": {
+			"removed": 2
+		},
+		"product_kinds": {
+			"removed": 4
+		},
+		"product_manifest": {
+			"removed": 7
+		},
+		"product_topology": {
+			"removed": 3
+		},
+		"repository_registry": {
+			"unresolved": 7
+		},
+		"requirement_model": {
+			"removed": 1
+		},
+		"resolution_model": {
+			"removed": 1
+		},
+		"technology_capabilities": {
+			"removed": 11
+		},
+		"technology_profiles": {
+			"removed": 5
+		},
+		"vocabulary": {
+			"removed": 45
+		}
+	},
+	"rows": [
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.projection_profiles",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "architecture_patterns",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.validation_rules",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "architecture_patterns",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "architecture_rules",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.authority_classes",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "artifact_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.compiler_authority",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_admission_rules",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_promotion",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.identity_authority",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.product_admission_authority",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.product_manifest_authority",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.product_topology_authority",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.profile_publication",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.project_contract_admission",
+			"proposed_disposition": "unresolved",
+			"rationale": "Admission, promotion, publication and product-authority rules; the observer read them to report authority drift. Removing them changes what an architect can report about authority, so this stays an owner decision (L9-AUTH-002).",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.binding_families.provider",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "binding_catalog",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.compatibility",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "binding_catalog",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.catalog_authority_boundaries",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.catalog_registration_contract",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.catalog_status",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.derivation",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.effect_class_model",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.provider_realization_model",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.requirement_model",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.state_dimension_rules",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "capability_resolution",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.derivation",
+			"proposed_disposition": "unresolved",
+			"rationale": "$.outcome_semantics fixes how satisfied/violated/unresolved contract outcomes are read and $.derivation how contracts derive from invariants; an architect reports conformance through them. No domain selects either; the owner decides between removal and a contracts-conformance successor that selects them.",
+			"source_class": "contracts",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.outcome_semantics",
+			"proposed_disposition": "unresolved",
+			"rationale": "$.outcome_semantics fixes how satisfied/violated/unresolved contract outcomes are read and $.derivation how contracts derive from invariants; an architect reports conformance through them. No domain selects either; the owner decides between removal and a contracts-conformance successor that selects them.",
+			"source_class": "contracts",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "dependency_archetypes",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "identity_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.purpose",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "identity_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].id",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].scope",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"INV-VALIDATION-MONOTONICITY\")].statement",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].id",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].owner",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].scope",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-INTEGRATION-001\")].statement",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].id",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].owner",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].scope",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-001\")].statement",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].id",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].owner",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].scope",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-002\")].statement",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].id",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].owner",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].scope",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUTONOMY-003\")].statement",
+			"proposed_disposition": "unresolved",
+			"rationale": "gar@1's predecessors select the whole ledger ($.invariants) and individual records (L9-AUTONOMY-001..003, L9-AUDIT-001, L9-INTEGRATION-001, INV-VALIDATION-MONOTONICITY). A whole-ledger read cannot be removed without the owner deciding which global law an architect must hold; a named record is carriable only by a domain that selects it. Owner decides: remove the whole-ledger read, and keep each named record unresolved until a domain successor selects it, or remove it.",
+			"source_class": "invariants",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].id",
+			"proposed_disposition": "carried",
+			"rationale": "carried by a gar@2 bound domain",
+			"source_class": "invariants",
+			"would_be_carried_by": [
+				"l9.projection/contracts-conformance@2"
+			]
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].owner",
+			"proposed_disposition": "carried",
+			"rationale": "carried by a gar@2 bound domain",
+			"source_class": "invariants",
+			"would_be_carried_by": [
+				"l9.projection/contracts-conformance@2"
+			]
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].scope",
+			"proposed_disposition": "carried",
+			"rationale": "carried by a gar@2 bound domain",
+			"source_class": "invariants",
+			"would_be_carried_by": [
+				"l9.projection/contracts-conformance@2"
+			]
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.invariants[?(@.id==\"L9-AUDIT-001\")].statement",
+			"proposed_disposition": "carried",
+			"rationale": "carried by a gar@2 bound domain",
+			"source_class": "invariants",
+			"would_be_carried_by": [
+				"l9.projection/contracts-conformance@2"
+			]
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_rules",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "lifecycle",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.lifecycle_relations",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "lifecycle",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.state_semantics",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "lifecycle",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "node_archetypes",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.catalog_status",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "port_catalog",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "port_catalog",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.catalog_status",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "product_kinds",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "product_kinds",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.kind_exception_model",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "product_kinds",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.unresolved_kind_candidates",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "product_kinds",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over.",
+			"source_class": "product_manifest",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.properties",
+			"proposed_disposition": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over.",
+			"source_class": "product_manifest",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.purpose",
+			"proposed_disposition": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over.",
+			"source_class": "product_manifest",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.required",
+			"proposed_disposition": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over.",
+			"source_class": "product_manifest",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.resolved_manifest_gate",
+			"proposed_disposition": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over.",
+			"source_class": "product_manifest",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.semantic_rules",
+			"proposed_disposition": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over.",
+			"source_class": "product_manifest",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.type",
+			"proposed_disposition": "removed",
+			"rationale": "The ProductManifest schema body (type/properties/required/rules): product compilation input, not architecture observation; the architecture domain carries the product topology and kinds an architect reasons over.",
+			"source_class": "product_manifest",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "product_topology",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.purpose",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "product_topology",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.type",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "product_topology",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.aliases",
+			"proposed_disposition": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348.",
+			"source_class": "repository_registry",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.does_not_own",
+			"proposed_disposition": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348.",
+			"source_class": "repository_registry",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.downstream_obligations",
+			"proposed_disposition": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348.",
+			"source_class": "repository_registry",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_rules",
+			"proposed_disposition": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348.",
+			"source_class": "repository_registry",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.purpose",
+			"proposed_disposition": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348.",
+			"source_class": "repository_registry",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.repositories",
+			"proposed_disposition": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348.",
+			"source_class": "repository_registry",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.repository_lifecycle",
+			"proposed_disposition": "unresolved",
+			"rationale": "The repository inventory and lifecycle are architecture-intelligence inputs; the registry lifecycle is in motion (Quantum-L9/.github#348). Owner decides after #348.",
+			"source_class": "repository_registry",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "requirement_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Catalog metadata (governed_by, purpose, catalog_status, validation_rules, derivation) or a realization-model section of a source whose architecture-bearing records a bound domain already carries; it describes the catalog, not the architecture an architect judges.",
+			"source_class": "resolution_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.binding_rules",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.capability_classes",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_rules",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.registration_requirements",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.technologies[?(@.id==\"python\")]",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.technologies[?(@.id==\"pytest\")]",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.technologies[?(@.id==\"mongodb\")]",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.technologies[?(@.id==\"postgresql\")]",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.technologies[?(@.id==\"gate-sdk\")]",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.technologies[?(@.id==\"graphiti-mcp\")]",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.technologies[?(@.id==\"zep\")]",
+			"proposed_disposition": "removed",
+			"rationale": "Technology registry entries and binding rules for named technologies; binding is realization, not architecture judgement, and the capabilities-dependencies domain carries the capability model.",
+			"source_class": "technology_capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_rules",
+			"proposed_disposition": "removed",
+			"rationale": "Technology profile shapes and resolution; realization-time binding input, as above.",
+			"source_class": "technology_profiles",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.governed_by",
+			"proposed_disposition": "removed",
+			"rationale": "Technology profile shapes and resolution; realization-time binding input, as above.",
+			"source_class": "technology_profiles",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.profile_shape",
+			"proposed_disposition": "removed",
+			"rationale": "Technology profile shapes and resolution; realization-time binding input, as above.",
+			"source_class": "technology_profiles",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.profiles",
+			"proposed_disposition": "removed",
+			"rationale": "Technology profile shapes and resolution; realization-time binding input, as above.",
+			"source_class": "technology_profiles",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.resolution",
+			"proposed_disposition": "removed",
+			"rationale": "Technology profile shapes and resolution; realization-time binding input, as above.",
+			"source_class": "technology_profiles",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.authority_flow",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.binding_lowering_relationship",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.compilation_relationship",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.harvest_promotion_flow",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.identity_resolution_flow",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.project_contract_flow",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.projection_derivation_distinction",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.relationships.surgical_repair_flow",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.adapter",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.admission",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.authority",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.binding",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.capability",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.capability_closure",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.constraint",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.contract",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.dependency",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.derivation",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.globalization_candidate",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.hard_constraint",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.harvest",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.identity_assertion",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.invariant",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.lowering",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.node",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.objective",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.port",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.product",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.product_archetype",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.product_kind",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.product_kind_exception",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.product_manifest",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.product_relationship",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.product_topology",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.project_contract",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.projection",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.provenance",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.provider",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.rendering",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.requirement",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.requirement_closure",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.resolution",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.semantic_owner",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.synthesis",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.technology_profile",
+			"proposed_disposition": "removed",
+			"rationale": "Glossary terms and relationship flows the architecture observer once read whole; the bound domains select the terms their own records use, and an architect resolves any other term from the admitted ledger on demand. Removal changes no source meaning.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		}
+	],
+	"schema": "l9.candidate-evidence/gar-migration-dispositions-v1",
+	"undisposed_at_gar1": 143
+}
