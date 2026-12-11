@@ -1,0 +1,33 @@
+id: l9.domain-consumer-binding/cursor@2
+successor_of: l9.domain-consumer-binding/cursor@1
+consumer:
+  kind: host
+  identity: cursor
+  actor_ref: l9.actor-registry/global@1#cursor
+  surface_refs:
+  - l9.surface-registry/global@1#cursor-ide
+predecessor_profiles:
+- l9.projection/cursor-governance-operating-plane@2
+requires:
+- l9.projection/architecture@1
+- l9.projection/governance@1
+- l9.projection/contracts-conformance@2
+- l9.projection/capabilities-dependencies@1
+conditional:
+- profile: l9.projection/strategic-value@1
+  activation: explicit_task_requirement
+- profile: l9.projection/signals@1
+  activation: explicit_task_requirement
+- profile: l9.projection/evidence-provenance@1
+  activation: hosted_skill_requirement
+- profile: l9.projection/identity-attribution@1
+  activation: hosted_skill_requirement
+authority:
+  binding_grants_permissions: false
+  action_authority: externally_resolved
+unresolved:
+- coordinate: predecessor_correspondence
+  reason: >-
+    The predecessor is the Cursor-Governance operating-plane profile, a repository consumer rather than the Cursor
+    host; whether the host binding replaces it is undecided.
+  blocks: consumer_migration
