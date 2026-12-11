@@ -6,9 +6,18 @@
 # `make validate` runs it locally (Repo.mk repo-validate); this job runs the
 # same unittest discovery in CI for the paths whose bytes the suite reads.
 #
+# #369 then merged at a head cut before #368 and #371 changed ADR-047 and
+# docs/adr/README.md, so its v3.57.0 HASHES.sha256 named stale bytes and main
+# failed SC-008: a pull_request run is measured against the base as it was
+# when the run started and is not re-run when main moves. The release-records
+# job therefore also runs on merge_group, where GitHub builds the PR on top of
+# the current main (and the queue ahead of it), so a candidate release record
+# is re-closed against current main before it can merge. That needs the merge
+# queue enabled and this check required in the ruleset (lane FND-L8).
+#
 # Observational only: it reads the tree and the full history and writes
 # nothing (L9-VALIDATION-001). Campaign foundation-12-10, lane FND-L6,
-# master audit M-ASN-FND-04.
+# master audits M-ASN-FND-04 and M-BLK-FND-16.
 name: Projection admission tests
 
 on:
@@ -20,6 +29,7 @@ on:
       - "scripts/validate-semantics.py"
       - ".claude/skills/l9-projection-admission/**"
       - ".github/workflows/projection-admission-tests.yml"
+  merge_group:
   push:
     branches: [main]
     paths:
@@ -61,3 +71,27 @@ jobs:
       - name: Run the projection-admission suite
         run: |
           python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
+
+  # The semantic-foundation closure (SC-001..SC-010, SC-008 release hashes
+  # included) on the tree under test: the PR merge ref, or the merge-group
+  # commit built on current main.
+  release-records:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned parsers
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+
+      - name: Close the semantic foundation against the tree under test
+        run: |
+          python3 scripts/validate-semantics.py
