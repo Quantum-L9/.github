@@ -1,7 +1,7 @@
 # Semantic Foundation v3.57.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for each exact subject. This candidate adds no ADR; its decision record is written by the v3.57.0 finalize.
 ## What this release adds
-Two disjoint subjects, stacked on the admitted v3.56.0 (Quantum-L9/.github#358, ADR-047). Each is qualified and decided on its own.
+Two disjoint subjects, stacked on the v3.56.0 candidate (Quantum-L9/.github#358). Each is qualified and decided on its own.
 ### fixture-ir@2 (CNV-18 option A)
 Applies the fixture-ir@2 candidate (Foundation lane FND-L5; issue Quantum-L9/.github#304; candidate Quantum-L9/.github#346, completed by Quantum-L9/.github#356) under operator decision CNV-18, option A.
 - `l9.schema/fixture-ir@2` (payload `l9.fixture-ir/v2`), the successor of `l9.schema/fixture-ir@1`: `@1` plus one optional invocation-context term, `idempotency_key: {type: string}`, the Gate transport idempotency key of a Gate action step or interface-action observation. No rule, requirement, enforcement or default changes. `@1` is byte-identical.

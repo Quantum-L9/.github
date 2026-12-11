@@ -1,8 +1,6 @@
 # Release Validation v3.57.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
-Re-measured on `main` `34616cf4` against the admitted v3.56.0 (ADR-047, admission commit `8dfbd788`, approved tree `8c8de16a`) by lane FND-L6: `discover_admission_subject.py` status `pass`, no gaps, no unclassified changes, the same union subject as below; `--declared` exits 0 with `required_dependencies`, `revisions`, `superseded` and `changed_derived_coordinates` empty.
-
 Measured against `main` `e2e0bab9` (the v3.56.0 candidate, Quantum-L9/.github#358, merged on the admitted v3.55.0 base, ADR-046, admission commit `88f6f96c`; the same subjects were measured against #358's head `5bf26f00` before it merged), with `discover_admission_subject.py`: status `pass`, no gaps, no unclassified changes. The release subject is the union of two disjoint subjects, each qualified separately below. For each, `required_dependencies`, `revisions`, `superseded` and `changed_derived_coordinates` are empty, no declared revision is needed, and `--declared` exits 0.
 ### Subject 1: fixture-ir@2
 - schemas `fixture_ir_v2.schema.yaml` (new; `l9.schema/fixture-ir@2`); canonical sources `l9.source/ir-catalog@1` (changed ledger content). Equal to the candidate's prediction (`docs/candidates/304-fixture-context-idempotency/candidate/subject.json`), and measured identically against `88f6f96c` before the stack.
@@ -26,6 +24,6 @@ Measured against `main` `e2e0bab9` (the v3.56.0 candidate, Quantum-L9/.github#35
 - Phase 2: the compiler binding to `@2` and the engine's adoption of `product_authored_source` are downstream work, not claimed here. No producer run at this head: **NOT RUN**.
 - Phases 3 and 4: not claimed.
 ## Release integrity
-`HASHES.sha256` was generated with the v3.21.0 procedure (`sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`). Prior release directories are byte-identical, except the ADR-047 entry of `v3.56.0/HASHES.sha256`, which Quantum-L9/.github#371 corrected. The inventory counts **47** ADR records, ADR-047 (Accepted for v3.56.0) included; this candidate adds no ADR. The file was regenerated with the same procedure on `main` `34616cf4` (lane FND-L6), after Quantum-L9/.github#368 and #371 changed `docs/adr/ADR-047-…md` and `docs/adr/README.md`; those two entries and this release's own three records changed, nothing else.
+`HASHES.sha256` was generated with the v3.21.0 procedure (`sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`). Prior release directories are byte-identical. The inventory counts **47** ADR records, ADR-047 (Proposed) included; this candidate adds no ADR.
 ## Admission state
 Not admitted. The decision record (naming both subjects) is written by the v3.57.0 finalize. Admission needs the owner's explicit decision for each exact subject and digest above.
