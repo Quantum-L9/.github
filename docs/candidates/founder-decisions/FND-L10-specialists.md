@@ -118,24 +118,23 @@ Facts at `8dfbd78`:
   `@1`. They are consistent with the ledger, and they become inconsistent with the modes only if
   those modes are counted as the hosts' binding.
 
-Options (no successor is drafted here):
+**Settled, so not asked:** operator decision FND-D11-CC2, as relayed by the CTO (verbatim): "use
+@2 if @2 is the newest". `@2` is admitted (v3.46.0, ADR-043 D6) and is the newest. The successor
+candidates `claude-code@3` and `cursor@2` (Quantum-L9/.github#376, stacked on this PR) change only
+that selection.
 
-- **D7a. Successors `claude-code@3` and `cursor@2` that select `@2`.**
-  - Each one is a new `domain-consumer-bindings` entry with `successor_of`, plus an equivalence
-    review of what `@2` adds or drops relative to `@1`.
-  - They become one release and one admission subject:
-    `canonical_sources: [l9.source/domain-consumer-bindings@1]`.
-  - Cursor-Governance then rebinds both hosts.
-  - The coding-agent and pr-audit candidates would follow, as `@2` selections or as their own
-    successors, for consistency. That is the owner's call.
-- **D7b. Cursor-Governance reverts its CTO and architect modes to `@1`.**
-  - No `.github` change.
-  - Cursor-Governance edits both `MODE.yaml` files and their projection-binding files, then
-    regenerates the bundles.
-  - Those modes lose whatever `@2` adds over `@1`.
-- **D7c. Keep the split.** The modes stay on `@2` and the bindings on `@1`. This is lawful only
-  if the owner rules that mode bindings and domain-consumer bindings are independent planes. The
-  CTO's directive treats the split as a defect.
+**Finding (Unknown that remains, owner: Foundation).** At `8dfbd78` those candidates fail RC-034
+in three ways:
+
+- BINDING-001: no domain record names `contracts-conformance@2`.
+  `semantics/domain_projection_model.yaml:205-208` registers only `l9.domain/contracts-conformance@1`.
+- COMPOSE-002: `architecture@1` (`:77`), `governance@1` (`:168`) and `evidence-provenance@1`
+  (`:193`) cross-reference `l9.domain/contracts-conformance@1`.
+- RC-034 accepts only `@1` domain profiles (`scripts/validate-semantics.py:16634`).
+
+Executing FND-D11-CC2 for any domain-consumer binding first needs a `contracts-conformance@2`
+domain registration. Its shape is the owner's choice, and it is not drafted (see
+`docs/candidates/specialist-bindings/CC2-SUCCESSORS.md` on #376).
 
 ## 3. G8: the four authoritative-state fixture profiles (FND-L5 task 2, supersedes #344)
 
@@ -258,8 +257,12 @@ Until D6 is decided, SCE#167's typed Unknown is the correct compiler state.
 
 ## 5. Queued and not started: FND-D10 (rebuild of `conformance-system@2`)
 
-FND-D10 is queued after #364 and G8, and it starts only on the CTO's confirmation. Nothing has
-been drafted.
+The CTO confirmed FND-D10 (M-ANS-FND-08), and it is queued after #364, #363 and G8. It will be a
+`docs/candidates/` candidate in its own PR. The successor is a byte-copy of `@1` plus
+`payload_validation` source-class-dispatch@1 plus a candidate-v2 payload schema. The 26 nodes are
+typed under the recorded option A: 18 vocabulary terms with the open shape `{semantic_class,
+definition}`, and 5 packets and 3 `authority_model` sections as open objects. Option A is
+**recommended, not yet chosen**. Nothing has been drafted yet.
 
 ## Reproduce
 
