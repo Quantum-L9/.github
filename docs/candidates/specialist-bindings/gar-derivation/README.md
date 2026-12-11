@@ -1,22 +1,34 @@
 # gar@1 → gar@2 dispositions: derivation against admitted reference paths
 
 Status: **derivation, not registered, not admitted.** Foundation lane FND-L2e, CTO ASSIGN FND-A48.
-Docs only. This pack edits nothing under `semantics/`, decides no disposition and does not touch
-Quantum-L9/.github#362's files. It reads #362's inputs at their frozen head `e232eb9c` and the
-admitted ledgers on main `8dfbd78` (v3.56.0 admitted; identical result at `e2e0bab`), and replaces the node-by-node owner table with
-a derivation.
+Docs only. This pack edits nothing under `semantics/` and decides no disposition. It reads
+Quantum-L9/.github#362's inputs and the admitted ledgers on main `8dfbd78` (v3.56.0 admitted;
+`semantics/` tree `8c8de16`, the tree ADR-047 approves), and replaces #362's node-by-node owner
+table with a derivation.
+
+**Convergence (FND-L9):** #362's files are carried into this PR byte-identical from its frozen
+head `e232eb9c` (`../README.md`, `../gar2_binding.candidate.yaml`, `../evidence/`, `../tools/`;
+`tools/gar_dispositions.py --check` reports `current`). This PR is the single gar@2 candidate:
+#362's binding draft, RC-034 validator delta, predicted subject and proposed vocabulary stand as
+written there; its per-node decision table is superseded by this derivation. #362 is closed as
+superseded.
 
 Principle (founder): preserve GAR's architectural reasoning and its access to applicable canonical
 law, without carrying legacy projection contents.
 
-Reproduce from a checkout that has both commits (writes nothing):
+Reproduce from the repository root of a full-history checkout (writes nothing):
 
 ```
 python3 -I docs/candidates/specialist-bindings/gar-derivation/tools/derive.py > gar_derivation.json
+python3 -m unittest discover -s docs/candidates/specialist-bindings/gar-derivation/tests
 ```
 
-`gar_derivation.json` is that output at `8dfbd78`. It holds every one of the 143 rows with its
-derived disposition, basis and file:line citation.
+`gar_derivation.json` is that output. It holds every one of the 143 rows with its derived
+disposition, basis and file:line citation. The output depends only on the pack files, the old
+receipt at `c908eca` (on main) and the `semantics/` tree it records as `inputs.semantics_tree`;
+it records no checkout head, so main and this branch (same `semantics/` tree) regenerate it
+byte-identically. `tests/test_derive_reproducible.py` asserts that, and fails, naming both trees,
+when the `semantics/` tree moves (L9-COORD-001).
 
 ## 1. Reconciliation: 123 vs 143
 

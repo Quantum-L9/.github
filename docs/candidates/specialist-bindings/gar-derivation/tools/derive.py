@@ -1,13 +1,19 @@
 """Derive gar@1 -> gar@2 dispositions against admitted reference paths (FND-A48).
 
-Read-only. It reads #362's frozen inputs by exact commit (never from the working tree) and the
-admitted ledgers from the checkout it runs in, and prints one JSON document: the 123 -> 143
-reconciliation, a per-row derivation of all 143 rows, and the residue grouped by concern. Every
-citation is `file:line` in the checkout. It adds, edits and decides nothing.
+Read-only. It reads the pack's inputs (#362's files, carried byte-identical from its frozen
+head e232eb9c into this tree by FND-L9) and the admitted ledgers from the checkout it runs in,
+and prints one JSON document: the 123 -> 143 reconciliation, a per-row derivation of all 143
+rows, and the residue grouped by concern. Every citation is `file:line` in the checkout. It
+adds, edits and decides nothing.
 
-Usage (from a Quantum-L9/.github checkout that has both commits):
+The output depends only on its inputs: the pack files, the old receipt at `c908eca` (on
+main) and the `semantics/` tree, which it records as `inputs.semantics_tree`. It records no
+checkout head, so any checkout whose `semantics/` tree matches regenerates it byte-identically
+(tests/test_derive_reproducible.py).
+
+Usage (from a Quantum-L9/.github checkout with full history):
     python3 -I docs/candidates/specialist-bindings/gar-derivation/tools/derive.py \
-        [--inputs e232eb9c1119b33a329f83a15db2805d8804c37c] [--old-receipt-ref c908eca]
+        [--inputs WORKTREE|<commit>] [--old-receipt-ref c908eca]
 """
 
 from __future__ import annotations
@@ -79,16 +85,21 @@ def selector_line(profile_id: str, selector: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--inputs", default="e232eb9c1119b33a329f83a15db2805d8804c37c")
+    ap.add_argument(
+        "--inputs",
+        default="WORKTREE",
+        help="WORKTREE (default: the pack files in this checkout) or a commit to read them from",
+    )
     ap.add_argument("--old-receipt-ref", default="c908eca")
     a = ap.parse_args()
 
-    rows_doc = json.loads(
-        git("show", f"{a.inputs}:{PACK}/evidence/gar_dispositions.json")
-    )
-    new = json.loads(
-        git("show", f"{a.inputs}:{PACK}/evidence/migration_equivalence.json")
-    )
+    def pack_file(rel: str) -> str:
+        if a.inputs == "WORKTREE":
+            return Path(f"{PACK}/{rel}").read_text()
+        return git("show", f"{a.inputs}:{PACK}/{rel}")
+
+    rows_doc = json.loads(pack_file("evidence/gar_dispositions.json"))
+    new = json.loads(pack_file("evidence/migration_equivalence.json"))
     old = json.loads(git("show", f"{a.old_receipt_ref}:{OLD_RECEIPT}"))
     gnew, gold = new["bindings"][GAR1], old["bindings"][GAR1]
 
@@ -308,8 +319,9 @@ def main() -> None:
                 "admission": "not_granted",
                 "inputs": {
                     "pack_ref": a.inputs,
+                    "pack_origin": "e232eb9c1119b33a329f83a15db2805d8804c37c",
                     "old_receipt_ref": a.old_receipt_ref,
-                    "checkout_head": git("rev-parse", "HEAD").strip(),
+                    "semantics_tree": git("rev-parse", "HEAD:semantics").strip(),
                 },
                 "reconciliation": reconciliation,
                 "mechanisms": mechanisms,
