@@ -1,0 +1,37 @@
+- id: l9.domain-consumer-binding/strategic-planner@2
+  successor_of: l9.domain-consumer-binding/strategic-planner@1
+  consumer:
+    kind: skill
+    identity: strategic-planner
+    repository_ref: l9.repository-registry/global@1#cursor-governance
+    entrypoint: unresolved
+  predecessor_profiles:
+  - l9.projection/strategic-planner-value@1
+  - l9.projection/strategic-planner-interaction@1
+  requires:
+  - l9.projection/strategic-value@1
+  - l9.projection/architecture@1
+  - l9.projection/signals@1
+  - l9.projection/governance@1
+  - l9.projection/evidence-provenance@1
+  - l9.projection/capabilities-dependencies@1
+  conditional:
+  - profile: l9.projection/contracts-conformance@1
+    activation: explicit_task_requirement
+  - profile: l9.projection/identity-attribution@1
+    activation: explicit_task_requirement
+  authority:
+    binding_grants_permissions: false
+    action_authority: externally_resolved
+  unresolved:
+  - coordinate: entrypoint
+    reason: >-
+      skills/l9-strategic-plan/SKILL.md in the registered cursor-governance repository declares no
+      metadata.version, so the exact path, skill name and version cannot all be bound.
+    blocks: binding_activation
+  - coordinate: predecessor_migration_dispositions
+    reason: >-
+      The fourteen predecessor selections absent from the bound domains each have a candidate
+      disposition by an admitted record (docs/candidates/planner-binding/evidence/migration_dispositions.json);
+      the owner has not recorded acceptance of them.
+    blocks: consumer_migration
