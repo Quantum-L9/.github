@@ -51,7 +51,7 @@ this surface (`rulesets/20855699/history`: HTTP 403).
 |---|---|---|---|---|
 | visibility | public | private | public | operator (public again at 2026-12-11T19:02:32Z, repo `updated_at`) |
 | merge.allow_auto_merge | true | false | UNKNOWN | no governed source; §6.2.17 governs the enqueue route, not this flag |
-| main-protection `merge_queue` rule | MERGE, ALLGREEN, build 15, min 1, max 30, wait 2, timeout 40 | removed | present, MERGE, ALLGREEN | `ops/config/merge-queue.json` (CG main); CANONICAL_LAW §6.2.17 / operator M10 (MERGE); merge-queue runbook §7 bar 1 (ALLGREEN). Numeric parameters: CTO-QUESTION (runbook §3 3/1/3/5/45 vs live 15/1/30/2/40) |
+| main-protection `merge_queue` rule | MERGE, ALLGREEN, build 15, min 1, max 30, wait 2, timeout 40 | removed | present: MERGE, ALLGREEN, build 15, min 1, max 30, wait 2, timeout 40; strict stays ON | presence: `ops/config/merge-queue.json` (CG main), CANONICAL_LAW §6.2.17 / operator M10 (MERGE). Every parameter: the pre-apply live value on the left side of run 48732281055's `rulesets[main-protection]` plan line (06:57:12.7268Z), which also shows `strict_required_status_checks_policy: true`. CTO ANSWER 2026-12-11 21:00Z: restore the operator's last live configuration (option b), not runbook §3 values |
 | main-protection `deletion` rule | absent | present | present (unchanged from live) | no governed source for removal; runbook §3 (12-01) records it present |
 | main-protection `require_extra_approval_for_unattributed_changes` | false | true | true (unchanged from live) | no governed source |
 
@@ -65,6 +65,13 @@ Recurrence guard: Quantum-L9/l9-ci-core#550. A write to a managed live object
 whose `updated_at` is later than `observed.at` refuses the whole repository and
 prints the drift. It reaches settings-apply only when l9-repo-template's Core pin
 moves to a commit containing it.
+
+Pre-check (builder, 2026-12-11 ~21:05Z, read-only): Core #550's engine
+(`python3 -m tools.l9_settings … --repository Cursor-Governance plan`) against
+live state with this declaration planned exactly one change:
+`PUT rulesets[main-protection]`, live rules `non_fast_forward, pull_request,
+required_status_checks, deletion` → declared rules, the same plus `merge_queue`.
+drift `[]`, unreadable `[]`, refused `[]`. No write was made.
 
 ### Step 4: restoration plan (operator; after this PR merges)
 
