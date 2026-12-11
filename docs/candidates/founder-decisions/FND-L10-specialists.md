@@ -38,15 +38,30 @@ Both need `l9.compose/architecture-intelligence@1` to compose at a current revis
 | | |
 |---|---|
 | Candidate documentation | #364 head `f87460069d686ed7bd3ae9dd9b8547473bc20998`. All checks are green (see the table above). It changes no `semantics/` file. |
-| Semantic fix the line would admit | #364's option C (that PR's internal label): the technology id `gate-sdk` becomes `gate-sdk-transport` at `semantics/technology_capabilities.yaml:86`, and `transport_technology` changes to match at `semantics/binding_catalog.yaml:160`. Diff at `8dfbd78`: `evidence/fnd-l10/d9-optc.diff`. |
+| Semantic fix the line would admit | #364's option C (that PR's internal label): the technology id `gate-sdk` becomes `gate-sdk-transport` at `semantics/technology_capabilities.yaml:86`, and `transport_technology` changes to match at `semantics/binding_catalog.yaml:160`. The whole diff at `8dfbd78` is those two lines (below the table). |
 | Why not the no-meaning-change path | It admits nothing. Both records stay, and `architecture-intelligence@1` stays non-composable at current main (L9-REVISION-001). The consumer leaves only through gar@2 (#362, FND-L9). Under FND-D9 A, that path unblocks neither R1 nor the bundle rebuild. |
 | Why the repository id does not move | `repository_id_is_immutable` (`repository_registry.yaml:31`), and the id is derived from the coordinate `Gate_SDK`. |
-| Admission subject (discovered at `8dfbd78`) | `{"schema":"l9.projection-admission-subject/v1","canonical_sources":["l9.source/binding-catalog@1","l9.source/technology-capabilities@1"]}`. `discover_admission_subject.py --base 8dfbd78`: `status: pass`, no required dependency, no changed derived coordinate, no unclassified change (`evidence/fnd-l10/d9-optc-subject.json`, `d9-optc-subject-closure.json`). |
-| Revisions | none to declare. Declaring both sources as revisions **fails** closure with "is declared as a revision but does not change an admitted identity" (`evidence/fnd-l10/d9-optc-declared-revisions.closure.json`). This corrects #364's own text, which says "declared revision of `l9.source/technology-capabilities@1`". The tool treats the change as a canonical-source change, not a redefinition of an admitted identity. |
+| Admission subject (discovered at `8dfbd78`) | `{"schema":"l9.projection-admission-subject/v1","canonical_sources":["l9.source/binding-catalog@1","l9.source/technology-capabilities@1"]}`. `discover_admission_subject.py --base 8dfbd78`: `status: pass`, no required dependency, no changed derived coordinate, no unclassified change. |
+| Revisions | none to declare. Declaring both sources as revisions **fails** closure with "semantic ownership: canonical_sources:l9.source/… is declared as a revision but does not change an admitted identity" (exit 1). This corrects #364's own text, which says "declared revision of `l9.source/technology-capabilities@1`". The tool treats the change as a canonical-source change, not a redefinition of an admitted identity. |
 | Validator at `8dfbd78` with the diff | 77 PASS and 3 FAIL. The 3 failures are SC-008 for the two edited files (the v3.56.0 `HASHES.sha256` rows) and the SC-010 closure count that follows from them. Only the release record that the line cuts clears them. |
 | Mechanical consequences | <ul><li>`l9.binding/python-gate-node@1` changes its `target.transport_technology` value. Discovery reports no successor requirement. Whether the owner still wants a `python-gate-node@2` successor is part of authorizing this exact subject.</li><li>The artifacts of `stage-architecture@1`, `stage-provider-bindings@1/@2`, `repository-operations-compiler@1` and `architecture-intelligence@1` are recomputed.</li><li>ADR-026's candidate text is amended before any admission of its content.</li><li>`scripts/validate-semantics.py` pins are untouched (`6039`, `7168`, `7353`).</li></ul> |
 | Not run here | `check_admission_closure --require downstream` at `8dfbd78`. #364 records a pass at `1755685`, compiler `00310d56`. The qualifying lane re-runs it at the line's base. |
 | Order | after #371 and #369. The release number is computed then. |
+
+The whole semantic diff at `8dfbd78`, which reproduces the subject above:
+
+```diff
+--- a/semantics/binding_catalog.yaml
++++ b/semantics/binding_catalog.yaml
+@@ -157,7 +157,7 @@ bindings:
+-    transport_technology: gate-sdk
++    transport_technology: gate-sdk-transport
+--- a/semantics/technology_capabilities.yaml
++++ b/semantics/technology_capabilities.yaml
+@@ -83,7 +83,7 @@ technologies:
+-  - id: gate-sdk
++  - id: gate-sdk-transport
+```
 
 #364's option A, an admitted contract revision of the `source_class_namespace` identity rule,
 changes contract meaning for every composition, and no delta for it is drafted. #364's option B

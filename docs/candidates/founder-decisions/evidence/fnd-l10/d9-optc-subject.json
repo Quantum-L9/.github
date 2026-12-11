@@ -1,8 +1,0 @@
-{
-  "schema": "l9.projection-admission-subject/v1",
-  "description": "discovered against base 8dfbd788cd76d92ee2861ddd891815f8237baaea",
-  "canonical_sources": [
-    "l9.source/binding-catalog@1",
-    "l9.source/technology-capabilities@1"
-  ]
-}
