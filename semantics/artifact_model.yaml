@@ -63,6 +63,30 @@ artifacts:
     - compiler_version
     - compilation_profile_ref
     - artifact_digest
+  product_authored_source:
+    authority_class: evidence
+    required:
+    - repository
+    - commit
+    - product_topology_digest
+    - path
+    - digest
+    - role
+    - declared_by
+    roles:
+      semantic_contract: repository_structure.semantic_roots
+      implementation: repository_structure.implementation_roots
+      verification: repository_structure.validation_roots
+    digest_basis: fixture_ir.schema.yaml#digest_bases.product_authored_file
+    rules:
+    - provenance_is_the_raw_byte_digest_of_the_committed_file_at_the_commit_whose_product_topology_digest_is_bound
+    - role_maps_only_from_the_owner_declared_repository_structure_root_that_contains_the_path
+    - root_grammar_is_owned_by_the_repository_semantics_owner_and_is_not_declared_here
+    - a_path_attested_by_a_compiled_artifact_record_is_never_product_authored_source
+    - a_repository_authored_list_header_or_manifest_claim_is_never_provenance
+    - an_unattested_untracked_or_digest_mismatched_file_is_unprovenanced
+    - product_authored_source_grants_no_authority_and_admits_nothing
+    - implementation_and_verification_sources_are_never_semantic_authority
   published_profile:
     authority_class: canonical
     required:

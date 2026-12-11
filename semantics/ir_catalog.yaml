@@ -34,6 +34,11 @@ irs:
   semantic_class: fixture_ir
   purpose: Canonical language-neutral representation of a fixture including setup, semantic action, expected consequence,
     source law references, and provenance.
+- id: l9.fixture-ir/v2
+  semantic_class: fixture_ir
+  purpose: l9.fixture-ir/v1 plus the optional invocation-context idempotency_key, the Gate transport idempotency key of
+    a Gate action step or interface_action observation (schema l9.schema/fixture-ir@2). It adds no law and is never
+    semantic authority.
 - id: l9.conformance-ir/v1
   semantic_class: conformance_ir
   purpose: Canonical representation of executable conformance obligations before target-specific rendering or execution.
@@ -142,6 +147,17 @@ allowed_transitions:
   - derivation
   - fixture_case_expansion
 - from: l9.fixture-ir/v1
+  to: l9.conformance-ir/v1
+  operations:
+  - binding_selection
+  - lowering
+  - compilation
+- from: l9.law-ir/v1
+  to: l9.fixture-ir/v2
+  operations:
+  - derivation
+  - fixture_case_expansion
+- from: l9.fixture-ir/v2
   to: l9.conformance-ir/v1
   operations:
   - binding_selection
