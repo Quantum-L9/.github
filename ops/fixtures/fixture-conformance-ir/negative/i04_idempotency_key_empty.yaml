@@ -1,0 +1,12 @@
+# Falsifying fixture (#304 N3b): mutates the keyed positive/fixture_ir_v2.yaml; must be rejected under `violates`.
+document: fixture_ir_v2
+violates: structural
+mutation:
+- op: set
+  path:
+  - fixture_cases
+  - 3
+  - when
+  - context
+  - idempotency_key
+  value: ""

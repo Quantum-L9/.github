@@ -18183,7 +18183,7 @@ def check_rc035(root: Path, docs: dict[str, dict], report: Report) -> None:
         negatives = sum(1 for line in passes if line.startswith("negative "))
         report.ok(
             "RC-035",
-            "l9.schema/fixture-ir@1, l9.schema/conformance-ir@1, l9.schema/harness-surface@1 and @2 are registered "
+            "l9.schema/fixture-ir@1 and @2, l9.schema/conformance-ir@1, l9.schema/harness-surface@1 and @2 are registered "
             "profile-less schemas whose const is an ir_catalog id, governed by defined contracts and enforced by the "
             "registered solver of the stage that produces or consumes them; every positive witness validates and "
             f"{negatives} falsifying fixtures are each rejected under the semantic rule they name, every "
@@ -20969,7 +20969,12 @@ FIXTURE_V1 = "semantics/fixture_ir.schema.yaml"
 FIXTURE_V2 = "semantics/fixture_ir_v2.schema.yaml"
 # Canonical-JSON sha256 of fixture_ir.schema.yaml as admitted (v3.44.0, ADR-041).
 FIXTURE_V1_DIGEST = "60ca32af6efd5aa8f4cf55d25da60d2c9f1dc5d70822868fc69d61cf8ea77cee"
-FIXTURE_V1_CONTEXT_TERMS = ("tenant_ref", "principal_ref", "authorization_ref", "budget_ms")
+FIXTURE_V1_CONTEXT_TERMS = (
+    "tenant_ref",
+    "principal_ref",
+    "authorization_ref",
+    "budget_ms",
+)
 FIXTURE_V2_CONTEXT_TERM = "idempotency_key"
 FIXTURE_CONTEXT_DESCRIPTORS = 4
 
@@ -21005,7 +21010,9 @@ def _rc048_expected(v1: dict) -> dict:
     exp["artifact_id"] = "l9.schema/fixture-ir@2"
     exp["successor_of"] = "l9.schema/fixture-ir@1"
     _mapping(exp.get("canonical_source"))["artifact"] = "fixture_ir_v2.schema.yaml"
-    _mapping(_mapping(exp.get("properties")).get("schema"))["const"] = "l9.fixture-ir/v2"
+    _mapping(_mapping(exp.get("properties")).get("schema"))["const"] = (
+        "l9.fixture-ir/v2"
+    )
     found: list = []
     _rc048_context_descriptors(exp.get("properties"), found)
     for descriptor in found:
