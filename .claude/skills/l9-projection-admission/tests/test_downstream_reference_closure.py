@@ -66,6 +66,28 @@ def _expected_members(tree, profile):
     return [i for i in invariants if i["id"] in wanted]
 
 
+class _CitingTree(cac.Tree):
+    """The checkout, except that the profile's first contracts root also cites one id."""
+
+    def __init__(self, repo, profile, cited):
+        super().__init__(repo)
+        self.root = profile["sources"]["contracts"]["selectors"][0].split('"')[1]
+        self.cited = cited
+
+    def read(self, rel):
+        data = super().read(rel)
+        if rel != "semantics/contracts.yaml" or data is None:
+            return data
+        doc = cac.parse_yaml_mapping(data, rel)
+        for contract in doc["contracts"]:
+            if contract.get("id") == self.root:
+                contract["source_invariants"] = [
+                    *contract["source_invariants"],
+                    self.cited,
+                ]
+        return json.dumps(doc).encode()
+
+
 class DownstreamReferenceClosure(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -152,6 +174,73 @@ class DownstreamReferenceClosure(unittest.TestCase):
         self.assertEqual(
             vae.projection_receipt_inputs(self.ctx, rid, "WORKTREE"), [one(rid, roots)]
         )
+
+    def test_reordered_members_are_rejected(self):
+        members = list(reversed(_expected_members(self.tree, self.profile)))
+        gaps = self.selection_gaps(self.artifact({"invariants": members}))
+        self.assertTrue(any("declared selection" in g for g in gaps), gaps)
+
+    def receipt(self, inputs):
+        sid, _ = self.source
+        doc = self.artifact()
+        body = {
+            "result": "pass",
+            "verification_basis": {
+                "coverage": "complete",
+                "unresolved_criteria": [],
+                "criteria": {"selection_equivalence": {"status": "pass"}},
+            },
+            "output": {"ref": f"{PROFILE}#{sid}", "digest": doc["projection_digest"]},
+            "profile": {"ref": PROFILE, "digest": self.ctx.profile_digest},
+            "inputs": inputs,
+        }
+        receipt = _seal(body, "receipt_digest")
+        return vae.check_receipt(
+            receipt,
+            "receipt",
+            output=body["output"],
+            profile=body["profile"],
+            inputs=vae.projection_receipt_inputs(self.ctx, sid, "WORKTREE"),
+        )
+
+    def test_receipt_binding_both_sources_verifies(self):
+        sid, _ = self.source
+        self.assertEqual(
+            self.receipt(vae.projection_receipt_inputs(self.ctx, sid, "WORKTREE")), []
+        )
+
+    def test_receipt_without_closure_root_provenance_is_rejected(self):
+        sid, _ = self.source
+        inputs = vae.projection_receipt_inputs(self.ctx, sid, "WORKTREE")[:1]
+        gaps = self.receipt(inputs)
+        self.assertTrue(any("receipt inputs are not exactly" in g for g in gaps), gaps)
+
+    def test_receipt_with_a_wrong_root_digest_is_rejected(self):
+        sid, _ = self.source
+        inputs = copy.deepcopy(vae.projection_receipt_inputs(self.ctx, sid, "WORKTREE"))
+        inputs[1]["digest"] = "sha256:" + "0" * 64
+        gaps = self.receipt(inputs)
+        self.assertTrue(any("receipt inputs are not exactly" in g for g in gaps), gaps)
+
+    def closure_gaps_with_citation(self, cited):
+        """The verifier over a tree whose first selected root also cites `cited`."""
+        tree = _CitingTree(REPO_ROOT, self.profile, cited)
+        ctx = vae.ProjectionContext(tree, "WORKTREE", self.profile)
+        return self.selection_gaps(self.artifact(ctx=ctx), ctx)
+
+    def test_unknown_referenced_id_fails_closed(self):
+        gaps = self.closure_gaps_with_citation("L9-NOT-DECLARED-999")
+        self.assertTrue(any("cites undeclared" in g for g in gaps), gaps)
+
+    def test_non_global_target_fails_closed(self):
+        invariants = self.tree.yaml_or_empty("semantics/invariants.yaml")["invariants"]
+        local = next(
+            i["id"]
+            for i in invariants
+            if (i.get("scope"), i.get("owner")) != ("global", "Quantum-L9/.github")
+        )
+        gaps = self.closure_gaps_with_citation(local)
+        self.assertTrue(any("non-global invariant" in g for g in gaps), gaps)
 
     def test_unresolvable_closure_fails_closed(self):
         broken = copy.deepcopy(self.profile)

@@ -1546,9 +1546,13 @@ class ProjectionContext:
             s for s in target_source["selectors"] if s != cac.REFERENCE_CLOSURE_SELECTOR
         ]
         try:
-            selected = cac.select_payload(root_source["document"], root_source["selectors"])
+            selected = cac.select_payload(
+                root_source["document"], root_source["selectors"]
+            )
             have = (
-                cac.select_payload(target_source["document"], explicit).get("invariants")
+                cac.select_payload(target_source["document"], explicit).get(
+                    "invariants"
+                )
                 if explicit
                 else []
             )
