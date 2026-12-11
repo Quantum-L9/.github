@@ -13,10 +13,10 @@
 # (scripts/validate-semantics.py) runs once per PR, inside the required
 # Analyze (central Core) check (Repo.mk repo-validate; ops/test-phase-partition.js
 # forbids a second run in any workflow). Core's org-ci.yml also runs on
-# merge_group, where GitHub builds the PR on top of the current main, so a
-# candidate release record is re-closed against current main before it can
-# merge once the merge queue is enabled (ruleset 29021788, lane FND-L8). No job
-# here duplicates it.
+# merge_group, but this repository has no merge queue (operator ruling
+# 2026-12-11), so that trigger never fires here: a candidate release record is
+# closed against the base its last run saw, and a branch updated with the
+# current main gets a fresh run. No job here duplicates it.
 #
 # Observational only: it reads the tree and the full history and writes
 # nothing (L9-VALIDATION-001). Campaign foundation-12-10, lane FND-L6,
