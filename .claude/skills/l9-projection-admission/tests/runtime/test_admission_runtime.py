@@ -1,29 +1,17 @@
 """FND-L7 acceptance tests T1-T9, G1 and G2 for the packet-based admission runtime.
 
 Phase A (campaign foundation-12-10) committed these tests as strict expected failures. The W2
-runner (``scripts/admission_runtime.py``) removed every marker but one. T8 keeps a strict
-expected failure under the recorded rule (test-integrity policy):
+runner (``scripts/admission_runtime.py``) removed every marker but T8's; W4 moved the
+decision-prose grammar and the selector mirror into ``scripts/legacy/`` and removed T8's. No
+marker remains. The ``xfail`` helper below stays for the recorded rule (test-integrity
+policy) should a future gap need one: under pytest it is ``pytest.mark.xfail(strict=True,
+raises=...)``, under unittest a ``unittest.expectedFailure`` pinned to the same exception.
 
-* condition: decision-prose and selector-mirror definitions still sit in the successor path,
-  in ``scripts/check_admission_closure.py`` and ``scripts/verify_admission_evidence.py``;
-* owner: lane FND-L7;
-* removal trigger: W4 moves them into ``scripts/legacy/`` and retires the successor-path
-  copies; that change removes the marker.
-
-Both runners enforce the rule. The skill's suite command
+The skill's suite command
 (``python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests``) collects
-this package through ``runtime/__init__.py`` and needs only the standard library:
+this package through ``runtime/__init__.py`` and needs only the standard library.
 
-* Under pytest, each case carries ``pytest.mark.xfail(strict=True, raises=..., reason=
-  "FND-L7 <gap>: runtime lands with the FND-L7 wiring")``. ``strict=True`` turns an early pass
-  into a failing XPASS.
-* Under unittest, each case is a ``unittest.expectedFailure``, and an unexpected success fails
-  the run. The expected exception is pinned there as well: an exception of any other type is
-  reported on stderr and ends the case as an unexpected success, so the run fails instead of
-  hiding it.
-
-T1-T7, T9, G1 and G2 pass. T8 fails with ``AssertionError``, because decision-prose and
-selector matching are still defined in the successor admission path.
+T1-T9, W3, G1 and G2 pass.
 
 The runtime contract below is a lane-local choice. It is recorded in the FND-L7 PR, and the
 wiring may refine it while removing the markers:
@@ -475,7 +463,6 @@ LEGACY_DIR = SCRIPTS / "legacy"
 
 
 class T8SingleImplementation(unittest.TestCase):
-    @xfail("M5 (delta §5)", raises=AssertionError)
     def test_t8_single_implementation(self) -> None:
         offenders = []
         for path in sorted(SCRIPTS.rglob("*.py")):
