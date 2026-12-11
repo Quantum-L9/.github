@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import difflib
 import hashlib
 import json
 import os
@@ -703,6 +704,238 @@ def subject_untouched(
     return gaps
 
 
+ADMISSION_CORRECTION_HEADING = "## Admission correction"
+# Record paths a correction may touch, relative to which nothing else may change.
+_RECORD_ROOTS = ("semantics", "docs/adr", cac.RELEASES)
+
+
+def _correction_section(text: str) -> str | None:
+    """The `## Admission correction` section of an ADR, up to the next `## ` heading."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip() == ADMISSION_CORRECTION_HEADING:
+            body = []
+            for follow in lines[index + 1 :]:
+                if follow.startswith("## "):
+                    break
+                body.append(follow)
+            return "\n".join(body)
+    return None
+
+
+def _owner_quote(text: str) -> list[str]:
+    """Every blockquote line of an ADR: the owner's words, quoted verbatim."""
+    return [line for line in text.splitlines() if line.startswith(">")]
+
+
+def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]:
+    """How the corrected ADR differs from its admission bytes beyond the declared shape.
+
+    Allowed, and nothing else: each sentence quoted ("...") in the record's "Corrected
+    lines" cell is removed from the status line (with one adjoining space) and appears
+    verbatim as its own line in the body; blank lines may surround it; the
+    `## Admission correction` section is appended as the last section.
+    """
+    gaps: list[str] = []
+    moved = [s.strip() for s in re.findall(r'"([^"\n]+)"', corrected) if s.strip()]
+    if not moved:
+        return ['"Corrected lines" quotes no relocated sentence']
+    marker = "\n" + ADMISSION_CORRECTION_HEADING + "\n"
+    head, sep, tail = after.rpartition(marker)
+    if not sep or any(line.startswith("## ") for line in tail.splitlines()):
+        return ["the correction section is not the appended last section"]
+    if any(line.strip() and not line.startswith("|") for line in tail.splitlines()):
+        return ["the correction section holds more than its record table"]
+    old_lines, new_lines = (
+        before.rstrip("\n").splitlines(),
+        head.rstrip("\n").splitlines(),
+    )
+    status = [i for i, line in enumerate(old_lines) if line.startswith("**Status:**")]
+    if len(status) != 1:
+        return ["the admitted ADR has no single status line"]
+    expected = old_lines[status[0]]
+    for sentence in moved:
+        if f"{sentence} " in expected:
+            expected = expected.replace(f"{sentence} ", "", 1)
+        elif f" {sentence}" in expected:
+            expected = expected.replace(f" {sentence}", "", 1)
+        else:
+            gaps.append(f"the status line never contained {sentence!r}")
+    new_status = [
+        i for i, line in enumerate(new_lines) if line.startswith("**Status:**")
+    ]
+    if len(new_status) != 1 or new_lines[new_status[0]] != expected:
+        gaps.append(
+            "the status line changed beyond removing the sentences the record names"
+        )
+        return gaps
+    restored = list(new_lines)
+    restored[new_status[0]] = old_lines[status[0]]
+    inserted: list[str] = []
+    matcher = difflib.SequenceMatcher(a=old_lines, b=restored, autojunk=False)
+    for op, a0, a1, b0, b1 in matcher.get_opcodes():
+        if op == "equal":
+            continue
+        if op != "insert":
+            gaps.append(f"admitted lines {a0 + 1}-{a1} changed or removed")
+            continue
+        inserted += restored[b0:b1]
+    stray = [line for line in inserted if line.strip() and line not in moved]
+    if stray:
+        gaps.append(f"lines added beyond the relocated sentences: {stray[:3]}")
+    for sentence in moved:
+        if inserted.count(sentence) != 1:
+            gaps.append(f"{sentence!r} is not placed verbatim once in the body")
+    return gaps
+
+
+def _admission_correction(
+    repo: Path, main: cac.Tree, commit: str, version: str
+) -> dict[str, Any] | None:
+    """A declared correction of the decision record admitted at `commit`, or None.
+
+    An accepted ADR whose acceptance check fails at its admission commit (for example a
+    status line the fail-closed `accepted_adr` reads as a disclaimer) may be corrected
+    only through an explicit `## Admission correction` section on main naming the
+    original admission commit, the corrected lines and the reason. The correction is
+    keyed on that declared record, never on a release or ADR name, and is accepted only
+    when all of these hold; any other shape fails closed with its gaps:
+
+    (a) every owner-quoted line (the `>` blockquote, which carries ADMIT-SUBJECT) is
+        byte-identical at the admission commit and at the correction commit;
+    (b) the `semantics/` tree is unchanged between the two commits;
+    (c) between the two commits no record path (`semantics/`, `docs/adr/`, the release
+        records) changed except that ADR and the release's HASHES.sha256, whose only
+        changed entry is that ADR's, now hashing the corrected bytes;
+    (d) at the correction commit (the newest mainline commit touching the ADR) the ADR
+        passes `accepted_adr` exactly as written;
+    (e) the ADR itself differs from its admission bytes only in shape
+        (`_correction_shape_gaps`): the sentences the record quotes under "Corrected
+        lines" leave the status line and reappear verbatim, each as its own body line,
+        and the correction section is appended at the end. Nothing else may change, so
+        every decision field (status-paragraph decision references, subject table,
+        approved tree, candidates, target class, admitted definitions) is the admitted
+        text; `release_admission` reads those fields from the admission bytes.
+
+    The admission commit itself never moves, and the evidence reports both commits.
+    """
+    declared = []
+    for name in main.listdir("docs/adr"):
+        if not name.startswith("ADR-"):
+            continue
+        text = (main.read(f"docs/adr/{name}") or b"").decode("utf-8", "replace")
+        section = _correction_section(text)
+        if section is None:
+            continue
+        original = _cell(section, r"Original admission commit") or ""
+        if commit in SHA40.findall(original):
+            declared.append((name, section))
+    if not declared:
+        return None
+    who = f"{version}: admission correction"
+    result: dict[str, Any] = {
+        "adr": None,
+        "original_admission_commit": commit,
+        "correction_commit": None,
+        "corrected_lines": None,
+        "reason": None,
+        "gaps": [],
+    }
+    gaps: list[str] = result["gaps"]
+    if len(declared) != 1:
+        gaps.append(
+            f"{who}: {len(declared)} ADRs declare a correction of {commit[:12]}, "
+            "not exactly one"
+        )
+        return result
+    name, section = declared[0]
+    adr_path = f"docs/adr/{name}"
+    result["adr"] = name
+    corrected = (_cell(section, r"Corrected lines") or "").strip()
+    reason = (_cell(section, r"Reason") or "").strip()
+    result["corrected_lines"], result["reason"] = corrected, reason
+    if not corrected:
+        gaps.append(f"{who} in {name} names no corrected lines")
+    if not reason:
+        gaps.append(f"{who} in {name} states no reason")
+    if not _later_commits(repo, commit, main.ref, adr_path):
+        gaps.append(f"{who}: {name} is not changed on main after {commit[:12]}")
+        return result
+    # The correction commit is the newest mainline commit touching the ADR or the
+    # release HASHES: the state main carries now. Everything up to it is judged
+    # cumulatively against the admission commit.
+    fix = cac.git_out(
+        repo,
+        "log",
+        "--first-parent",
+        "-1",
+        "--format=%H",
+        f"{commit}..{main.ref}",
+        "--",
+        adr_path,
+        f"{cac.RELEASES}/{version}/HASHES.sha256",
+    ).strip()
+    result["correction_commit"] = fix
+    at_fix = cac.Tree(repo, fix)
+    before = cac.Tree(repo, commit).read(adr_path)
+    after = at_fix.read(adr_path)
+    if before is None or after is None:
+        gaps.append(f"{who}: {name} is absent at the admission or correction commit")
+        return result
+    if cac.accepted_adr(at_fix, version) != name:
+        gaps.append(
+            f"{who}: {name} does not accept exactly {version} at the correction "
+            f"commit {fix[:12]}"
+        )
+    gaps += [
+        f"{who} in {name}: {g}"
+        for g in _correction_shape_gaps(
+            before.decode("utf-8", "replace"),
+            after.decode("utf-8", "replace"),
+            corrected,
+        )
+    ]
+    quoted = _owner_quote(before.decode("utf-8", "replace"))
+    if (
+        not quoted
+        or not any("ADMIT-SUBJECT" in line for line in quoted)
+        or quoted != _owner_quote(after.decode("utf-8", "replace"))
+    ):
+        gaps.append(
+            f"{who}: the owner's quoted ADMIT-SUBJECT block is absent or changed in {name}"
+        )
+    tree_before = cac.git_out(repo, "rev-parse", f"{commit}:semantics")
+    if cac.git_out(repo, "rev-parse", f"{fix}:semantics") != tree_before:
+        gaps.append(
+            f"{who}: the semantics/ tree changed between admission and correction"
+        )
+    hashes_path = f"{cac.RELEASES}/{version}/HASHES.sha256"
+    changed = cac.git_out(
+        repo, "diff", "--name-only", commit, fix, "--", *_RECORD_ROOTS
+    ).split()
+    extra = sorted(set(changed) - {adr_path, hashes_path})
+    if extra:
+        gaps.append(
+            f"{who}: records other than {name} and {hashes_path} changed since "
+            f"admission: {extra[:10]}"
+        )
+    h_before, _ = cac._hash_lines(
+        cac.Tree(repo, commit).read(hashes_path) or b"", version
+    )
+    h_after, _ = cac._hash_lines(at_fix.read(hashes_path) or b"", version)
+    key = f"./{adr_path}"
+    if (
+        set(h_before) != set(h_after)
+        or any(h_before[k] != h_after[k] for k in h_before if k != key)
+        or h_after.get(key) != cac.sha_bytes(after)
+    ):
+        gaps.append(
+            f"{who}: {hashes_path} changes more than the {name} entry, or that entry "
+            "does not hash the corrected bytes"
+        )
+    return result
+
+
 def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any]:
     """Subject-independent admission evidence for one release on main."""
     gaps: list[str] = []
@@ -728,28 +961,72 @@ def release_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, Any
         return done()
     proof["admission_commit"] = commit
     later = _later_commits(repo, commit, main.ref, f"{cac.RELEASES}/{version}")
-    if later:
-        gaps.append(f"{version}: release record edited after admission: {later}")
     at = cac.Tree(repo, commit)
     adr = cac.accepted_adr(at, version)
+    # The commit whose ADR bytes are the decision record: the admission commit, or a
+    # declared admission correction (`_admission_correction`). Nothing else moves.
+    record_commit = commit
     if adr is None:
-        inventory = cac.release_inventory(at, version)
-        if inventory["status"] != "pass":
-            gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
-        gaps.append(
-            f"{version}: no ADR accepting exactly this version existed at the admission "
-            f"commit {commit[:12]}"
-        )
-        return done()
+        correction = _admission_correction(repo, main, commit, version)
+        if correction is not None and not correction["gaps"]:
+            adr = correction["adr"]
+            record_commit = correction["correction_commit"]
+            proof["admission_correction"] = {
+                k: correction[k]
+                for k in (
+                    "original_admission_commit",
+                    "correction_commit",
+                    "corrected_lines",
+                    "reason",
+                )
+            }
+            # The release record up to the correction is proven (c); only later
+            # edits count against it.
+            later = _later_commits(
+                repo, record_commit, main.ref, f"{cac.RELEASES}/{version}"
+            )
+        else:
+            if later:
+                gaps.append(
+                    f"{version}: release record edited after admission: {later}"
+                )
+            inventory = cac.release_inventory(at, version)
+            if inventory["status"] != "pass":
+                gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
+            if correction is not None:
+                gaps += correction["gaps"]
+            gaps.append(
+                f"{version}: no ADR accepting exactly this version existed at the "
+                f"admission commit {commit[:12]}"
+            )
+            return done()
+    if later:
+        gaps.append(f"{version}: release record edited after admission: {later}")
     proof["adr"] = adr
     adr_path = f"docs/adr/{adr}"
-    raw = at.read(adr_path)
+    record = cac.Tree(repo, record_commit)
+    raw = record.read(adr_path)
     if raw is None:
-        raise cac.InputError(f"{adr_path} listed at {commit[:12]} but unreadable")
-    text = raw.decode("utf-8", "replace")
-    if main.read(adr_path) != raw or _later_commits(repo, commit, main.ref, adr_path):
-        gaps.append(f"{adr}: edited or removed on main after the admission commit")
-    hashes_raw = at.read(f"{cac.RELEASES}/{version}/HASHES.sha256") or b""
+        raise cac.InputError(
+            f"{adr_path} listed at {record_commit[:12]} but unreadable"
+        )
+    # Every decision field is read from the admitted bytes. A correction is proven to
+    # change only its declared shape (`_correction_shape_gaps`), so the admitted text
+    # is the decision record; the corrected bytes are only hashed and compared.
+    admitted_raw = at.read(adr_path) if record_commit != commit else raw
+    text = (admitted_raw or b"").decode("utf-8", "replace")
+    if main.read(adr_path) != raw or _later_commits(
+        repo, record_commit, main.ref, adr_path
+    ):
+        gaps.append(
+            f"{adr}: edited or removed on main after the "
+            + (
+                "admission correction"
+                if record_commit != commit
+                else "admission commit"
+            )
+        )
+    hashes_raw = record.read(f"{cac.RELEASES}/{version}/HASHES.sha256") or b""
     hashes, _ = cac._hash_lines(hashes_raw, version)
     if hashes.get(f"./{adr_path}") != cac.sha_bytes(raw):
         gaps.append(f"{adr}: not hashed by {version} at its admission bytes")
