@@ -4,7 +4,10 @@
     kind: skill
     identity: strategic-planner
     repository_ref: l9.repository-registry/global@1#cursor-governance
-    entrypoint: unresolved
+    entrypoint:
+      path: skills/l9-strategic-plan/SKILL.md
+      skill_name: l9-strategic-plan
+      skill_version: 1.0.0
   predecessor_profiles:
   - l9.projection/strategic-planner-value@1
   - l9.projection/strategic-planner-interaction@1
@@ -24,11 +27,6 @@
     binding_grants_permissions: false
     action_authority: externally_resolved
   unresolved:
-  - coordinate: entrypoint
-    reason: >-
-      skills/l9-strategic-plan/SKILL.md in the registered cursor-governance repository declares no
-      metadata.version, so the exact path, skill name and version cannot all be bound.
-    blocks: binding_activation
   - coordinate: predecessor_migration_dispositions
     reason: >-
       The fourteen predecessor selections absent from the bound domains each have a candidate

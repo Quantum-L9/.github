@@ -97,15 +97,16 @@ owner question remains. The founder packet is Quantum-L9/.github#372
 | OD-4 | **Settled: `contracts-conformance@2`.** Variant A is not admissible | ADR-043 D12 (admitted v3.46.0): `contracts-conformance@1` is non-producible, and consumers re-bind to @2 at admission. The re-bind table names `strategic-planner@2` and `gar@2` "naming @2". The RC-034 successor resolution is a validator change that belongs to the CTO's apply, not an owner decision. |
 | OD-2 + OD-3 | **One owner question** (packet Q2): record acceptance of the 14 dispositions, so `predecessor_migration_dispositions` leaves `unresolved`, or keep it unresolved | Admitted facts only: SPV@2 (ADR-046) selects the two `authority_model` nodes, and SPI@1 (ADR-030) selects the 12 GT terms. Both are role projections of this same consumer. No disposition vocabulary is admitted, so none is proposed. Acceptance is recorded in the admission ADR (the explicit decision record `authority_model#admission_rules` requires) and the binding drops the coordinate. |
 
-**Primary candidate: `records/strategic-planner@2.candidate.yaml`.** It is variant B rendered
-with `tools/candidate.py render --variant B --skill-md <SKILL.md with od1-skill-version.patch>`
-from Cursor-Governance main `97c7fb29`. It is byte-identical to the witnessed `structural-B`
-render. At `.github` main `8dfbd78`, `scripts/validate-semantics.py` passes RC-034 and
-RC-034-NEG. The only failures are SC-008 for `semantics/domain_consumer_bindings.yaml`, because no
-release is cut, and its SC-010 summary. The delivered digest is `ce34260b…`, equal to
-`DIGEST structural-B`. It still lists `predecessor_migration_dispositions` under `unresolved`;
-the owner's answer to Q2 decides whether that entry stays. `variant-A`/`variant-B` stay as
-working renders. Variant A is contrary to ADR-043 D12.
+**Primary candidate: `records/strategic-planner@2.variant-B.yaml`, now resolved.** It is
+re-rendered with `tools/candidate.py render --variant B --skill-md <SKILL.md with
+od1-skill-version.patch>` from Cursor-Governance main `97c7fb29`, and is byte-identical to the
+witnessed `structural-B` render. In `evidence/witnesses.txt`, the `current-B` case predates this
+resolution; the resolved form is that run's `structural-B` (digest `ce34260b…`). At `.github` main
+`8dfbd78`, `scripts/validate-semantics.py` passes RC-034 and RC-034-NEG. The only failures are
+SC-008 for `semantics/domain_consumer_bindings.yaml`, because no release is cut, and its SC-010
+summary. The delivered digest is again `ce34260b…`. The record still lists
+`predecessor_migration_dispositions` under `unresolved`; the owner's answer to Q2 decides whether
+that entry stays. `variant-A` stays as a working render and is contrary to ADR-043 D12.
 
 The combined apply-ready diff for both successor bindings, with one shared RC-034 successor
 delta, is in #372: `docs/candidates/founder-decisions/FND-L9-apply.diff`.
