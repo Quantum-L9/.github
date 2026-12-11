@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -29,6 +30,7 @@ from test_check_admission_closure import (
     Repo,
 )
 
+PRODUCTION_PINS = tuple(vae.PINNED_CORRECTIONS)
 HEAD40 = "a" * 40
 SENTENCE = f"The candidate is Quantum-L9/.github#9, head `{HEAD40}`."
 # The admitted status line uses only the closed residual forms (FND-A115), in ADR-047's
@@ -97,10 +99,19 @@ class AdmissionCorrection(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        # Test seam (FND-A128): the verifier reads only its committed PINNED_CORRECTIONS;
+        # each fixture swaps in a list pinning its own admission. A test that clears the
+        # list, or restores PRODUCTION_PINS, sees exactly what production would.
+        self.pins = []
+        patcher = mock.patch.object(vae, "PINNED_CORRECTIONS", self.pins)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.repo, self.name, self.admitted = self.defective_admission()
         self.path = f"docs/adr/{self.name}"
 
-    def defective_admission(self, status=STATUS, root="repo"):
+    def defective_admission(
+        self, status=STATUS, root="repo", *, quote_extra="", pin_sentence=SENTENCE
+    ):
         repo = Repo(self.tmp / root)
         repo.root.mkdir(parents=True)
         repo.git("init", "-q")
@@ -117,11 +128,24 @@ class AdmissionCorrection(unittest.TestCase):
         text = repo.read(path).replace(
             status,
             status
-            + f"\n\n> ADMIT-SUBJECT v1.0.0 {tree} verify=PASS\n>\n> I admit v1.0.0.",
+            + f"\n\n> ADMIT-SUBJECT v1.0.0 {tree} verify=PASS\n>\n> I admit v1.0.0."
+            + quote_extra,
         )
         repo.write(path, text)
         repo.release("v1.0.0", ADMITTED.format(adr="ADR-001"))
         commit = repo.commit("admit v1.0.0 with a status line that names a candidate")
+        self.pins[:] = [
+            {
+                "adr_path": path,
+                "admission_commit": commit,
+                "admitted_blob_sha256": hashlib.sha256(
+                    (repo.root / path).read_bytes()
+                ).hexdigest(),
+                "relocated_sentence_sha256": hashlib.sha256(
+                    pin_sentence.encode("utf-8")
+                ).hexdigest(),
+            }
+        ]
         return repo, name, commit
 
     def proof(self):
@@ -404,7 +428,9 @@ class AdmissionCorrection(unittest.TestCase):
         that relocates exactly that sentence in the otherwise accepted shape."""
         status = status_line(pointer=sentence)
         root = "r-" + "".join(c if c.isalnum() else "-" for c in sentence)[:40]
-        self.repo, self.name, self.admitted = self.defective_admission(status, root)
+        self.repo, self.name, self.admitted = self.defective_admission(
+            status, root, pin_sentence=sentence
+        )
         self.path = f"docs/adr/{self.name}"
         text = self.repo.read(self.path).replace(f"{sentence} ", "", 1)
         text = text.replace("\n## Subject", f"\n{sentence}\n\n## Subject", 1)
@@ -477,7 +503,7 @@ class AdmissionCorrection(unittest.TestCase):
 
     def test_denial_outside_every_word_list_is_refused_by_the_grammar(self):
         proof = self.residual_refused(
-            status_line(extra="This admission is null."), "g-null"
+            status_line(extra="This admission is moot."), "g-moot"
         )
         self.assertNotIn("still carries non-acceptance", "\n".join(proof["gaps"]))
 
@@ -597,6 +623,112 @@ class AdmissionCorrection(unittest.TestCase):
                 )
             ),
         )
+
+    # FND-A128: pinned targets (primary), the admitted-bytes denial scan (defence in
+    # depth) and ASCII-only placeholders. FND-L3's F-OUT and F-SID witnesses included.
+
+    PINNED_GAP = "correction target not pinned"
+    ADMITTED_DENIAL_GAP = "the admitted ADR carries non-acceptance semantics"
+
+    def pointer_only(self, status=STATUS, root="p", *, quote_extra=""):
+        """A pointer-only relocation of a fresh admission; the fixture pins it."""
+        self.repo, self.name, self.admitted = self.defective_admission(
+            status, root, quote_extra=quote_extra
+        )
+        self.path = f"docs/adr/{self.name}"
+        self.correct()
+        self.repo.commit("relocate only the pointer")
+        return self.proof
+
+    def test_unpinned_but_otherwise_perfect_record_is_refused(self):
+        self.correct()
+        self.repo.commit("correct the ADR")
+        self.assertEqual(self.proof()["status"], "pass", self.proof()["gaps"])
+        self.pins[:] = []
+        self.assert_refused(self.proof(), f"{self.PINNED_GAP}: {self.path}")
+        self.pins[:] = PRODUCTION_PINS
+        self.assert_refused(self.proof(), "is on no entry of PINNED_CORRECTIONS")
+
+    def test_pinned_path_with_a_wrong_blob_digest_is_refused(self):
+        self.correct()
+        self.repo.commit("correct the ADR")
+        self.pins[0] = dict(self.pins[0], admitted_blob_sha256="0" * 64)
+        self.assert_refused(self.proof(), f"{self.PINNED_GAP}: the admitted bytes")
+
+    def test_pinned_record_relocating_another_sentence_is_refused(self):
+        self.correct()
+        self.repo.commit("correct the ADR")
+        self.pins[0] = dict(self.pins[0], relocated_sentence_sha256="0" * 64)
+        self.assert_refused(self.proof(), f"{self.PINNED_GAP}: the relocated sentences")
+
+    def test_production_pins_cover_only_adr_047(self):
+        self.assertEqual(len(PRODUCTION_PINS), 1)
+        pin = PRODUCTION_PINS[0]
+        self.assertTrue(pin["adr_path"].startswith("docs/adr/ADR-047-"))
+        self.assertEqual(
+            pin["admission_commit"], "8dfbd788cd76d92ee2861ddd891815f8237baaea"
+        )
+        sentence = (
+            "The candidate is Quantum-L9/.github#358, head "
+            "`5bf26f004e10ac94a59ad84281ad4205775bffa9`."
+        )
+        self.assertEqual(
+            pin["relocated_sentence_sha256"],
+            hashlib.sha256(sentence.encode("utf-8")).hexdigest(),
+        )
+
+    # FND-L3 F-OUT: a denial present at admission, outside the status line.
+    F_OUT: ClassVar[dict] = {
+        "void in body": "\n\nThis admission is void.",
+        "revoke in quote": "\n> I revoke this admission.",
+        "null in quote": "\n> This admission is null.",
+    }
+
+    def test_denial_outside_the_status_line_is_refused(self):
+        for label, extra in self.F_OUT.items():
+            with self.subTest(label):
+                proof = self.pointer_only(
+                    root="o-" + label.replace(" ", "-"), quote_extra=extra
+                )
+                self.assert_refused(proof(), self.ADMITTED_DENIAL_GAP)
+                self.pins[:] = PRODUCTION_PINS
+                self.assert_refused(proof(), self.PINNED_GAP)
+
+    # FND-L3 F-SID: correctly shaped ids that spell a denial.
+    F_SID: ClassVar[tuple] = (
+        "session_01THISADMISSIONISNULL000",
+        "session_01OWNERDENIEDTHISRECORD0",
+    )
+
+    def test_session_id_spelling_a_denial_is_refused(self):
+        for sid in self.F_SID:
+            with self.subTest(sid):
+                self.assertRegex(sid, f"^{vae._SESSION}$")
+                status = status_line(
+                    relayed=RELAYED.replace("session_01fixturemaster000000001", sid)
+                )
+                proof = self.pointer_only(status, "i-" + sid[-12:])
+                self.assert_refused(proof(), f"master value {sid!r}")
+                self.pins[:] = PRODUCTION_PINS
+                self.assert_refused(proof(), self.PINNED_GAP)
+
+    def test_non_ascii_digits_are_refused(self):
+        for label, status in {
+            "fullwidth date": status_line(
+                confirmed=CONFIRMED.replace("2026-12-11", "２０２６-１２-１１")
+            ),
+            "arabic-indic timestamp": status_line(
+                relayed=RELAYED.replace("T02:03Z", "T٠٢:٠٣Z")
+            ),
+            "fullwidth version": status_line(
+                accept=ACCEPT.replace("v1.0.0", "v１.0.0")
+            ),
+            "arabic-indic relay tag": status_line(
+                relayed=RELAYED.replace("FND-A46", "FND-A٤٦")
+            ),
+        }.items():
+            with self.subTest(label):
+                self.residual_refused(status, "u-" + label.replace(" ", "-"))
 
     def test_later_edit_after_the_correction_is_refused(self):
         self.correct()

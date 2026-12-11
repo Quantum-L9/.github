@@ -731,7 +731,7 @@ _STATUS_DENIAL = re.compile(
     r"\bcandidate\b|\bdoes not admit\b|\bnot admitted\b|\bnot accepted\b|\bpending\b|"
     r"\bwithdraw\w*|\bsupersed\w*|\brescind\w*|\brevok\w*|\brevocation\b|"
     r"\breject\w*|\bvoid\w*|\bannul\w*|\bretract\w*|\bcancel\w*|"
-    r"\bnot in force\b|\bno longer\b|\binvalid\w*",
+    r"\bnot in force\b|\bno longer\b|\binvalid\w*|\bnull\w*|\bden(?:y|ie[ds]|ial)\w*",
     re.IGNORECASE,
 )
 # The same denials inside a placeholder value (an id), where no word boundary or space
@@ -776,6 +776,39 @@ _RESIDUAL_FORMS = (
         r"`semantics/authority_model\.yaml#admission_rules` requires\.$"
     ),
     re.compile(r"^The owner wrote:$"),
+)
+# FND-A128 (FND-L4): ASCII only, so fullwidth or Arabic-Indic digits never match \d.
+_RESIDUAL_FORMS = tuple(re.compile(f.pattern, re.ASCII) for f in _RESIDUAL_FORMS)
+# FND-A128 (FND-L3 option (a)): the same vocabulary over the admitted ADR's body and
+# owner-quoted lines. "candidate" alone is left out there: a decision record's subject
+# table names its "Candidate pull request" and its RELEASED_CANDIDATE evidence (ADR-047
+# does), so that noun is denial only on the status line, where the grammar and
+# _STATUS_DENIAL still refuse it.
+_ADMITTED_DENIAL = tuple(
+    re.compile(
+        p.pattern.replace(r"\bcandidate\b|", "").replace("candidate|", ""), p.flags
+    )
+    for p in (_STATUS_DENIAL, _VALUE_DENIAL)
+)
+# FND-A128 PINNED TARGETS: the only decision records a correction may apply to. Each
+# entry is a founder-reviewed change to this repository and binds the ADR path, its
+# admission commit, the sha256 of the ADR bytes admitted there and the sha256 of the one
+# relocated sentence; any other record is refused ("correction target not pinned").
+PINNED_CORRECTIONS: tuple[dict[str, str], ...] = (
+    {
+        "adr_path": (
+            "docs/adr/ADR-047-autonomy-activation-successors-technical-coordination-"
+            "v2-and-operating-plane-v3.md"
+        ),
+        "admission_commit": "8dfbd788cd76d92ee2861ddd891815f8237baaea",
+        "admitted_blob_sha256": (
+            "1186cb163f53918affb80ac8afe818b871c3cb4b80f478c6716ea3c981049644"
+        ),
+        # "The candidate is Quantum-L9/.github#358, head `5bf26f00…`."
+        "relocated_sentence_sha256": (
+            "9e72fc63c36ac61f797ac4ead7980f48c88f52308e4b64f050e5e771e4d7c8f3"
+        ),
+    },
 )
 
 
@@ -984,6 +1017,68 @@ def _correction_shape_gaps(
     return gaps
 
 
+def _relocated_sentences(corrected: str) -> list[str]:
+    """The sentences a correction record quotes under "Corrected lines"."""
+    return [s.strip() for s in re.findall(r'"([^"\n]+)"', corrected) if s.strip()]
+
+
+def _pin_gaps(adr_path: str, commit: str, before: bytes, corrected: str) -> list[str]:
+    """Gaps unless the correction is exactly one entry of PINNED_CORRECTIONS (FND-A128).
+
+    The entry binds the ADR path, the admission commit, the sha256 of the ADR bytes
+    admitted at that commit and the sha256 of the one relocated sentence. There is no
+    other way in: a record not on the committed list is refused.
+    """
+    blob = hashlib.sha256(before).hexdigest()
+    moved = _relocated_sentences(corrected)
+    entries = [
+        pin
+        for pin in PINNED_CORRECTIONS
+        if pin["adr_path"] == adr_path and pin["admission_commit"] == commit
+    ]
+    if len(entries) != 1:
+        where = "on more than one" if entries else "on no"
+        return [
+            (
+                f"correction target not pinned: {adr_path} admitted at {commit[:12]} "
+                f"is {where} entry of PINNED_CORRECTIONS"
+            )
+        ]
+    pin = entries[0]
+    gaps = []
+    if blob != pin["admitted_blob_sha256"]:
+        gaps.append(
+            f"correction target not pinned: the admitted bytes of {adr_path} hash to "
+            f"sha256:{blob}, not the pinned sha256:{pin['admitted_blob_sha256']}"
+        )
+    digests = [hashlib.sha256(s.encode("utf-8")).hexdigest() for s in moved]
+    if digests != [pin["relocated_sentence_sha256"]]:
+        gaps.append(
+            "correction target not pinned: the relocated sentences are not exactly the "
+            f"pinned sentence sha256:{pin['relocated_sentence_sha256']}"
+        )
+    return gaps
+
+
+def _admitted_denial_gaps(before: str, corrected: str) -> list[str]:
+    """FND-L3 option (a), defence in depth: the admitted ADR, minus the relocated
+    sentences and code, must carry no denial anywhere, owner-quoted lines included."""
+    text = before
+    for sentence in _relocated_sentences(corrected):
+        text = text.replace(sentence, "")
+    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    text = re.sub(r"`[^`\n]*`", "", text)
+    found = {w.lower() for pattern in _ADMITTED_DENIAL for w in pattern.findall(text)}
+    if not found:
+        return []
+    return [
+        (
+            "the admitted ADR carries non-acceptance semantics outside the relocated "
+            f"sentence (body or owner quote): {sorted(found)}"
+        )
+    ]
+
+
 def _admission_correction(
     repo: Path, main: cac.Tree, commit: str, version: str
 ) -> dict[str, Any] | None:
@@ -1077,6 +1172,11 @@ def _admission_correction(
     if before is None or after is None:
         gaps.append(f"{who}: {name} is absent at the admission or correction commit")
         return result
+    gaps += [f"{who}: {g}" for g in _pin_gaps(adr_path, commit, before, corrected)]
+    gaps += [
+        f"{who} in {name}: {g}"
+        for g in _admitted_denial_gaps(before.decode("utf-8", "replace"), corrected)
+    ]
     if cac.accepted_adr(at_fix, version) != name:
         gaps.append(
             f"{who}: {name} does not accept exactly {version} at the correction "
