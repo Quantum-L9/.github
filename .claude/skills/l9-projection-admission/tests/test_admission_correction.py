@@ -388,6 +388,36 @@ class AdmissionCorrection(unittest.TestCase):
         self.repo.commit("correction quoting a pointer outside the grammar")
         self.assert_refused(self.proof(), "may be relocated")
 
+    # FND-L3 F-D8-1: the pointer is the only thing relocated, but the admitted status
+    # line also carries a denial the fail-closed NOT_ACCEPTED vocabulary lacks. Lifting
+    # the pointer must not expose that denial as an acceptance.
+    LEFT_BEHIND: ClassVar[dict] = {
+        "rescinded": "The owner has rescinded this decision.",
+        "revoked": "Admission was revoked on review.",
+        "rejected": "The owner rejected this release.",
+        "void": "This admission is void.",
+        "annulled": "The owner annulled this decision.",
+        "retracted": "This decision was retracted.",
+        "cancelled": "The admission was cancelled.",
+        "no longer in force": "This decision is no longer in force.",
+    }
+
+    def test_pointer_relocation_never_exposes_a_denial(self):
+        for word, denial in self.LEFT_BEHIND.items():
+            with self.subTest(word):
+                status = (
+                    f"**Status:** Accepted for semantic-foundation v1.0.0. {SENTENCE} "
+                    f"{denial} {EFFECT} {REF}"
+                )
+                root = "d-" + "".join(c if c.isalnum() else "-" for c in word)
+                self.repo, self.name, self.admitted = self.defective_admission(
+                    status, root
+                )
+                self.path = f"docs/adr/{self.name}"
+                self.correct()
+                self.repo.commit("relocate only the pointer, leaving a denial behind")
+                self.assert_refused(self.proof(), "still carries non-acceptance")
+
     def test_later_edit_after_the_correction_is_refused(self):
         self.correct()
         self.repo.commit("correct the ADR")

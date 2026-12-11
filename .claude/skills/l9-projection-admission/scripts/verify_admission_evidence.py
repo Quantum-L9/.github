@@ -722,6 +722,17 @@ _NON_ACCEPTANCE = re.compile(
 _ACCEPTANCE = re.compile(
     r"\b(?:accept\w*|admi(?:t|ts|tted|ssion)|confirm\w*)\b", re.IGNORECASE
 )
+# FND-L3 F-D8-1: what the admitted status line may NOT say once the pointer is removed.
+# The correction exists only to lift a provenance pointer out of an otherwise pure
+# acceptance statement, so any denial, revocation or invalidity left behind fails closed.
+# Every NOT_ACCEPTED class (check_admission_closure.py) plus the words it lacks.
+_STATUS_DENIAL = re.compile(
+    r"\bcandidate\b|\bdoes not admit\b|\bnot admitted\b|\bnot accepted\b|\bpending\b|"
+    r"\bwithdraw\w*|\bsupersed\w*|\brescind\w*|\brevok\w*|\brevocation\b|"
+    r"\breject\w*|\bvoid\w*|\bannul\w*|\bretract\w*|\bcancel\w*|"
+    r"\bnot in force\b|\bno longer\b|\binvalid\w*",
+    re.IGNORECASE,
+)
 # Record paths a correction may touch, relative to which nothing else may change.
 _RECORD_ROOTS = ("semantics", "docs/adr", cac.RELEASES)
 
@@ -814,6 +825,15 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
             expected = expected[:at] + expected[end + 1 :]
         else:
             expected = expected[: at - 1]
+    # The admitted acceptance, without the pointer, must be pure acceptance: quoted
+    # owner words and code spans are set aside exactly as `accepted_adr` does.
+    denial = _STATUS_DENIAL.findall(cac.QUOTED.sub("", expected))
+    if denial:
+        gaps.append(
+            "the admitted status line still carries non-acceptance semantics once the "
+            f"pointer is removed: {sorted({w.lower() for w in denial})}"
+        )
+        return gaps
     new_status = [
         i for i, line in enumerate(new_lines) if line.startswith("**Status:**")
     ]
