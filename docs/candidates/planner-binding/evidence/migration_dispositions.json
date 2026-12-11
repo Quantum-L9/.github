@@ -1,0 +1,58 @@
+{
+  "schema": "l9.candidate-evidence/predecessor-migration-dispositions-v1",
+  "binding": "l9.domain-consumer-binding/strategic-planner@2",
+  "predecessor": "l9.domain-consumer-binding/strategic-planner@1",
+  "admission": "not_granted",
+  "basis": "The fourteen `missing` nodes recorded for strategic-planner@1 in docs/candidates/domain-projection-architecture-v1/evidence/migration_equivalence.json (old_nodes 64, missing 14, added 116), each matched to an admitted consumer-class projection profile of the same consumer `strategic-planner` that selects that exact node. Selectors were read from semantics/projection_profiles.yaml at the base revision. This file records candidate dispositions only; an owner records acceptance.",
+  "disposition_vocabulary": {
+    "retained_role_projection": "The node stays selected by an admitted, separately retained role projection of the same consumer; the binding's domains do not absorb it.",
+    "owner_decision": "No admitted record settles the disposition; the owner decides."
+  },
+  "retaining_profiles": {
+    "l9.projection/strategic-planner-value@2": {
+      "admitted_by": "ADR-046 (Semantic Foundation v3.55.0)",
+      "successor_of": "l9.projection/strategic-planner-value@1",
+      "composition": "l9.compose/strategic-planner-value@2",
+      "applicability": "an applicable quantified Strategic Value claim (Cursor-Governance skills/l9-strategic-plan/SKILL.md, 'Admitted Strategic Value consumer binding')"
+    },
+    "l9.projection/strategic-planner-interaction@1": {
+      "admitted_by": "ADR-030 (Semantic Foundation v3.33.0)",
+      "composition": "l9.compose/strategic-planner-interaction@1",
+      "applicability": "strategic interaction analysis applies (conditional actor responses)"
+    }
+  },
+  "dispositions": [
+    {"source_class": "authority_model", "node": "$.strategic_authority", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-value@2", "selector": "$.strategic_authority", "applicability": "quantified Strategic Value episode", "owner_decision": "OD-2"},
+    {"source_class": "authority_model", "node": "$.strategic_cognition_authority", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-value@2", "selector": "$.strategic_cognition_authority", "applicability": "quantified Strategic Value episode", "owner_decision": "OD-2"},
+    {"source_class": "vocabulary", "node": "$.terms.actor_response_model", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.actor_response_model", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.conditional_best_response", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.conditional_best_response", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.deviation_gain", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.deviation_gain", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.equilibrium_assessment", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.equilibrium_assessment", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.incentive_bearing_commitment", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.incentive_bearing_commitment", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.incentive_compatibility", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.incentive_compatibility", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.information_disclosure_decision", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.information_disclosure_decision", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.policy_exploitability", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.policy_exploitability", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.strategic_game_model", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.strategic_game_model", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.strategic_interaction", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.strategic_interaction", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.strategic_interaction_assessment", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.strategic_interaction_assessment", "applicability": "strategic interaction episode", "owner_decision": "OD-3"},
+    {"source_class": "vocabulary", "node": "$.terms.strategy_profile", "candidate_disposition": "retained_role_projection", "retained_by": "l9.projection/strategic-planner-interaction@1", "selector": "$.terms.strategy_profile", "applicability": "strategic interaction episode", "owner_decision": "OD-3"}
+  ],
+  "domain_profile_changes": [
+    {
+      "binding_field": "conditional[profile]",
+      "from": "l9.projection/contracts-conformance@1",
+      "to": "l9.projection/contracts-conformance@2",
+      "predecessor_ref": ".github main 8dfbd78 semantics/domain_consumer_bindings.yaml:150 (strategic-planner@1 conditional)",
+      "settled_by": "ADR-043 D12 (Semantic Foundation v3.46.0): contracts-conformance@1 is non-producible after v3.46.0; new production uses @2; consumers re-bind at admission. ADR-043 'Consumer re-bind readiness' lists `.github` binding strategic-planner@1 (:150) with re-bind step 'strategic-planner@2 naming @2'.",
+      "selection_change": "ADR-043 D6 and its Subject line: contracts-conformance@2 is successor_of @1 with the same sources, selectors and forbidden set as @1, plus $.invariants[?(@.id==\"L9-AUDIT-001\")] in ledger order (semantics/projection_profiles.yaml, @1 at :3284, @2 at :3463). Every @1 node stays selected; one node is added.",
+      "validator": "RC-034 maps @2 to the same domain record (DOMAIN_SUCCESSORS, scripts/validate-semantics.py); the binding-side successor resolution is the CTO's shared-file apply (FND-L9-apply.diff in Quantum-L9/.github#375).",
+      "owner_decision": "none: settled by an admitted record (former OD-4)"
+    }
+  ],
+  "counts": {"predecessor_selections": 64, "missing": 14, "retained_role_projection": 14, "owner_decision_only": 0, "added_by_domains": 116},
+  "not_established": [
+    "Producer output: no Semantic Compiler run of the complete selected profile set exists for this binding (doc 04 G2/O3); the coverage above is selector-level.",
+    "Unconditional availability: both retaining profiles apply only under their applicability condition; whether a default (non-numerical, non-interaction) planning episode needs the two authority nodes is OD-2.",
+    "The 116 added selections are not reviewed here (doc 04 G3)."
+  ]
+}
