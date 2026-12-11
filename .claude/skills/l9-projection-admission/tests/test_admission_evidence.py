@@ -1732,7 +1732,11 @@ class RealHistoryCriterionIII(unittest.TestCase):
 
     def test_only_the_never_admitted_identity_is_reclassified(self):
         # Fails closed: missing history is an error, not a skip.
-        main = cac.Tree(REPO_ROOT, "origin/main")
+        # HEAD is the tree under test, as in RealHistoryDecisionLayouts: in a pull_request
+        # or merge_group run it is the merge commit whose first parent is main, so the
+        # history read is main plus the change under test. `origin/main` there is the
+        # base without the change, which no corrective change could ever pass.
+        main = cac.Tree(REPO_ROOT, "HEAD")
         self.assertIn("v3.47.0", cac.release_versions(main))
         tree, _, refusal, _ = vae._predecessor_subject(REPO_ROOT, main, "v3.47.0")
         self.assertIsNone(refusal)
