@@ -12,9 +12,9 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import ClassVar
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -103,7 +103,7 @@ class AdmissionCorrection(unittest.TestCase):
         # each fixture swaps in a list pinning its own admission. A test that clears the
         # list, or restores PRODUCTION_PINS, sees exactly what production would.
         self.pins = []
-        patcher = mock.patch.object(vae, "PINNED_CORRECTIONS", self.pins)
+        patcher = unittest.mock.patch.object(vae, "PINNED_CORRECTIONS", self.pins)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.repo, self.name, self.admitted = self.defective_admission()
