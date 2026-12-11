@@ -1,0 +1,35 @@
+id: l9.domain-consumer-binding/gar@2
+successor_of: l9.domain-consumer-binding/gar@1
+consumer:
+  kind: skill
+  identity: l9-global-architect
+  repository_ref: l9.repository-registry/global@1#cursor-governance
+  entrypoint:
+    path: skills/l9-global-architect/SKILL.md
+    skill_name: l9-global-architect
+    skill_version: 0.8.4
+predecessor_profiles:
+- l9.projection/gar-architecture-observer@1
+- l9.projection/architecture-intelligence@1
+requires:
+- l9.projection/architecture@1
+- l9.projection/governance@1
+- l9.projection/evidence-provenance@1
+- l9.projection/contracts-conformance@2
+- l9.projection/capabilities-dependencies@1
+conditional:
+- profile: l9.projection/strategic-value@1
+  activation: explicit_task_requirement
+- profile: l9.projection/signals@1
+  activation: explicit_task_requirement
+- profile: l9.projection/identity-attribution@1
+  activation: explicit_task_requirement
+authority:
+  binding_grants_permissions: false
+  action_authority: externally_resolved
+unresolved:
+- coordinate: predecessor_migration_dispositions
+  reason: >-
+    The predecessor selections no bound domain carries have proposed dispositions
+    (evidence/gar_dispositions.json) awaiting the owner's decision; none is recorded.
+  blocks: consumer_migration
