@@ -103,7 +103,12 @@ def main(checkout: str, version: str) -> int:
     for name, lines in texts.items():
         (target / name).write_text("\n".join(lines), encoding="utf-8")
     inventory = [f"./{p}" for p in sources] + [f"./docs/adr/{p.name}" for p in adrs]
-    inventory += ["./docs/adr/README.md", "./MANIFEST.md", "./README.md", "./RELEASE_VALIDATION.md"]
+    inventory += [
+        "./docs/adr/README.md",
+        "./MANIFEST.md",
+        "./README.md",
+        "./RELEASE_VALIDATION.md",
+    ]
     lines = []
     for rel in sorted(inventory, key=lambda p: p.encode("utf-8")):
         on_disk = target / rel[2:] if rel.count("/") == 1 else root / rel[2:]

@@ -96,7 +96,9 @@ def classify(
                     out[rel] = "unprovenanced:working bytes differ from the commit"
                     continue
                 if records is not None and records.get(rel) != sha(blob):
-                    out[rel] = "unprovenanced:record digest does not match the committed bytes"
+                    out[rel] = (
+                        "unprovenanced:record digest does not match the committed bytes"
+                    )
                     continue
                 out[rel] = f"product_authored_source:{role}"
     return out
@@ -145,7 +147,9 @@ def compiler_attested_paths(repo: Path) -> set[str]:
     pyproject = (manifest.get("distribution") or {}).get("pyproject")
     if pyproject is not None:
         paths.add(str(pyproject.get("path")))
-    paths.update(str(e.get("path")) for e in (manifest.get("birth") or {}).get("artifacts") or [])
+    paths.update(
+        str(e.get("path")) for e in (manifest.get("birth") or {}).get("artifacts") or []
+    )
     return paths
 
 
@@ -170,7 +174,9 @@ def real_repository(repo: Path) -> int:
     print(f"repository {spec['repository']['id']} commit {commit} topology {digest}")
     for verdict, count in sorted(tally.items()):
         print(f"  {count:4d}  {verdict}")
-    bad = sorted(p for p, v in got.items() if not v.startswith(("product_authored", "compiled")))
+    bad = sorted(
+        p for p, v in got.items() if not v.startswith(("product_authored", "compiled"))
+    )
     for path in bad:
         print(f"  unprovenanced: {path} -> {got[path]}")
     return 0 if not bad else 1
@@ -184,7 +190,9 @@ def main() -> int:
     def expect(name: str, got: dict[str, str], path: str, want: str) -> None:
         verdict = got.get(path) or got.get("*")
         ok = verdict == want if ":" in want else (verdict or "").startswith(want)
-        print(f"{'PASS' if ok else 'FAIL'} {name}: {path} -> {verdict} (expected {want})")
+        print(
+            f"{'PASS' if ok else 'FAIL'} {name}: {path} -> {verdict} (expected {want})"
+        )
         if not ok:
             failures.append(name)
 
@@ -194,14 +202,35 @@ def main() -> int:
 
         # Positive: a State-like hand-authored repository is provenanced in every role.
         got = classify(repo, commit, digest, roots, compiler_attested=set())
-        expect("positive", got, "contracts/OPERATION_SEMANTICS.yaml",
-               "product_authored_source:semantic_contract")
-        expect("positive", got, "src/example/service.py", "product_authored_source:implementation")
-        expect("positive", got, "tests/test_service.py", "product_authored_source:verification")
+        expect(
+            "positive",
+            got,
+            "contracts/OPERATION_SEMANTICS.yaml",
+            "product_authored_source:semantic_contract",
+        )
+        expect(
+            "positive",
+            got,
+            "src/example/service.py",
+            "product_authored_source:implementation",
+        )
+        expect(
+            "positive",
+            got,
+            "tests/test_service.py",
+            "product_authored_source:verification",
+        )
 
         # A path the compiler attests stays compiled_artifact, never product-authored.
-        got = classify(repo, commit, digest, roots, compiler_attested={"src/example/service.py"})
-        expect("compiled-stays-compiled", got, "src/example/service.py", "compiled_artifact")
+        got = classify(
+            repo, commit, digest, roots, compiler_attested={"src/example/service.py"}
+        )
+        expect(
+            "compiled-stays-compiled",
+            got,
+            "src/example/service.py",
+            "compiled_artifact",
+        )
 
         # Negative: a hand-written manifest claim is not provenance. The file is outside every
         # declared root; a repository-authored list naming it (with a correct digest) changes
@@ -216,9 +245,15 @@ def main() -> int:
         git(repo, "commit", "-q", "-m", "a claimed file outside the roots")
         commit2 = git(repo, "rev-parse", "HEAD").strip()
         got = classify(repo, commit2, digest, roots, compiler_attested=set())
-        claimed = got.get("scripts/tool.py", "unprovenanced:outside every declared root")
-        expect("hand-written-claim", {"scripts/tool.py": claimed}, "scripts/tool.py",
-               "unprovenanced")
+        claimed = got.get(
+            "scripts/tool.py", "unprovenanced:outside every declared root"
+        )
+        expect(
+            "hand-written-claim",
+            {"scripts/tool.py": claimed},
+            "scripts/tool.py",
+            "unprovenanced",
+        )
 
         # Negative: an unattested file (present in a root, not committed at the bound commit).
         (repo / "src/example/stray.py").write_text("x = 1\n")
@@ -226,31 +261,59 @@ def main() -> int:
         expect("unattested", got, "src/example/stray.py", "unprovenanced")
         # A record claiming it, even with the file's true digest, provenances nothing.
         forged = {"src/example/stray.py": sha(b"x = 1\n")}
-        got = classify(repo, commit2, digest, roots, compiler_attested=set(), records=forged)
-        expect("unattested-with-forged-record", got, "src/example/stray.py", "unprovenanced")
+        got = classify(
+            repo, commit2, digest, roots, compiler_attested=set(), records=forged
+        )
+        expect(
+            "unattested-with-forged-record",
+            got,
+            "src/example/stray.py",
+            "unprovenanced",
+        )
         (repo / "src/example/stray.py").unlink()
 
         # Negative: a digest mismatch (the evidence record does not match the committed bytes).
         records = {
             "contracts/OPERATION_SEMANTICS.yaml": sha(b"tampered\n"),
-            "src/example/service.py": sha(committed(repo, commit2, "src/example/service.py") or b""),
-            "tests/test_service.py": sha(committed(repo, commit2, "tests/test_service.py") or b""),
+            "src/example/service.py": sha(
+                committed(repo, commit2, "src/example/service.py") or b""
+            ),
+            "tests/test_service.py": sha(
+                committed(repo, commit2, "tests/test_service.py") or b""
+            ),
         }
-        got = classify(repo, commit2, digest, roots, compiler_attested=set(), records=records)
-        expect("digest-mismatch", got, "contracts/OPERATION_SEMANTICS.yaml", "unprovenanced")
-        expect("digest-match", got, "src/example/service.py",
-               "product_authored_source:implementation")
+        got = classify(
+            repo, commit2, digest, roots, compiler_attested=set(), records=records
+        )
+        expect(
+            "digest-mismatch",
+            got,
+            "contracts/OPERATION_SEMANTICS.yaml",
+            "unprovenanced",
+        )
+        expect(
+            "digest-match",
+            got,
+            "src/example/service.py",
+            "product_authored_source:implementation",
+        )
 
         # Negative: working bytes edited after the commit.
-        (repo / "tests/test_service.py").write_text("def test_serve():\n    assert False\n")
+        (repo / "tests/test_service.py").write_text(
+            "def test_serve():\n    assert False\n"
+        )
         got = classify(repo, commit2, digest, roots, compiler_attested=set())
         expect("modified-after-commit", got, "tests/test_service.py", "unprovenanced")
 
         # Negative: a commit not bound to the topology digest decides nothing.
-        got = classify(repo, commit2, sha(b"another topology\n"), roots, compiler_attested=set())
+        got = classify(
+            repo, commit2, sha(b"another topology\n"), roots, compiler_attested=set()
+        )
         expect("unbound-topology", got, "*", "unresolved")
 
-    print(f"{'OK' if not failures else 'FAILED'}: {len(failures)} witness(es) not decided as expected")
+    print(
+        f"{'OK' if not failures else 'FAILED'}: {len(failures)} witness(es) not decided as expected"
+    )
     return 0 if not failures else 1
 
 
