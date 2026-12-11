@@ -22,8 +22,9 @@ Cursor-Governance `715f4869cd56fafcfe0018b1f8b5f83e326e8220`.
 
 ## The candidate binding
 
-`records/strategic-planner@2.variant-B.yaml` is the recommended record and
-`records/strategic-planner@2.variant-A.yaml` is the alternative. Both are rendered by
+`records/strategic-planner@2.variant-B.yaml` is the primary candidate (CTO ANSWER FND-A15) and
+`records/strategic-planner@2.variant-A.yaml` is the documented fallback. Neither record carries a
+placeholder version; the structural value `1.0.0` exists only inside the witness run. Both are rendered by
 `tools/candidate.py render --skill-md <Cursor-Governance>/skills/l9-strategic-plan/SKILL.md`:
 
 - `successor_of: l9.domain-consumer-binding/strategic-planner@1`; @1 is not edited (C1).
@@ -79,10 +80,10 @@ selections are unreviewed (G3).
 
 | Id | Decision | Candidate default |
 |---|---|---|
-| OD-1 | `skill_version` of `skills/l9-strategic-plan/SKILL.md`. It is set at Cursor-Governance (doc 05:244); no version is invented here | Entrypoint `unresolved` until it is pinned, then re-render with `--skill-md` |
+| OD-1 | **OWNER/CONSUMER item, owned by the Cursor-Governance / strategic-plan owner, not Foundation:** `l9-strategic-plan` must declare a skill version. Sources searched (CTO ANSWER FND-A15): Cursor-Governance `skills/l9-strategic-plan/SKILL.md` frontmatter and `agents/*.yaml` at `715f4869` declare none; `Quantum-L9/l9-strategic-plan` was not found or not accessible to this session (`add_repo` and `list_repos` returned nothing), so no version could be read there. No version is invented here (doc 05:244) | Entrypoint `unresolved` until a version is declared, then re-render with `--skill-md` |
 | OD-2 | Accept `retained_role_projection` by SPV@2 for the two authority nodes, including whether a default (non-numerical) planning episode needs them unconditionally | Conditional retention as admitted |
 | OD-3 | Accept `retained_role_projection` by SPI@1 for the 12 GT terms | Conditional retention as admitted |
-| OD-4 | contracts-conformance `@2` (variant B, plus the BINDING-001 delta) or `@1` (variant A, non-producible) | B |
+| OD-4 | contracts-conformance `@2` (variant B, plus the BINDING-001 delta) or `@1` (variant A, non-producible) | **B, settled by CTO ANSWER FND-A15**: B is the primary candidate and A the documented fallback; the BINDING-001 delta is folded into the CTO's binding apply PR in the shared-file slot, never into this PR |
 
 ## Predicted subject and witnesses
 
