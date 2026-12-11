@@ -81,6 +81,7 @@ requires:
   - strategic_planner_value_projection_v2.schema.yaml
   - strategic_planner_value_composition_v2.schema.yaml
   - cursor_governance_operating_plane_v2_projection.schema.yaml
+  - cursor_governance_operating_plane_v3_projection.schema.yaml
   - pr_audit_projection.schema.yaml
   - pr_audit_composition.schema.yaml
   - strategic_planner_value_projection.schema.yaml
@@ -124,6 +125,8 @@ requires:
   - domain_contracts_conformance_composition_v2.schema.yaml
   - technical_coordination_projection.schema.yaml
   - technical_coordination_composition.schema.yaml
+  - technical_coordination_v2_projection.schema.yaml
+  - technical_coordination_v2_composition.schema.yaml
   - domain_architecture_projection.schema.yaml
   - domain_architecture_composition.schema.yaml
   - domain_strategic_value_projection.schema.yaml
