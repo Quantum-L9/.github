@@ -51,7 +51,9 @@ LAW_BEARING_REMOVED = {
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, text=True
+    ).stdout
 
 
 def line_of(path: str, needle: str) -> str:
@@ -81,33 +83,68 @@ def main() -> None:
     ap.add_argument("--old-receipt-ref", default="c908eca")
     a = ap.parse_args()
 
-    rows_doc = json.loads(git("show", f"{a.inputs}:{PACK}/evidence/gar_dispositions.json"))
-    new = json.loads(git("show", f"{a.inputs}:{PACK}/evidence/migration_equivalence.json"))
+    rows_doc = json.loads(
+        git("show", f"{a.inputs}:{PACK}/evidence/gar_dispositions.json")
+    )
+    new = json.loads(
+        git("show", f"{a.inputs}:{PACK}/evidence/migration_equivalence.json")
+    )
     old = json.loads(git("show", f"{a.old_receipt_ref}:{OLD_RECEIPT}"))
     gnew, gold = new["bindings"][GAR1], old["bindings"][GAR1]
 
     # 1. Reconciliation.
     o = {(m["source_class"], m["node"]) for m in gold["missing"]}
     n = {(m["source_class"], m["node"]) for m in gnew["missing"]}
-    added_ids = sorted({EXACT_ID.match(p).group(1) for _, p in n - o if EXACT_ID.match(p)})
+    added_ids = sorted(
+        {EXACT_ID.match(p).group(1) for _, p in n - o if EXACT_ID.match(p)}
+    )
     introduced = {}
     for i in added_ids:
-        c = git("log", "--format=%H", "--reverse", "-S", f"id: {i}", "HEAD", "--",
-                "semantics/invariants.yaml").split()[0]
-        before = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", c, a.old_receipt_ref], check=False
-        ).returncode == 0
-        introduced[i] = {"commit": c, "subject": git("log", "-1", "--format=%s", c).strip(),
-                         "after_old_receipt": not before}
+        c = git(
+            "log",
+            "--format=%H",
+            "--reverse",
+            "-S",
+            f"id: {i}",
+            "HEAD",
+            "--",
+            "semantics/invariants.yaml",
+        ).split()[0]
+        before = (
+            subprocess.run(
+                ["git", "merge-base", "--is-ancestor", c, a.old_receipt_ref],
+                check=False,
+            ).returncode
+            == 0
+        )
+        introduced[i] = {
+            "commit": c,
+            "subject": git("log", "-1", "--format=%s", c).strip(),
+            "after_old_receipt": not before,
+        }
     reconciliation = {
-        "old_receipt": {"ref": a.old_receipt_ref, "old_nodes": gold["old_nodes"],
-                        "new_nodes": gold["new_nodes"], "added": gold["added_count"],
-                        "undisposed": gold["missing_count"]},
-        "regenerated": {"ref": a.inputs, "old_nodes": gnew["old_nodes"],
-                        "new_nodes": gnew["new_nodes"], "added": gnew["added_count"],
-                        "undisposed": gnew["missing_count"]},
-        "plus": {"count": len(n - o), "by_source_class": dict(Counter(c for c, _ in n - o))},
-        "minus": {"count": len(o - n), "by_source_class": dict(Counter(c for c, _ in o - n))},
+        "old_receipt": {
+            "ref": a.old_receipt_ref,
+            "old_nodes": gold["old_nodes"],
+            "new_nodes": gold["new_nodes"],
+            "added": gold["added_count"],
+            "undisposed": gold["missing_count"],
+        },
+        "regenerated": {
+            "ref": a.inputs,
+            "old_nodes": gnew["old_nodes"],
+            "new_nodes": gnew["new_nodes"],
+            "added": gnew["added_count"],
+            "undisposed": gnew["missing_count"],
+        },
+        "plus": {
+            "count": len(n - o),
+            "by_source_class": dict(Counter(c for c, _ in n - o)),
+        },
+        "minus": {
+            "count": len(o - n),
+            "by_source_class": dict(Counter(c for c, _ in o - n)),
+        },
         "explanation": (
             f"{len(added_ids)} invariant records added to semantics/invariants.yaml after the old "
             f"receipt; a gar@1 predecessor selects the whole ledger ($.invariants), so each adds "
@@ -119,45 +156,79 @@ def main() -> None:
     }
 
     # 2. Admitted reference paths available to a gar binding.
-    pp = yaml.safe_load(Path("semantics/projection_profiles.yaml").read_text())["projection_profiles"]
+    pp = yaml.safe_load(Path("semantics/projection_profiles.yaml").read_text())[
+        "projection_profiles"
+    ]
     by_id = {p["id"]: p for p in pp}
     exact = {}
     for pid in BOUND_GAR2:
-        for s in ((by_id[pid].get("sources") or {}).get("invariants") or {}).get("selectors") or []:
+        for s in ((by_id[pid].get("sources") or {}).get("invariants") or {}).get(
+            "selectors"
+        ) or []:
             m = EXACT_ID.fullmatch(s)
             if m:
                 exact.setdefault(m.group(1), selector_line(pid, s))
-    inv_ids = [i["id"] for i in yaml.safe_load(Path("semantics/invariants.yaml").read_text())["invariants"]]
-    contracts = yaml.safe_load(Path("semantics/contracts.yaml").read_text())["contracts"]
+    inv_ids = [
+        i["id"]
+        for i in yaml.safe_load(Path("semantics/invariants.yaml").read_text())[
+            "invariants"
+        ]
+    ]
+    contracts = yaml.safe_load(Path("semantics/contracts.yaml").read_text())[
+        "contracts"
+    ]
     cited = {i for c in contracts for i in c.get("source_invariants") or []}
-    closure_users = [p["id"] for p in pp
-                     if any("in $sources." in s for src in (p.get("sources") or {}).values()
-                            for s in (src or {}).get("selectors") or [])]
-    am_sel = sorted({s.removeprefix("$.").split(".")[0].split("[")[0]
-                     for pid in BOUND_GAR2
-                     for s in ((by_id[pid].get("sources") or {}).get("authority_model") or {}).get("selectors") or []})
+    closure_users = [
+        p["id"]
+        for p in pp
+        if any(
+            "in $sources." in s
+            for src in (p.get("sources") or {}).values()
+            for s in (src or {}).get("selectors") or []
+        )
+    ]
+    am_sel = sorted(
+        {
+            s.removeprefix("$.").split(".")[0].split("[")[0]
+            for pid in BOUND_GAR2
+            for s in (
+                (by_id[pid].get("sources") or {}).get("authority_model") or {}
+            ).get("selectors")
+            or []
+        }
+    )
     mechanisms = {
         "exact_id_selector": {
             "declared": line_of("semantics/selector_model_v2.yaml", "equality_filter:"),
             "carries": "a record selected by exact id in a domain profile the binding requires or conditionally activates",
         },
         "reference_closure": {
-            "declared": line_of("semantics/selector_model_v2.yaml", "reference_closure:"),
-            "scope": line_of("semantics/selector_model_v2.yaml",
-                             "reference_closure_admits_only_contracts_source_invariants_into_invariants_by_id"),
-            "one_hop": line_of("semantics/selector_model_v2.yaml",
-                               "reference_closure_follows_exactly_one_hop"),
+            "declared": line_of(
+                "semantics/selector_model_v2.yaml", "reference_closure:"
+            ),
+            "scope": line_of(
+                "semantics/selector_model_v2.yaml",
+                "reference_closure_admits_only_contracts_source_invariants_into_invariants_by_id",
+            ),
+            "one_hop": line_of(
+                "semantics/selector_model_v2.yaml",
+                "reference_closure_follows_exactly_one_hop",
+            ),
             "used_by": closure_users,
             "used_by_a_gar2_bound_domain": sorted(set(closure_users) & set(BOUND_GAR2)),
         },
         "binding_selects_domain_profiles_only": line_of(
-            "semantics/domain_consumer_bindings.yaml", "a_binding_selects_domain_projection_profiles_only"),
+            "semantics/domain_consumer_bindings.yaml",
+            "a_binding_selects_domain_projection_profiles_only",
+        ),
     }
     coverage = {
         "invariants_in_ledger": len(inv_ids),
         "selected_by_exact_id_in_a_gar2_bound_domain": len(exact),
         "not_selected": [i for i in inv_ids if i not in exact],
-        "cited_by_a_contract_and_not_selected": sorted(i for i in cited if i not in exact),
+        "cited_by_a_contract_and_not_selected": sorted(
+            i for i in cited if i not in exact
+        ),
         "authority_model_sections_selected_by_a_gar2_bound_domain": am_sel,
     }
 
@@ -168,60 +239,110 @@ def main() -> None:
         m = EXACT_ID.match(node)
         rec = {"source_class": cls, "node": node, "proposed_at_362": prop}
         if prop == "carried":
-            rec |= {"derived": "carried", "basis": f"exact_id_selector {exact.get(m.group(1)) if m else ''}".strip()}
+            rec |= {
+                "derived": "carried",
+                "basis": f"exact_id_selector {exact.get(m.group(1)) if m else ''}".strip(),
+            }
         elif cls == "invariants" and node == "$.invariants":
-            rec |= {"derived": "unresolved", "group": "G1",
-                    "basis": (f"{len(exact)} of {len(inv_ids)} ledger records are selected by exact id in "
-                              f"gar@2's bound domains; the whole-ledger read reduces to the "
-                              f"{len(inv_ids) - len(exact)} records listed in coverage.not_selected")}
+            rec |= {
+                "derived": "unresolved",
+                "group": "G1",
+                "basis": (
+                    f"{len(exact)} of {len(inv_ids)} ledger records are selected by exact id in "
+                    f"gar@2's bound domains; the whole-ledger read reduces to the "
+                    f"{len(inv_ids) - len(exact)} records listed in coverage.not_selected"
+                ),
+            }
         elif cls == "invariants" and m and m.group(1) in exact:
-            rec |= {"derived": "carried", "basis": f"exact_id_selector {exact[m.group(1)]}"}
+            rec |= {
+                "derived": "carried",
+                "basis": f"exact_id_selector {exact[m.group(1)]}",
+            }
         elif cls == "invariants" and m:
-            rec |= {"derived": "unresolved", "group": "G1",
-                    "basis": (f"{m.group(1)}: no gar@2-bound domain selects it, and no contract cites it, "
-                              f"so reference_closure (contracts.source_invariants only) cannot reach it")}
+            rec |= {
+                "derived": "unresolved",
+                "group": "G1",
+                "basis": (
+                    f"{m.group(1)}: no gar@2-bound domain selects it, and no contract cites it, "
+                    f"so reference_closure (contracts.source_invariants only) cannot reach it"
+                ),
+            }
         elif prop == "unresolved" and cls == "contracts" and node == "$.derivation":
-            rec |= {"derived": "removed", "basis": (
-                f"SC-004 derivation bookkeeping (source digest and count, "
-                f"{line_of('semantics/contracts.yaml', 'derivation:')}); not law; no successor needed")}
+            rec |= {
+                "derived": "removed",
+                "basis": (
+                    f"SC-004 derivation bookkeeping (source digest and count, "
+                    f"{line_of('semantics/contracts.yaml', 'derivation:')}); not law; no successor needed"
+                ),
+            }
         elif prop == "unresolved" and cls == "repository_registry":
-            rec |= {"derived": "unresolved", "group": "G3",
-                    "basis": ("repository inventory and lifecycle; no gar@2-bound domain selects it; the "
-                              "registry lifecycle is an open owner decision (Quantum-L9/.github#348)")}
+            rec |= {
+                "derived": "unresolved",
+                "group": "G3",
+                "basis": (
+                    "repository inventory and lifecycle; no gar@2-bound domain selects it; the "
+                    "registry lifecycle is an open owner decision (Quantum-L9/.github#348)"
+                ),
+            }
         elif prop == "unresolved":
-            rec |= {"derived": "unresolved", "group": "G1",
-                    "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class"}
+            rec |= {
+                "derived": "unresolved",
+                "group": "G1",
+                "basis": "canonical rule section; no gar@2-bound domain selects it; reference_closure does not apply to this source class",
+            }
         elif (cls, node) in LAW_BEARING_REMOVED:
-            rec |= {"derived": "unresolved", "group": "G1",
-                    "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain"}
+            rec |= {
+                "derived": "unresolved",
+                "group": "G1",
+                "basis": "rule-bearing section of a canonical ledger that architecture judgement reads; no admitted reference path from a gar@2-bound domain",
+            }
         else:
             rec |= {"derived": "removed", "basis": r.get("rationale", "")[:160]}
         out_rows.append(rec)
     tally = Counter(r["derived"] for r in out_rows)
 
-    print(json.dumps({
-        "schema": "fnd-a48.gar-derivation/v1",
-        "admission": "not_granted",
-        "inputs": {"pack_ref": a.inputs, "old_receipt_ref": a.old_receipt_ref,
-                   "checkout_head": git("rev-parse", "HEAD").strip()},
-        "reconciliation": reconciliation,
-        "mechanisms": mechanisms,
-        "coverage": coverage,
-        "tally": dict(sorted(tally.items())),
-        "residue_groups": {
-            g: sorted({f"{r['source_class']} {r['node']}" for r in out_rows if r.get("group") == g})
-            for g in ("G1", "G3")
-        },
-        "disposition_semantics": {
-            "admitted_disposition_vocabulary": [],
-            "binding_coordinate": line_of("semantics/domain_consumer_bindings.yaml",
-                                          "coordinate: predecessor_migration_dispositions"),
-            "carried_by_reference_expressible": False,
-            "note": ("No admitted record defines a migration disposition value; carried/removed/unresolved "
-                     "are #362's proposal (G2)."),
-        },
-        "rows": out_rows,
-    }, indent=2, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "schema": "fnd-a48.gar-derivation/v1",
+                "admission": "not_granted",
+                "inputs": {
+                    "pack_ref": a.inputs,
+                    "old_receipt_ref": a.old_receipt_ref,
+                    "checkout_head": git("rev-parse", "HEAD").strip(),
+                },
+                "reconciliation": reconciliation,
+                "mechanisms": mechanisms,
+                "coverage": coverage,
+                "tally": dict(sorted(tally.items())),
+                "residue_groups": {
+                    g: sorted(
+                        {
+                            f"{r['source_class']} {r['node']}"
+                            for r in out_rows
+                            if r.get("group") == g
+                        }
+                    )
+                    for g in ("G1", "G3")
+                },
+                "disposition_semantics": {
+                    "admitted_disposition_vocabulary": [],
+                    "binding_coordinate": line_of(
+                        "semantics/domain_consumer_bindings.yaml",
+                        "coordinate: predecessor_migration_dispositions",
+                    ),
+                    "carried_by_reference_expressible": False,
+                    "note": (
+                        "No admitted record defines a migration disposition value; carried/removed/unresolved "
+                        "are #362's proposal (G2)."
+                    ),
+                },
+                "rows": out_rows,
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
 
 
 if __name__ == "__main__":
