@@ -15601,12 +15601,15 @@ DOMAIN_010_LATER_PROFILES = frozenset(
         "l9.projection/stage-provider-bindings@2",  # v3.47.0 candidate (successor of @1)
         "l9.projection/auditor-execution@2",  # v3.49.0 candidate (RC-038)
         "l9.projection/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
+        "l9.projection/technical-coordination@2",  # autonomy activation successor candidate
+        "l9.projection/cursor-governance-operating-plane@3",  # autonomy activation successor candidate
     }
 )
 DOMAIN_010_LATER_COMPOSITIONS = frozenset(
     {
         "l9.compose/technical-coordination@1",  # v3.39.0
         "l9.compose/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
+        "l9.compose/technical-coordination@2",  # autonomy activation successor candidate
     }
 )
 # Admitted predecessors of declared domain successors (ADR-043, D6 and D12): the
