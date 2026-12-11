@@ -1,0 +1,24 @@
+# Synthetic, product-neutral witness for l9.fixture-ir/v2 (Quantum-L9/.github#304, CNV-18 option A).
+# Not product law. The v2 positive is positive/fixture_ir.yaml with `mutation` applied: the payload const
+# becomes l9.fixture-ir/v2 and one Gate action step's invocation context carries an idempotency_key that
+# differs from that step's request operation identity. `without_key` is the same document without the key
+# (the term is optional). Negative fixtures of document kind fixture_ir_v2 mutate the keyed document.
+base: fixture_ir.yaml
+mutation:
+- op: set
+  path:
+  - schema
+  value: l9.fixture-ir/v2
+- op: set
+  path:
+  - fixture_cases
+  - 3
+  - when
+  - context
+  - idempotency_key
+  value: op.mismatch
+without_key:
+- op: set
+  path:
+  - schema
+  value: l9.fixture-ir/v2
