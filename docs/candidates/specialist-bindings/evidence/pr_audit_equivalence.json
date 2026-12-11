@@ -1,0 +1,1282 @@
+{
+	"added": [
+		{
+			"authority_describing": true,
+			"node": "$.actors",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "actor_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.alias_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "actor_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.aliases",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "actor_registry"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.architecture_synthesis",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.composition_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.pattern_classes",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.patterns",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.resolution_rule",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.rule_shape",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.artifacts",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "artifact_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.capabilities",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.capability_entry_contract",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.capability_relations",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invocability_contract",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.inputs",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.outputs",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.resolution_order",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.rules",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.output",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.ownership_boundary",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.requirement_derivation_inputs",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/identity-resolution@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/identity-assertion@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/strategic-value-assessment@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/domain-composition-provenance@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.archetypes",
+			"selected_by": [
+				"l9.projection/architecture@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "dependency_archetypes"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "dependency_archetypes"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.consumer_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_assertion",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_binding",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_dimensions",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_resolution",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.non_identity_dimensions",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-002\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-003\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-004\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-005\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1",
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-006\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/evidence-provenance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-STRATEGY-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SV-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SV-002\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-GT-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SVQ-001\")]",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SVQ-002\")]",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-001\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-002\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-003\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-004\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.lifecycles",
+			"selected_by": [
+				"l9.projection/governance@1"
+			],
+			"source_class": "lifecycle"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.archetypes",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "node_archetypes"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "node_archetypes"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "port_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.port_entry_contract",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "port_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.ports",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "port_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_kinds"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.kind_exceptions",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_kinds"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.kinds",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_kinds"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.kind_resolution",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.properties",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.required",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.semantic_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.receipt_relations",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "receipt_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.receipts",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "receipt_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.closure_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.requirement_classes",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.requirement_entry_contract",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.resolution_record",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.result_domain",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.selection_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.dependency_rules",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "semantic_dependency_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.artifact_id",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.assessment_applicability",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.assessment_claim_levels",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.authority",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.canonical_source",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.causal_accounting",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.comparisons",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.counterfactual_mathematics",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.evaluation_integrity",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.explicit_non_ownership",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.forecast_and_realization",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.governed_by",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.identity",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.purpose",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.relocated_additional_candidate_semantics",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.retained_former_candidate_semantics",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.strategic_interaction_lookahead",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.valuation",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.alias_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "surface_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.aliases",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "surface_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.surfaces",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "surface_registry"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.bidirectional_value_propagation",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.capability_unlock",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.counterfactual_baseline",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.decision_boundary",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.decision_relevant_information_value",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.future_effect_identity",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.future_work_elimination",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.qualitative_strategic_value_screen",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.realized_strategic_compounding",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal_consumption",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal_feedback_episode",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal_propagation",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.strategic_value",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.strategic_value_assessment",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.systemic_future_value",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.value_propagation_mesh",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		}
+	],
+	"added_count": 116,
+	"admission": "not_granted",
+	"authority_describing_added": 13,
+	"bound_domain_forbidden": {
+		"l9.projection/architecture@1": [
+			"provider_implementation_details",
+			"target_rendering_details",
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/capabilities-dependencies@1": [
+			"provider_implementation_details",
+			"target_rendering_details",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/contracts-conformance@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/evidence-provenance@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/governance@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/identity-attribution@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/signals@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/strategic-value@1": [
+			"provider_implementation_details",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		]
+	},
+	"bound_domains": [
+		"l9.projection/architecture@1",
+		"l9.projection/contracts-conformance@1",
+		"l9.projection/governance@1",
+		"l9.projection/evidence-provenance@1",
+		"l9.projection/capabilities-dependencies@1",
+		"l9.projection/identity-attribution@1",
+		"l9.projection/signals@1",
+		"l9.projection/strategic-value@1"
+	],
+	"candidate_binding": "l9.domain-consumer-binding/pr-audit@1",
+	"decision": "OWNER DECISION: proposed dispositions and the added-selection review are proposals",
+	"missing": [
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.authority_classes",
+			"proposed_disposition": "unresolved",
+			"rationale": "An audit cites this predecessor selection as global law and no bound domain carries it; removal changes what the audit can cite, so it stays an owner decision.",
+			"source_class": "artifact_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_admission_rules",
+			"proposed_disposition": "unresolved",
+			"rationale": "An audit cites this predecessor selection as global law and no bound domain carries it; removal changes what the audit can cite, so it stays an owner decision.",
+			"source_class": "authority_model",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.state_dimension_rules",
+			"proposed_disposition": "unresolved",
+			"rationale": "An audit cites this predecessor selection as global law and no bound domain carries it; removal changes what the audit can cite, so it stays an owner decision.",
+			"source_class": "capabilities",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.result_domains",
+			"proposed_disposition": "unresolved",
+			"rationale": "The audit cites failure classes from the error taxonomy; no domain selects it, and removing it changes what an audit can classify. Owner decides removal or a domain successor.",
+			"source_class": "error_taxonomy",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.global_rules",
+			"proposed_disposition": "unresolved",
+			"rationale": "An audit cites this predecessor selection as global law and no bound domain carries it; removal changes what the audit can cite, so it stays an owner decision.",
+			"source_class": "lifecycle",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.state_semantics",
+			"proposed_disposition": "unresolved",
+			"rationale": "An audit cites this predecessor selection as global law and no bound domain carries it; removal changes what the audit can cite, so it stays an owner decision.",
+			"source_class": "lifecycle",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.admission_decision",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.authority",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.bounded_autonomy",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.canonical_source",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.conformance",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.constraint",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.dependency_scoped_invalidation",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.derived_artifact",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.hard_constraint",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.impact_analysis",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.invalidation",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.law",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.mechanical_validation",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.projection",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.provenance",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.published",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.receipt",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.semantic_digest",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.semantic_equivalence",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.semantic_owner",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.semantic_ownership",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.semantic_preservation",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.state_change",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.surgical_revision",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.unsat_core",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.validation",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		},
+		{
+			"decision": "OWNER DECISION",
+			"node": "$.terms.validation_receipt",
+			"proposed_disposition": "unresolved",
+			"rationale": "pr-audit@1 selects these terms because an audit cites them as defined global vocabulary (its purpose names provenance, invalidation, supersession, hard constraints and Unknown). No domain selects them; removal would leave the audit citing undefined terms. Owner decides between a domain successor that selects them and an explicit removal.",
+			"source_class": "vocabulary",
+			"would_be_carried_by": []
+		}
+	],
+	"missing_count": 33,
+	"new_nodes": 163,
+	"old_nodes": 96,
+	"predecessor_profiles": [
+		"l9.projection/pr-audit@1"
+	],
+	"schema": "l9.candidate-evidence/specialist-binding-equivalence-v1"
+}

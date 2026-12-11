@@ -1,0 +1,34 @@
+id: l9.domain-consumer-binding/pr-audit@1
+consumer:
+  kind: skill
+  identity: l9-pr-audit
+  repository_ref: l9.repository-registry/global@1#cursor-governance
+  entrypoint: unresolved
+predecessor_profiles:
+- l9.projection/pr-audit@1
+requires:
+- l9.projection/architecture@1
+- l9.projection/contracts-conformance@1
+- l9.projection/governance@1
+- l9.projection/evidence-provenance@1
+- l9.projection/capabilities-dependencies@1
+- l9.projection/identity-attribution@1
+conditional:
+- profile: l9.projection/signals@1
+  activation: explicit_task_requirement
+- profile: l9.projection/strategic-value@1
+  activation: explicit_task_requirement
+authority:
+  binding_grants_permissions: false
+  action_authority: externally_resolved
+unresolved:
+- coordinate: entrypoint
+  reason: >-
+    skills/l9-pr-audit/SKILL.md (Cursor-Governance 715f4869) declares no skill version, so the
+    entrypoint cannot be an exact path, skill name and version; the consumer's owner declares one.
+  blocks: binding_activation
+- coordinate: predecessor_migration_dispositions
+  reason: >-
+    Selections of l9.projection/pr-audit@1 that no bound domain carries have proposed
+    dispositions (evidence/pr_audit_equivalence.json) awaiting the owner's decision.
+  blocks: consumer_migration

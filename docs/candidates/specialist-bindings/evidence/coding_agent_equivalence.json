@@ -1,0 +1,1163 @@
+{
+	"added": [
+		{
+			"authority_describing": true,
+			"node": "$.actors",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "actor_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.alias_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "actor_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.aliases",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "actor_registry"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.architecture_synthesis",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.composition_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.pattern_classes",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.patterns",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_patterns"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.resolution_rule",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.rule_shape",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "architecture_rules"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.artifacts",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "artifact_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.derivation_rules",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "artifact_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.authority_classes",
+			"selected_by": [
+				"l9.projection/governance@1"
+			],
+			"source_class": "authority_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.promotion_rules",
+			"selected_by": [
+				"l9.projection/governance@1"
+			],
+			"source_class": "authority_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.capabilities",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.capability_entry_contract",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.capability_relations",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.capability_state_dimensions",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invocability_contract",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capabilities"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.inputs",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.outputs",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.resolution_order",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.rules",
+			"selected_by": [
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "capability_resolution"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.conformance_requirement_shape",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.output",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.ownership_boundary",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.requirement_derivation_inputs",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "conformance_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/semantic-ownership@1\")]",
+			"selected_by": [
+				"l9.projection/governance@1",
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/revision-and-supersession@1\")]",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1",
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/capability-state@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/identity-resolution@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/identity-assertion@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/strategic-value-assessment@1\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.contracts[?(@.id==\"l9.contract/domain-composition-provenance@1\")]",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1",
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "contracts"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.archetypes",
+			"selected_by": [
+				"l9.projection/architecture@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "dependency_archetypes"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "dependency_archetypes"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.consumer_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_assertion",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_binding",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_dimensions",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.identity_resolution",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.non_identity_dimensions",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "identity_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SEM-001\")]",
+			"selected_by": [
+				"l9.projection/governance@1",
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SCOPE-001\")]",
+			"selected_by": [
+				"l9.projection/governance@1",
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-HARD-001\")]",
+			"selected_by": [
+				"l9.projection/architecture@1",
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-CAPABILITY-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-002\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-003\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-004\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-005\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1",
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-IDENTITY-006\")]",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1",
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-STRATEGY-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SV-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SV-002\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1",
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-GT-001\")]",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SVQ-001\")]",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SVQ-002\")]",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-001\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-002\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-003\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invariants[?(@.id==\"L9-SIGNAL-004\")]",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "invariants"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.lifecycles",
+			"selected_by": [
+				"l9.projection/governance@1"
+			],
+			"source_class": "lifecycle"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.archetypes",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "node_archetypes"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "node_archetypes"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "port_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.port_entry_contract",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "port_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.ports",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "port_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_kinds"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.kind_exceptions",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_kinds"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.kinds",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_kinds"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.kind_resolution",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.properties",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.required",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.semantic_rules",
+			"selected_by": [
+				"l9.projection/architecture@1"
+			],
+			"source_class": "product_topology"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "receipt_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.receipt_kernel",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "receipt_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.receipt_relations",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "receipt_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.receipts",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1"
+			],
+			"source_class": "receipt_catalog"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.closure_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.requirement_classes",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.requirement_entry_contract",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "requirement_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.global_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.resolution_record",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.result_domain",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.selection_rules",
+			"selected_by": [
+				"l9.projection/contracts-conformance@1"
+			],
+			"source_class": "resolution_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.dependency_rules",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "semantic_dependency_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.invalidation_rules",
+			"selected_by": [
+				"l9.projection/evidence-provenance@1",
+				"l9.projection/capabilities-dependencies@1"
+			],
+			"source_class": "semantic_dependency_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.artifact_id",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.assessment_applicability",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.assessment_claim_levels",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.authority",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.canonical_source",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.causal_accounting",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.comparisons",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.counterfactual_mathematics",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.evaluation_integrity",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.explicit_non_ownership",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.forecast_and_realization",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.governed_by",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.identity",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.purpose",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.relocated_additional_candidate_semantics",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.retained_former_candidate_semantics",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.strategic_interaction_lookahead",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.valuation",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "strategic_value_model"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.alias_rules",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "surface_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.aliases",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "surface_registry"
+		},
+		{
+			"authority_describing": true,
+			"node": "$.surfaces",
+			"selected_by": [
+				"l9.projection/identity-attribution@1"
+			],
+			"source_class": "surface_registry"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.bidirectional_value_propagation",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.capability_unlock",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.counterfactual_baseline",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.decision_boundary",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.decision_relevant_information_value",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.future_effect_identity",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.future_work_elimination",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.qualitative_strategic_value_screen",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.realized_strategic_compounding",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal_consumption",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal_feedback_episode",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.signal_propagation",
+			"selected_by": [
+				"l9.projection/signals@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.strategic_value",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.strategic_value_assessment",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.systemic_future_value",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		},
+		{
+			"authority_describing": false,
+			"node": "$.terms.value_propagation_mesh",
+			"selected_by": [
+				"l9.projection/strategic-value@1"
+			],
+			"source_class": "vocabulary"
+		}
+	],
+	"added_count": 133,
+	"admission": "not_granted",
+	"authority_describing_added": 15,
+	"bound_domain_forbidden": {
+		"l9.projection/architecture@1": [
+			"provider_implementation_details",
+			"target_rendering_details",
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/capabilities-dependencies@1": [
+			"provider_implementation_details",
+			"target_rendering_details",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/contracts-conformance@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/evidence-provenance@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/governance@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/identity-attribution@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/signals@1": [
+			"repository_local_policy_as_global_law",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		],
+		"l9.projection/strategic-value@1": [
+			"provider_implementation_details",
+			"execution_publication_or_merge_authority_grant",
+			"obligation_not_admitted_in_a_selected_source"
+		]
+	},
+	"bound_domains": [
+		"l9.projection/architecture@1",
+		"l9.projection/governance@1",
+		"l9.projection/evidence-provenance@1",
+		"l9.projection/contracts-conformance@1",
+		"l9.projection/capabilities-dependencies@1",
+		"l9.projection/identity-attribution@1",
+		"l9.projection/strategic-value@1",
+		"l9.projection/signals@1"
+	],
+	"candidate_binding": "l9.domain-consumer-binding/coding-agent@2",
+	"decision": "OWNER DECISION: proposed dispositions and the added-selection review are proposals",
+	"missing": [],
+	"missing_count": 0,
+	"new_nodes": 163,
+	"old_nodes": 33,
+	"predecessor_profiles": [
+		"l9.projection/coding-agent-execution@1"
+	],
+	"schema": "l9.candidate-evidence/specialist-binding-equivalence-v1"
+}
