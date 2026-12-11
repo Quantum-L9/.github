@@ -1498,11 +1498,113 @@ class ProjectionContext:
                 "document": cac.parse_yaml_mapping(data, rel),
                 "selectors": list((spec or {}).get("selectors") or []),
             }
+        # l9.selector/v2 reference_closure: the closure target is checked against the
+        # selectors the producer executes, and its receipt also names the roots source.
+        self.closure_gaps: list[str] = []
+        self.closure_roots: str | None = None
+        if cac.uses_reference_closure(profile):
+            self._close_membership(tree)
         schema_id = (profile.get("output") or {}).get("schema")
         names = cac.schema_registry(tree)["consts"].get(schema_id) or []
         self.schema = (
             cac.schema_registry(tree)["docs"][names[0]] if len(names) == 1 else None
         )
+
+    def _close_membership(self, tree: cac.Tree) -> None:
+        """Expand the one reference triple l9.selector/v2 admits, as the producer executes it.
+
+        Whether the closure resolves is the registration model's own judgement
+        (`cac.Registration._reference_closure`: model registered, a contracts source roots it,
+        every citation a declared global invariant owned here); any gap fails closed
+        (L9-UNKNOWN-001) and no selection is computed. Otherwise the executed invariants
+        selectors are the explicit ones, then one exact-id selector per cited id not already
+        selected, in root order: the roots are the contracts records the same profile's
+        contracts selectors select, and the edge is read from the canonical root record.
+        """
+        by_class = {s["class"]: (ident, s) for ident, s in self.by_source.items()}
+        target = by_class.get("invariants")
+        roots = by_class.get("contracts")
+        sources = self.profile.get("sources") or {}
+        model = _ClosureModel(tree)
+        cac.Registration._reference_closure(
+            model,  # type: ignore[arg-type]
+            f"projection profile {self.profile.get('id')}",
+            "invariants",
+            target[1]["document"] if target else {},
+            sources,
+        )
+        if target is None or roots is None:
+            model.gaps.append(
+                f"projection profile {self.profile.get('id')}: reference_closure needs "
+                "both its invariants target and its contracts roots source"
+            )
+        if model.gaps:
+            self.closure_gaps = model.gaps
+            return
+        target_source, root_source = target[1], roots[1]
+        explicit = [
+            s for s in target_source["selectors"] if s != cac.REFERENCE_CLOSURE_SELECTOR
+        ]
+        try:
+            selected = cac.select_payload(root_source["document"], root_source["selectors"])
+            have = (
+                cac.select_payload(target_source["document"], explicit).get("invariants")
+                if explicit
+                else []
+            )
+        except cac.SelectorError as exc:
+            self.closure_gaps = [f"reference_closure does not resolve: {exc}"]
+            return
+        canonical = {
+            c.get("id"): c
+            for c in root_source["document"].get("contracts") or []
+            if isinstance(c, dict)
+        }
+        selected_ids = {r.get("id") for r in have or [] if isinstance(r, dict)}
+        added: list[str] = []
+        for record in selected.get("contracts") or []:
+            for ref in canonical[record["id"]]["source_invariants"]:
+                if ref not in selected_ids and ref not in added:
+                    added.append(ref)
+        target_source["selectors"] = explicit + [
+            f'$.invariants[?(@.id=="{ref}")]' for ref in added
+        ]
+        self.closure_roots = roots[0]
+
+
+class _ClosureModel:
+    """The state `cac.Registration._reference_closure` reads and writes: a tree and gaps."""
+
+    def __init__(self, tree: cac.Tree) -> None:
+        self.tree = tree
+        self.gaps: list[str] = []
+
+
+def projection_receipt_inputs(
+    ctx: ProjectionContext, source_ref: Any, revision: str
+) -> list[dict[str, Any]]:
+    """The receipt inputs of one projection artifact: its source, and for a reference_closure
+    target also the roots source it was closed over (the producer's receipt binds both)."""
+    source = ctx.by_source.get(source_ref) or {}
+    inputs = [
+        {
+            "ref": source_ref,
+            "digest": source.get("digest"),
+            "revision": revision,
+            "path": source.get("path"),
+        }
+    ]
+    if ctx.closure_roots is not None and source.get("class") == "invariants":
+        roots = ctx.by_source[ctx.closure_roots]
+        inputs.append(
+            {
+                "ref": ctx.closure_roots,
+                "digest": roots["digest"],
+                "revision": revision,
+                "path": roots["path"],
+            }
+        )
+    return inputs
 
 
 def check_projection(
@@ -1534,6 +1636,8 @@ def check_projection(
     payload = doc.get("payload")
     if not isinstance(payload, dict):
         return [*gaps, f"{ref}: payload is not a mapping"]
+    if ctx.closure_gaps and source["class"] == "invariants":
+        return [*gaps, *(f"{ref}: {g}" for g in ctx.closure_gaps)]
     try:
         expected = cac.select_payload(source["document"], source["selectors"])
     except cac.SelectorError as exc:
@@ -1733,14 +1837,7 @@ def verify_outputs(
                 f"{what} receipt",
                 output={"ref": what, "digest": doc.get("projection_digest")},
                 profile={"ref": ref, "digest": ctx.profile_digest},
-                inputs=[
-                    {
-                        "ref": doc.get("source_ref"),
-                        "digest": source.get("digest"),
-                        "revision": revision,
-                        "path": source.get("path"),
-                    }
-                ],
+                inputs=projection_receipt_inputs(ctx, doc.get("source_ref"), revision),
                 stated_digest=art["receipt_digest"],
             )
             verified[ref][what] = doc
