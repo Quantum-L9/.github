@@ -21,3 +21,35 @@ DEPENDENCIES: 1–5 start now, in parallel. Registration of bindings into semant
 ACCEPTANCE: #372/#361 (and #362 unless closed) green at recorded heads; one disposition per PR; derivation reproducible; packet complete; apply phase proves ACTIVE consumption.
 PUBLICATION: pushes to the existing PR branches; FND-L9.md + packet in #372 (the lane's PR). Apply phase: one CG PR via PR_REMEDIATE=0 make pr.
 PROHIBITED: writing semantics/, scripts/validate-semantics.py, release dirs, HASHES or ADR numbers; inventing disposition vocabulary beyond admitted meaning; merging; touching #363/#364/#371/#369.
+
+---
+
+## Lane record (builder, appended below the verbatim brief)
+
+Coding-agent mode ACTIVE: `l9.projection/coding-agent-execution@1`, `ADMITTED_AND_CURRENT`,
+bundle `@acbd296b0714` at authority main `8dfbd788cd76`.
+
+1. **#372 Analyze:** this is a main defect, not #372's. It reproduces on unmodified main
+   `8dfbd78`: `NOT_ACCEPTED` in `check_admission_closure.py:288` matches "candidate" in ADR-047's
+   status line, so v3.56.0 has no accepting ADR. The fix is owned by #371 (FND-D8), which this
+   lane may not touch. #372 goes green when that fix reaches main and main is merged in.
+2. **#362 vs #372: converged.** #362 still carried needed content: the gar@2 binding draft, the
+   RC-034 validator delta, the predicted subject, the 143-row inputs and the regenerated receipt.
+   #372 also read those inputs by a commit reachable only through #362's branch. All seven #362
+   files under `docs/candidates/specialist-bindings/` are carried byte-identical from `e232eb9c`,
+   and `tools/gar_dispositions.py --check` reports `current`. #362's `FND-L4.md` is already on main,
+   byte-identical. #372's derivation supersedes #362's per-node table. #362 is closed as superseded.
+3. **#361: OD-1..OD-4 reduced to one owner question.** OD-1 is settled by the Cursor-Governance
+   CTO's Q1 answer (`1.0.0`), and the resolved record is in `variant-B.yaml`. OD-4 is settled by
+   ADR-043 D12 (`@2`). OD-2 and OD-3 merge into packet Q2.
+4. **Packet:** `docs/candidates/founder-decisions/FND-L9-gar-planner.md`. It asks two owner
+   questions, states nine settled items, and carries one combined apply-ready diff.
+5. **Reproducibility:** `derive.py` reads the pack from the tree and records the `semantics/`
+   tree in place of the checkout head.
+   `gar-derivation/tests/test_derive_reproducible.py` asserts byte-identity on main and this line
+   (both at `semantics/` tree `8c8de16`). The repository's `make validate` does not collect
+   `docs/candidates/*/tests`. Wiring it in means touching `Repo.mk`, which is outside this lane.
+6. **Publication:** new files on an open PR are a scope expansion. CANONICAL_LAW §6.2.10
+   (2026-10-04) item 2 and the `make pr` footprint gate route them to a stacked child PR on #372
+   (`PR_STACK=auto`), not a direct push.
+7. **Apply phase:** on HOLD until CTO ASSIGN [FND-A131]. No Cursor-Governance push before it.
