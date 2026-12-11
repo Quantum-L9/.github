@@ -75,8 +75,8 @@ shared-file change the CTO folds into the binding apply PR).** Today RC-034 acce
 domain profiles in a binding: `_rc034_bindings` builds `domain_profile_ids` from
 `DOMAIN_NAMES` at `@1` (BINDING-001), and COMPOSE-002 derives the domain name with
 `removesuffix("@1")`. So `contracts-conformance@2` fails BINDING-001, and the cross-domain
-references of the bound domains fail COMPOSE-002. The minimal delta is `validator_delta.patch`
-(against main `1755685`, `scripts/validate-semantics.py` only, +13/−2):
+references of the bound domains fail COMPOSE-002. The minimal delta is the diff below
+(against main `1755685`, `scripts/validate-semantics.py` only, +14/−3):
 
 1. `DOMAIN_BINDING_IDS` gains `l9.domain-consumer-binding/gar@2`.
 2. `domain_profile_ids` also maps each successor already declared in `DOMAIN_SUCCESSORS`
@@ -84,6 +84,55 @@ references of the bound domains fail COMPOSE-002. The minimal delta is `validato
 3. COMPOSE-002 reads the bound domains through that map (`bound_domains`), so a declared
    successor binds its domain. COMPOSE-001 keeps its per-profile keys and so compares
    `contracts-conformance@2`'s own records.
+
+```diff
+diff --git a/scripts/validate-semantics.py b/scripts/validate-semantics.py
+--- a/scripts/validate-semantics.py
++++ b/scripts/validate-semantics.py
+@@ -15512,6 +15512,7 @@ DOMAIN_BINDING_IDS = tuple(
+     # host has exactly the surfaces claude-code-cli and claude-code-web. The
+     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
+     "l9.domain-consumer-binding/claude-code@2",
++    "l9.domain-consumer-binding/gar@2",
+ )
+ DOMAIN_BINDING_VERSION = re.compile(
+     r"^(l9\.domain-consumer-binding/[a-z0-9-]+)@([1-9]\d*)$"
+@@ -16558,7 +16559,11 @@ def _rc034_bindings(
+         or []
+         if isinstance(r, dict)
+     }
+-    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}
++    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES} | {
++        f"l9.projection/{n}@{v}": n
++        for n, versions in DOMAIN_SUCCESSORS.items()
++        for v in versions
++    }
+     sources = _rc034_source_docs(docs)
+     bindings = [b for b in catalog.get("bindings") or [] if isinstance(b, dict)]
+     ids = [b.get("id") for b in bindings]
+@@ -16809,13 +16814,19 @@ def _rc034_bindings(
+             for r in list(requires) + conditional
+             if isinstance(r, str)
+         }
++        # A declared domain successor binds its domain (DOMAIN_SUCCESSORS).
++        bound_domains = {
++            domain_profile_ids[r]
++            for r in list(requires) + conditional
++            if r in domain_profile_ids
++        }
+         for ref in requires:
+-            name = str(ref).removeprefix("l9.projection/").removesuffix("@1")
++            name = domain_profile_ids.get(ref, "")
+             for other in (
+                 _mapping(records.get(name)).get("cross_domain_references") or []
+             ):
+                 other_name = str(other).removeprefix("l9.domain/").removesuffix("@1")
+-                if other_name not in bound:
++                if other_name not in bound_domains:
+                     _rc034_fail(
+                         path,
+                         f"{field}.requires",
+```
 
 With the candidate and the delta applied in a scratch clone of main, `validate-semantics.py`
 passes RC-034 (including the 47 RC-034-NEG cases) and every other rule except SC-008, the
@@ -101,9 +150,10 @@ validates with the same single SC-008 row, and `L9-AUDIT-001` is left to its own
 python3 docs/candidates/specialist-bindings/tools/gar_dispositions.py --check
 python3 docs/candidates/specialist-bindings/tools/predict_subject.py --scratch "$SCRATCH/gar2" \
   --candidate docs/candidates/specialist-bindings/gar2_binding.candidate.yaml --out "$SCRATCH/subject.json"
-# the validator delta replaces predict_subject's one-line DOMAIN_BINDING_IDS edit:
+# the validator delta replaces predict_subject's one-line DOMAIN_BINDING_IDS edit;
+# save the ```diff block above as "$SCRATCH/delta.patch":
 git -C "$SCRATCH/gar2" restore scripts/validate-semantics.py
-git -C "$SCRATCH/gar2" apply "$PWD/docs/candidates/specialist-bindings/validator_delta.patch"
+git -C "$SCRATCH/gar2" apply "$SCRATCH/delta.patch"
 (cd "$SCRATCH/gar2" && python3 scripts/validate-semantics.py)   # only SC-008 fails
 ```
 
