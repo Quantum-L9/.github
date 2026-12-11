@@ -1,0 +1,54 @@
+diff --git a/semantics/artifact_model.yaml b/semantics/artifact_model.yaml
+index 00b87fb..8fc7018 100644
+--- a/semantics/artifact_model.yaml
++++ b/semantics/artifact_model.yaml
+@@ -63,6 +63,30 @@ artifacts:
+     - compiler_version
+     - compilation_profile_ref
+     - artifact_digest
++  product_authored_source:
++    authority_class: evidence
++    required:
++    - repository
++    - commit
++    - product_topology_digest
++    - path
++    - digest
++    - role
++    - declared_by
++    roles:
++      semantic_contract: repository_structure.semantic_roots
++      implementation: repository_structure.implementation_roots
++      verification: repository_structure.validation_roots
++    digest_basis: fixture_ir.schema.yaml#digest_bases.product_authored_file
++    rules:
++    - provenance_is_the_raw_byte_digest_of_the_committed_file_at_the_commit_whose_product_topology_digest_is_bound
++    - role_maps_only_from_the_owner_declared_repository_structure_root_that_contains_the_path
++    - root_grammar_is_owned_by_the_repository_semantics_owner_and_is_not_declared_here
++    - a_path_attested_by_a_compiled_artifact_record_is_never_product_authored_source
++    - a_repository_authored_list_header_or_manifest_claim_is_never_provenance
++    - an_unattested_untracked_or_digest_mismatched_file_is_unprovenanced
++    - product_authored_source_grants_no_authority_and_admits_nothing
++    - implementation_and_verification_sources_are_never_semantic_authority
+   published_profile:
+     authority_class: canonical
+     required:
+diff --git a/semantics/vocabulary.yaml b/semantics/vocabulary.yaml
+index b3f7ec7..768cb35 100644
+--- a/semantics/vocabulary.yaml
++++ b/semantics/vocabulary.yaml
+@@ -962,6 +962,14 @@ terms:
+     definition: 'Artifact produced by a declared compilation process from authoritative or validated source semantics
+       under a pinned compilation profile.
+ 
++      '
++  product_authored_source:
++    semantic_class: artifact
++    definition: 'File a product repository authored itself, in the role its owner-declared repository_structure root
++      gives it (semantic contract, implementation or verification), provenanced only by its committed raw bytes at the
++      commit bound to the product topology digest. It is never a compiled artifact, grants no authority and admits
++      nothing; hand-authored is not unprovenanced, and provenanced is not compiler-generated.
++
+       '
+   requirement:
+     definition: Typed obligation or objective with explicit source, hardness, and satisfaction semantics used during

@@ -1,0 +1,12 @@
+PASS positive: contracts/OPERATION_SEMANTICS.yaml -> product_authored_source:semantic_contract (expected product_authored_source:semantic_contract)
+PASS positive: src/example/service.py -> product_authored_source:implementation (expected product_authored_source:implementation)
+PASS positive: tests/test_service.py -> product_authored_source:verification (expected product_authored_source:verification)
+PASS compiled-stays-compiled: src/example/service.py -> compiled_artifact (expected compiled_artifact)
+PASS hand-written-claim: scripts/tool.py -> unprovenanced:outside every declared root (expected unprovenanced)
+PASS unattested: src/example/stray.py -> unprovenanced:not committed at the bound commit (expected unprovenanced)
+PASS unattested-with-forged-record: src/example/stray.py -> unprovenanced:not committed at the bound commit (expected unprovenanced)
+PASS digest-mismatch: contracts/OPERATION_SEMANTICS.yaml -> unprovenanced:record digest does not match the committed bytes (expected unprovenanced)
+PASS digest-match: src/example/service.py -> product_authored_source:implementation (expected product_authored_source:implementation)
+PASS modified-after-commit: tests/test_service.py -> unprovenanced:working bytes differ from the commit (expected unprovenanced)
+PASS unbound-topology: * -> unresolved:topology digest is not bound at the commit (expected unresolved)
+OK: 0 witness(es) not decided as expected

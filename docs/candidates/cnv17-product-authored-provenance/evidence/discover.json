@@ -1,0 +1,96 @@
+{
+  "admission_subjects": {
+    "canonical_sources": [
+      "l9.source/artifact-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": [
+      "product_authored_source"
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+    "admitted_semantics_tree": "4ab86c409d815ff912b5c2d5ceb8bea290281dd2",
+    "adr": "ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md",
+    "release": "v3.55.0",
+    "subject_commit": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+    "tried": []
+  },
+  "base": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+  "base_semantics": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+  "candidate": "8c9e870c7d5d1fe5b041f216966c5990ed58c129",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [
+        "l9.source/artifact-model@1"
+      ],
+      "new": [],
+      "removed": [],
+      "unchanged": 49
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 9
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 30
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 32
+    },
+    "invariants": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 45
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 60
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 71
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 43
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [
+        "product_authored_source"
+      ],
+      "removed": [],
+      "unchanged": 182
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}
