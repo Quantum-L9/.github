@@ -24,16 +24,38 @@ What #364 blocks, as relayed by the CTO and not independently verified here:
 Both need `l9.compose/architecture-intelligence@1` to compose at a current revision. At
 `8dfbd78` it fails with `AMBIGUOUS_SEMANTICS`.
 
-### FND-D9 (recorded owner question)
+### FND-D9: answered A (operator, "5-a", relayed by the CTO on 2026-12-11)
 
-- **A (recommended): lift the hold.** Foundation qualifies #364 on current main as its own
+- **A, chosen: lift the hold.** Foundation qualifies the `gate-sdk` fix on current main as its own
   admission line, after #371 and #369, and does not fold it into v3.57.0. It returns an exact
-  admission packet, which is held for the operator's merge.
-- **B: keep the hold.** Cursor-Governance resolves R1 in its own scope, for example by pinning or
-  retiring the bundle at its locked authority revision. #364 merges, if at all, as candidate
-  documentation only.
+  admission packet, which is held for the operator.
+- B, not chosen: keep the hold, and Cursor-Governance resolves R1 in its own scope.
 
-### If A: the admission packet, ready now
+#364 merged as candidate documentation only (main `e3b93518a0`, adding
+`docs/candidates/specialist-bindings/GATE_SDK.md`). It changed no `semantics/` file, so the
+collision is still on main.
+
+### FND-D9 A: admission packet at main `67593473805a19fb7c6b878dab9e6e7219b7368c`, held for the operator
+
+Main has moved past `34616cf4` (#369) to `6759347` (#364, #361). Each row below was re-run at
+`6759347` on a scratch clone carrying exactly the two-line diff below (scratch commit
+`d42cbcd2e88f934416b9c45be80ad420f857c631`; nothing pushed). Compiler: l9-semantic-compiler-engine
+`0f3e789fc55a27614cf43920f2b20bb0a689e835` (v0.21.0).
+
+| | |
+|---|---|
+| Owner decision this packet asks for | **FND-D9.1. Admit the option C subject below as its own release line: yes or no.** It is the only path that changes admitted meaning and makes `l9.compose/architecture-intelligence@1` compose at a current revision. **FND-D9.2. `l9.binding/python-gate-node@1`: keep @1 with the changed `transport_technology` value (recommended; discovery requires no successor), or cut a `python-gate-node@2` successor.** |
+| The no-meaning-change path (#364's recommendation) | It admits nothing. Both `gate-sdk` records stay as admitted, and `architecture-intelligence@1` stays non-composable at current main (L9-REVISION-001). Its consumer leaves only through gar@2 (#362, FND-L9). That unblocks neither Cursor-Governance R1 nor the `architecture_intelligence` bundle rebuild. So under A it is recorded, not proposed. |
+| Semantic diff (sha256 `836d41eda48ba9213f4854f7afb22dfcb300a888b7ea55998285f9223f29df9b`, `git diff` output) | `semantics/technology_capabilities.yaml:86` `id: gate-sdk` → `gate-sdk-transport`; `semantics/binding_catalog.yaml:160` `transport_technology: gate-sdk` → `gate-sdk-transport`. Same two lines as at `8dfbd78`. |
+| Exact admission subject | `{"schema":"l9.projection-admission-subject/v1","canonical_sources":["l9.source/binding-catalog@1","l9.source/technology-capabilities@1"]}`. `discover_admission_subject.py --base 6759347`: `status: pass`, `gaps: []`, `changed_derived_coordinates: []`. Changed: those 2 canonical sources. Unchanged: 48 sources, 62 projection profiles, 31 composition profiles, 32 contracts, 45 invariants, 9 compiler artifacts. No revisions to declare (declaring them fails closure, as found at `8dfbd78`). |
+| Downstream proof | `check_admission_closure.py --require downstream` on `l9.projection/architecture-intelligence@1` plus `l9.compose/architecture-intelligence@1` at the scratch commit: **downstream `pass`**. 24 projection artifacts and 1 composition (content digest `sha256:16159de3470134218b212287d7f4ea92c85e3bcc238a8b2f8fc9775dd0633da6`). 125 of 125 negative controls rejected. The second run passed and replayed byte-identically (50 files). Receipt sha256 `eb2e4ca719700f782ec3a8adda453eb33ff3395fdacbaf654741a177150fd33c` (local scratch; not committed). Gate verdict `REGISTERED`: `admission`, `release`, `validator` and `make` fail because no release record has been cut, and `ci_verification` is unresolved until CI runs on the line's PR. |
+| Control at main `6759347` without the diff | The same composition returns no artifacts list (closure verdict `UNRESOLVED`). Its typed failure was `AMBIGUOUS_SEMANTICS` (`semantic_identity_collision`, id `gate-sdk`) at `1755685` (#364). I did not re-capture it at `6759347`: a swarm child may not set `PYTHONPATH` to call the compiler directly. |
+| Validator at `6759347` with the diff | 78 PASS, 5 FAIL. Two of the failures are SC-008 for the edited files against the v3.57.0 `HASHES.sha256` rows. Only the release record this line cuts clears them. **The other two SC-008 failures, and part of SC-010, are on main itself, independent of this diff:** v3.57.0 `HASHES.sha256` no longer matches `docs/adr/ADR-047-…md` (`1aa6ab5b…` recorded, `393a2893…` delivered) or `docs/adr/README.md` (`c20d22bc…` recorded, `317c0b88…` delivered). Those files were changed by `b7e9e5d` and `0726a75` after the v3.57.0 hashes at `d8ad145` (#369). That has to be corrected before this line can pass its validator. |
+| Admitted base the gate reads | v3.56.0, admission commit `8dfbd788cd76d92ee2861ddd891815f8237baaea`, ADR-047. v3.57.0 is cut on main but not admitted, so this line's release number is computed once v3.57.0's admission and the HASHES defect are settled. |
+| Mechanical consequences on admission | <ul><li>`l9.binding/python-gate-node@1` changes its `target.transport_technology` value (FND-D9.2).</li><li>The artifacts of `stage-architecture@1`, `stage-provider-bindings@1/@2`, `repository-operations-compiler@1` and `architecture-intelligence@1` are recomputed.</li><li>`architecture-intelligence@1` composes again, which is what Cursor-Governance R1 (`auditor-execution@2`) and the `architecture_intelligence` bundle rebuild need. Their rebuild is a Cursor-Governance change.</li><li>ADR-026's candidate text is amended before any admission of its content.</li><li>`repository_registry.yaml` and the `scripts/validate-semantics.py` repository pins (`6039`, `7168`, `7353`) are untouched (`repository_id_is_immutable`).</li></ul> |
+| Not done here | No `semantics/` edit on any published branch, no release record, no ADR, no admission record (lane prohibition). The line's PR, release cut and ADR are produced only on the operator's FND-D9.1 yes. |
+
+### Earlier version of this packet, at `8dfbd78` (superseded by the table above)
 
 | | |
 |---|---|
