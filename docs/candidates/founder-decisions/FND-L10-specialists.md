@@ -160,6 +160,60 @@ domain registration. Its shape is the owner's choice, and it is not drafted (see
 
 ## 3. G8: the four authoritative-state fixture profiles (FND-L5 task 2, supersedes #344)
 
+### Re-checked at `.github` main `67593473805a19fb7c6b878dab9e6e7219b7368c` (2026-12-11)
+
+`ops/admit-profiles.py check` at main `6759347` exits 0 with all four
+`l9.fixture-profile/authoritative-state-{core,capability,runtime,adapter}@1` admissible and 0
+gaps, at each of the three revisions. The reports are byte-identical to the ones at `8dfbd78`
+below. The result is the same with either birth-requirements input:
+the K3 rehearsal file (`dd31de57…`), or the file the 0.21.0 compiler (`0f3e789`) compiles from
+l9-state `7cdb55b` (`501060a1…`).
+
+| l9-conformance revision | catalog `SHA256SUMS` sha256 | Report sha256 | Profile digests |
+|---|---|---|---|
+| main `6478f850` | `c98496bf4d4f…` | `cf48d4170188…` | core `f7bb8d7c`, capability `e5cff395`, runtime `cdd05004`, adapter `43dbf28c` |
+| #25 head `7827c16b` | `c98496bf4d4f…` (byte-identical to main) | `cf48d4170188…` | same as main |
+| #26 head `37e8ec3d` (K3) | `5c1ac77dff68…` | `3e7c3ee2acbd…` | core `327bccd0`, capability `4ece51cd`, runtime `ec3b9bfd`, adapter `75ad18ce` (all four differ from main) |
+
+This supersedes any earlier "no passing revision" relay.
+
+**D8. Which l9-conformance revision G8 admits (owner decision).**
+
+- **D8a = main `6478f850` (bodies before fixture-ir@2).** It is merged and admissible now. G8
+  can be admitted before v3.57.0. Consequence: the four admitted profiles bind State's v1
+  fixture set (`STATE_FIXTURE_CASES` `90e55346…`). Under CNV-22 they must be reissued for
+  fixture-ir@2, so this admits four profiles that need a successor revision after v3.57.0, and
+  their digests leave the admitted set again at that point.
+- **D8b = #26 `37e8ec3d` (recommended once its holds clear).** Its bodies are reissued for
+  fixture-ir@2, as CNV-22 requires. Consequence: it waits for v3.57.0's admission (#369, and
+  main's v3.57.0 `HASHES.sha256` defect fixed by FND-L6), for l9-state#37 to merge, and for #26
+  to re-pin to that merge commit. The re-pin changes all four digests, so `check` and `apply` are
+  run again at #26's final head. Release placement follows D4.
+
+Recommendation: D8b once v3.57.0 is admitted and #26 merges. Choose D8a only if G8 must be
+admitted before v3.57.0.
+
+### The profile-admission workflow's compiler pin (FIX-FIRST)
+
+`.github/workflows/profile-admission.yml:93` does not pin the compiler itself. It reads
+`scripts/birth-runner/semantic-compiler.pin.json` from `Quantum-L9/l9-repo-template` (read at
+`e629f9c8`). That pin is engine `6fa635d948d5…` (0.18.0), `authority_revision`
+`95015fcb19fa…`. Its own text says a pin moves only by a reviewed factory commit, and
+`make pins-check` proves it agrees with the engine's `_CANONICAL_AUTHORITY_REVISION`.
+
+`birth-closure --target-binding l9.binding/python-gate-node@1 --source-revision 7cdb55b`, run on
+l9-state `7cdb55b` the way the workflow runs it:
+
+| Engine | Exit | Result |
+|---|---|---|
+| `6fa635d` (current pin) | 2 | `status: refused`, `typed_failure: UNSATISFIED_PRECONDITION`. Blockers: `resolved_manifest_gate_failed` (`unresolved_hard_semantic_gaps_empty` false), `harness_surface` shape (expected `l9.harness-surface/v1`), and `UNRESOLVED_REFERENCE` (implementation authority catalogs not bound at one pinned revision). |
+| `0f3e789` (0.21.0) | 0 | `status: closure_compiled`. The four admission candidates are the authoritative-state @1 profiles. `birth-requirements.json` sha256 `501060a1…`. |
+
+So the fix is a factory-pin change in l9-repo-template, not a `.github` edit: the pin moves to
+`0f3e789fc55a27614cf43920f2b20bb0a689e835`, version `0.21.0`, and `authority_revision` moves to
+that engine's `_CANONICAL_AUTHORITY_REVISION`, `88f6f96c2c1d7b61d7be3ede05df603f2174110b`.
+l9-repo-template is outside this lane's write set, so that PR waits on the CTO's routing.
+
 **Not admitted at `8dfbd78`.** `semantics/projection_profiles.yaml:110` admits only
 `l9.fixture-profile/core@1`. v3.55.1 exists only as a scratch rehearsal, and no
 `docs/semantic-foundation/v3.55.1` exists on main.
