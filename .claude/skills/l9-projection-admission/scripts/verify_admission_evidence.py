@@ -733,6 +733,75 @@ _STATUS_DENIAL = re.compile(
     r"\bnot in force\b|\bno longer\b|\binvalid\w*",
     re.IGNORECASE,
 )
+# FND-A115 (founder: "VERIFIED NON-SUBSTANTIVE provenance relocation"): the decision is a
+# POSITIVE allow-grammar. Once the pointer is lifted, every sentence of the admitted
+# status line must fully match one of these closed forms (the ones ADR-047 uses), typed
+# placeholders only; anything else fails closed whatever its words. _STATUS_DENIAL above
+# stays as defence in depth.
+_SEMVER = r"v(\d+\.\d+\.\d+)"
+_SESSION = r"session_[A-Za-z0-9]{20,}"
+_RESIDUAL_FORMS = (
+    re.compile(rf"^\*\*Status:\*\* Accepted for semantic-foundation {_SEMVER}\.$"),
+    re.compile(
+        r"^On \d{4}-\d\d-\d\d the repository owner confirmed admission for the exact "
+        rf"subject `ADMIT-SUBJECT {_SEMVER} [0-9a-f]{{40}} sha256:[0-9a-f]{{64}} "
+        r"verify=PASS`\.$"
+    ),
+    re.compile(
+        r"^The decision was relayed verbatim from the operator by the Master CTO "
+        rf"session `{_SESSION}` at \d{{4}}-\d\d-\d\dT\d\d:\d\dZ, and by the Foundation "
+        rf"CTO session `{_SESSION}` \(`\[FND-A\d+\]`\) to the session that wrote this "
+        r"record\.$"
+    ),
+    re.compile(
+        r"^As the decision states, it takes effect upon the operator-approved merge of "
+        r"(ADR-\d{3}) following successful final qualification\.$"
+    ),
+    re.compile(
+        r"^This record is in force only from the `main` commit that merges the "
+        r"finalization pull request adding it\.$"
+    ),
+    re.compile(
+        r"^It is the explicit decision record that "
+        r"`semantics/authority_model\.yaml#admission_rules` requires\.$"
+    ),
+    re.compile(r"^The owner wrote:$"),
+)
+
+
+def _residual_grammar_gaps(residual: str, version: str, adr: str) -> list[str]:
+    """Gaps when the status line minus the pointer is not pure, closed-form acceptance."""
+    sentences = re.split(r"(?<=[.:]) (?=\S)", residual.strip())
+    gaps: list[str] = []
+    first = _RESIDUAL_FORMS[0].match(sentences[0]) if sentences else None
+    if first is None or sum(
+        1 for s in sentences if _RESIDUAL_FORMS[0].match(s)
+    ) != 1:
+        gaps.append(
+            "the accepting sentence (form 1) is not present exactly once, first"
+        )
+    for sentence in sentences:
+        matched = [form.match(sentence) for form in _RESIDUAL_FORMS]
+        hit = next((m for m in matched if m), None)
+        if hit is None:
+            gaps.append(
+                f"residual sentence outside the provenance allow-grammar: {sentence!r}"
+            )
+            continue
+        index = matched.index(hit)
+        if index in (0, 1) and hit.group(1) != version.lstrip("v"):
+            gaps.append(
+                f"residual sentence names version v{hit.group(1)}, not {version}: "
+                f"{sentence!r}"
+            )
+        if index == 3 and not adr.startswith(hit.group(1)):
+            gaps.append(
+                f"residual sentence names {hit.group(1)}, not this record ({adr}): "
+                f"{sentence!r}"
+            )
+    return gaps
+
+
 # Record paths a correction may touch, relative to which nothing else may change.
 _RECORD_ROOTS = ("semantics", "docs/adr", cac.RELEASES)
 
@@ -756,7 +825,9 @@ def _owner_quote(text: str) -> list[str]:
     return [line for line in text.splitlines() if line.startswith(">")]
 
 
-def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]:
+def _correction_shape_gaps(
+    before: str, after: str, corrected: str, version: str, adr: str
+) -> list[str]:
     """How the corrected ADR differs from its admission bytes beyond the declared shape.
 
     Allowed, and nothing else: each sentence quoted ("...") in the record's "Corrected
@@ -767,7 +838,8 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
     paragraph in the body (a blank line before and after), so never inside a table row
     or a blockquote. The `## Admission correction` section (its record table only) is
     appended as the last section. Lines are compared with their line endings, so a
-    re-encoding (CRLF) is a change.
+    re-encoding (CRLF) is a change. What remains of the admitted status line must be
+    built only from the closed `_RESIDUAL_FORMS`, naming `version` and `adr` itself.
     """
     gaps: list[str] = []
     moved = [s.strip() for s in re.findall(r'"([^"\n]+)"', corrected) if s.strip()]
@@ -825,14 +897,17 @@ def _correction_shape_gaps(before: str, after: str, corrected: str) -> list[str]
             expected = expected[:at] + expected[end + 1 :]
         else:
             expected = expected[: at - 1]
-    # The admitted acceptance, without the pointer, must be pure acceptance: quoted
-    # owner words and code spans are set aside exactly as `accepted_adr` does.
+    # The admitted acceptance, without the pointer, must be pure acceptance. The decision
+    # is the closed allow-grammar (FND-A115); the deny-list, with quoted owner words and
+    # code spans set aside exactly as `accepted_adr` does, is defence in depth only.
+    gaps += _residual_grammar_gaps(expected, version, adr)
     denial = _STATUS_DENIAL.findall(cac.QUOTED.sub("", expected))
     if denial:
         gaps.append(
             "the admitted status line still carries non-acceptance semantics once the "
             f"pointer is removed: {sorted({w.lower() for w in denial})}"
         )
+    if gaps:
         return gaps
     new_status = [
         i for i, line in enumerate(new_lines) if line.startswith("**Status:**")
@@ -979,6 +1054,8 @@ def _admission_correction(
             before.decode("utf-8", "replace"),
             after.decode("utf-8", "replace"),
             corrected,
+            version,
+            name,
         )
     ]
     quoted = _owner_quote(before.decode("utf-8", "replace"))

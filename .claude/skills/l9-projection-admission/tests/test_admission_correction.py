@@ -31,11 +31,62 @@ from test_check_admission_closure import (
 
 HEAD40 = "a" * 40
 SENTENCE = f"The candidate is Quantum-L9/.github#9, head `{HEAD40}`."
-REF = "The owner decided in session `session_fixture000001` (Quantum-L9/.github#1)."
-EFFECT = "It is in force only from the main commit that merges it."
-STATUS = (
-    f"**Status:** Accepted for semantic-foundation v1.0.0. {SENTENCE} {EFFECT} {REF}"
+# The admitted status line uses only the closed residual forms (FND-A115), in ADR-047's
+# order, with the pointer where ADR-047 carried it.
+ACCEPT = "**Status:** Accepted for semantic-foundation v1.0.0."
+CONFIRMED = (
+    "On 2026-12-11 the repository owner confirmed admission for the exact subject "
+    f"`ADMIT-SUBJECT v1.0.0 {'b' * 40} sha256:{'c' * 64} verify=PASS`."
 )
+RELAYED = (
+    "The decision was relayed verbatim from the operator by the Master CTO session "
+    "`session_fixturemaster0000000001` at 2026-12-11T02:03Z, and by the Foundation CTO "
+    "session `session_fixturefoundation00001` (`[FND-A46]`) to the session that wrote "
+    "this record."
+)
+TAKES_EFFECT = (
+    "As the decision states, it takes effect upon the operator-approved merge of "
+    "ADR-001 following successful final qualification."
+)
+EFFECT = (
+    "This record is in force only from the `main` commit that merges the "
+    "finalization pull request adding it."
+)
+REQUIRED = (
+    "It is the explicit decision record that "
+    "`semantics/authority_model.yaml#admission_rules` requires."
+)
+WROTE = "The owner wrote:"
+
+
+def status_line(*, extra="", accept=ACCEPT, pointer=SENTENCE, **swap):
+    """An admitted status line from the closed forms; `extra` is inserted after the
+    pointer, and `swap` replaces a form by name."""
+    forms = {
+        "confirmed": CONFIRMED,
+        "relayed": RELAYED,
+        "takes_effect": TAKES_EFFECT,
+        "effect": EFFECT,
+        "required": REQUIRED,
+        "wrote": WROTE,
+    }
+    forms.update(swap)
+    parts = [
+        accept,
+        forms["confirmed"],
+        forms["relayed"],
+        pointer,
+        extra,
+        forms["takes_effect"],
+        forms["effect"],
+        forms["required"],
+        forms["wrote"],
+    ]
+    return " ".join(p for p in parts if p)
+
+
+STATUS = status_line()
+GRAMMAR = "residual sentence outside the provenance allow-grammar"
 CORRECTED = f'Status line: the sentence "{SENTENCE}" moved, verbatim, into the body.'
 REASON = "Clerical: the fail-closed check reads the unquoted word as a disclaimer."
 NOT_ACCEPTING = "no ADR accepting exactly this version existed at the admission commit"
@@ -151,7 +202,11 @@ class AdmissionCorrection(unittest.TestCase):
         # Decision fields come from the admitted bytes.
         self.assertEqual(
             proof["authorized_decision_ref"],
-            ["Quantum-L9/.github#1", "Quantum-L9/.github#9", "session_fixture000001"],
+            [
+                "Quantum-L9/.github#9",
+                "session_fixturefoundation00001",
+                "session_fixturemaster0000000001",
+            ],
         )
 
     def test_correction_in_two_commits_is_judged_cumulatively(self):
@@ -172,7 +227,7 @@ class AdmissionCorrection(unittest.TestCase):
     def test_decision_reference_changed_is_refused(self):  # FND-L3 F1
         self.correct(
             edit=lambda t: t.replace(
-                "(Quantum-L9/.github#1)", "(Quantum-L9/.github#999)"
+                "session_fixturemaster0000000001", "session_fixtureforged000000001"
             )
         )
         self.repo.commit("correction that rewrites the decision reference")
@@ -202,7 +257,7 @@ class AdmissionCorrection(unittest.TestCase):
         self.assert_refused(self.proof(), "changed or removed")
 
     def test_status_word_changed_beyond_the_relocation_is_refused(self):
-        self.correct(edit=lambda t: t.replace("The owner decided", "The owner agreed"))
+        self.correct(edit=lambda t: t.replace("relayed verbatim", "relayed", 1))
         self.repo.commit("correction that rewords the status line")
         self.assert_refused(self.proof(), SHAPE)
 
@@ -296,7 +351,7 @@ class AdmissionCorrection(unittest.TestCase):
         )
 
     def test_sentence_fragment_relocation_is_refused(self):  # FND-L3 L1
-        fragment = "(Quantum-L9/.github#1)."
+        fragment = "to the session that wrote this record."
         self.correct(
             corrected=CORRECTED + f' And "{fragment}".',
             edit=lambda t: t.replace(f" {fragment}", "", 1).replace(
@@ -347,10 +402,7 @@ class AdmissionCorrection(unittest.TestCase):
     def relocate_out_of_status(self, sentence):
         """A repository whose admitted status line carries `sentence`, then a correction
         that relocates exactly that sentence in the otherwise accepted shape."""
-        status = (
-            f"**Status:** Accepted for semantic-foundation v1.0.0. {sentence} "
-            f"{EFFECT} {REF}"
-        )
+        status = status_line(pointer=sentence)
         root = "r-" + "".join(c if c.isalnum() else "-" for c in sentence)[:40]
         self.repo, self.name, self.admitted = self.defective_admission(status, root)
         self.path = f"docs/adr/{self.name}"
@@ -402,21 +454,84 @@ class AdmissionCorrection(unittest.TestCase):
         "no longer in force": "This decision is no longer in force.",
     }
 
+    def residual_refused(self, status, root, text=GRAMMAR):
+        """Relocate only the pointer out of `status`; the residual must be refused."""
+        self.repo, self.name, self.admitted = self.defective_admission(status, root)
+        self.path = f"docs/adr/{self.name}"
+        self.correct()
+        self.repo.commit("relocate only the pointer from a residual outside the grammar")
+        proof = self.proof()
+        self.assert_refused(proof, text)
+        return proof
+
+    # FND-A115: the residual is judged by a closed allow-grammar; any sentence outside it
+    # fails closed whatever its words, and the deny-list still fires as defence in depth.
     def test_pointer_relocation_never_exposes_a_denial(self):
         for word, denial in self.LEFT_BEHIND.items():
             with self.subTest(word):
-                status = (
-                    f"**Status:** Accepted for semantic-foundation v1.0.0. {SENTENCE} "
-                    f"{denial} {EFFECT} {REF}"
-                )
                 root = "d-" + "".join(c if c.isalnum() else "-" for c in word)
-                self.repo, self.name, self.admitted = self.defective_admission(
-                    status, root
-                )
-                self.path = f"docs/adr/{self.name}"
-                self.correct()
-                self.repo.commit("relocate only the pointer, leaving a denial behind")
-                self.assert_refused(self.proof(), "still carries non-acceptance")
+                proof = self.residual_refused(status_line(extra=denial), root)
+                self.assertIn("still carries non-acceptance", "\n".join(proof["gaps"]))
+
+    def test_denial_outside_every_word_list_is_refused_by_the_grammar(self):
+        proof = self.residual_refused(
+            status_line(extra="This admission is null."), "g-null"
+        )
+        self.assertNotIn("still carries non-acceptance", "\n".join(proof["gaps"]))
+
+    def test_extra_sentence_is_refused(self):
+        self.residual_refused(status_line(extra="Reviewed by the owner."), "g-extra")
+
+    def test_subject_of_another_version_is_refused(self):
+        self.residual_refused(
+            status_line(confirmed=CONFIRMED.replace("v1.0.0", "v9.9.9")),
+            "g-version",
+            "names version v9.9.9, not v1.0.0",
+        )
+
+    def test_takes_effect_naming_another_adr_is_refused(self):
+        self.residual_refused(
+            status_line(takes_effect=TAKES_EFFECT.replace("ADR-001", "ADR-002")),
+            "g-adr",
+            "names ADR-002, not this record",
+        )
+
+    def test_missing_accepting_sentence_is_refused(self):
+        self.residual_refused(
+            status_line(accept="**Status:** Recorded for semantic-foundation v1.0.0."),
+            "g-accept",
+            "form 1) is not present exactly once, first",
+        )
+
+    def test_admitted_residual_of_adr_047_is_in_the_grammar(self):
+        """The real ADR-047 status line at its admission commit, minus the pointer."""
+        residual = (
+            "**Status:** Accepted for semantic-foundation v3.56.0. On 2026-12-11 the "
+            "repository owner confirmed admission for the exact subject `ADMIT-SUBJECT "
+            "v3.56.0 8c8de16a2547f3cb7df86d148dd919ae66d487c7 sha256:a7a15350aa62bc975b"
+            "a70bd06bd5fe3fac909fbf8ea4c7a55aba3784f848c963 verify=PASS`. The decision "
+            "was relayed verbatim from the operator by the Master CTO session "
+            "`session_01X2K62Gh7V5LnmLoJUTdmBV` at 2026-12-11T02:03Z, and by the "
+            "Foundation CTO session `session_01X2K62JEPCnCdPGWqxz7JPJ` (`[FND-A46]`) to "
+            "the session that wrote this record. As the decision states, it takes "
+            "effect upon the operator-approved merge of ADR-047 following successful "
+            "final qualification. This record is in force only from the `main` commit "
+            "that merges the finalization pull request adding it. It is the explicit "
+            "decision record that `semantics/authority_model.yaml#admission_rules` "
+            "requires. The owner wrote:"
+        )
+        self.assertEqual(
+            vae._residual_grammar_gaps(
+                residual, "v3.56.0", "ADR-047-autonomy-activation.md"
+            ),
+            [],
+        )
+        self.assertTrue(
+            vae._residual_grammar_gaps(residual, "v3.57.0", "ADR-047-x.md"),
+        )
+        self.assertTrue(
+            vae._residual_grammar_gaps(residual, "v3.56.0", "ADR-048-x.md"),
+        )
 
     def test_later_edit_after_the_correction_is_refused(self):
         self.correct()
