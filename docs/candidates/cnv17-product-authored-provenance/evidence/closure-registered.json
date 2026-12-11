@@ -1,0 +1,886 @@
+{
+  "admission": {
+    "reason": "no admitted release on main covers the subject",
+    "status": "fail",
+    "tried": [
+      {
+        "admission_commit": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+        "adr": "ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md",
+        "evidence": {
+          "admission_commit": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+          "admission_release": "v3.55.0",
+          "admitted_semantics_tree": "4ab86c409d815ff912b5c2d5ceb8bea290281dd2",
+          "adr": "ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#345",
+            "session_0144YsS2u9QRagLBMTLstqma"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "067fb47bf59d70fe17042a6a84574adc3eb94ce1",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "d5e38fdcffb104ede3a98fadc117b5d388190061",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.55.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "adr": null,
+        "release": "v3.54.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.53.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.52.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.51.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.50.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.49.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "admission_commit": "575ed15e534530ae9f94af3b50fbdd37a12535dc",
+        "adr": "ADR-045-admission-of-v3.48.0-chatgpt-actor-and-chatgpt-web-surface.md",
+        "evidence": {
+          "admission_commit": "575ed15e534530ae9f94af3b50fbdd37a12535dc",
+          "admission_release": "v3.48.0",
+          "admitted_semantics_tree": "13fc1cf1ac2d386bf567c9322fe45efa6f9c9db3",
+          "adr": "ADR-045-admission-of-v3.48.0-chatgpt-actor-and-chatgpt-web-surface.md",
+          "authorized_decision_ref": [
+            "session_01FYrDGWbkprVzGm95NW8jvC",
+            "session_01FYrDGY19Xaq4HRy7MFRg3g"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "bb5bce5dd8381952d0458e76d12181bec003de44",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "7ed3ac561c24443b4d687511beab8be940ef527f",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "62055483679ba84c9dc94a375a351f70e01a5939",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "62055483679ba84c9dc94a375a351f70e01a5939",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.48.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "95015fcb19fa5125073d38b1f706088676853598",
+        "adr": "ADR-044-admission-of-v3.47.0-stage-provider-bindings-v2.md",
+        "evidence": {
+          "admission_commit": "95015fcb19fa5125073d38b1f706088676853598",
+          "admission_release": "v3.47.0",
+          "admitted_semantics_tree": "c2780e75b6707d4a3e71322bfde05ae79812c786",
+          "adr": "ADR-044-admission-of-v3.47.0-stage-provider-bindings-v2.md",
+          "authorized_decision_ref": [
+            "session_01FYrDGZqNxLcMEnYvoD6VhW"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "ebd175608124f4f78e493e7d9d29624ab9851a83",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "a6f07fd86663b4e5ee42c571fe3bf5c458af5be8",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "4bb69ca1136e638ce2447e0222c5d9abbbc8a81e",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "95015fcb19fa5125073d38b1f706088676853598",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.47.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "acbd296b0714d83000e4262c737e4aa34ace32d3",
+        "adr": "ADR-043-independent-audit-and-auditor-execution-projection.md",
+        "evidence": {
+          "admission_commit": "acbd296b0714d83000e4262c737e4aa34ace32d3",
+          "admission_release": "v3.46.0",
+          "admitted_semantics_tree": "aeb9ed2a9070e91f1fe4b1eae6546a91ca4af143",
+          "adr": "ADR-043-independent-audit-and-auditor-execution-projection.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#299",
+            "session_013kCcgKZEFHPYF58bB9JC5X",
+            "session_013kCcgLQDJ5e32dDYgTPMLB"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "13262400b8061a8e6ab94c1393f052d25ab6efd9",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "6c12bf73aa1b1707924aa32280e5034ce5ff25e6",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "acbd296b0714d83000e4262c737e4aa34ace32d3",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.46.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "9257e4566fcb7c4e70c36ac03cf2779e302e68d0",
+        "adr": "ADR-042-manus-host-admission.md",
+        "evidence": {
+          "admission_commit": "9257e4566fcb7c4e70c36ac03cf2779e302e68d0",
+          "admission_release": "v3.45.0",
+          "admitted_semantics_tree": "5dc33138ee3c92b372b3089a1f538271139a8ad3",
+          "adr": "ADR-042-manus-host-admission.md",
+          "authorized_decision_ref": [],
+          "candidate_revision": [],
+          "gaps": [
+            "ADR-042-manus-host-admission.md: the decision record carries no decision reference"
+          ],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "fail",
+          "subject_commit": "9257e4566fcb7c4e70c36ac03cf2779e302e68d0",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "ADR-042-manus-host-admission.md: the decision record carries no decision reference",
+        "release": "v3.45.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "08b2d072651083011a708c1ffd07497fc0d0e6b3",
+        "adr": "ADR-041-claude-code-surface-correction-and-admission-of-v3.44.0.md",
+        "evidence": {
+          "admission_commit": "08b2d072651083011a708c1ffd07497fc0d0e6b3",
+          "admission_release": "v3.44.0",
+          "admitted_semantics_tree": "c971aaca00a5efa3ff4d5860d73329f1b8530d86",
+          "adr": "ADR-041-claude-code-surface-correction-and-admission-of-v3.44.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#275",
+            "session_017xwbxw5DHxx5UrgJwAxGPS"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": false,
+              "carries_approved_tree": true,
+              "commit": "8fb255603be8a66b94a776ad7f50fd61a27b3ff2",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": false,
+              "carries_approved_tree": true,
+              "commit": "867d376804af80657a29cc7c691bdff742640d12",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "08b2d072651083011a708c1ffd07497fc0d0e6b3",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.44.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "adr": null,
+        "release": "v3.43.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.42.1",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.42.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.41.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.40.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "admission_commit": "f8e44d1536cb218de41dde4685c606a4d6460915",
+        "adr": "ADR-036-technical-coordination-role-projection.md",
+        "evidence": {
+          "admission_commit": "f8e44d1536cb218de41dde4685c606a4d6460915",
+          "admission_release": "v3.39.0",
+          "admitted_semantics_tree": "d7f2fd0aa782a53dba3a101af2d4a551441e3f04",
+          "adr": "ADR-036-technical-coordination-role-projection.md",
+          "authorized_decision_ref": [
+            "session_017xwbxw3RduoWFP29VkobHR"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": false,
+              "carries_approved_tree": true,
+              "commit": "80b0ffb4d0df4d1ffd69bdd388fcdf9c7873b704",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": false,
+              "carries_approved_tree": false,
+              "commit": "3f9b90a6a980e10d34e909d8df9b5ef2d0c24ca5",
+              "resolved": true
+            },
+            {
+              "commit": "55fd1a232c395bbddf66d2cfa2934f92466e721f",
+              "resolved": false
+            }
+          ],
+          "gaps": [
+            "ADR-036-technical-coordination-role-projection.md: names candidate 3f9b90a6a980, which does not carry the approved semantics/ tree"
+          ],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "fail",
+          "subject_commit": "f8e44d1536cb218de41dde4685c606a4d6460915",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "ADR-036-technical-coordination-role-projection.md: names candidate 3f9b90a6a980, which does not carry the approved semantics/ tree",
+        "release": "v3.39.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "f8d8dd6b7faa49ea2db101cf38b1bc8944c43386",
+        "adr": "ADR-035-bounded-decision-autonomy-and-material-decision-escalation.md",
+        "evidence": {
+          "admission_commit": "f8d8dd6b7faa49ea2db101cf38b1bc8944c43386",
+          "admission_release": "v3.38.0",
+          "admitted_semantics_tree": "7d238c39c7493f73df12d196e50747aa2086665d",
+          "adr": "ADR-035-bounded-decision-autonomy-and-material-decision-escalation.md",
+          "authorized_decision_ref": [
+            "session_017xwbxw3RduoWFP29VkobHR"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "7418bd5849b986de6ad42ad7d9c88b77b573a038",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "f8d8dd6b7faa49ea2db101cf38b1bc8944c43386",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.38.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "78807bdf03a70291605719f46b797c0f7245cc0d",
+        "adr": "ADR-034-integration-accountability-and-technical-coordination-role.md",
+        "evidence": {
+          "admission_commit": "78807bdf03a70291605719f46b797c0f7245cc0d",
+          "admission_release": "v3.37.0",
+          "admitted_semantics_tree": "73a6adf716799365163926ef6b3eb66661007a13",
+          "adr": "ADR-034-integration-accountability-and-technical-coordination-role.md",
+          "authorized_decision_ref": [
+            "session_017xwbxw3RduoWFP29VkobHR"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "360c5d304c70883d9b1b62acaa8c51864f8ac584",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "78807bdf03a70291605719f46b797c0f7245cc0d",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.37.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "dcd9d0092740756c19ac681d399bd438409bdc52",
+        "adr": "ADR-033-domain-projection-architecture-v1.md",
+        "evidence": {
+          "admission_commit": "dcd9d0092740756c19ac681d399bd438409bdc52",
+          "admission_release": "v3.36.0",
+          "admitted_semantics_tree": "16ca4cd9cd08ed4602a178a3c57032c9cd5186ac",
+          "adr": "ADR-033-domain-projection-architecture-v1.md",
+          "authorized_decision_ref": [
+            "session_017xwbxxt7rGKHw3NhwSXSP4"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "f540b5ed68947064f41a76d36a7fe591fbce700f",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "68b29279a32a4f3080fa4f563c5725337920a24f",
+              "resolved": true
+            },
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "3eb08619f06f5ea44d4fd425baa6852591d5f4d1",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "dcd9d0092740756c19ac681d399bd438409bdc52",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.36.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "1f034a9e0aa89c718fed306e96090ee7d51051ac",
+        "adr": "ADR-032-source-class-payload-dispatch-successors.md",
+        "evidence": {
+          "admission_commit": "1f034a9e0aa89c718fed306e96090ee7d51051ac",
+          "admission_release": "v3.35.0",
+          "admitted_semantics_tree": "de268117ff9eab3d9efe8fa5ae54702ce67649fb",
+          "adr": "ADR-032-source-class-payload-dispatch-successors.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/l9-semantic-compiler-engine#36",
+            "session_017xwbxvywoFfCNxygSZn22m"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "451a87c2649a2e01f27371e3ec2ebdae5a9c2dd2",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "1f034a9e0aa89c718fed306e96090ee7d51051ac",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.35.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "05031a2d9ddbc086c6839f563831855ef7804bcf",
+        "adr": "ADR-031-strategic-value-interaction-composition-contract.md",
+        "evidence": {
+          "admission_commit": "05031a2d9ddbc086c6839f563831855ef7804bcf",
+          "admission_release": "v3.34.0",
+          "admitted_semantics_tree": "252ec0adcc6e62202a4b82d5bb2bbec3dcd67e34",
+          "adr": "ADR-031-strategic-value-interaction-composition-contract.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#229",
+            "session_017xwbxytavCYavKdhRr9a6n"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": false,
+              "carries_approved_tree": true,
+              "commit": "b09162876bcb40765c8cb21c5e56766b781fce73",
+              "resolved": true
+            }
+          ],
+          "gaps": [
+            "ADR-031-strategic-value-interaction-composition-contract.md: the subject table does not name the target authority class"
+          ],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "fail",
+          "subject_commit": "05031a2d9ddbc086c6839f563831855ef7804bcf",
+          "target_authority_class": null
+        },
+        "reason": "ADR-031-strategic-value-interaction-composition-contract.md: the subject table does not name the target authority class",
+        "release": "v3.34.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "a4bb4618d51632028264ce894a5992b379876e8f",
+        "adr": "ADR-030-game-theory-core-conditional-strategic-interaction.md",
+        "evidence": {
+          "admission_commit": "a4bb4618d51632028264ce894a5992b379876e8f",
+          "admission_release": "v3.33.0",
+          "admitted_semantics_tree": "3ce1adaf6da7f5eea8c47414bffc86145906505c",
+          "adr": "ADR-030-game-theory-core-conditional-strategic-interaction.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#225",
+            "session_017xwbxytavCYavKdhRr9a6n"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": false,
+              "carries_approved_tree": true,
+              "commit": "f03f85981a7bd8249bc5998ee04535f53608fd73",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "a4bb4618d51632028264ce894a5992b379876e8f",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.33.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "admission_commit": "64d8b8598300f94c3201f26866f73be6895dab60",
+        "adr": "ADR-029-strategic-value-foundation-and-composition-provenance-criteria.md",
+        "evidence": {
+          "admission_commit": "64d8b8598300f94c3201f26866f73be6895dab60",
+          "admission_release": "v3.32.0",
+          "admitted_semantics_tree": "251bb3d9238f93f0207b1f8443c80359e034595b",
+          "adr": "ADR-029-strategic-value-foundation-and-composition-provenance-criteria.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#222",
+            "session_017xwbxytavCYavKdhRr9a6n"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": false,
+              "carries_approved_tree": true,
+              "commit": "c4c4a1dd7275f50e8249168fc86aa5c5d1b14ee7",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "64d8b8598300f94c3201f26866f73be6895dab60",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.32.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "adr": null,
+        "release": "v3.31.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.30.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.29.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "admission_commit": "323260a23fe80a499311357912cc88654a5e8837",
+        "adr": "ADR-025-admission-of-v3.28.0-projection-and-composition-profile-pairs.md",
+        "evidence": {
+          "admission_commit": "323260a23fe80a499311357912cc88654a5e8837",
+          "admission_release": "v3.28.0",
+          "admitted_semantics_tree": "7c6f35ddc701e6913c78054745e1e2179775299f",
+          "adr": "ADR-025-admission-of-v3.28.0-projection-and-composition-profile-pairs.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#211",
+            "session_017xwbxuVL4dtKhYBnBJL62E"
+          ],
+          "candidate_revision": [
+            {
+              "ancestor_of_admission_commit": true,
+              "carries_approved_tree": true,
+              "commit": "453701a671b3c9acc3400c47c926d1235adfeffd",
+              "resolved": true
+            }
+          ],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "323260a23fe80a499311357912cc88654a5e8837",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "reason": "subject not registered at the admission commit",
+        "registered_at_admission": false,
+        "release": "v3.28.0",
+        "release_status": "ADMITTED"
+      },
+      {
+        "adr": null,
+        "release": "v3.27.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.26.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.25.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.24.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.23.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.22.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.21.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.20.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.19.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.18.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.17.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.16.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.15.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.14.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.13.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.12.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.11.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": "ADR-015-strategic-plan-semantic-model.md",
+        "release": "v3.10.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.9.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": "ADR-014-strategic-cognition-reasoning-plane.md",
+        "release": "v3.8.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.7.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": "ADR-013-global-actor-and-surface-identity-registries.md",
+        "release": "v3.6.0",
+        "release_status": "CANDIDATE"
+      },
+      {
+        "adr": null,
+        "release": "v3.5.0",
+        "release_status": "CANDIDATE"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+    "admitted_semantics_tree": "4ab86c409d815ff912b5c2d5ceb8bea290281dd2",
+    "adr": "ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md",
+    "release": "v3.55.0",
+    "subject_commit": "88f6f96c2c1d7b61d7be3ede05df603f2174110b",
+    "tried": []
+  },
+  "ci_suite_obligations": {
+    "l9-projection-admission": {
+      "artifact_evidence": null,
+      "executed_scope": null,
+      "log_evidence": null,
+      "reasons": [
+        "the CI obligation is unresolved"
+      ],
+      "status": "unresolved",
+      "suite": ".claude/skills/l9-projection-admission/tests"
+    }
+  },
+  "ci_verification": {
+    "binding": null,
+    "obligation": "make test (full suite) in CI",
+    "reasons": [
+      "no CI evidence was supplied (--ci-evidence)"
+    ],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "bdf25a2c9fe75833ed2f5a3dd0dd28609baf8c6d",
+      "candidate_ref": "8c9e870c7d5d1fe5b041f216966c5990ed58c129",
+      "claim": "the CI run's executed scope passed for the exact candidate: None",
+      "evidence": [
+        "no CI evidence was supplied (--ci-evidence)"
+      ],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "8c9e870c7d5d1fe5b041f216966c5990ed58c129",
+        "candidate_tree": "bdf25a2c9fe75833ed2f5a3dd0dd28609baf8c6d",
+        "event": null,
+        "tested_revision": null,
+        "tested_tree": null
+      },
+      "governing_coordinates": {
+        "executed_scope": null,
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": null,
+        "test_scope_digest": null,
+        "workflow_blob": null,
+        "workflow_path": null,
+        "workflow_repository": null,
+        "workflow_sha": null
+      },
+      "observation_or_outcome": {
+        "obligation": "unresolved",
+        "reasons": [
+          "no CI evidence was supplied (--ci-evidence)"
+        ]
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:d1afd8ae802d1cc1e48ed87583ad3e0c1791c49da9f1b123091e31748c6c4392",
+      "receipt_identity": null,
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "UNKNOWN",
+      "validation_profile_or_ruleset_digest": "sha256:1f6c09e256cbc25d60ff475e6272d50c520b2c390f24518c9fa3277ca03f91a2",
+      "validator_or_solver_ref": null,
+      "validator_or_solver_version": null,
+      "verification_basis": {
+        "conclusions": null,
+        "job_id": null,
+        "log_sha256": null,
+        "recorded": false,
+        "run_attempt": null,
+        "run_id": null
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": null,
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "unresolved",
+    "subject": {
+      "commit": "8c9e870c7d5d1fe5b041f216966c5990ed58c129",
+      "main_revision": "f45e1d3407ef0a21f407f4eb82ccff349b70a17a",
+      "tree": "bdf25a2c9fe75833ed2f5a3dd0dd28609baf8c6d"
+    }
+  },
+  "head": "8c9e870c7d5d1fe5b041f216966c5990ed58c129",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make validate",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "f45e1d3407ef0a21f407f4eb82ccff349b70a17a",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": [
+        "repo-check: SHA-pin audit runs once in repo-validate; tracked bytecode is a Core org check"
+      ]
+    },
+    "status": "pass",
+    "validate": {
+      "exit": 0,
+      "tail": [
+        ".............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+        "----------------------------------------------------------------------",
+        "Ran 525 tests in 864.601s",
+        "",
+        "OK"
+      ]
+    }
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 181,
+      "semantic_files": 131,
+      "status": "pass"
+    },
+    "release_status": "CANDIDATE",
+    "sequence": {
+      "new_releases": [
+        "v3.56.0"
+      ],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v3.56.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/artifact-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "revisions": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": [
+      "product_authored_source"
+    ]
+  },
+  "unresolved_obligations": [
+    "ci_verification",
+    "ci_suite:l9-projection-admission"
+  ],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "REGISTERED"
+}

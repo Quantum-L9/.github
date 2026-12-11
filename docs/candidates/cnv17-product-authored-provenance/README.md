@@ -78,8 +78,17 @@ registration, and G8's `v3.55.1` may precede it.
   required dependencies, no unclassified changes (`evidence/declared-closure.json`).
 - `scripts/validate-semantics.py` on the scratch tree with the scratch record → exit 0. Without a
   successor record it fails only SC-008, because the release hashes pin the old ledger bytes.
-- `check_admission_closure.py --require registered`, `make validate` and `make check`: see the
-  pull request.
+- `check_admission_closure.py --subject evidence/subject.json --require registered` → exit 0,
+  verdict `REGISTERED`, registration `pass` with no gaps (`evidence/closure-registered.json`).
+  - Inside that run, the semantic validator, `make validate` and `make check` all exit 0.
+  - The unresolved obligations are only `ci_verification` and `ci_suite:l9-projection-admission`.
+    No CI evidence was supplied for a scratch tree; a real run on the registration head discharges
+    them.
+- **Predicted subject digest:** `sha256:28c9e9dfcf64a35c7d529489aef11fc0db7b8b2818f649325c0661b8d917584a`
+  (3 records, registration `pass`). It is computed as ADR-046 defines it: the gate's own
+  `digest(registration(tree, subject).records)`. Scratch semantics tree:
+  `034644cf01cd2516dafdc6d9f26f743bd390fe45`. Both bind only this exact delta: any change is a new
+  subject (L9-ADMISSION-001).
 
 ## 4. Witnesses
 
@@ -123,6 +132,7 @@ attestation record.
 | --- | --- |
 | `records/registration.diff` | The proposed ledger delta (`semantics/` only) |
 | `evidence/subject.json`, `evidence/discover.json`, `evidence/declared-closure.json` | Discovery and declared-closure outputs on the scratch tree |
+| `evidence/closure-registered.json` | `check_admission_closure.py --require registered` report on the scratch tree |
 | `evidence/witnesses.txt`, `evidence/state-witness-3ec2157.txt` | Witness outputs |
 | `tools/witnesses.py` | Reference reading and witnesses |
 | `tools/cut_scratch_release.py` | Scratch successor record for prediction (same inventory rule as `ops/admit-profiles.py cut_release`) |
