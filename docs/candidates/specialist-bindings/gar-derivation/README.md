@@ -3,7 +3,7 @@
 Status: **derivation, not registered, not admitted.** Foundation lane FND-L2e, CTO ASSIGN FND-A48.
 Docs only. This pack edits nothing under `semantics/` and decides no disposition. It reads
 Quantum-L9/.github#362's inputs and the admitted ledgers on main `8dfbd78` (v3.56.0 admitted;
-`semantics/` tree `8c8de16`, the tree ADR-047 approves), and replaces #362's node-by-node owner
+`semantics/` tree `8c8de16`, the tree ADR-047 approves; regenerated on main `34616cf`, tree `436f9c6`, with identical rows), and replaces #362's node-by-node owner
 table with a derivation.
 
 **Convergence (FND-L9):** #362's files are carried into this PR byte-identical from its frozen

@@ -47,7 +47,7 @@ bundle `@acbd296b0714` at authority main `8dfbd788cd76`.
 5. **Reproducibility:** `derive.py` reads the pack from the tree and records the `semantics/`
    tree in place of the checkout head.
    `gar-derivation/tests/test_derive_reproducible.py` asserts byte-identity on main and this line
-   (both at `semantics/` tree `8c8de16`). The repository's `make validate` does not collect
+   (both at `semantics/` tree `436f9c6`, main `34616cf`). Regenerated when main moved from `8c8de16`: only `inputs.semantics_tree` changed; every disposition row is byte-identical. The repository's `make validate` does not collect
    `docs/candidates/*/tests`. Wiring it in means touching `Repo.mk`, which is outside this lane.
 6. **Publication:** new files on an open PR are a scope expansion. CANONICAL_LAW §6.2.10
    (2026-10-04) item 2 and the `make pr` footprint gate route them to a stacked child PR on #372

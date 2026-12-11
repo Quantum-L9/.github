@@ -30,7 +30,7 @@
     "old_receipt_ref": "c908eca",
     "pack_origin": "e232eb9c1119b33a329f83a15db2805d8804c37c",
     "pack_ref": "WORKTREE",
-    "semantics_tree": "8c8de16a2547f3cb7df86d148dd919ae66d487c7"
+    "semantics_tree": "436f9c6a9930bed519c2e9633514e2b4166cc8ed"
   },
   "mechanisms": {
     "binding_selects_domain_profiles_only": "semantics/domain_consumer_bindings.yaml:32",

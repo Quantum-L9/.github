@@ -28,6 +28,16 @@ Quantum-L9/.github#358", so `accepted_adr()` drops it, and v3.56.0 has no accept
 PR's `make validate` therefore fails until #371's correction lands on main. No other ADR is
 affected: ADR-019's trailing "candidate" is already excluded by `(?!\s+candidate)`.
 
+**Update 2026-12-11: #371 merged (`4eeb77b`), and main `34616cf` merged into all three PRs.** A
+second main defect remains, and it is not in these PRs either. On unmodified main `34616cf`,
+`make validate` fails SC-008 and SC-010 for `docs/semantic-foundation/v3.57.0/HASHES.sha256`.
+That file pins `docs/adr/README.md` and the ADR-047 file. #369 (v3.57.0) hashed both, and
+#371 then changed them, so their delivered bytes no longer match the pinned hashes. The repair
+belongs to a release directory or an ADR, which this lane may not write. The gar derivation was
+regenerated on `34616cf` (`semantics/` tree `436f9c6`). Only `inputs.semantics_tree` changed,
+and every disposition row is byte-identical. `FND-L9-apply.diff` still passes
+`git apply --check` on `34616cf`.
+
 ## 2. Settled by admitted records or recorded decisions (not asked)
 
 | Item | Settled as | Record |
