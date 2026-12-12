@@ -1719,7 +1719,13 @@ class AdmittedMachinery(unittest.TestCase):
             }
         )
         verdict = self._verdict(scripts, "v3.57.1", main, owner_record=False)
-        self.assertEqual(verdict["status"], "NOT_ADMITTED", verdict)
+        # M-DIR-FND-315 F09 (case 7): v3.57.0 below is still pending (no owner record),
+        # so v3.57.1 holds on it instead of being judged against an older predecessor.
+        # The verifier base is still the admitted v3.56.0, never the pending v3.57.0.
+        self.assertEqual(verdict["status"], "UNRESOLVED", verdict)
+        self.assertTrue(
+            any("waits for v3.57.0" in r for r in verdict["reasons"]), verdict
+        )
         self.assertEqual(verdict["verifier_base"], "v3.56.0", verdict)
 
     def test_candidate_altered_criteria_do_not_admit_an_extra_field(self) -> None:
