@@ -1,0 +1,28 @@
+# Release Validation v3.60.0
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
+## Closure
+Measured on `main` `88fa4077` plus this candidate, against the admitted v3.56.0 (ADR-047, admission commit `8dfbd788`), by lane FND-L6.
+
+`discover_admission_subject.py` reports status `pass` and no gaps. The discovered subject is `canonical_sources [l9.source/domain-consumer-bindings@1]` plus the unadmitted v3.57.0 items, and it contains no revisions.
+### Subject: gar@2 + strategic-planner@2 consumer bindings
+- canonical_sources `l9.source/domain-consumer-bindings@1` (`semantics/domain_consumer_bindings.yaml`, two appended successor bindings).
+- **Subject digest:** `sha256:5da19b1c6099d473ab2d09fdd28224d8fd205831138797b76f764e75b50c5aeb` (2 registration records).
+- **Reproduction:** the records and the RC-034 change are the documented rebuild of `docs/candidates/founder-decisions/FND-L9-apply.diff`. Running the rebuild on main `88fa4077` gives an output identical to that diff except the `scripts/validate-semantics.py` base blob index.
+- **Validator:** RC-034 PASS ("10 domain consumer bindings resolve…; 1 binding(s) blocked for activation and 6 for migration by declared unresolved coordinates"). RC-034-NEG PASS (47 negative cases fail closed).
+- **Retained selections:** `docs/candidates/founder-decisions/tools/planner_retained.py` reports 14/14 of strategic-planner@2's omitted selections selected by an admitted profile of consumer `strategic-planner` (ADR-046, ADR-030).
+### Release placement and order
+The release-sequence gate allows one new directory above every release on `main`. The intended order is v3.57.0 (on `main`), then v3.57.1 (#385), then v3.58.0 (#384), then v3.59.0 (#390), then v3.60.0 (this candidate). The digest is valid only in that order.
+
+When a predecessor lands, `main` is merged into this branch, never rebased. The inventory is then re-cut, and the subject and closure are re-measured.
+### Release subject
+- Cumulative over the admitted v3.56.0, as measured on `main` today: this subject plus the v3.57.0 union. That is 8 records, digest `sha256:250edbbe94a1ad5d52bb8613a7b8ae8f51cd7cdfab607044ea83718af4740245`.
+- **Approved semantic tree (candidate):** `semantics/` tree `fea024397895986891202de6657e578c99caff94`. The release-cut commit changes no `semantics/` file after it.
+- All digests are the canonical-JSON digest of the subject's registration records (`check_admission_closure.py` `digest(Registration(...).records)`, registration `pass`, no gaps).
+## Gate results
+- `scripts/validate-semantics.py`: exit 0, no failure line (SC-008 proves this record).
+- `check_admission_closure.py --require released`: the pull request states the verdict. `ci_verification` needs Core's required run bound to the head. `ci_suite:l9-projection-admission` stays unresolved under interim rule A35.
+- The full `make test` suite is **NOT RUN** in-session (reserved to CI).
+## Release integrity
+`HASHES.sha256` was generated with the v3.21.0 procedure. Prior release directories are byte-identical. The inventory counts **47** ADR records; this candidate adds no ADR.
+## Admission state
+Not admitted. Admission needs the owner's explicit decision for the exact subject and digest above, plus answers to R1 and R2 (`docs/candidates/founder-decisions/FND-L6-gar-planner-admission.md` §3). Admitting v3.60.0 admits its whole approved tree, including the subjects of the releases that precede it.
