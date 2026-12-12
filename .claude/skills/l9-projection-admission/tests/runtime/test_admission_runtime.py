@@ -1526,6 +1526,8 @@ print(json.dumps({"status": verdict.status, "reasons": verdict.reasons,
                   "verifier_base": verdict.verifier_base}))
 """
 _M_MAIN_REF = "origin/main"
+#: main before v3.57.0's real packet landed (#391); AdmittedMachinery builds on it.
+_M_FIXTURE_MAIN = "7245104579f6f2f65abe9588dfcd3941e4320817"
 _M_CATALOG = "semantics/packet_catalog.yaml"
 _M_GIT_ENV = {
     "GIT_AUTHOR_NAME": "fixture",
@@ -1605,7 +1607,10 @@ class AdmittedMachinery(unittest.TestCase):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
-        self.main = _mgit(REPO, "rev-parse", _M_MAIN_REF)
+        # Pinned: the fixture builds a synthetic v3.57.0 on this base. Live main
+        # now carries the real v3.57.0 packet (#391), which the synthetic one would
+        # collide with as a "changed after it landed" admitted packet.
+        self.main = _mgit(REPO, "rev-parse", _M_FIXTURE_MAIN)
         self.clone = self.root / "clone"
         _mgit(
             self.root,
