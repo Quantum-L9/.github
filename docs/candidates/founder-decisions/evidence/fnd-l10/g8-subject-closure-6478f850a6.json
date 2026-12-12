@@ -1,0 +1,97 @@
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [
+      "conformance_profiles"
+    ],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "8dfbd788cd76d92ee2861ddd891815f8237baaea",
+    "release": null
+  },
+  "base": "8dfbd788cd76d92ee2861ddd891815f8237baaea",
+  "base_semantics": "8dfbd788cd76d92ee2861ddd891815f8237baaea",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 50
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 9
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 31
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 32
+    },
+    "invariants": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 45
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 62
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 74
+    },
+    "source_classes": {
+      "changed": [
+        "conformance_profiles"
+      ],
+      "new": [],
+      "removed": [],
+      "unchanged": 42
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 182
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [
+    "source_classes:conformance_profiles"
+  ],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "scope": {
+    "declared_already_admitted": [],
+    "gaps": [],
+    "omitted": [],
+    "status": "pass",
+    "undeclared_revisions": []
+  },
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}
