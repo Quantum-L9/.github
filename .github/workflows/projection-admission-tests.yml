@@ -1,0 +1,75 @@
+# Projection-admission suite on every PR that can change admitted history.
+#
+# #368 changed an admitted decision record (docs/adr/ADR-047) and merged with
+# every check green while .claude/skills/l9-projection-admission/tests failed
+# on main (RealHistoryCriterionIII): no pull_request workflow ran that suite.
+# `make validate` runs it locally (Repo.mk repo-validate); this job runs the
+# same unittest discovery in CI for the paths whose bytes the suite reads.
+#
+# #369 then merged at a head cut before #368 and #371 changed ADR-047 and
+# docs/adr/README.md, so its v3.57.0 HASHES.sha256 named stale bytes and main
+# failed SC-008: a pull_request run is measured against the base as it was
+# when the run started and is not re-run when main moves. That closure
+# (scripts/validate-semantics.py) runs once per PR, inside the required
+# Analyze (central Core) check (Repo.mk repo-validate; ops/test-phase-partition.js
+# forbids a second run in any workflow). Core's org-ci.yml also runs on
+# merge_group, but this repository has no merge queue (operator ruling
+# 2026-12-11), so that trigger never fires here: a candidate release record is
+# closed against the base its last run saw, and a branch updated with the
+# current main gets a fresh run. No job here duplicates it.
+#
+# Observational only: it reads the tree and the full history and writes
+# nothing (L9-VALIDATION-001). Campaign foundation-12-10, lane FND-L6,
+# master audits M-ASN-FND-04 and M-BLK-FND-16.
+name: Projection admission tests
+
+on:
+  pull_request:
+    paths:
+      - "docs/adr/**"
+      - "docs/semantic-foundation/**"
+      - "semantics/**"
+      - "scripts/validate-semantics.py"
+      - ".claude/skills/l9-projection-admission/**"
+      - ".github/workflows/projection-admission-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/adr/**"
+      - "docs/semantic-foundation/**"
+      - "semantics/**"
+      - "scripts/validate-semantics.py"
+      - ".claude/skills/l9-projection-admission/**"
+      - ".github/workflows/projection-admission-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: projection-admission-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  admission-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # The release-history tests read every admitted release and origin/main,
+      # so the checkout carries full history and every branch ref.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # The interpreter Repo.mk repo-setup provides: PyYAML + jsonschema, pinned.
+      - name: Install the pinned parsers
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+
+      - name: Run the projection-admission suite
+        run: |
+          python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
