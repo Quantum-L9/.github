@@ -102,8 +102,11 @@ As built, both records keep the coordinate. A yes to R2 or a B to R1 changes exa
 
 - **Quantum-L9/.github#389** (FND-L10 RC-034, "derives bound domain profile version") is this
   candidate's base. This PR is stacked on #389 and merges its head in, never rebased. The last
-  merge was #389 head `0197414`, which registers pr-audit@1, coding-agent@2, claude-code@3 and
-  cursor@2.
+  merge is #389 head `f669d4f8`. #389 carries four candidate registrations: pr-audit@1,
+  coding-agent@2, claude-code@3 and cursor@2. They are candidates, not registered bindings: a
+  binding is registered only by admission, so they become registered only when the operator admits
+  #389's subject (audit finding F05). Until then this candidate's base holds them as candidate
+  records.
   - The three conflicting RC-034 hunks of FND-L9-apply.diff are resolved by keeping #389's
     successor-aware resolution (`_rc034_profile_key`).
   - This PR's own validator change is therefore only its two `DOMAIN_BINDING_IDS` entries and the
