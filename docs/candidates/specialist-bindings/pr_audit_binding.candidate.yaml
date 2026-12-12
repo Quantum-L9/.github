@@ -3,7 +3,12 @@ consumer:
   kind: skill
   identity: l9-pr-audit
   repository_ref: l9.repository-registry/global@1#cursor-governance
-  entrypoint: unresolved
+  # Verified at Cursor-Governance main 541a04f4c9b0e8588c3da39c041bd344f2f02631 (#2034,
+  # M-ASN-CG-140): skills/l9-pr-audit/SKILL.md declares name l9-pr-audit, metadata.version "1.0.0".
+  entrypoint:
+    path: skills/l9-pr-audit/SKILL.md
+    skill_name: l9-pr-audit
+    skill_version: 1.0.0
 predecessor_profiles:
 - l9.projection/pr-audit@1
 requires:
@@ -22,13 +27,6 @@ authority:
   binding_grants_permissions: false
   action_authority: externally_resolved
 unresolved:
-- coordinate: entrypoint
-  reason: >-
-    Waiting on Cursor-Governance's publication of an l9-pr-audit skill version (M-ASN-CG-140).
-    skills/l9-pr-audit/SKILL.md declares no skill version at Cursor-Governance main
-    53cce6ff09f204c44ccb2a5919da4ee68e5ac76f (also not at 715f4869), so the entrypoint cannot yet
-    be an exact path, skill name and version; it is bound to the version CG publishes there.
-  blocks: binding_activation
 - coordinate: predecessor_migration_dispositions
   reason: >-
     Selections of l9.projection/pr-audit@1 that no bound domain carries have proposed

@@ -32,11 +32,11 @@ A2 asks for an admitted PR Audit domain-consumer binding to replace the legacy
 - predecessor `l9.projection/pr-audit@1`; authority `binding_grants_permissions: false`,
   `action_authority: externally_resolved`.
 
-Two real blockers stay explicit (L9-UNKNOWN-001):
+The `entrypoint` coordinate is closed; one real blocker stays explicit (L9-UNKNOWN-001):
 
 | Coordinate | Blocks | Why |
 |---|---|---|
-| `entrypoint` | `binding_activation` | `skills/l9-pr-audit/SKILL.md` declares no skill version, so BINDING-003's exact path, name and version cannot be met. The consumer's owner declares one (Cursor-Governance change). |
+| `entrypoint` | closed | Bound to `skills/l9-pr-audit/SKILL.md`, `l9-pr-audit` `1.0.0`, the version Cursor-Governance declared in #2034 (main `541a04f4c9b0e8588c3da39c041bd344f2f02631`, M-ASN-CG-140). |
 | `predecessor_migration_dispositions` | `consumer_migration` | 33 of the 96 `pr-audit@1` nodes are carried by no domain (`evidence/pr_audit_equivalence.json`). |
 
 Uncarried `pr-audit@1` nodes, proposed `unresolved` (OWNER DECISION):

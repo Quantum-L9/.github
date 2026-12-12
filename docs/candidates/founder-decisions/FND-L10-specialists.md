@@ -111,6 +111,10 @@ activate it.
 Mechanical consequence of either answer: Cursor-Governance declares the version. That is a
 Cursor-Governance change, done under [FND-A132] or by the CG CTO. The candidate's `entrypoint`
 then becomes `{path, skill_name: l9-pr-audit, skill_version: <declared>}` before the apply.
+Answered: Cursor-Governance declared `version: "1.0.0"` in #2034 (main
+`541a04f4c9b0e8588c3da39c041bd344f2f02631`, M-ASN-CG-140). The candidate's `entrypoint` is now
+`{path: skills/l9-pr-audit/SKILL.md, skill_name: l9-pr-audit, skill_version: 1.0.0}`, and the
+`entrypoint` coordinate is no longer unresolved.
 
 **D3. Dispositions for the 33 `pr-audit@1` nodes that no domain carries**
 (`evidence/pr_audit_equivalence.json`): 27 `vocabulary`, 2 `lifecycle`, and one each in
