@@ -3,8 +3,6 @@ consumer:
   kind: skill
   identity: l9-pr-audit
   repository_ref: l9.repository-registry/global@1#cursor-governance
-  # Verified at Cursor-Governance main 541a04f4c9b0e8588c3da39c041bd344f2f02631 (#2034,
-  # M-ASN-CG-140): skills/l9-pr-audit/SKILL.md declares name l9-pr-audit, metadata.version "1.0.0".
   entrypoint:
     path: skills/l9-pr-audit/SKILL.md
     skill_name: l9-pr-audit

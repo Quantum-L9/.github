@@ -1,0 +1,25 @@
+{
+  "schema": "l9.fnd-l10.registration-evidence/v1",
+  "base": "88fa40776dc926e569d3832ec33c527a7ee3c988",
+  "candidate_head": "52d795aaa51f37352c59fb4f19889b3e08afad72",
+  "registration_diff": "records/pr-audit-registration.diff",
+  "registration_diff_sha256": "c8e58674ba0a0b995c36ff6adbd2840ea31fa318e774e895adc7241f9148a310",
+  "scratch_apply_commit": "89b4dd840cb2b9da6f415527bd6c832f0e919d35",
+  "scratch_apply_semantics_tree": "dfc59fd07e63e625c6a32e8224277eaf7eb9778b",
+  "subject": "evidence/pr_audit_registration_subject.json",
+  "subject_digest": "sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3",
+  "closure": {
+    "verdict": "REGISTERED",
+    "registration": "pass",
+    "gaps": [],
+    "unresolved_obligations": [
+      "ci_verification",
+      "ci_suite:l9-projection-admission"
+    ]
+  },
+  "validate_semantics": {
+    "RC_034": "pass",
+    "RC_034_NEG": "pass (49 cases, D47 and D48 new)",
+    "SC_008": "fail: the open release v3.57.0 HASHES.sha256 records the pre-apply bytes of semantics/domain_consumer_bindings.yaml; clears when a successor release records the applied bytes"
+  }
+}

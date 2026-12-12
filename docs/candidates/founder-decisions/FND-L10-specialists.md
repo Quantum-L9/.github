@@ -165,6 +165,25 @@ Executing FND-D11-CC2 for any domain-consumer binding first needs a `contracts-c
 domain registration. Its shape is the owner's choice, and it is not drafted (see
 `docs/candidates/specialist-bindings/CC2-SUCCESSORS.md` on #376).
 
+**Drafted for the auditor-chain subject (2026-12-12).** The registration is
+`docs/candidates/specialist-bindings/records/pr-audit-registration.diff`. It adds no domain record:
+ADR-043:177 already maps `@2` to `l9.domain/contracts-conformance@1`, so BINDING-001 and COMPOSE-002
+are made successor-aware, with negative cases D47 and D48. Applied with `pr-audit@1`, RC-034 passes,
+and the subject `[l9.source/domain-consumer-bindings@1]` is `REGISTERED` with digest
+`sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3`
+(`SPECIALISTS.md`, "Registration"). The same validator change lets the `claude-code@3`,
+`cursor@2` and `coding-agent@2` candidates select `@2` once each is applied.
+
+**The `auditor` org-policy role (M-ANS-FND-139 (d)): no `.github` record to add.** `ROLE_UNKNOWN:
+auditor` comes from Cursor-Governance, not from org policy. `ops/autonomy/org_policy_binding.py:26`
+declares `ROLES = ("session", "cto", "architect", "planner", "coding-agent")`, and its `roles` map
+lives in Cursor-Governance's local consumer binding
+`governance/authority-bindings/org-invariants.yaml` (`authority_class: local_consumer_binding`).
+`policies/ORG_INVARIANTS.yaml` in `.github` has no roles section, and it is not a semantics
+source class, so no admission subject can carry a role. Adding `auditor` is a Cursor-Governance
+change: an `auditor` entry in that binding's `roles` map and in `ROLES`. It belongs to the
+[FND-A132] apply or to the CG CTO, and it is not in this PR.
+
 ## 3. G8: the four authoritative-state fixture profiles (FND-L5 task 2, supersedes #344)
 
 ### Re-checked at `.github` main `67593473805a19fb7c6b878dab9e6e7219b7368c` (2026-12-11)

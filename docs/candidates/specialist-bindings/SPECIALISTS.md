@@ -79,6 +79,49 @@ Proposed verdict: the 134 added selections are authority-neutral. **OWNER DECISI
 and admit `coding-agent@2` with `added_selection_review` closed, or keep @1's coordinate
 open.
 
+## Registration of `pr-audit@1` with `contracts-conformance@2` (auditor-chain subject)
+
+`records/pr-audit-registration.diff` (sha256
+`c8e58674ba0a0b995c36ff6adbd2840ea31fa318e774e895adc7241f9148a310`) is the exact apply. This PR
+does not write `semantics/`; the diff is applied at relay, the way the CNV-17 registration was.
+It changes two files:
+
+- `semantics/domain_consumer_bindings.yaml`: appends `pr_audit_binding.candidate.yaml` as
+  `l9.domain-consumer-binding/pr-audit@1` (the `predict_subject.py` apply).
+- `scripts/validate-semantics.py`, RC-034:
+  - `DOMAIN_BINDING_IDS` gains `pr-audit@1`.
+  - BINDING-001 resolves the declared domain successors (`DOMAIN_SUCCESSORS`) as well as the
+    eight `@1` profiles.
+  - COMPOSE-002 maps a successor profile to its domain record, so `contracts-conformance@2`
+    checks the cross-domain references of `l9.domain/contracts-conformance@1`.
+  - Two negative cases: D47 (a binding selects an undeclared successor version, fails
+    BINDING-001) and D48 (a binding selects `@2` without `evidence-provenance@1`, fails
+    COMPOSE-002).
+
+No domain record is added. ADR-043 (`docs/adr/ADR-043-…md:177`) records that RC-034 maps `@2`
+to the `l9.domain/contracts-conformance@1` record and that D6 keeps that record. The validator
+change applies exactly that to bindings: before it, BINDING-001 accepted only `@1` ids and
+COMPOSE-002 stripped only `@1`, so no binding could select the admitted successor.
+
+Applied in a scratch clone of this PR's head `52d795aa` on main `88fa4077`
+(`evidence/pr_audit_registration.json`):
+
+- `validate-semantics.py`: RC-034 pass (9 bindings, every cross-domain reference bound);
+  RC-034-NEG pass, 49 cases. The only failure is SC-008: the open release `v3.57.0` records the
+  pre-apply bytes of `semantics/domain_consumer_bindings.yaml`. It clears when the release that
+  carries this subject records the applied bytes.
+- `discover_admission_subject.py --base 88fa4077`: status `pass`, no gaps;
+  subject `canonical_sources: [l9.source/domain-consumer-bindings@1]`
+  (`evidence/pr_audit_registration_subject.json`).
+- `check_admission_closure.py --require registered`: `REGISTERED`, registration `pass`, no
+  gaps. Subject digest
+  `sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3`. Unresolved:
+  `ci_verification` and `ci_suite:l9-projection-admission` (CI obligations).
+- Applied `semantics/` tree: `dfc59fd07e63e625c6a32e8224277eaf7eb9778b`.
+
+The binding keeps `predecessor_migration_dispositions` unresolved (`blocks:
+consumer_migration`): the 33 dispositions above are still the owner's.
+
 ## Reproduce
 
 ```bash
