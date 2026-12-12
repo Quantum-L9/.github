@@ -10,7 +10,7 @@ reports the highest rung every lower rung supports:
                       schema id), a type-specific admission rule fails, or an admitted profile
                       version was edited in place
   REGISTERED          registered at HEAD, but a qualification gate fails or is unresolved:
-                      targeted local validation (the native validator, `make validate`,
+                      targeted local validation (the native validator, once,
                       `make check`); the full suite (`make test`), which this script never
                       runs and accepts only as CI evidence bound to HEAD's commit and tree
                       (for a pull-request run, a merge of exactly current main and HEAD), the
@@ -157,7 +157,11 @@ VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # The release-README status grammar (STATUS_LINE ... NOT_ADMITTED) is legacy/status_grammar.
 # Targeted local validation: the gates this script runs itself. `make test`, the full
 # suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*).
-MAKE_GATES = ("validate", "check")
+# `make validate` is not either (M-DIR-FND-315 F02/F03): it re-runs validate-semantics.py,
+# which ``run_validator`` already ran once, and then this skill's whole test suite, the
+# suite CI runs once per context. Its SHA-pin audit is CI's `validate` phase
+# (CI_REQUIRED_PHASES), proven by the same evidence.
+MAKE_GATES = ("check",)
 # The full suite, as a separate obligation: never executed here, only verified from the
 # records of a CI run bound to the exact candidate (ci_verification).
 CI_SUITE_TARGET = "test"
@@ -2198,7 +2202,7 @@ def run_validator(repo: Path) -> dict[str, Any]:
 
 
 def run_make_gates(repo: Path) -> dict[str, Any]:
-    """Targeted local validation: `make validate` and `make check` (MAKE_GATES).
+    """Targeted local validation: `make check` (MAKE_GATES); the validator runs once, apart.
 
     `make test`, the full suite, is never run here: it is a separate obligation proven by
     CI evidence bound to the candidate (ci_verification).
