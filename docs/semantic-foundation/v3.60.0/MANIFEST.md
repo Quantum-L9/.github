@@ -147,7 +147,7 @@ The release contains **139** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **51** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0, and the **Proposed** (not accepted) decision records ADR-048 (v3.57.0, Quantum-L9/.github#391), ADR-049 (v3.57.1, Quantum-L9/.github#396), ADR-050 (v3.58.0, Quantum-L9/.github#394) and ADR-051 (v3.59.0, Quantum-L9/.github#395). This release cut adds no ADR.
+The release contains **52** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0, and the **Proposed** (not accepted) decision records ADR-048 (v3.57.0, Quantum-L9/.github#391), ADR-049 (v3.57.1, Quantum-L9/.github#396), ADR-050 (v3.58.0, Quantum-L9/.github#394) and ADR-051 (v3.59.0, Quantum-L9/.github#395). It also includes ADR-052, this candidate's decision record, which is **Proposed**, pending the operator and not accepted. ADR-052 is narrative; the executable decision is the AdmissionDecisionPacket, committed as `docs/semantic-foundation/v3.60.0/admission-decision.json` only after the owner's ADMIT-SUBJECT comment.
 
 ## Semantic changes
 Two successor consumer bindings in `semantics/domain_consumer_bindings.yaml`. No admitted record changes in place.

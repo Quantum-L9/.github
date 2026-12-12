@@ -1,5 +1,5 @@
 # Semantic Foundation v3.60.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. This candidate adds no ADR; its decision record is written by a finalize.
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. Its decision record is ADR-052, Proposed, pending the operator and not accepted. The AdmissionDecisionPacket `admission-decision.json` is committed in this directory only after the owner's ADMIT-SUBJECT comment; its prepared fields are in `docs/candidates/founder-decisions/v3.60.0.md`. R1 and R2 are answered before that comment.
 ## What this release adds
 One subject: the successor consumer bindings `l9.domain-consumer-binding/strategic-planner@2` and `l9.domain-consumer-binding/gar@2` (FND-L9 packet; FND-L6 admission packet `docs/candidates/founder-decisions/FND-L6-gar-planner-admission.md`).
 - Both bindings name `l9.projection/contracts-conformance@2`, as ADR-043 D12 re-binds consumers.
