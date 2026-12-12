@@ -1,0 +1,9 @@
+# Fragment of an l9.implementation-ir/v2 document: only the fields the composition-root
+# rules read (target.binding_ref, composition.root, other dispositions). Checked by
+# scripts/validate-semantics.py RC-040 (composition_root_violations). Quantum-L9/.github#305.
+expect: a_consumer_owned_composition_root_carries_a_non_empty_reason_or_an_owner_ref_and_emits_no_composition_root
+implementation_ir:
+  target: {binding_ref: l9.binding/python-dependency-package@1}
+  composition:
+    root: {binding_map: composition_root, disposition: consumer_owned}
+    dependencies: []

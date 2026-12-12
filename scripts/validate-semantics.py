@@ -19570,6 +19570,36 @@ PYTHON_TECHNOLOGY_REF = "technology_capabilities.yaml#technologies[python]"
 # not admitted meaning.
 RC040_W2 = "ops/fixtures/python-dependency-package/w2-product-topology.yaml"
 RC040_W2_SHA256 = "ad01c86c32abc52767d72e96e6b05eefd7d42de01bea55f06b707379c328531d"
+# Composition-root consumer_owned disposition (Quantum-L9/.github#305, master
+# ruling option A, FND-L6 v3.58.0 candidate): a declared revision of
+# implementation-ir@2 adding one composition-root disposition, valid only when
+# the selected target binding declares that the consumer owns the process
+# lifecycle, and carrying a non-empty reason or an owner_ref. Port, adapter and
+# action dispositions are unchanged.
+IMPL_IR_CONSUMER_OWNED = "consumer_owned"
+IMPL_IR_DISPOSITION_RULE_V1 = (
+    "no_disposition_named_or_implied_other_than_generable_bound_or_unresolved"
+)
+IMPL_IR_DISPOSITION_RULE = (
+    "no_disposition_named_or_implied_other_than_generable_bound_or_unresolved_"
+    "except_consumer_owned_on_the_composition_root"
+)
+RC040_LIFECYCLE_RULE = (
+    "emits_no_composition_root_process_entrypoint_or_lifecycle_control_"
+    "because_the_consumer_owns_the_process_lifecycle"
+)
+IMPL_IR_CO_LIFECYCLE_RULE = (
+    "composition_root_consumer_owned_is_valid_only_when_the_selected_target_binding_rules_declare_"
+    + RC040_LIFECYCLE_RULE
+)
+IMPL_IR_CO_REASON_RULE = "a_consumer_owned_composition_root_carries_a_non_empty_reason_or_an_owner_ref_and_emits_no_composition_root"
+IMPL_IR_CO_PLACEMENT_RULE = "reason_and_owner_ref_appear_on_the_composition_root_only_when_its_disposition_is_consumer_owned"
+IMPL_IR_CO_RULES = (
+    IMPL_IR_CO_LIFECYCLE_RULE,
+    IMPL_IR_CO_REASON_RULE,
+    IMPL_IR_CO_PLACEMENT_RULE,
+)
+RC040_CR_FIXTURES = "ops/fixtures/python-dependency-package/composition-root"
 
 
 def _rc040_expected_v2(v1: dict) -> dict:
@@ -19607,7 +19637,18 @@ def _rc040_expected_v2(v1: dict) -> dict:
     )
     rules.insert(anchor + 1, IMPL_IR_PRESERVATION_RULE)
     rules.insert(anchor + 2, IMPL_IR_PPS_KEYSET_RULE)
+    at = rules.index(IMPL_IR_DISPOSITION_RULE_V1)
+    rules[at : at + 1] = [IMPL_IR_DISPOSITION_RULE, *IMPL_IR_CO_RULES]
     exp["semantic_rules"] = rules
+    root = _mapping(
+        _mapping(_mapping(props.get("composition")).get("properties")).get("root")
+    )
+    root_props = _mapping(root.get("properties"))
+    _list(_mapping(root_props.get("disposition")).get("enum")).append(
+        IMPL_IR_CONSUMER_OWNED
+    )
+    root_props["reason"] = {"type": "string"}
+    root_props["owner_ref"] = {"type": "semantic_ref"}
     exp.pop("purpose", None)
     return exp
 
@@ -20472,6 +20513,15 @@ def _evaluate_rc040(docs: dict[str, dict], report: Report) -> None:
         return
     got = copy.deepcopy(v2)
     got.pop("purpose", None)
+    co_prose = _mapping(got.get("dispositions")).pop(IMPL_IR_CONSUMER_OWNED, None)
+    if not str(co_prose or "").strip():
+        report.fail(
+            "RC-040",
+            IMPL_IR_V2,
+            f"dispositions.{IMPL_IR_CONSUMER_OWNED}",
+            None,
+            "consumer_owned disposition is not defined",
+        )
     witness = _mapping(got.pop("witness", None))
     for key in ("representation_loss", "source", "item_shape"):
         if not str(witness.get(key) or "").strip():
@@ -20646,6 +20696,10 @@ def _evaluate_rc040(docs: dict[str, dict], report: Report) -> None:
             in rules,
             "fail-closed rule",
         ),
+        (
+            RC040_LIFECYCLE_RULE in rules,
+            "consumer-owned process lifecycle declaration (grounds composition-root consumer_owned)",
+        ),
     ]
     for ok, what in checks:
         if not ok:
@@ -20680,6 +20734,11 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
             for b in d["semantics/binding_catalog.yaml"]["bindings"]
             if b.get("id") == DEPENDENCY_BINDING
         )
+
+    def root(d):
+        return d[IMPL_IR_V2]["properties"]["composition"]["properties"]["root"][
+            "properties"
+        ]
 
     cases = [
         ("@1 edited in place", lambda d: d[IMPL_IR_V1]["semantic_rules"].append("x")),
@@ -20748,6 +20807,38 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
                 "admitted_kinds"
             ].remove("dependency"),
         ),
+        (
+            "consumer_owned removed from the composition root",
+            lambda d: root(d)["disposition"]["enum"].remove(IMPL_IR_CONSUMER_OWNED),
+        ),
+        (
+            "consumer_owned added to a port disposition",
+            lambda d: d[IMPL_IR_V2]["properties"]["ports"]["items"]["properties"][
+                "disposition"
+            ]["enum"].append(IMPL_IR_CONSUMER_OWNED),
+        ),
+        ("composition root reason dropped", lambda d: root(d).pop("reason")),
+        ("composition root owner_ref dropped", lambda d: root(d).pop("owner_ref")),
+        (
+            "consumer_owned disposition undefined",
+            lambda d: d[IMPL_IR_V2]["dispositions"].pop(IMPL_IR_CONSUMER_OWNED),
+        ),
+        (
+            "lifecycle condition removed",
+            lambda d: d[IMPL_IR_V2]["semantic_rules"].remove(IMPL_IR_CO_LIFECYCLE_RULE),
+        ),
+        (
+            "reason requirement removed",
+            lambda d: d[IMPL_IR_V2]["semantic_rules"].remove(IMPL_IR_CO_REASON_RULE),
+        ),
+        (
+            "closed disposition rule reverted",
+            lambda d: d[IMPL_IR_V2]["semantic_rules"].remove(IMPL_IR_DISPOSITION_RULE),
+        ),
+        (
+            "binding drops the consumer-owned lifecycle",
+            lambda d: binding(d)["rules"].remove(RC040_LIFECYCLE_RULE),
+        ),
     ]
     rejected = 0
     for label, fn in cases:
@@ -20768,8 +20859,136 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
             "RC-040",
             "implementation-ir@2 is @1 (byte-pinned) plus the witness-derived optional "
             "interfaces.public_programmatic_surfaces {id, capability_ref, contract_ref} and its exact-preservation "
-            f"rule; {DEPENDENCY_BINDING} consumes v2 for product kind dependency only and refuses Gate realization "
+            "rule, plus the composition-root disposition consumer_owned with its optional reason/owner_ref and three "
+            f"rules (declared revision, #305 option A); {DEPENDENCY_BINDING} consumes v2 for product kind dependency only and refuses Gate realization "
             f"(phase 2; no realization claimed); {rejected} negative cases rejected",
+        )
+
+
+def composition_root_violations(
+    ir: dict, docs: dict[str, dict]
+) -> list[tuple[str, str]]:
+    """The implementation-ir@2 composition-root rules decidable from one document.
+
+    Reads only target.binding_ref, composition.root and every other
+    disposition. Each violation is (exact semantic_rules string, message).
+    """
+    out: list[tuple[str, str]] = []
+    root = _mapping(_mapping(ir.get("composition")).get("root"))
+    disp = root.get("disposition")
+    node: object = docs.get(IMPL_IR_V2)
+    for key in (
+        "properties",
+        "composition",
+        "properties",
+        "root",
+        "properties",
+        "disposition",
+    ):
+        node = _mapping(node).get(key)
+    allowed = _list(_mapping(node).get("enum"))
+    if disp not in allowed:
+        out.append((IMPL_IR_DISPOSITION_RULE, f"composition root disposition {disp!r}"))
+
+    def walk(node: object, at: str) -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                here = f"{at}.{k}" if at else str(k)
+                if (
+                    k == "disposition"
+                    and v == IMPL_IR_CONSUMER_OWNED
+                    and here != "composition.root.disposition"
+                ):
+                    out.append(
+                        (IMPL_IR_DISPOSITION_RULE, f"{here} is consumer_owned outside the composition root")
+                    )
+                walk(v, here)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{at}[{i}]")
+
+    walk(ir, "")
+    has_reason = isinstance(root.get("reason"), str) and bool(root["reason"].strip())
+    has_owner = isinstance(root.get("owner_ref"), str) and bool(root["owner_ref"].strip())
+    if disp == IMPL_IR_CONSUMER_OWNED:
+        ref = _mapping(ir.get("target")).get("binding_ref")
+        hits = [
+            _mapping(b)
+            for b in _list(
+                _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
+            )
+            if _mapping(b).get("id") == ref
+        ]
+        if len(hits) != 1 or RC040_LIFECYCLE_RULE not in [
+            str(r) for r in _list(hits[0].get("rules"))
+        ]:
+            out.append(
+                (IMPL_IR_CO_LIFECYCLE_RULE, f"target binding {ref!r} declares no consumer-owned process lifecycle")
+            )
+        if not (has_reason or has_owner):
+            out.append((IMPL_IR_CO_REASON_RULE, "no non-empty reason and no owner_ref"))
+        for key in ("reason", "owner_ref"):
+            if key in root and not isinstance(root[key], str):
+                out.append((IMPL_IR_CO_REASON_RULE, f"{key} is not a string"))
+    elif "reason" in root or "owner_ref" in root:
+        out.append((IMPL_IR_CO_PLACEMENT_RULE, f"reason or owner_ref on a {disp!r} composition root"))
+    return out
+
+
+def check_rc040_composition_root(
+    root: Path, docs: dict[str, dict], report: Report
+) -> None:
+    """RC-040 composition-root clause: positive and negative fragments."""
+    before = len(report.failures)
+    base = root / RC040_CR_FIXTURES
+    files = sorted(base.glob("*.yaml")) if base.is_dir() else []
+    if not files:
+        report.fail(
+            "RC-040", RC040_CR_FIXTURES, "fixtures", None, "no composition-root fixtures"
+        )
+        return
+    accepted = refused = 0
+    for f in files:
+        rel = f.relative_to(root).as_posix()
+        doc = _mapping(yaml.safe_load(f.read_text(encoding="utf-8")))
+        expect = doc.get("expect")
+        got = composition_root_violations(_mapping(doc.get("implementation_ir")), docs)
+        rules = sorted({r for r, _ in got})
+        if expect == "accept":
+            if got:
+                report.fail("RC-040", rel, "positive fixture", rules, "valid fragment refused")
+            else:
+                accepted += 1
+        elif expect in (
+            IMPL_IR_DISPOSITION_RULE,
+            *IMPL_IR_CO_RULES,
+        ):
+            if rules == [expect]:
+                refused += 1
+            else:
+                report.fail(
+                    "RC-040",
+                    rel,
+                    "negative fixture",
+                    rules,
+                    f"expected refusal by exactly {expect}",
+                )
+        else:
+            report.fail("RC-040", rel, "expect", expect, "not accept or a governing rule")
+    covered = {
+        _mapping(yaml.safe_load(f.read_text(encoding="utf-8"))).get("expect")
+        for f in files
+    }
+    for rule in (IMPL_IR_DISPOSITION_RULE, *IMPL_IR_CO_RULES, "accept"):
+        if rule not in covered:
+            report.fail("RC-040", RC040_CR_FIXTURES, "coverage", rule, "no fixture exercises it")
+    if len(report.failures) == before:
+        report.ok(
+            "RC-040",
+            f"composition-root consumer_owned (#305 option A): {accepted} positive fragments accepted and "
+            f"{refused} negative fragments each refused by exactly the rule it names, under {RC040_CR_FIXTURES}; "
+            "consumer_owned is refused under a target binding that declares no consumer-owned process lifecycle, "
+            "without a non-empty reason or owner_ref, and on any disposition other than the composition root",
         )
 
 
@@ -23793,6 +24012,7 @@ def main(argv: list[str]) -> int:
     check_rc039(docs, report)
     check_rc040_selection(root, docs, report)
     check_rc040(docs, report)
+    check_rc040_composition_root(root, docs, report)
     check_rc041(docs, report)
     check_rc048(docs, report)
     check_rc042(root, docs, report)
