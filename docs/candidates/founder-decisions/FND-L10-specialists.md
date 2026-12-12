@@ -180,13 +180,15 @@ because ADR-043:177 already maps `@2` to `l9.domain/contracts-conformance@1`.
 Per the CTO's answer, the literal was not swapped. BINDING-001 and COMPOSE-002 now derive the
 version from each binding's declared reference (`DOMAIN_PROFILE_ID`) and resolve it against the
 registered profiles. That change is committed in `scripts/validate-semantics.py` with D47, D48, D49
-and a successor-selection witness, so the diff carries only the binding append and its id.
+and a successor-selection witness, so the diff carries only the binding appends and their ids.
 
-Applied with `pr-audit@1`, RC-034 passes, and the subject `[l9.source/domain-consumer-bindings@1]`
-is `REGISTERED` with digest
-`sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3`
-(`SPECIALISTS.md`, "Registration"). The same validator change lets the `claude-code@3`,
-`cursor@2` and `coding-agent@2` candidates select `@2` once each is applied.
+Per CTO ruling 2, the diff registers all four candidate bindings: `pr-audit@1`,
+`coding-agent@2`, `claude-code@3` and `cursor@2` (sha256 `05c696cf…`). Applied on main
+`88fa4077`, RC-034 passes with 12 bindings, RC-034-NEG passes with 50 cases, and the subject
+`[l9.source/domain-consumer-bindings@1]` is `REGISTERED` with digest
+`sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3`, applied semantics
+tree `a1e4c6a801d4ecb5e63f7db3457365963eb69682` (`SPECIALISTS.md`, "Registration"). The only
+failure is SC-008, which clears when the release carrying this subject records the applied bytes.
 
 **The `auditor` org-policy role (M-ANS-FND-139 (d)): dropped from the `.github` subject;
 Cursor-Governance-owned (CTO answer, routed to the master for CG).** `ROLE_UNKNOWN:

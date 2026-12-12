@@ -79,7 +79,7 @@ Proposed verdict: the 134 added selections are authority-neutral. **OWNER DECISI
 and admit `coding-agent@2` with `added_selection_review` closed, or keep @1's coordinate
 open.
 
-## Registration of `pr-audit@1` with `contracts-conformance@2` (auditor-chain subject)
+## Registration of `pr-audit@1`, `coding-agent@2`, `claude-code@3` and `cursor@2` with `contracts-conformance@2` (auditor-chain subject)
 
 Two parts, landing separately:
 
@@ -101,20 +101,25 @@ Two parts, landing separately:
    - D49: a binding requiring `contracts-conformance@1` and conditionally selecting `@2` fails
      BINDING-002, which counts domains, not profile ids (Codex finding on #389).
    - RC-034-NEG has 50 cases.
+   - D30 and D31 take the current `claude-code` host binding as the highest registered
+     `l9.domain-consumer-binding/claude-code@N` in `DOMAIN_BINDING_IDS`, so they keep testing
+     the live host binding after `claude-code@3` is appended (`41c4dff`).
 2. **The registration**: `records/pr-audit-registration.diff` (sha256
-   `ea04c0dd7b2b689a95b3fba4356ea67de54d3e49fe6867eeb81bb50b8cc36d99`), the exact apply on top
-   of part 1. It appends `pr_audit_binding.candidate.yaml` to
-   `semantics/domain_consumer_bindings.yaml` as `l9.domain-consumer-binding/pr-audit@1` (the
-   `predict_subject.py` apply), and adds that id to `DOMAIN_BINDING_IDS`. This PR does not
-   write `semantics/`. The diff is applied at relay, the way the CNV-17 registration was.
+   `05c696cf0b4087674836ce97a9ac01142e0d41c7cb901239d5feb9e970f0fc20`), the exact apply on top
+   of part 1. Per CTO ruling 2 it registers all four candidate bindings: it appends
+   `l9.domain-consumer-binding/pr-audit@1`, `coding-agent@2`, `claude-code@3` and `cursor@2`
+   (each successor with `successor_of` its predecessor) to
+   `semantics/domain_consumer_bindings.yaml`, and adds the four ids to `DOMAIN_BINDING_IDS`.
+   This PR does not write `semantics/`. The diff is applied at relay, the way the CNV-17
+   registration was.
 
 No domain record is added. Before part 1, BINDING-001 accepted only `@1` ids and COMPOSE-002
 stripped only `@1`, so no binding could select the admitted successor.
 
-Applied in a scratch clone of `3d108fd` (part 1) on main `88fa4077`
+Applied in a scratch clone of `41c4dff` (part 1) on main `88fa4077`, scratch commit `52cdf4fa`
 (`evidence/pr_audit_registration.json`):
 
-- `validate-semantics.py`: RC-034 pass (9 bindings, every cross-domain reference bound);
+- `validate-semantics.py`: RC-034 pass (12 bindings, every cross-domain reference bound);
   RC-034-NEG pass, 50 cases. The only failure is SC-008: the open release `v3.57.0` records the
   pre-apply bytes of `semantics/domain_consumer_bindings.yaml`. It clears when the release that
   carries this subject records the applied bytes.
@@ -125,7 +130,9 @@ Applied in a scratch clone of `3d108fd` (part 1) on main `88fa4077`
   gaps. Subject digest
   `sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3`. Unresolved:
   `ci_verification` and `ci_suite:l9-projection-admission` (CI obligations).
-- Applied `semantics/` tree: `dfc59fd07e63e625c6a32e8224277eaf7eb9778b`.
+- Applied `semantics/` tree: `a1e4c6a801d4ecb5e63f7db3457365963eb69682`.
+- The subject digest equals the one-binding draft's: the subject declares the same canonical
+  source, and the applied tree carries the content difference.
 
 The binding keeps `predecessor_migration_dispositions` unresolved (`blocks:
 consumer_migration`): the 33 dispositions below are owner dispositions.

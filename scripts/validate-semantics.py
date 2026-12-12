@@ -16981,6 +16981,14 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
     P, B, M, C = PROFILES_PATH, DOMAIN_BINDINGS_PATH, DOMAIN_MODEL_PATH, CONTRACTS_PATH
     arch = "projection_profiles[l9.projection/architecture@1]"
     cc2 = "projection_profiles[l9.projection/contracts-conformance@2]"
+    # D30/D31 target the current claude-code host binding: the highest registered
+    # version in DOMAIN_BINDING_IDS, so registering a successor moves them with it.
+    host_version = max(
+        int(m[2])
+        for m in map(DOMAIN_BINDING_VERSION.fullmatch, DOMAIN_BINDING_IDS)
+        if m is not None and m[1] == "l9.domain-consumer-binding/claude-code"
+    )
+    host = f"bindings[l9.domain-consumer-binding/claude-code@{host_version}]"
     return [
         (
             "D01 duplicate domain profile id",
@@ -17232,16 +17240,16 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
         (
             "D30 current host binding names a retired surface",
             B,
-            "bindings[l9.domain-consumer-binding/claude-code@2].consumer.surface_refs",
-            lambda d: binding_version(d, "claude-code", 2)["consumer"][
+            f"{host}.consumer.surface_refs",
+            lambda d: binding_version(d, "claude-code", host_version)["consumer"][
                 "surface_refs"
             ].append("l9.surface-registry/global@1#claude-code-desktop"),
         ),
         (
             "D31 current host binding names a superseded surface",
             B,
-            "bindings[l9.domain-consumer-binding/claude-code@2].consumer.surface_refs",
-            lambda d: binding_version(d, "claude-code", 2)["consumer"][
+            f"{host}.consumer.surface_refs",
+            lambda d: binding_version(d, "claude-code", host_version)["consumer"][
                 "surface_refs"
             ].append("l9.surface-registry/global@1#claude-code-mobile"),
         ),
