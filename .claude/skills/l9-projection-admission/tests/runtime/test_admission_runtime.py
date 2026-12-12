@@ -1856,6 +1856,38 @@ class F02RequiredCheckBinding(unittest.TestCase):
     def test_control_latest_bound_success_is_passed(self) -> None:
         self.assertTrue(self._passed({"conclusion": "failure"}, {}))
 
+    def _conflicting(self, *apps: int) -> dict[str, Any]:
+        return {
+            "rules/branches/main": [
+                {
+                    "type": "required_status_checks",
+                    "parameters": {
+                        "required_status_checks": [
+                            {"context": "Analyze", "integration_id": app}
+                            for app in apps
+                        ]
+                    },
+                }
+            ]
+        }
+
+    def test_duplicate_required_context_with_different_apps_is_a_conflict(
+        self,
+    ) -> None:
+        """Gap 2: main naming one context under two apps is refused, never resolved."""
+        rt = runtime()
+        for apps in ((15368, 4376221), (4376221, 15368)):
+            with (
+                self.subTest(apps=apps),
+                self.assertRaisesRegex(rt.RuntimeInputError, "conflict"),
+            ):
+                self._passed({}, records=self._conflicting(*apps))
+
+    def test_control_duplicate_required_context_with_one_app_is_passed(
+        self,
+    ) -> None:
+        self.assertTrue(self._passed({}, records=self._conflicting(15368, 15368)))
+
 
 class F02CoreEvidenceReuse(unittest.TestCase):
     """F02 Core: `Analyze (central Core)` passes only on its CI evidence and verified receipt."""
@@ -1967,6 +1999,39 @@ class F02CoreEvidenceReuse(unittest.TestCase):
         self.assertTrue(
             any(path.endswith("/zip") for path in records.read), records.read
         )
+
+    def test_satisfied_suites_without_a_satisfied_receipt_verdict_are_refused(
+        self,
+    ) -> None:
+        """Gap 1: a green Core check needs a satisfied Core receipt verdict, always.
+
+        The suite verdicts are rewritten to say "satisfied" while carrying no satisfied
+        receipt verdict, the state a future suite path could reach: it must not pass.
+        """
+        from unittest import mock
+
+        self._receipt()
+        real = self.cac.ci_suite_obligations
+
+        def stripped(verdicts: list[dict[str, Any]]) -> Any:
+            def obligations(*args: Any, **kwargs: Any) -> Any:
+                suites = real(*args, **kwargs)
+                for suite in suites.values():
+                    suite["status"] = "satisfied"
+                    suite["artifact_evidence"]["core_receipt_verdicts"] = verdicts
+                return suites
+
+            return obligations
+
+        for label, verdicts in (
+            ("no verdict", []),
+            ("no satisfied verdict", [{"artifact": "x", "status": "not_satisfied"}]),
+        ):
+            with (
+                self.subTest(label),
+                mock.patch.object(self.cac, "ci_suite_obligations", stripped(verdicts)),
+            ):
+                self.assertFalse(self._reader().reader.required_checks_passed(381))
 
 
 class F04TypedRefusal(_Case):
