@@ -1,5 +1,5 @@
 # Semantic Foundation v3.57.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for each exact subject. This candidate adds no ADR; its decision record is written by the v3.57.0 finalize.
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for each exact subject. Its decision record is ADR-048, Proposed and not accepted; the executable decision is the AdmissionDecisionPacket `docs/candidates/founder-decisions/v3.57.0-admission-decision.json`, which the owner completes.
 ## What this release adds
 Two disjoint subjects, stacked on the admitted v3.56.0 (Quantum-L9/.github#358, ADR-047). Each is qualified and decided on its own.
 ### fixture-ir@2 (CNV-18 option A)
