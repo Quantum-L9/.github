@@ -1,6 +1,6 @@
-ac3d2df81b09ec6ae722ecaec96160aedaad00bc0e62b581f5c96bfe81bb97f9  ./MANIFEST.md
-f783bc3197d5c7739a5803e7c55c8c115c1bb3bc20154f1f6eff55f477516d5f  ./README.md
-5860050215f8a093e26daa0591fa08effbbb3273e7228d84ce6e1fda08ca88d3  ./RELEASE_VALIDATION.md
+f8ae58be666b6790c5ee9e061cac6b82de32f8a7db16f92e0e333879f26ceb25  ./MANIFEST.md
+aea022ecaa23e3d4263adb410dd71e874c27288737a365e5e02f3e4c6e50b085  ./README.md
+3ad4e41967d62de3a7705234e3036cd8654d7c0831e855f3d544dbb360a72e8a  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -48,7 +48,8 @@ ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR
 6b2b19731da72646f27d594e8226a3b3e4338526b61baab939c2328b6de7aa6c  ./docs/adr/ADR-045-admission-of-v3.48.0-chatgpt-actor-and-chatgpt-web-surface.md
 0afb442638cb60bd66fca36f4086d86f03923de5bf0af2b86fbd3b3848a8718b  ./docs/adr/ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md
 393a289374b38ca6fc45f98dc0cfbed23ff75032637c2ccaf7c0c9ddab11e10e  ./docs/adr/ADR-047-autonomy-activation-successors-technical-coordination-v2-and-operating-plane-v3.md
-317c0b88ec3175b3d7d758bc070b0cac1a86ffab03f282e8488399bb9bb04ae9  ./docs/adr/README.md
+9d6d0323bab630a47bdf51c06749aaf78fe1ce2106144b463a2f9e379c215408  ./docs/adr/ADR-048-admission-of-v3.57.0-fixture-ir-v2-and-cnv-17-product-authored-source.md
+94b44845727c025e93ab76a4ebe5415c6e7a5ac2c28bacee2d516bb97a2ab950  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml
