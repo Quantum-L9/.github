@@ -796,13 +796,14 @@ def binding_problems(checkout: Path, tree: str, merge_sha: str) -> list[str]:
 
 def packet_merge_problems(
     checkout: Path, version: str, packet: tuple[str, str], merge_sha: str
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     """The packet must be exactly the bytes the decision's own merge introduced.
 
-    A packet the effective merge does not carry, byte for byte (added or changed after the
-    merge), is not the packet the owner's decision took effect with. A packet already on
-    main before that merge was introduced by another pull request: the decision's pull
-    request is unrelated to it.
+    Returns (refusals, problems). A packet the effective merge does not carry, byte for byte
+    (added or changed after the merge), is not the packet the owner's decision took effect
+    with: that is tampered history, a refusal, so it is never passed over as a predecessor
+    and stops every later release. A packet already on main before that merge was
+    introduced by another pull request: the decision's pull request is unrelated to it.
     """
     path, text = packet
     parent = subprocess.run(
@@ -820,7 +821,7 @@ def packet_merge_problems(
         check=False,
     )
     if parent.returncode != 0:
-        return [f"merge commit {merge_sha} has no parent in the checkout"]
+        return [], [f"merge commit {merge_sha} has no parent in the checkout"]
     merged = _packet_texts(checkout, version, merge_sha)
     before = _packet_texts(checkout, version, parent.stdout.strip())
     if (path, text) not in merged:
@@ -829,15 +830,15 @@ def packet_merge_problems(
                 f"{path} is not the packet the effective merge {merge_sha} carries: a "
                 "packet added or changed after the merge cannot admit the release"
             )
-        ]
+        ], []
     if any(name == path for name, _ in before):
-        return [
+        return [], [
             (
                 f"merge commit {merge_sha} did not introduce the packet: {path} was on "
                 "main before it, so the decision's pull request is unrelated to it"
             )
         ]
-    return []
+    return [], []
 
 
 def decision_order_problems(
@@ -960,6 +961,7 @@ def evaluate_release(
         )
     # Every GitHub and git read of the owner record, the merge and its binding is inside
     # one typed boundary: evidence that cannot be read is REFUSED, never an exception.
+    refusals: list[str] = []
     try:
         problems, number = authority_problems(packet, github, tree)
         if number is not None:
@@ -969,13 +971,17 @@ def evaluate_release(
             if merge_sha is not None:
                 problems += binding_problems(checkout, tree, merge_sha)
                 # One chain (F03): the packet admitted is exactly the bytes the decision's
-                # own merge introduced, not what the requested revision holds.
-                problems += packet_merge_problems(
+                # own merge introduced, not what the requested revision holds. A packet
+                # re-written after that merge is tampered history: REFUSED, never skipped.
+                refusals, unrelated = packet_merge_problems(
                     checkout, version, packets[0], merge_sha
                 )
+                problems += unrelated
                 bound["merge_commit"] = merge_sha
     except RuntimeInputError as exc:
         return verdict(REFUSED, [f"admission evidence unreadable: {exc}"])
+    if refusals:
+        return verdict(REFUSED, refusals + problems)
     if problems:
         return verdict(NOT_ADMITTED, problems)
     if packet["decision"] != "admit":

@@ -351,6 +351,8 @@ class _Case(unittest.TestCase):
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
         rt = runtime()
+        # The unrecorded resolver, for the cases that are about predecessor resolution.
+        self.real_predecessor = rt.admitted_predecessor
         for name, value in (
             ("derive_subject", _recorded_subject(rt)),
             ("admitted_predecessor", _recorded_predecessor(rt)),
@@ -1965,7 +1967,7 @@ class ChainBinding(_Case):
             checkout, merge, {_packet_path(subject): json.dumps(_packet(subject))}
         )
         verdict = self._evaluate(checkout, _github(rt, subject), rt)
-        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertEqual(verdict.status, rt.REFUSED, verdict)
         self.assertTrue(
             any("not the packet the effective merge" in r for r in verdict.reasons),
             verdict,
@@ -1979,11 +1981,30 @@ class ChainBinding(_Case):
         changed = json.dumps(merged, indent=2)  # same fields, other bytes
         _later_commit(checkout, subject["merge"], {_packet_path(subject): changed})
         verdict = self._evaluate(checkout, _github(rt, subject), rt)
-        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertEqual(verdict.status, rt.REFUSED, verdict)
         self.assertTrue(
             any("not the packet the effective merge" in r for r in verdict.reasons),
             verdict,
         )
+
+    def test_packet_edited_after_admission_stops_every_later_release(self) -> None:
+        """Tampered history fails closed: it is never skipped as a predecessor.
+
+        An admitted packet re-written after its admission merge, keeping a valid shape, is
+        REFUSED; a later release then has no admitted predecessor to fall back to.
+        """
+        rt = runtime()
+        subject = _subject()
+        merged = _packet(subject)
+        checkout = _release(self.root, subject, packets=[merged])
+        changed = json.dumps(merged, indent=2)  # same fields, other bytes
+        _later_commit(checkout, subject["merge"], {_packet_path(subject): changed})
+        with self.assertRaisesRegex(
+            rt.RuntimeInputError, f"{subject['version']} cannot be verified"
+        ):
+            self.real_predecessor(
+                checkout, "v9.0.1", github=_github(rt, subject), main_ref="HEAD"
+            )
 
     def test_retrospective_approval_is_refused(self) -> None:
         rt = runtime()
