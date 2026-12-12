@@ -44,6 +44,7 @@ copy of the selector grammar.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import importlib
 import json
@@ -96,6 +97,14 @@ _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 _VERSION = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 _PACKET = re.compile(r"^admission-decision(-\d+)?\.json$")
 _BOTS = frozenset({"github-actions", "dependabot", "copilot"})
+# The app a required check must come from when main's rule names none: GitHub Actions,
+# which runs the one required check (`Analyze (central Core)`) in this repository.
+GITHUB_ACTIONS_APP_ID = 15368
+# The required check that is Core's full-suite run. It is judged by the existing CI
+# evidence consumer (check_admission_closure.ci_verification + ci_suite_obligations), never
+# by its conclusion alone.
+CORE_CHECK = "Analyze (central Core)"
+_PAGE = 100
 
 
 class RuntimeInputError(Exception):
@@ -213,27 +222,54 @@ def _merge_queue_applies(ruleset: dict[str, Any], main_ref: str) -> bool:
 class RestGitHub:
     """The live reader: ``gh api`` GET over REST only. ``merged_by`` is never requested."""
 
-    def __init__(self, repository: str = REPOSITORY, main_ref: str = "main") -> None:
+    def __init__(
+        self,
+        repository: str = REPOSITORY,
+        main_ref: str = "main",
+        checkout: Path | None = None,
+    ) -> None:
         self.repository = repository
         self.main_ref = main_ref
+        # Used only to clone the candidate head the Core evidence is judged against.
+        self.checkout = checkout
 
-    def _get(self, path: str) -> Any:
+    def _raw(self, path: str) -> bytes:
+        """The body of ``GET /{path}`` exactly as GitHub serves it."""
         done = subprocess.run(
-            ["gh", "api", "--method", "GET", f"repos/{self.repository}/{path}"],
+            ["gh", "api", "--method", "GET", "--allow-escape-sequences", path],
             capture_output=True,
-            text=True,
             check=False,
         )
         if done.returncode != 0:
             raise RuntimeInputError(
-                f"GitHub read failed: {path}: {done.stderr.strip()}"
+                f"GitHub read failed: {path}: {done.stderr.decode(errors='replace').strip()}"
             )
-        return json.loads(done.stdout)
+        return done.stdout
+
+    def _get_in(self, repository: str, path: str) -> Any:
+        """A JSON body of ``repos/{repository}/{path}``; unreadable is RuntimeInputError."""
+        body = self._raw(f"repos/{repository}/{path}")
+        try:
+            return json.loads(body)
+        except ValueError as exc:
+            raise RuntimeInputError(f"GitHub read is not JSON: {path}: {exc}") from exc
+
+    def _get(self, path: str) -> Any:
+        return self._get_in(self.repository, path)
+
+    def _get_raw(self, path: str) -> bytes:
+        """A non-JSON body (a job log, an artifact zip) of this repository."""
+        return self._raw(f"repos/{self.repository}/{path}")
 
     def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None:
         record = self._get(f"issues/comments/{comment_id}")
-        number = int(str(record.get("issue_url", "")).rsplit("/", 1)[-1])
-        return number, record
+        issue_url = record.get("issue_url") if isinstance(record, dict) else None
+        tail = str(issue_url or "").rsplit("/", 1)[-1]
+        if not isinstance(issue_url, str) or not tail.isdigit():
+            raise RuntimeInputError(
+                f"comment {comment_id} names no issue (issue_url {issue_url!r})"
+            )
+        return int(tail), record
 
     def pull(self, number: int) -> dict[str, Any] | None:
         record = self._get(f"pulls/{number}")
@@ -295,37 +331,188 @@ class RestGitHub:
                 state = QUEUE_ACTIVE
         return state
 
+    def _paged(self, path: str, key: str) -> list[dict[str, Any]]:
+        """Every entry of a paged REST listing; a listing short of its total is unreadable."""
+        entries: list[dict[str, Any]] = []
+        page = 1
+        while True:
+            doc = self._get(
+                f"{path}{'&' if '?' in path else '?'}per_page={_PAGE}&page={page}"
+            )
+            batch = doc.get(key) if isinstance(doc, dict) else None
+            total = doc.get("total_count") if isinstance(doc, dict) else None
+            if (
+                not isinstance(batch, list)
+                or isinstance(total, bool)
+                or not isinstance(total, int)
+            ):
+                raise RuntimeInputError(f"{path}: the listing is malformed")
+            entries += batch
+            if not batch or len(entries) >= total:
+                break
+            page += 1
+        if len(entries) != total or not all(isinstance(e, dict) for e in entries):
+            raise RuntimeInputError(
+                f"{path}: the listing is incomplete ({len(entries)} of {total} {key})"
+            )
+        return entries
+
     def required_checks_passed(self, number: int) -> bool:
         """Whether every check main requires succeeded on the commit GitHub tested.
 
         A pull request's checks run on its merge ref and report on its head commit, which
         is the commit GitHub gated the merge on. No required check means nothing proves CI.
+        Each required check is judged by its LATEST run on that commit (a later failed or
+        pending run supersedes an earlier success), bound to the tested head and to the app
+        main's rule names (GitHub Actions when it names none). Commit statuses never count.
+        Core's check is judged by its CI evidence (``core_check_passed``). Evidence that
+        cannot be read completely raises RuntimeInputError.
         """
         head = (self.pull(number) or {}).get("head_sha")
         if not isinstance(head, str) or not _SHA.match(head):
             return False
-        contexts = {
-            check.get("context")
-            for rule in self._get(f"rules/branches/{self.main_ref}") or []
-            if rule.get("type") == "required_status_checks"
-            for check in (rule.get("parameters") or {}).get("required_status_checks")
-            or []
-        } - {None}
-        if not contexts:
+        required: dict[str, Any] = {}
+        for rule in self._get(f"rules/branches/{self.main_ref}") or []:
+            if rule.get("type") != "required_status_checks":
+                continue
+            for check in (rule.get("parameters") or {}).get(
+                "required_status_checks"
+            ) or []:
+                if check.get("context"):
+                    required[check["context"]] = check.get("integration_id")
+        if not required:
             return False
-        runs = self._get(f"commits/{head}/check-runs?per_page=100")
-        passed = {
-            run.get("name")
-            for run in runs.get("check_runs") or []
-            if run.get("conclusion") == "success"
+        runs = self._paged(f"commits/{head}/check-runs", "check_runs")
+        for context, app in required.items():
+            named = [run for run in runs if run.get("name") == context]
+            if not named:
+                return False
+            latest = max(named, key=lambda run: int(run.get("id") or 0))
+            if (
+                latest.get("head_sha") != head
+                or (latest.get("app") or {}).get("id") != (app or GITHUB_ACTIONS_APP_ID)
+                or latest.get("status") != "completed"
+                or latest.get("conclusion") != "success"
+            ):
+                return False
+            if context == CORE_CHECK and not self.core_check_passed(
+                number, head, latest
+            ):
+                return False
+        return True
+
+    def core_evidence(self, check: dict[str, Any]) -> dict[str, Any]:
+        """The existing ``l9.projection-admission-ci-evidence/v1`` envelope, over REST.
+
+        It groups GitHub's own records of the run attempt behind Core's check run (whose id
+        is its job id), as ``check_admission_closure.load_ci_evidence`` documents them.
+        """
+        import check_admission_closure as cac  # local: check_admission_closure imports this
+
+        job_id = check.get("id")
+        job = self._get(f"actions/jobs/{job_id}")
+        run_id, attempt = job.get("run_id"), job.get("run_attempt")
+        base = f"actions/runs/{run_id}/attempts/{attempt}"
+        jobs = self._paged(f"{base}/jobs", "jobs")
+        text = self._get_raw(f"actions/jobs/{job_id}/logs").decode("utf-8", "replace")
+        run = self._get(base)
+        evidence: dict[str, Any] = {
+            "schema": cac.CI_EVIDENCE_SCHEMA,
+            "run": run,
+            "jobs": {"total_count": len(jobs), "jobs": jobs},
+            "job_log": {"job_id": job_id, "text": text},
         }
-        statuses = self._get(f"commits/{head}/status")
-        passed |= {
-            status.get("context")
-            for status in statuses.get("statuses") or []
-            if status.get("state") == "success"
-        }
-        return contexts <= passed
+        lines = cac._log_lines(text)
+        requirement = cac.CI_DEFAULT_REQUIREMENT
+        core = sorted(cac._log_values(lines, "CORE_SHA"))
+        if len(core) == 1:
+            source = requirement["workflow_repository"]
+            evidence["workflow_definition"] = {
+                "repository": source,
+                "ref": core[0],
+                "content": self._get_in(
+                    source, f"contents/{requirement['workflow_path']}?ref={core[0]}"
+                ),
+            }
+            evidence["workflow_ancestry"] = self._get_in(
+                source, f"compare/{core[0]}...main"
+            )
+        revisions = sorted(set(cac._log_entries(lines, "REVISION")))
+        if run.get("event") in cac.CI_MERGE_EVENTS and len(revisions) == 1:
+            evidence["tested_revision"] = self._get(f"git/commits/{revisions[0]}")
+        artifacts = self._paged(f"actions/runs/{run_id}/artifacts", "artifacts")
+        evidence["test_artifacts"] = [
+            {
+                "artifact": artifact,
+                "archive_base64": base64.b64encode(
+                    self._get_raw(f"actions/artifacts/{artifact.get('id')}/zip")
+                ).decode(),
+            }
+            for artifact in artifacts
+            if str(artifact.get("name") or "").startswith(cac.CORE_RECEIPT_ARTIFACT)
+        ]
+        return evidence
+
+    def core_check_passed(self, number: int, head: str, check: dict[str, Any]) -> bool:
+        """Core's check, judged by the existing CI evidence consumer on the candidate head.
+
+        ``ci_verification`` binds the run to the head, its tested merge to main as it stood
+        at the decision's merge (the merge commit's first parent), and the workflow to Core;
+        ``ci_suite_obligations`` then requires every suite satisfied, which only a verified
+        Core receipt does.
+        """
+        import check_admission_closure as cac  # local: check_admission_closure imports this
+
+        if self.checkout is None:
+            raise RuntimeInputError(
+                "no checkout: the Core evidence cannot be judged against the candidate head"
+            )
+        evidence = self.core_evidence(check)
+        merge = (self.pull(number) or {}).get("merge_commit_sha")
+        with tempfile.TemporaryDirectory() as tmp:
+            clone = Path(tmp) / "candidate"
+            steps = (
+                [
+                    "clone",
+                    "--quiet",
+                    "--shared",
+                    "--no-checkout",
+                    str(self.checkout),
+                    str(clone),
+                ],
+                ["-C", str(clone), "update-ref", "--no-deref", "HEAD", head],
+            )
+            for args in steps:
+                done = subprocess.run(
+                    ["git", *args], capture_output=True, text=True, check=False
+                )
+                if done.returncode != 0:
+                    raise RuntimeInputError(
+                        f"candidate head {head} unreadable: {done.stderr.strip()}"
+                    )
+            main = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(clone),
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    f"{merge}^1",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if main.returncode != 0:
+                raise RuntimeInputError(
+                    f"the merge {merge} has no readable first parent"
+                )
+            ci = cac.ci_verification(clone, evidence, main_revision=main.stdout.strip())
+            if ci["status"] != "satisfied":
+                return False
+            suites = cac.ci_suite_obligations(clone, ci, evidence)
+        return bool(suites) and all(s["status"] == "satisfied" for s in suites.values())
 
 
 def _instant(stamp: str) -> datetime:
@@ -391,9 +578,12 @@ def is_successor(version: str) -> bool:
     return _key(version) > _key(CUTOVER_VERSION)
 
 
-def default_github() -> GitHub:
-    """The GitHub reader the skill's entry points use. Tests replace it."""
-    return RestGitHub()
+def default_github(checkout: Path | None = None) -> GitHub:
+    """The GitHub reader the skill's entry points use. Tests replace it.
+
+    *checkout* is used only to clone the candidate head Core's evidence is judged on.
+    """
+    return RestGitHub(checkout=checkout)
 
 
 # --------------------------------------------------------------------------- packet
@@ -671,13 +861,18 @@ def evaluate_release(
         return verdict(
             NOT_ADMITTED, ["no GitHub reader: the owner record cannot be read"]
         )
-    problems, number = authority_problems(packet, github, tree)
-    if number is not None:
-        merge_problems, merge_sha = effectiveness_problems(number, github)
-        problems += merge_problems
-        if merge_sha is not None:
-            problems += binding_problems(checkout, tree, merge_sha)
-            bound["merge_commit"] = merge_sha
+    # Every GitHub and git read of the owner record, the merge and its binding is inside
+    # one typed boundary: evidence that cannot be read is REFUSED, never an exception.
+    try:
+        problems, number = authority_problems(packet, github, tree)
+        if number is not None:
+            merge_problems, merge_sha = effectiveness_problems(number, github)
+            problems += merge_problems
+            if merge_sha is not None:
+                problems += binding_problems(checkout, tree, merge_sha)
+                bound["merge_commit"] = merge_sha
+    except RuntimeInputError as exc:
+        return verdict(REFUSED, [f"admission evidence unreadable: {exc}"])
     if problems:
         return verdict(NOT_ADMITTED, problems)
     if packet["decision"] != "admit":

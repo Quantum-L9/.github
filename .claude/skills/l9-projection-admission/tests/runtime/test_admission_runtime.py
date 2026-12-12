@@ -48,6 +48,7 @@ wiring may refine it while removing the markers:
 
 from __future__ import annotations
 
+import base64
 import functools
 import hashlib
 import importlib
@@ -879,9 +880,23 @@ class RestRequiredChecks(unittest.TestCase):
     )
 
     def _passed(self, rules: Any, runs: list[dict[str, Any]]) -> bool:
+        # Each row is a check run on the tested head from GitHub Actions (F02).
+        rows = [
+            {
+                "id": index + 1,
+                "head_sha": self.HEAD,
+                "app": {"id": 15368},
+                "status": "completed",
+                **run,
+            }
+            for index, run in enumerate(runs)
+        ]
         extra = {
             "rules/branches/main": rules,
-            f"commits/{self.HEAD}/check-runs?per_page=100": {"check_runs": runs},
+            f"commits/{self.HEAD}/check-runs?per_page=100&page=1": {
+                "total_count": len(rows),
+                "check_runs": rows,
+            },
             f"commits/{self.HEAD}/status": {"statuses": []},
         }
         reader = _Runs(runtime(), self.MERGE, [], extra).reader
@@ -1498,3 +1513,320 @@ class AdmittedMachinery(unittest.TestCase):
         verdict = self._verdict(scripts, V357, record)
         self.assertEqual(verdict["status"], "ADMITTED", verdict)
         self.assertEqual(verdict["verifier_base"], "v3.56.0", verdict)
+
+
+# --- FND-L7 T3 (finding F02) and T5 (finding F04): required checks, Core evidence, typed
+# refusal.
+#
+# F02: each required check is judged by its LATEST run on the tested head, from the app main's
+# rule names (GitHub Actions when it names none), over a complete paged listing; commit
+# statuses never count. `Analyze (central Core)` is judged by the existing CI evidence consumer
+# (check_admission_closure.ci_verification + ci_suite_obligations / core_receipt_verdict) on an
+# l9.projection-admission-ci-evidence/v1 envelope built over REST.
+# F04: an unreadable owner record, permission, ruleset or check evidence ends as a typed
+# REFUSED ("admission evidence unreadable"), never as an exception.
+# Each witness fails on the pre-fix runtime (which also reads the unpaged listing and commit
+# statuses, recorded beside the new paths) and passes on the fixed one; the controls pass on
+# both.
+
+_TESTS = Path(__file__).resolve().parents[1]
+if str(_TESTS) not in sys.path:
+    sys.path.insert(0, str(_TESTS))
+
+_F_HEAD = "8" * 40
+_F_MERGE = "5" * 40
+
+
+class _Records:
+    """A RestGitHub reading recorded REST bodies; an unrecorded or failing path is unreadable."""
+
+    def __init__(
+        self,
+        rt: Any,
+        records: dict[str, Any],
+        *,
+        other: dict[tuple[str, str], Any] | None = None,
+        raw: dict[str, bytes] | None = None,
+        fail: tuple[str, ...] = (),
+        checkout: Path | None = None,
+    ) -> None:
+        self.read: list[str] = []
+        try:
+            reader = rt.RestGitHub(checkout=checkout)
+        except TypeError:  # the pre-fix reader takes no checkout
+            reader = rt.RestGitHub()
+
+        def lookup(table: dict[Any, Any], key: Any) -> Any:
+            self.read.append(str(key))
+            if any(str(key).startswith(prefix) for prefix in fail) or key not in table:
+                raise rt.RuntimeInputError(f"GitHub read failed: {key}")
+            return table[key]
+
+        reader._get = lambda path: lookup(records, path)
+        reader._get_in = lambda repo, path: lookup(other or {}, (repo, path))
+        reader._get_raw = lambda path: lookup(raw or {}, path)
+        self.reader = reader
+
+
+def _check_rows(head: str, name: str, *rows: dict[str, Any]) -> dict[str, Any]:
+    """Check-run records on *head*: the paged listing and the pre-fix unpaged one."""
+    runs = [
+        {
+            "id": index + 1,
+            "name": name,
+            "head_sha": head,
+            "app": {"id": 15368},
+            "status": "completed",
+            "conclusion": "success",
+            **row,
+        }
+        for index, row in enumerate(rows)
+    ]
+    return {
+        f"commits/{head}/check-runs?per_page=100&page=1": {
+            "total_count": len(runs),
+            "check_runs": runs,
+        },
+        f"commits/{head}/check-runs?per_page=100": {"check_runs": runs},
+        f"commits/{head}/status": {"statuses": []},
+    }
+
+
+def _required(name: str) -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "required_status_checks",
+            "parameters": {"required_status_checks": [{"context": name}]},
+        }
+    ]
+
+
+class F02RequiredCheckBinding(unittest.TestCase):
+    """F02 binding: the latest run of each required check, bound to head and app, all pages."""
+
+    def _passed(
+        self, *rows: dict[str, Any], records: dict[str, Any] | None = None
+    ) -> bool:
+        rt = runtime()
+        base = {
+            "pulls/381": {
+                "merged": True,
+                "merge_commit_sha": _F_MERGE,
+                "head": {"sha": _F_HEAD},
+            },
+            "rules/branches/main": _required("Analyze"),
+            **_check_rows(_F_HEAD, "Analyze", *rows),
+            **(records or {}),
+        }
+        return _Records(rt, base).reader.required_checks_passed(381)
+
+    def test_success_beside_a_later_failed_run_is_not_passed(self) -> None:
+        self.assertFalse(self._passed({}, {"conclusion": "failure"}))
+
+    def test_success_beside_a_later_pending_run_is_not_passed(self) -> None:
+        self.assertFalse(
+            self._passed({}, {"status": "in_progress", "conclusion": None})
+        )
+
+    def test_check_from_another_app_is_not_passed(self) -> None:
+        self.assertFalse(self._passed({"app": {"id": 4376221}}))
+
+    def test_check_run_on_another_revision_is_not_passed(self) -> None:
+        self.assertFalse(self._passed({"head_sha": "9" * 40}))
+
+    def test_incomplete_listing_is_unreadable(self) -> None:
+        rt = runtime()
+        short = {
+            f"commits/{_F_HEAD}/check-runs?per_page=100&page=1": {
+                "total_count": 2,
+                "check_runs": [
+                    {
+                        "id": 1,
+                        "name": "Analyze",
+                        "head_sha": _F_HEAD,
+                        "app": {"id": 15368},
+                        "status": "completed",
+                        "conclusion": "success",
+                    }
+                ],
+            },
+            f"commits/{_F_HEAD}/check-runs?per_page=100&page=2": {
+                "total_count": 2,
+                "check_runs": [],
+            },
+        }
+        with self.assertRaises(rt.RuntimeInputError):
+            self._passed({}, records=short)
+
+    def test_control_latest_bound_success_is_passed(self) -> None:
+        self.assertTrue(self._passed({"conclusion": "failure"}, {}))
+
+
+class F02CoreEvidenceReuse(unittest.TestCase):
+    """F02 Core: `Analyze (central Core)` passes only on its CI evidence and verified receipt."""
+
+    def setUp(self) -> None:
+        import check_admission_closure as cac
+        from test_check_admission_closure import build, ci_evidence
+
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        repo = build(Path(holder.name) / "repo")
+        suite = cac.CI_SUITES["l9-projection-admission"]
+        repo.write(
+            "Repo.mk",
+            "repo-test: ## the starter suite\n\t@bash ops/validate-starters.sh\n",
+        )
+        repo.write("ops/validate-starters.sh", "#!/bin/bash\necho starters\n")
+        repo.write(f"{suite}/test_example.py", "def test_x():\n    pass\n")
+        repo.git("add", "-A")
+        repo.git("commit", "-q", "-m", "starter CI scope and the admission suites")
+        self.cac = cac
+        self.repo = repo
+        self.main = repo.git("rev-parse", "origin/main")
+        self.head = repo.git("rev-parse", "HEAD")
+        self.evidence = ci_evidence(repo.root, merge_of=self.main)
+        self.tested = self.evidence["tested_revision"]["sha"]
+
+    def _receipt(self, **overrides: Any) -> None:
+        from test_ci_evidence_obligation import MATRIX, receipt_files, with_artifact
+
+        run = self.evidence["run"]
+        files = receipt_files(
+            self.tested, run["id"], event="pull_request", base=self.main, **overrides
+        )
+        name = f"{self.cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}"
+        with_artifact(self.evidence, files, name=name)
+
+    def _reader(self) -> _Records:
+        cac, evidence = self.cac, self.evidence
+        run, job = evidence["run"], evidence["jobs"]["jobs"][0]
+        attempt = f"actions/runs/{run['id']}/attempts/{run['run_attempt']}"
+        artifacts = evidence.get("test_artifacts") or []
+        definition = evidence["workflow_definition"]
+        source, ref = definition["repository"], definition["ref"]
+        path = cac.CI_DEFAULT_REQUIREMENT["workflow_path"]
+        records = {
+            "pulls/381": {
+                "merged": True,
+                "merge_commit_sha": self.tested,
+                "merged_at": "2026-12-11T12:00:00Z",
+                "head": {"sha": self.head},
+            },
+            "rules/branches/main": _required(cac.CI_DEFAULT_REQUIREMENT["job"]),
+            **_check_rows(
+                self.head, cac.CI_DEFAULT_REQUIREMENT["job"], {"id": job["id"]}
+            ),
+            f"actions/jobs/{job['id']}": {
+                "id": job["id"],
+                "run_id": run["id"],
+                "run_attempt": run["run_attempt"],
+            },
+            attempt: run,
+            f"{attempt}/jobs?per_page=100&page=1": evidence["jobs"],
+            f"git/commits/{self.tested}": evidence["tested_revision"],
+            f"actions/runs/{run['id']}/artifacts?per_page=100&page=1": {
+                "total_count": len(artifacts),
+                "artifacts": [a["artifact"] for a in artifacts],
+            },
+        }
+        other = {
+            (source, f"contents/{path}?ref={ref}"): definition["content"],
+            (source, f"compare/{ref}...main"): evidence["workflow_ancestry"],
+        }
+        raw = {
+            f"actions/jobs/{job['id']}/logs": evidence["job_log"]["text"].encode(),
+            **{
+                f"actions/artifacts/{a['artifact']['id']}/zip": base64.b64decode(
+                    a["archive_base64"]
+                )
+                for a in artifacts
+            },
+        }
+        return _Records(
+            runtime(), records, other=other, raw=raw, checkout=self.repo.root
+        )
+
+    def test_ci_binding_that_fails_is_not_passed(self) -> None:
+        self._receipt()
+        self.evidence["run"]["head_commit"]["tree_id"] = "0" * 40
+        self.assertFalse(self._reader().reader.required_checks_passed(381))
+
+    def test_core_check_from_another_repository_is_not_passed(self) -> None:
+        self._receipt()
+        self.evidence["run"]["repository"]["full_name"] = "Quantum-L9/another"
+        self.assertFalse(self._reader().reader.required_checks_passed(381))
+
+    def test_receipt_that_fails_is_not_passed(self) -> None:
+        self._receipt(verdict__job_status="failure")
+        self.assertFalse(self._reader().reader.required_checks_passed(381))
+
+    def test_no_receipt_is_not_passed(self) -> None:
+        self.assertFalse(self._reader().reader.required_checks_passed(381))
+
+    def test_verified_receipt_is_passed_on_its_evidence(self) -> None:
+        self._receipt()
+        records = self._reader()
+        self.assertTrue(records.reader.required_checks_passed(381))
+        # Judged on the receipt itself, not on the check's conclusion.
+        self.assertTrue(
+            any(path.endswith("/zip") for path in records.read), records.read
+        )
+
+
+class F04TypedRefusal(_Case):
+    """F04: unreadable admission evidence is a typed REFUSED, never an exception."""
+
+    def _verdict(self, *fail: str) -> Any:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        merge = subject["merge"]
+        records = {
+            "issues/comments/1": {
+                "id": 1,
+                "issue_url": "https://api.github.com/repos/Quantum-L9/.github/issues/900",
+                "user": {"login": OWNER, "type": "User"},
+                "performed_via_github_app": None,
+                "body": _owner_line(subject),
+                "created_at": "2026-12-11T11:00:00Z",
+                "updated_at": "2026-12-11T11:00:00Z",
+            },
+            f"collaborators/{OWNER}/permission": {"permission": "admin"},
+            "pulls/900": {
+                "merged": True,
+                "merge_commit_sha": merge,
+                "merged_at": "2026-12-11T12:00:00Z",
+                "head": {"sha": _F_HEAD},
+            },
+            f"compare/{merge}...main": {"status": "identical"},
+            "rulesets?includes_parents=true&per_page=100": [],
+            "rules/branches/main": _required("Analyze"),
+            **_check_rows(_F_HEAD, "Analyze", {}),
+        }
+        github = _Records(rt, records, fail=fail).reader
+        return rt.evaluate_release(checkout, subject["version"], github=github)
+
+    def _assert_refused(self, *fail: str) -> None:
+        verdict = self._verdict(*fail)
+        self.assertEqual(verdict.status, "REFUSED", verdict)
+        self.assertTrue(
+            any(r.startswith("admission evidence unreadable") for r in verdict.reasons),
+            verdict,
+        )
+
+    def test_inaccessible_comment_is_refused(self) -> None:
+        self._assert_refused("issues/comments/")
+
+    def test_permission_read_failure_is_refused(self) -> None:
+        self._assert_refused("collaborators/")
+
+    def test_ruleset_read_failure_is_refused(self) -> None:
+        self._assert_refused("rulesets")
+
+    def test_check_evidence_failure_is_refused(self) -> None:
+        self._assert_refused("commits/")
+
+    def test_control_no_failure_is_admitted(self) -> None:
+        verdict = self._verdict()
+        self.assertEqual(verdict.status, "ADMITTED", verdict)
