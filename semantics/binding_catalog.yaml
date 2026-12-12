@@ -157,7 +157,7 @@ bindings:
   target_ir: target_ir
   target:
     technology: python
-    transport_technology: gate-sdk
+    transport_technology: gate-sdk-transport
     semantic_profile: gate_node_shell
   applies_to:
     product_kind: node
