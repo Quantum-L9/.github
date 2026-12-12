@@ -1,6 +1,6 @@
-a2e2c71fcdfc1df7d937a84f5864f935b4fcdf5f54d12005108ea35393139256  ./MANIFEST.md
+ffb3df23339af0679f3fddf5cef5562afd9223abec5befb8bdaebc54f23565b5  ./MANIFEST.md
 a0d14c973d336f53ec15305fa4ced70d60e4491fcda9481616febe717cae857f  ./README.md
-35bc0488d820a9765331069240e391c48a97803a3b6e2bb05046ed88464f9f49  ./RELEASE_VALIDATION.md
+f9da47fd5f250c9c553b10317da1f77d8f483a638b8e6b7d07ce133d62e468d3  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -49,9 +49,10 @@ ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR
 0afb442638cb60bd66fca36f4086d86f03923de5bf0af2b86fbd3b3848a8718b  ./docs/adr/ADR-046-admission-of-v3.55.0-cumulative-successor-and-f-hist-01-identities.md
 393a289374b38ca6fc45f98dc0cfbed23ff75032637c2ccaf7c0c9ddab11e10e  ./docs/adr/ADR-047-autonomy-activation-successors-technical-coordination-v2-and-operating-plane-v3.md
 9d6d0323bab630a47bdf51c06749aaf78fe1ce2106144b463a2f9e379c215408  ./docs/adr/ADR-048-admission-of-v3.57.0-fixture-ir-v2-and-cnv-17-product-authored-source.md
-71c9b61f5a92e3589fb10e194bee770ca63dabec7bee2421533685c8d04be748  ./docs/adr/ADR-050-admission-of-v3.58.0-implementation-ir-v2-consumer-owned-composition-root.md
-400d93088905650bdcc873a1c509f3c52ee2521aa6e277cdac3baa1716ddd05e  ./docs/adr/ADR-051-admission-of-v3.59.0-autonomy-v1-and-technical-coordination-v3.md
-94b44845727c025e93ab76a4ebe5415c6e7a5ac2c28bacee2d516bb97a2ab950  ./docs/adr/README.md
+0b1be379104bc0f9598490357160f96d3d728b6c1e05ff4c33094ba67033fc4b  ./docs/adr/ADR-049-admission-of-v3.57.1-gate-sdk-transport-identifier-correction.md
+f92d865911224a5d80dd4a20603193fe38753912120753eb64b221232bd57a02  ./docs/adr/ADR-050-admission-of-v3.58.0-implementation-ir-v2-consumer-owned-composition-root.md
+6c1744b357fb819820686cbf118410d5f24f45bea70cf3b38cf77da8c449c56e  ./docs/adr/ADR-051-admission-of-v3.59.0-autonomy-v1-and-technical-coordination-v3.md
+8df90fa44fbc0e55c2136426d098c48ef8f26794c67c2ff8188447ff3fa8845c  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml

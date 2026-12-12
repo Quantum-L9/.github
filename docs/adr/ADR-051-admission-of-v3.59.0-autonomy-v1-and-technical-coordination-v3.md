@@ -4,7 +4,7 @@
 
 ## Number
 
-ADR numbering is fixed by the CTO ruling of lane FND-L6, 04:02Z: 049 is v3.57.1, 050 is v3.58.0, 051 is v3.59.0 and 052 is v3.60.0. This stack does not carry ADR-049 yet, so `docs/adr/` holds ADR-001 through ADR-048, ADR-050 and this record.
+ADR numbering is fixed by the CTO ruling of lane FND-L6, 04:02Z: 049 is v3.57.1, 050 is v3.58.0, 051 is v3.59.0 and 052 is v3.60.0. This stack carries ADR-049 from Quantum-L9/.github#396, so `docs/adr/` holds ADR-001 through ADR-050 and this record.
 
 ## Decision form
 
@@ -72,7 +72,7 @@ It is quoted here so the owner can copy it. It is not a decision.
 ## Links
 
 - Candidate: Quantum-L9/.github#390.
-- Predecessors: Quantum-L9/.github#391 (v3.57.0, ADR-048), Quantum-L9/.github#385 (v3.57.1), Quantum-L9/.github#394 (v3.58.0, ADR-050).
+- Predecessors: Quantum-L9/.github#391 (v3.57.0, ADR-048), Quantum-L9/.github#385 (v3.57.1) and its final packet Quantum-L9/.github#396 (ADR-049), Quantum-L9/.github#394 (v3.58.0, ADR-050).
 - Successor in the order: Quantum-L9/.github#393 (v3.60.0).
 - Founder decision packet: `docs/candidates/founder-decisions/v3.59.0.md`.
 - ADR-035 (bounded decision autonomy), ADR-036 (technical coordination role projection), ADR-047 (technical-coordination@2, admitted base).
