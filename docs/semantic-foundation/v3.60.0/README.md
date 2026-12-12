@@ -6,7 +6,7 @@ One subject: the successor consumer bindings `l9.domain-consumer-binding/strateg
 - strategic-planner@2 is variant B, with `skill_version` `1.0.0` (Cursor-Governance#1974).
 - gar@2 keeps entrypoint `l9-global-architect` `0.8.4`.
 - Both declare `predecessor_migration_dispositions` unresolved. That coordinate blocks only `consumer_migration`, not `binding_activation`, until the owner answers R1/R2 of the packet.
-- Validator: RC-034 is successor-aware for BINDING-001 and the COMPOSE-002 bound set.
+- Validator: the two binding ids join `DOMAIN_BINDING_IDS`. RC-034's successor resolution comes from Quantum-L9/.github#389, on which this candidate is stacked and which merges first.
 ## Evidence
 See `RELEASE_VALIDATION.md`.
 ## Outstanding unknowns

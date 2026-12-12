@@ -148,7 +148,7 @@ The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. 
 ## Semantic changes
 Two successor consumer bindings in `semantics/domain_consumer_bindings.yaml`. No admitted record changes in place.
 - `l9.domain-consumer-binding/strategic-planner@2` (successor of `@1`, FND-L3 variant B, `skill_version` `1.0.0`) and `l9.domain-consumer-binding/gar@2` (successor of `@1`, entrypoint `l9-global-architect` `0.8.4`). Both name `l9.projection/contracts-conformance@2` (ADR-043 D12). Both declare `predecessor_migration_dispositions` unresolved, blocking `consumer_migration` only.
-- `scripts/validate-semantics.py`: RC-034 resolves `DOMAIN_SUCCESSORS` ids to their domain for BINDING-001 and the COMPOSE-002 bound set, and both binding ids join `DOMAIN_BINDING_IDS`.
+- `scripts/validate-semantics.py`: both binding ids join `DOMAIN_BINDING_IDS`. The successor-aware RC-034 (BINDING-001/002, COMPOSE-002) is Quantum-L9/.github#389's, on which this candidate is stacked.
 
 ## Lineage
 

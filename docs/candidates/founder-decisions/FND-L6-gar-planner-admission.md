@@ -10,8 +10,8 @@ packet holds facts and exact choices only. It continues
 | Item | Value |
 | --- | --- |
 | Records | `l9.domain-consumer-binding/strategic-planner@2` (variant B, `skill_version` `1.0.0`) and `l9.domain-consumer-binding/gar@2` (`l9-global-architect` `0.8.4`), appended before `validation_rules:` in `semantics/domain_consumer_bindings.yaml`. Both name `l9.projection/contracts-conformance@2` (ADR-043 D12). |
-| Validator | RC-034 resolves successor ids to their domain (BINDING-001, the COMPOSE-002 bound set), and both ids join `DOMAIN_BINDING_IDS`. |
-| How built | It is the documented rebuild of `FND-L9-apply.diff` on main `88fa4077`. `planner-binding/tools/candidate.py apply --variant B` runs first, then `founder-decisions/tools/apply_gar2.py`. The output equals that diff byte for byte, except the base blob index of `scripts/validate-semantics.py`, because main moved. |
+| Validator | Stacked on Quantum-L9/.github#389, whose RC-034 resolves a binding's declared successor version (BINDING-001, BINDING-002, COMPOSE-002). This PR adds the two ids to `DOMAIN_BINDING_IDS` and updates the bindings-count message. |
+| How built | The records are the documented rebuild of `FND-L9-apply.diff` on main `88fa4077`. `planner-binding/tools/candidate.py apply --variant B` runs first, then `founder-decisions/tools/apply_gar2.py`. The output equals that diff byte for byte, except the base blob index of `scripts/validate-semantics.py`, because main moved. |
 | Subject | `canonical_sources: [l9.source/domain-consumer-bindings@1]`. The own-subject digest is `sha256:5da19b1c6099d473ab2d09fdd28224d8fd205831138797b76f764e75b50c5aeb` (2 registration records). |
 | Release | v3.60.0. It follows v3.57.0 (main), v3.57.1 (#385), v3.58.0 (#384) and v3.59.0 (#390). Numbering and order are the CTO's. |
 
@@ -83,10 +83,11 @@ entry, `predecessor_migration_dispositions`, and the subject digest is then reco
 
 ## 4. Dependencies
 
-- **Quantum-L9/.github#389** (FND-L10 RC-034, "derives bound domain profile version") also edits
-  RC-034 in `scripts/validate-semantics.py`. On main today this candidate's own RC-034 change
-  passes RC-034 and RC-034-NEG with `contracts-conformance@2`. Whichever of the two lands second
-  merges the other's RC-034 change. #389's auditor chain registers the
-  `contracts-conformance@2` domain and its bindings.
+- **Quantum-L9/.github#389** (FND-L10 RC-034, "derives bound domain profile version") is this
+  candidate's base: this PR is stacked on #389 head `c57f0a2`, merged in, never rebased. The
+  three conflicting RC-034 hunks of FND-L9-apply.diff are resolved by keeping #389's
+  successor-aware resolution (`_rc034_profile_key`). This PR's own validator change is therefore
+  only its two `DOMAIN_BINDING_IDS` entries and the bindings-count message. #389 merges first.
+  Under the stack, RC-034 and RC-034-NEG pass (50 negative cases).
 - Release order: v3.57.0 → #385 → #384 → #390 → this candidate.
 - No dependency on #373–#383.

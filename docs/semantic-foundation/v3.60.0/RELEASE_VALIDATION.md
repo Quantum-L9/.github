@@ -7,8 +7,8 @@ Measured on `main` `88fa4077` plus this candidate, against the admitted v3.56.0 
 ### Subject: gar@2 + strategic-planner@2 consumer bindings
 - canonical_sources `l9.source/domain-consumer-bindings@1` (`semantics/domain_consumer_bindings.yaml`, two appended successor bindings).
 - **Subject digest:** `sha256:5da19b1c6099d473ab2d09fdd28224d8fd205831138797b76f764e75b50c5aeb` (2 registration records).
-- **Reproduction:** the records and the RC-034 change are the documented rebuild of `docs/candidates/founder-decisions/FND-L9-apply.diff`. Running the rebuild on main `88fa4077` gives an output identical to that diff except the `scripts/validate-semantics.py` base blob index.
-- **Validator:** RC-034 PASS ("10 domain consumer bindings resolve…; 1 binding(s) blocked for activation and 6 for migration by declared unresolved coordinates"). RC-034-NEG PASS (47 negative cases fail closed).
+- **Reproduction:** the records are the documented rebuild of `docs/candidates/founder-decisions/FND-L9-apply.diff`. Running the rebuild on main `88fa4077` gives an output identical to that diff except the `scripts/validate-semantics.py` base blob index.
+- **Validator:** RC-034 PASS ("10 domain consumer bindings resolve…; 1 binding(s) blocked for activation and 6 for migration by declared unresolved coordinates"). RC-034-NEG PASS (50 negative cases fail closed), on the stack over Quantum-L9/.github#389 (`c57f0a2`), whose RC-034 resolution replaces the FND-L9 diff's three RC-034 hunks.
 - **Retained selections:** `docs/candidates/founder-decisions/tools/planner_retained.py` reports 14/14 of strategic-planner@2's omitted selections selected by an admitted profile of consumer `strategic-planner` (ADR-046, ADR-030).
 ### Release placement and order
 The release-sequence gate allows one new directory above every release on `main`. The intended order is v3.57.0 (on `main`), then v3.57.1 (#385), then v3.58.0 (#384), then v3.59.0 (#390), then v3.60.0 (this candidate). The digest is valid only in that order.
