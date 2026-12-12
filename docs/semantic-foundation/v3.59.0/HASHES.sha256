@@ -52,7 +52,7 @@ ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR
 0b1be379104bc0f9598490357160f96d3d728b6c1e05ff4c33094ba67033fc4b  ./docs/adr/ADR-049-admission-of-v3.57.1-gate-sdk-transport-identifier-correction.md
 f92d865911224a5d80dd4a20603193fe38753912120753eb64b221232bd57a02  ./docs/adr/ADR-050-admission-of-v3.58.0-implementation-ir-v2-consumer-owned-composition-root.md
 6c1744b357fb819820686cbf118410d5f24f45bea70cf3b38cf77da8c449c56e  ./docs/adr/ADR-051-admission-of-v3.59.0-autonomy-v1-and-technical-coordination-v3.md
-8df90fa44fbc0e55c2136426d098c48ef8f26794c67c2ff8188447ff3fa8845c  ./docs/adr/README.md
+d37d908d1f78094791bd61b4bd02af3e0b97afe48e491c4a158bc4ad909e2c0e  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml
