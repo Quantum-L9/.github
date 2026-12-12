@@ -172,6 +172,11 @@ candidate, the lane decisions here replace it:
 - **Merge-queue proof (was FD-2), lane decision:** a packet is effective only when its PR's
   `merge_commit_sha` is on `main`'s first-parent history and the `main` ruleset in force requires
   the merge queue (`rulesets/`). `merged_by` is never read.
+  **Superseded (operator rulings M-DIR-FND-118 and FND-D13-NOQ):** .github has no merge queue.
+  A packet is effective when its PR's merge commit is on `main`'s first-parent history and the
+  required CI passed on the PR head (#381). The operator merges .github PRs directly, #391
+  included after the owner's ADMIT-SUBJECT. Every "through the merge queue" in this file, and in
+  this lane's status lines, means that.
 
 ## Phase A result
 
