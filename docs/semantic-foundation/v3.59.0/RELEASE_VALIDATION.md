@@ -1,0 +1,51 @@
+# Release Validation v3.59.0
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
+## Closure
+Measured on `main` `88fa4077` plus this candidate, against the admitted v3.56.0 (ADR-047, admission commit `8dfbd788`), by lane FND-L6. `discover_admission_subject.py` reports status `pass` and no gaps. The discovered subject is this release's own items plus the unadmitted v3.57.0 items (`product_authored_source`, `l9.source/artifact-model@1`, `l9.source/ir-catalog@1`, `fixture_ir_v2.schema.yaml`). It contains no revisions, so nothing needs a `revisions` declaration. PROJECTION-014's break is declared in the profile itself.
+### Subject: autonomy@1 + technical-coordination@3
+- projection_profiles `l9.projection/autonomy@1` and `l9.projection/technical-coordination@3`; composition_profiles `l9.compose/autonomy@1` and `l9.compose/technical-coordination@3`; schemas `autonomy_projection.schema.yaml`, `autonomy_composition.schema.yaml`, `technical_coordination_v3_projection.schema.yaml` and `technical_coordination_v3_composition.schema.yaml`.
+- **Subject digest:** `sha256:32cd0bf16e4aab854ca43ad4876d8316c63e8f6fe74130e2d8adad56d7fb6759` (21 registration records).
+- **Compiler pipeline** (l9-semantic-compiler-engine `0f3e789fc55a27614cf43920f2b20bb0a689e835`, executable digest `sha256:f376df2c23440597cf669c865e18cac245b9bd96d32cccac1b4f59c302342a9c`, the sha256 of `git archive <rev> src`, in an isolated venv):
+  - G1 `tools/build_schema_grammar_candidate.py grammars` at authority `6a127ead`: 2 and 5 grammars, 0 inexpressible, committed as `bbd98a9d`.
+  - G2 `… catalog`: 2 and 5 bindings, committed as `94b3c70d`.
+  - S `… request` then `l9-semantic-compiler schema-synthesize`: both exit 0.
+  - R `registered_schema_documents()` gives candidate digests:
+
+    | Schema | Candidate digest |
+    | --- | --- |
+    | autonomy projection | `sha256:aded85ff7f6ee46feb9ae649d7ed69a5b10471dc5774a9d8f7bbda36c8fdfe0a` |
+    | autonomy composition | `sha256:3cb8dae5c9e1f06f5b3b3d9ff52131067ff4874bffede7373d9b9191c44bd023` |
+    | TC@3 projection | `sha256:953b0e581fd5f01b9cc19415f47860d887377e575bfff04e03fff713dc59d0a9` |
+    | TC@3 composition | `sha256:26f0997a3a324f9b1fd64354a4759fd0d3bf6d0e0ac0aa7cdb9340a205509d8d` |
+
+  - Against `@2`, the rendered TC@3 projection schema differs only in its ids and refs, the removed `bounded_autonomy` descriptor, and `derivation.candidate_digest`.
+- **Negative controls** (`docs/candidates/autonomy-profile-split/tools/negative_controls.py`, run with the compiler's `project_profile()` at the schemas commit `19c62cb9`, including registered payload-schema validation), all PASS:
+  - tc@3 selects no `L9-AUTONOMY` id and not `bounded_autonomy`.
+  - autonomy@1 selects all three `L9-AUTONOMY` ids and `bounded_autonomy`.
+  - tc@3 and autonomy@1 are disjoint.
+  - tc@3 ∪ autonomy@1 = tc@2 exactly. Counts:
+
+    | Profile | Selected records | Leaf nodes |
+    | --- | --- | --- |
+    | tc@2 | 58 | 210 |
+    | tc@3 | 54 | 195 |
+    | autonomy@1 | 4 | 15 |
+    | union of tc@3 and autonomy@1 | — | 210 (missing 0, extra 0) |
+### Release placement and order
+- The release-sequence gate (`check_admission_closure.py` `release_sequence`) allows one new directory above every release on `main`. On `main` the highest release is the open candidate v3.57.0.
+- Two pending releases precede this one: v3.57.1 (F-M161) and v3.58.0 (Quantum-L9/.github#384). This candidate is therefore numbered v3.59.0. Its digest is valid only in the order v3.57.0 → v3.57.1 → v3.58.0 → v3.59.0.
+- When a predecessor lands, `main` is merged into this branch, never rebased. The inventory (`MANIFEST.md`, `HASHES.sha256`) is then re-cut, and the subject and closure are re-measured.
+- The subject's own records are not files those predecessors touch. Its digest changes only if one of them changes a record of this subject.
+- Nothing is folded into another subject, and there is no partial admission.
+### Release subject
+- Cumulative over the admitted v3.56.0, as measured on `main` today: this subject plus the v3.57.0 union (`sha256:6ffc2344b5af2bf1bf4a49f346949b6b646f24e59a026ac15e9f38bbb95b9c90`, 6 records, the digest recorded in `v3.57.0/RELEASE_VALIDATION.md`). That is 27 records, digest `sha256:62e3bcfd5d1275b92aedfc5f13eea1fd65370f32f0e47934da8ef207e9b7d4e0`.
+- **Approved semantic tree (candidate):** `semantics/` tree `6d761bc1ac55bbf557b57d6270b968b6ccddfe50`. The release-cut commit changes no `semantics/` file after it.
+- All digests are the canonical-JSON digest of the subject's registration records (`check_admission_closure.py` `digest(Registration(...).records)`, registration `pass`, no gaps), the method ADR-046 used.
+## Gate results
+- `scripts/validate-semantics.py`: exit 0, no failure line (SC-008 proves this record).
+- `check_admission_closure.py --require downstream`: the pull request states the verdict at the release-cut head. Downstream needs admission. `ci_verification` needs Core's required run bound to the head. `ci_suite:l9-projection-admission` stays unresolved on this repository until Core supplies a trusted test-id universe (skill interim rule A35).
+- The full `make test` suite is **NOT RUN** in-session (reserved to CI).
+## Release integrity
+`HASHES.sha256` was generated with the v3.21.0 procedure (`sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`). Prior release directories are byte-identical. The inventory counts **47** ADR records; this candidate adds no ADR.
+## Admission state
+Not admitted. Admission needs the owner's explicit decision for the exact subject and digest above. Admitting v3.59.0 admits its whole approved tree, including the subjects of the releases that precede it.
