@@ -153,7 +153,7 @@ Two successor consumer bindings in `semantics/domain_consumer_bindings.yaml`. No
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.56.0/` (ADR-047, admission commit `8dfbd788`), the admitted base.
-- Follows the unadmitted candidate `docs/semantic-foundation/v3.57.0/` on `main`, preserved unchanged. Release order ahead of this candidate: v3.57.0 (on `main`), v3.57.1 (Quantum-L9/.github#385), v3.58.0 (Quantum-L9/.github#384) and v3.59.0 (Quantum-L9/.github#390). Its digests are valid only in that order; see `RELEASE_VALIDATION.md`.
+- Follows the unadmitted candidate `docs/semantic-foundation/v3.57.0/` on `main`, preserved unchanged. Admission order ahead of this candidate (CTO ruling M-ANS-FND-205): v3.57.1 (Quantum-L9/.github#385), v3.58.0 (Quantum-L9/.github#384), G8 and Quantum-L9/.github#389. autonomy@1 + technical-coordination@3 (Quantum-L9/.github#390) follows it. The number is provisional and is re-measured at landing; see `RELEASE_VALIDATION.md`.
 
 ## Replacement basis
 

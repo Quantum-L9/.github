@@ -13,7 +13,7 @@ packet holds facts and exact choices only. It continues
 | Validator | Stacked on Quantum-L9/.github#389, whose RC-034 resolves a binding's declared successor version (BINDING-001, BINDING-002, COMPOSE-002). This PR adds the two ids to `DOMAIN_BINDING_IDS` and updates the bindings-count message. |
 | How built | The records are the documented rebuild of `FND-L9-apply.diff` on main `88fa4077`. `planner-binding/tools/candidate.py apply --variant B` runs first, then `founder-decisions/tools/apply_gar2.py`. The output equals that diff byte for byte, except the base blob index of `scripts/validate-semantics.py`, because main moved. |
 | Subject | `canonical_sources: [l9.source/domain-consumer-bindings@1]`. The own-subject digest is `sha256:5da19b1c6099d473ab2d09fdd28224d8fd205831138797b76f764e75b50c5aeb` (2 registration records). |
-| Release | v3.60.0. It follows v3.57.0 (main), v3.57.1 (#385), v3.58.0 (#384) and v3.59.0 (#390). Numbering and order are the CTO's. |
+| Release | Directory `v3.60.0` (provisional number). Admission order, CTO ruling M-ANS-FND-205: v3.57.0 → v3.57.1 (#385) → v3.58.0 (#384) → G8 → #389 → **this candidate** → autonomy@1 + technical-coordination@3 (#390) → R4b. The number is re-measured when the predecessors land: the candidate takes the next free version above the base it lands on (precedent `docs/candidates/req-sem-v1/SUCCESSOR.md` item 7). |
 
 ## 2. Rows resolved from recorded rulings or admitted evidence
 
@@ -36,10 +36,11 @@ The operator ruling of M-ASN-FND-170 reads, verbatim: "Autonomy doesn't belong i
 it belongs as a separate profile/projection that should be included in LCTO mode like architect
 and coordinate separately."
 
-`l9.projection/autonomy@1` (Quantum-L9/.github#390, v3.59.0 candidate) selects exactly these three
+`l9.projection/autonomy@1` (Quantum-L9/.github#390, admitted after this candidate) selects exactly these three
 records and `$.terms.bounded_autonomy`. Under the ruling, the 12 rows are carried by that
 separate profile, which the mode binds beside the role. They are not carried by gar@2's domains.
-This resolution holds once autonomy@1 is admitted. Until then the rows behave as packet Q1 option A.
+This resolution holds once autonomy@1 is admitted. Under M-ANS-FND-205, autonomy@1 is admitted
+after this candidate, so between the two admissions the 12 rows behave as packet Q1 option A.
 
 ### Not resolvable from any record (searched)
 
@@ -52,7 +53,13 @@ This resolution holds once autonomy@1 is admitted. Until then the rows behave as
 
 ## 3. Residual owner decisions (the smallest set)
 
-**R1 (gar@2, 34 rows).** The 34 rows are:
+Both residuals sit in this one packet (CTO ruling M-ANS-FND-205). The option texts and their
+mechanical consequences come from `docs/candidates/founder-decisions/FND-L9-gar-planner.md`
+(Q1 and Q2 tables), narrowed to the rows left after §2.
+
+### R1: gar@2, the 34 rows no record resolves
+
+The 34 rows are:
 
 - 24 G1 rule-section rows:
   - `architecture_patterns $.validation_rules`;
@@ -67,27 +74,43 @@ This resolution holds once autonomy@1 is admitted. Until then the rows behave as
   - `product_kinds $.kind_exception_model`.
 - 7 G3 `repository_registry` rows.
 
-Exact choice, one of:
+| Option | Exact effect on the record | Consequence |
+| --- | --- | --- |
+| **A. Leave unresolved** | None. The record stays as built, and the 12 autonomy rows are noted as carried by autonomy@1. | `binding_activation` is not blocked, so Cursor-Governance can bind and load gar@2's domains. `consumer_migration` stays blocked, so GAR keeps `ARCHITECTURE_INTELLIGENCE_BINDING.yaml` on `architecture-intelligence@1`, and a later binding version is needed to finish migration. GAR's access to the 34 rows is unchanged. |
+| **B. Record as removed** | The finalize deletes `predecessor_migration_dispositions` from gar@2's `unresolved`, and the subject digest is recomputed. | Activation and migration are both unblocked. GAR loses projected access to the 34 rows, among them `L9-INTEGRATION-001`, `INV-VALIDATION-MONOTONICITY` and the `authority_model` sections (L9-AUTH-002 reporting). The ADR records each removal. |
+| **C. Carry through domain successors** | None in this subject. `governance@2`, `architecture@2` and `capabilities-dependencies@2` are a separate projection-profile subject with re-rendered payload schemas. | That subject is outside this campaign's frozen scope. gar@2 behaves as A until it is admitted. |
 
-- **A.** Leave the 34 rows unresolved. The record stays as built and the 12 autonomy rows are noted as carried by autonomy@1.
-- **B.** Record the 34 as removed. The finalize deletes `predecessor_migration_dispositions` from gar@2's `unresolved`.
-- **C.** Carry the 34 through domain successors. That is a separate projection-profile subject, and gar@2 behaves as A until it is admitted.
+**Recommendation: A.** It is the only option that removes no canonical law from GAR and opens no
+new subject. B drops 34 canonical reads GAR uses today. C needs a projection-profile subject
+outside the frozen scope ("no new admission mechanism", P0). A leaves migration blocked, and that
+block is visible in the record and recoverable by a later binding version.
 
-**R2 (strategic-planner@2).** Exact choice:
+### R2: strategic-planner@2, whether to record the 14 as retained
 
-- **yes:** the admission ADR records the 14 as `retained_role_projection` (§2), and the finalize deletes `predecessor_migration_dispositions` from the record's `unresolved`.
-- **no:** the record stays as built.
+| Option | Exact effect on the record | Consequence |
+| --- | --- | --- |
+| **yes** | The admission ADR records the 14 as `retained_role_projection` (§2). The finalize deletes `predecessor_migration_dispositions` from the record's `unresolved`, which becomes empty, and the subject digest is recomputed. | Cursor-Governance's apply pre-check passes (PLANNER-SUCC-PRESTAGE: "`entrypoint` and `predecessor_migration_dispositions` are no longer in `unresolved`"), and planner mode re-binds from `strategic-planner@1` to `@2`. |
+| **no** | None. The record stays as built. | `binding_activation` is not blocked, but Cursor-Governance's pre-check stops at "a disposition is still open", so planner mode stays on `@1`, and a later binding version is needed. |
 
-As built, both records keep the coordinate. A yes to R2 or a B to R1 changes exactly that one
-entry, `predecessor_migration_dispositions`, and the subject digest is then recomputed.
+**Recommendation: yes.** All 14 rows are already established by admitted records (ADR-046,
+ADR-030). `planner_retained.py` reports 14/14 PASS at this head, so no row is left for judgment.
+
+As built, both records keep the coordinate. A yes to R2 or a B to R1 changes exactly one entry,
+`predecessor_migration_dispositions`, and the subject digest is then recomputed.
 
 ## 4. Dependencies
 
 - **Quantum-L9/.github#389** (FND-L10 RC-034, "derives bound domain profile version") is this
-  candidate's base: this PR is stacked on #389 head `c57f0a2`, merged in, never rebased. The
-  three conflicting RC-034 hunks of FND-L9-apply.diff are resolved by keeping #389's
-  successor-aware resolution (`_rc034_profile_key`). This PR's own validator change is therefore
-  only its two `DOMAIN_BINDING_IDS` entries and the bindings-count message. #389 merges first.
-  Under the stack, RC-034 and RC-034-NEG pass (50 negative cases).
-- Release order: v3.57.0 → #385 → #384 → #390 → this candidate.
+  candidate's base. This PR is stacked on #389 and merges its head in, never rebased. The last
+  merge was #389 head `0197414`, which registers pr-audit@1, coding-agent@2, claude-code@3 and
+  cursor@2.
+  - The three conflicting RC-034 hunks of FND-L9-apply.diff are resolved by keeping #389's
+    successor-aware resolution (`_rc034_profile_key`).
+  - This PR's own validator change is therefore only its two `DOMAIN_BINDING_IDS` entries and the
+    bindings-count message.
+  - #389 merges first.
+- Admission order (CTO ruling M-ANS-FND-205): v3.57.0 → v3.57.1 (#385) → v3.58.0 (#384) → G8 →
+  #389 → this candidate → autonomy@1 + technical-coordination@3 (#390) → R4b. Each predecessor
+  that lands changes the base. The release number, HASHES and subject digest are then re-measured
+  and re-qualified by merging the base in, never by rebasing.
 - No dependency on #373–#383.
