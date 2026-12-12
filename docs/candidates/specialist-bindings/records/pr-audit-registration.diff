@@ -1,0 +1,55 @@
+diff --git a/scripts/validate-semantics.py b/scripts/validate-semantics.py
+index 3f15e40..d87b5ca 100755
+--- a/scripts/validate-semantics.py
++++ b/scripts/validate-semantics.py
+@@ -15512,6 +15512,7 @@ DOMAIN_BINDING_IDS = tuple(
+     # host has exactly the surfaces claude-code-cli and claude-code-web. The
+     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
+     "l9.domain-consumer-binding/claude-code@2",
++    "l9.domain-consumer-binding/pr-audit@1",
+ )
+ DOMAIN_BINDING_VERSION = re.compile(
+     r"^(l9\.domain-consumer-binding/[a-z0-9-]+)@([1-9]\d*)$"
+diff --git a/semantics/domain_consumer_bindings.yaml b/semantics/domain_consumer_bindings.yaml
+index 3349ce7..8d1deab 100644
+--- a/semantics/domain_consumer_bindings.yaml
++++ b/semantics/domain_consumer_bindings.yaml
+@@ -312,6 +312,38 @@ bindings:
+     binding_grants_permissions: false
+     action_authority: externally_resolved
+   unresolved: []
++- id: l9.domain-consumer-binding/pr-audit@1
++  consumer:
++    kind: skill
++    identity: l9-pr-audit
++    repository_ref: l9.repository-registry/global@1#cursor-governance
++    entrypoint:
++      path: skills/l9-pr-audit/SKILL.md
++      skill_name: l9-pr-audit
++      skill_version: 1.0.0
++  predecessor_profiles:
++  - l9.projection/pr-audit@1
++  requires:
++  - l9.projection/architecture@1
++  - l9.projection/contracts-conformance@2
++  - l9.projection/governance@1
++  - l9.projection/evidence-provenance@1
++  - l9.projection/capabilities-dependencies@1
++  - l9.projection/identity-attribution@1
++  conditional:
++  - profile: l9.projection/signals@1
++    activation: explicit_task_requirement
++  - profile: l9.projection/strategic-value@1
++    activation: explicit_task_requirement
++  authority:
++    binding_grants_permissions: false
++    action_authority: externally_resolved
++  unresolved:
++  - coordinate: predecessor_migration_dispositions
++    reason: >-
++      Selections of l9.projection/pr-audit@1 that no bound domain carries have proposed
++      dispositions (evidence/pr_audit_equivalence.json) awaiting the owner's decision.
++    blocks: consumer_migration
+ validation_rules:
+ - id: BINDING-001
+   rule: every_required_and_conditional_domain_profile_resolves_to_exactly_one_domain_profile

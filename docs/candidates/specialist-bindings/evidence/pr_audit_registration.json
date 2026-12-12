@@ -1,0 +1,26 @@
+{
+  "schema": "l9.fnd-l10.registration-evidence/v1",
+  "base": "88fa40776dc926e569d3832ec33c527a7ee3c988",
+  "candidate_head": "3d108fd8741be700c80ad623cbb425402f51db04",
+  "registration_diff": "records/pr-audit-registration.diff",
+  "registration_diff_sha256": "ea04c0dd7b2b689a95b3fba4356ea67de54d3e49fe6867eeb81bb50b8cc36d99",
+  "scratch_apply_commit": "5827cb684c22887507eff847b406c7e075f17734",
+  "scratch_apply_semantics_tree": "dfc59fd07e63e625c6a32e8224277eaf7eb9778b",
+  "subject": "evidence/pr_audit_registration_subject.json",
+  "subject_digest": "sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3",
+  "closure": {
+    "verdict": "REGISTERED",
+    "registration": "pass",
+    "gaps": [],
+    "unresolved_obligations": [
+      "ci_verification",
+      "ci_suite:l9-projection-admission"
+    ]
+  },
+  "validate_semantics": {
+    "RC_034": "pass",
+    "RC_034_NEG": "pass (50 cases, D47-D49; successor-selection witness passes)",
+    "SC_008": "fail: the open release v3.57.0 HASHES.sha256 records the pre-apply bytes of semantics/domain_consumer_bindings.yaml; clears when a successor release records the applied bytes"
+  },
+  "rc034_version_derivation": "committed in scripts/validate-semantics.py (3d108fd); the registration diff carries only the binding append and its DOMAIN_BINDING_IDS entry"
+}
