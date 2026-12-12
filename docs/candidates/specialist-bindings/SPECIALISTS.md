@@ -81,29 +81,35 @@ open.
 
 ## Registration of `pr-audit@1` with `contracts-conformance@2` (auditor-chain subject)
 
-`records/pr-audit-registration.diff` (sha256
-`c8e58674ba0a0b995c36ff6adbd2840ea31fa318e774e895adc7241f9148a310`) is the exact apply. This PR
-does not write `semantics/`; the diff is applied at relay, the way the CNV-17 registration was.
-It changes two files:
+Two parts, landing separately:
 
-- `semantics/domain_consumer_bindings.yaml`: appends `pr_audit_binding.candidate.yaml` as
-  `l9.domain-consumer-binding/pr-audit@1` (the `predict_subject.py` apply).
-- `scripts/validate-semantics.py`, RC-034:
-  - `DOMAIN_BINDING_IDS` gains `pr-audit@1`.
-  - BINDING-001 resolves the declared domain successors (`DOMAIN_SUCCESSORS`) as well as the
-    eight `@1` profiles.
-  - COMPOSE-002 maps a successor profile to its domain record, so `contracts-conformance@2`
-    checks the cross-domain references of `l9.domain/contracts-conformance@1`.
-  - Two negative cases: D47 (a binding selects an undeclared successor version, fails
-    BINDING-001) and D48 (a binding selects `@2` without `evidence-provenance@1`, fails
-    COMPOSE-002).
+1. **RC-034 version derivation**, committed in `scripts/validate-semantics.py` on this branch
+   (no semantics change, no new schema field). BINDING-001 and COMPOSE-002 now parse each
+   declared profile reference with the existing `DOMAIN_PROFILE_ID` helper and resolve it
+   against the profiles `_rc034_profiles` registered (the eight `@1` profiles plus
+   `DOMAIN_SUCCESSORS`). No version literal was swapped: an `@1` binding resolves to its `@1`
+   profile and an `@2` binding to the registered `@2` profile, each on its own terms.
+   - COMPOSE-002 checks cross-domain references by domain name, because a successor shares its
+     predecessor's versionless record. ADR-043 (`docs/adr/ADR-043-…md:177`) maps `@2` to
+     `l9.domain/contracts-conformance@1`, and D6 keeps that record.
+   - Every admitted `@1` binding passes unchanged: RC-034 passes with 8 bindings.
+   - A successor-selection witness re-points every binding that requires
+     `contracts-conformance@1` at `@2`, and RC-034 must accept it. With BINDING-001 put back
+     to `@1`-only, the witness fails on `manus@1`.
+   - D47: a binding declaring the unregistered `contracts-conformance@3` fails BINDING-001.
+   - D48: a binding selecting `@2` without `evidence-provenance@1` fails COMPOSE-002.
+   - RC-034-NEG has 49 cases.
+2. **The registration**: `records/pr-audit-registration.diff` (sha256
+   `ea04c0dd7b2b689a95b3fba4356ea67de54d3e49fe6867eeb81bb50b8cc36d99`), the exact apply on top
+   of part 1. It appends `pr_audit_binding.candidate.yaml` to
+   `semantics/domain_consumer_bindings.yaml` as `l9.domain-consumer-binding/pr-audit@1` (the
+   `predict_subject.py` apply), and adds that id to `DOMAIN_BINDING_IDS`. This PR does not
+   write `semantics/`. The diff is applied at relay, the way the CNV-17 registration was.
 
-No domain record is added. ADR-043 (`docs/adr/ADR-043-…md:177`) records that RC-034 maps `@2`
-to the `l9.domain/contracts-conformance@1` record and that D6 keeps that record. The validator
-change applies exactly that to bindings: before it, BINDING-001 accepted only `@1` ids and
-COMPOSE-002 stripped only `@1`, so no binding could select the admitted successor.
+No domain record is added. Before part 1, BINDING-001 accepted only `@1` ids and COMPOSE-002
+stripped only `@1`, so no binding could select the admitted successor.
 
-Applied in a scratch clone of this PR's head `52d795aa` on main `88fa4077`
+Applied in a scratch clone of `3d108fd` (part 1) on main `88fa4077`
 (`evidence/pr_audit_registration.json`):
 
 - `validate-semantics.py`: RC-034 pass (9 bindings, every cross-domain reference bound);
@@ -120,7 +126,56 @@ Applied in a scratch clone of this PR's head `52d795aa` on main `88fa4077`
 - Applied `semantics/` tree: `dfc59fd07e63e625c6a32e8224277eaf7eb9778b`.
 
 The binding keeps `predecessor_migration_dispositions` unresolved (`blocks:
-consumer_migration`): the 33 dispositions above are still the owner's.
+consumer_migration`): the 33 dispositions below are owner dispositions.
+
+### Dispositions of the 33 `pr-audit@1` selections no bound domain carries
+
+The source is `.github`'s own mechanically generated evidence: `binding_equivalence.py` output
+`evidence/pr_audit_equivalence.json`, last changed at `0ad190c7` and on main since #363
+(`88fa4077`). Cursor-Governance has no equivalence record for this binding.
+
+For each node the evidence decides one fact: no domain the candidate binds carries it
+(`would_be_carried_by: []`). It cannot decide the disposition, because the choice between
+removing the selection and having a domain successor select it changes what an audit can cite.
+So every row is an owner disposition for the CTO, and none is guessed. The table is generated
+from the evidence with `jq`, in the evidence's order.
+
+| # | Source class | Node | Carried by a bound domain | Disposition |
+|---|---|---|---|---|
+| 1 | `artifact_model` | `$.authority_classes` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 2 | `authority_model` | `$.global_admission_rules` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 3 | `capabilities` | `$.state_dimension_rules` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 4 | `error_taxonomy` | `$.result_domains` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 5 | `lifecycle` | `$.global_rules` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 6 | `lifecycle` | `$.state_semantics` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 7 | `vocabulary` | `$.terms.admission_decision` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 8 | `vocabulary` | `$.terms.authority` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 9 | `vocabulary` | `$.terms.bounded_autonomy` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 10 | `vocabulary` | `$.terms.canonical_source` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 11 | `vocabulary` | `$.terms.conformance` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 12 | `vocabulary` | `$.terms.constraint` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 13 | `vocabulary` | `$.terms.dependency_scoped_invalidation` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 14 | `vocabulary` | `$.terms.derived_artifact` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 15 | `vocabulary` | `$.terms.hard_constraint` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 16 | `vocabulary` | `$.terms.impact_analysis` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 17 | `vocabulary` | `$.terms.invalidation` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 18 | `vocabulary` | `$.terms.law` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 19 | `vocabulary` | `$.terms.mechanical_validation` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 20 | `vocabulary` | `$.terms.projection` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 21 | `vocabulary` | `$.terms.provenance` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 22 | `vocabulary` | `$.terms.published` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 23 | `vocabulary` | `$.terms.receipt` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 24 | `vocabulary` | `$.terms.semantic_digest` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 25 | `vocabulary` | `$.terms.semantic_equivalence` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 26 | `vocabulary` | `$.terms.semantic_owner` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 27 | `vocabulary` | `$.terms.semantic_ownership` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 28 | `vocabulary` | `$.terms.semantic_preservation` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 29 | `vocabulary` | `$.terms.state_change` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 30 | `vocabulary` | `$.terms.surgical_revision` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 31 | `vocabulary` | `$.terms.unsat_core` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 32 | `vocabulary` | `$.terms.validation` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+| 33 | `vocabulary` | `$.terms.validation_receipt` | none (`would_be_carried_by: []`) | owner (CTO): remove, or a domain successor that selects it |
+
 
 ## Reproduce
 

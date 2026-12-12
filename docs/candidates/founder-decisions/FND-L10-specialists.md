@@ -127,6 +127,14 @@ Answered: Cursor-Governance declared `version: "1.0.0"` in #2034 (main
 - **D3c = carried by a domain successor that selects them.** This is new domain selection, not
   new semantics. Each affected domain profile needs a successor and a release.
 
+Per the CTO's (a)3 answer, D3 is the CTO's owner disposition, not the operator's. The source is
+`.github`'s own evidence: `evidence/pr_audit_equivalence.json` at `0ad190c7`, on main since #363
+(`88fa4077`). Cursor-Governance has no `evidence/pr_audit_equivalence.json`.
+
+`SPECIALISTS.md` ("Dispositions of the 33 …") records one row per node. For all 33 the evidence
+decides `would_be_carried_by: []`, and for none does it decide between D3b and D3c, so all 33
+are listed for the CTO.
+
 **D7. `contracts-conformance@1` vs `@2` across consumers.**
 
 Facts at `8dfbd78`:
@@ -166,15 +174,22 @@ domain registration. Its shape is the owner's choice, and it is not drafted (see
 `docs/candidates/specialist-bindings/CC2-SUCCESSORS.md` on #376).
 
 **Drafted for the auditor-chain subject (2026-12-12).** The registration is
-`docs/candidates/specialist-bindings/records/pr-audit-registration.diff`. It adds no domain record:
-ADR-043:177 already maps `@2` to `l9.domain/contracts-conformance@1`, so BINDING-001 and COMPOSE-002
-are made successor-aware, with negative cases D47 and D48. Applied with `pr-audit@1`, RC-034 passes,
-and the subject `[l9.source/domain-consumer-bindings@1]` is `REGISTERED` with digest
+`docs/candidates/specialist-bindings/records/pr-audit-registration.diff`. It adds no domain record,
+because ADR-043:177 already maps `@2` to `l9.domain/contracts-conformance@1`.
+
+Per the CTO's answer, the literal was not swapped. BINDING-001 and COMPOSE-002 now derive the
+version from each binding's declared reference (`DOMAIN_PROFILE_ID`) and resolve it against the
+registered profiles. That change is committed in `scripts/validate-semantics.py` with D47, D48
+and a successor-selection witness, so the diff carries only the binding append and its id.
+
+Applied with `pr-audit@1`, RC-034 passes, and the subject `[l9.source/domain-consumer-bindings@1]`
+is `REGISTERED` with digest
 `sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3`
 (`SPECIALISTS.md`, "Registration"). The same validator change lets the `claude-code@3`,
 `cursor@2` and `coding-agent@2` candidates select `@2` once each is applied.
 
-**The `auditor` org-policy role (M-ANS-FND-139 (d)): no `.github` record to add.** `ROLE_UNKNOWN:
+**The `auditor` org-policy role (M-ANS-FND-139 (d)): dropped from the `.github` subject;
+Cursor-Governance-owned (CTO answer, routed to the master for CG).** `ROLE_UNKNOWN:
 auditor` comes from Cursor-Governance, not from org policy. `ops/autonomy/org_policy_binding.py:26`
 declares `ROLES = ("session", "cto", "architect", "planner", "coding-agent")`, and its `roles` map
 lives in Cursor-Governance's local consumer binding

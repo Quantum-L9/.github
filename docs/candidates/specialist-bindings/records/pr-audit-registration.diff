@@ -1,5 +1,5 @@
 diff --git a/scripts/validate-semantics.py b/scripts/validate-semantics.py
-index 7a73aba..fa5fc2c 100755
+index 3f15e40..d87b5ca 100755
 --- a/scripts/validate-semantics.py
 +++ b/scripts/validate-semantics.py
 @@ -15512,6 +15512,7 @@ DOMAIN_BINDING_IDS = tuple(
@@ -10,77 +10,6 @@ index 7a73aba..fa5fc2c 100755
  )
  DOMAIN_BINDING_VERSION = re.compile(
      r"^(l9\.domain-consumer-binding/[a-z0-9-]+)@([1-9]\d*)$"
-@@ -16561,7 +16562,14 @@ def _rc034_bindings(
-         or []
-         if isinstance(r, dict)
-     }
--    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}
-+    # A declared domain successor (ADR-043, D6) keeps its domain record, so a
-+    # binding may select it: the id resolves to the domain name, and the profile
-+    # is keyed as _rc034_profiles keys it (name for @1, name@N for a successor).
-+    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES} | {
-+        f"l9.projection/{n}@{v}": n
-+        for n, versions in DOMAIN_SUCCESSORS.items()
-+        for v in versions
-+    }
-     sources = _rc034_source_docs(docs)
-     bindings = [b for b in catalog.get("bindings") or [] if isinstance(b, dict)]
-     ids = [b.get("id") for b in bindings]
-@@ -16812,13 +16820,20 @@ def _rc034_bindings(
-             for r in list(requires) + conditional
-             if isinstance(r, str)
-         }
-+        bound_domains = {
-+            domain_profile_ids.get(r, r)
-+            for r in list(requires) + conditional
-+            if isinstance(r, str)
-+        }
-         for ref in requires:
--            name = str(ref).removeprefix("l9.projection/").removesuffix("@1")
-+            name = domain_profile_ids.get(
-+                str(ref), str(ref).removeprefix("l9.projection/").removesuffix("@1")
-+            )
-             for other in (
-                 _mapping(records.get(name)).get("cross_domain_references") or []
-             ):
-                 other_name = str(other).removeprefix("l9.domain/").removesuffix("@1")
--                if other_name not in bound:
-+                if other_name not in bound_domains:
-                     _rc034_fail(
-                         path,
-                         f"{field}.requires",
-@@ -17318,6 +17333,31 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
-                 ]
-             ),
-         ),
-+        (
-+            "D47 binding selects an undeclared domain successor version",
-+            B,
-+            "bindings[l9.domain-consumer-binding/gar@1].profiles",
-+            lambda d: binding(d, "gar")["requires"].__setitem__(
-+                binding(d, "gar")["requires"].index(
-+                    "l9.projection/contracts-conformance@1"
-+                ),
-+                "l9.projection/contracts-conformance@3",
-+            ),
-+        ),
-+        (
-+            "D48 binding selects a domain successor without its cross-domain references",
-+            B,
-+            "bindings[l9.domain-consumer-binding/gar@1].requires",
-+            lambda d: binding(d, "gar").update(
-+                requires=[
-+                    "l9.projection/contracts-conformance@2"
-+                    if r == "l9.projection/contracts-conformance@1"
-+                    else r
-+                    for r in binding(d, "gar")["requires"]
-+                    if r != "l9.projection/evidence-provenance@1"
-+                ]
-+            ),
-+        ),
-         (
-             "D39 successor composition composes the predecessor",
-             COMPOSITION_PROFILES_PATH,
 diff --git a/semantics/domain_consumer_bindings.yaml b/semantics/domain_consumer_bindings.yaml
 index 3349ce7..8d1deab 100644
 --- a/semantics/domain_consumer_bindings.yaml
