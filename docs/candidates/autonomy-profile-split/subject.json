@@ -1,0 +1,26 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base 8dfbd788cd76d92ee2861ddd891815f8237baaea",
+  "vocabulary_terms": [
+    "product_authored_source"
+  ],
+  "canonical_sources": [
+    "l9.source/artifact-model@1",
+    "l9.source/ir-catalog@1"
+  ],
+  "projection_profiles": [
+    "l9.projection/autonomy@1",
+    "l9.projection/technical-coordination@3"
+  ],
+  "composition_profiles": [
+    "l9.compose/autonomy@1",
+    "l9.compose/technical-coordination@3"
+  ],
+  "schemas": [
+    "autonomy_composition.schema.yaml",
+    "autonomy_projection.schema.yaml",
+    "fixture_ir_v2.schema.yaml",
+    "technical_coordination_v3_composition.schema.yaml",
+    "technical_coordination_v3_projection.schema.yaml"
+  ]
+}
