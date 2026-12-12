@@ -20,7 +20,14 @@ The decision input is an AdmissionDecisionPacket (``semantics/packet_catalog.yam
    state depends on no queue: either evidence suffices. ``merged_by`` is never read;
 4. subject binding: the merge commit's ``semantics/`` tree is the approved tree, so the
    owner's decision cannot admit any other semantics. A checkout that is not a git
-   repository holding both commits is never admitted.
+   repository holding both commits is never admitted;
+5. subject completeness (operator correction 2026-12-12): the complete admission subject,
+   derived with the skill's own discovery, registration and canonical digest from the
+   predecessor this runtime itself verifies ADMITTED (never the packet's claim, the
+   checkout's HEAD or the working tree) to ``candidate_ref.commit``, has exactly the digest
+   ``candidate_digest`` names. A partial subject never admits the release; independently
+   admitted subjects need separate closed release candidates. An unresolved predecessor or
+   an incomplete discovery is REFUSED.
 
 Releases at or below ``CUTOVER_VERSION`` are history: they are evaluated only by the frozen
 legacy reader, pinned by commit and file digests (delta section 6), and no packet is read or
@@ -112,6 +119,9 @@ class Verdict:
     approved_tree: str | None = None
     authority_ref: Any = None
     merge_commit: str | None = None
+    # The admitted predecessor and the complete subject digest derived from it.
+    predecessor: str | None = None
+    subject_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -654,7 +664,164 @@ def evaluate_release(
         return verdict(NOT_ADMITTED, problems)
     if packet["decision"] != "admit":
         return verdict(NOT_ADMITTED, [f"the owner decision is {packet['decision']!r}"])
+    subject = derive_subject(
+        checkout, version, commit, github=github, base=base, main_ref=main_ref
+    )
+    bound.update(predecessor=subject.predecessor, subject_digest=subject.digest)
+    if subject.refusal is not None:
+        return verdict(REFUSED, [subject.refusal])
+    if subject.digest != packet["candidate_digest"]:
+        return verdict(
+            NOT_ADMITTED,
+            [
+                (
+                    f"candidate_digest {packet['candidate_digest']} is not the complete "
+                    f"admission subject {subject.digest} derived from the admitted "
+                    f"predecessor {subject.predecessor}: a partial subject cannot admit "
+                    "the release"
+                )
+            ],
+        )
     return verdict(ADMITTED, [])
+
+
+# --------------------------------------------------------------------------- subject
+
+
+@dataclass(frozen=True)
+class Subject:
+    """The complete admission subject the runtime derives for a successor."""
+
+    predecessor: str | None
+    digest: str | None
+    refusal: str | None = None
+
+
+def _versions_at(repo: Path, ref: str) -> list[str]:
+    """Release versions recorded at *ref*, oldest first."""
+    done = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "--name-only", f"{ref}:{RELEASES}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise RuntimeInputError(f"no release records at {ref}")
+    return sorted((n for n in done.stdout.split() if _VERSION.match(n)), key=_key)
+
+
+def admitted_predecessor(
+    checkout: Path,
+    version: str,
+    *,
+    github: GitHub | None,
+    base: Path | None,
+    main_ref: str,
+) -> tuple[str, str, str]:
+    """(release, admission commit, subject commit) of the predecessor this runtime verifies.
+
+    The predecessor is the highest release below *version* in main's release history that
+    this same runtime evaluates ADMITTED: the pinned legacy reader at or below the cutover,
+    the release's own packet above it. Its commits come from that verification, never from
+    the candidate's packet, the checkout's HEAD or the working tree. A release that is not
+    admitted is not history and is passed over; one whose verification cannot complete
+    (REFUSED, or a reader failure) leaves the predecessor unresolved.
+    """
+    for prior in reversed(
+        [v for v in _versions_at(checkout, main_ref) if _key(v) < _key(version)]
+    ):
+        verdict = evaluate_release(
+            checkout, prior, github=github, base=base, main_ref=main_ref, ref=main_ref
+        )
+        if verdict.status == REFUSED:
+            raise RuntimeInputError(
+                f"{prior} cannot be verified: {'; '.join(verdict.reasons)}"
+            )
+        if verdict.status != ADMITTED:
+            continue
+        if verdict.legacy_reader_consulted:
+            proof = json.loads(verdict.evidence_bytes)
+            commit, subject = proof.get("admission_commit"), proof.get("subject_commit")
+        else:
+            commit, subject = verdict.merge_commit, verdict.subject_commit
+        if not commit or not subject:
+            raise RuntimeInputError(
+                f"{prior} is admitted but its admission or subject commit is not bound"
+            )
+        return prior, commit, subject
+    raise RuntimeInputError(f"no release below {version} is admitted on {main_ref}")
+
+
+def derive_subject(
+    checkout: Path,
+    version: str,
+    commit: str,
+    *,
+    github: GitHub | None,
+    base: Path | None,
+    main_ref: str | None,
+) -> Subject:
+    """The complete admission subject of *commit*, measured from the admitted predecessor.
+
+    Reuses the skill's own machinery, unchanged: the verifier's approved-subject tree
+    (``verify_admission_evidence._SubjectTree``), ``discover_admission_subject.discover`` and
+    ``subject_document`` for the subject, ``check_admission_closure.registration`` for its
+    records and ``check_admission_closure.digest`` for the digest (the method behind
+    v3.57.0's union ``sha256:6ffc2344…``). Any unresolved step is a refusal; nothing falls
+    back, defaults or admits a subset.
+    """
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+    import discover_admission_subject as disc
+    import verify_admission_evidence as vae
+
+    checkout = Path(checkout)
+    try:
+        prior, admission, subject_commit = admitted_predecessor(
+            checkout,
+            version,
+            github=github,
+            base=base,
+            main_ref=main_ref or MAIN_REF,
+        )
+    except RuntimeInputError as exc:
+        return Subject(None, None, f"admitted predecessor unresolved: {exc}")
+    try:
+        before = (
+            cac.Tree(checkout, admission)
+            if subject_commit == admission
+            else vae._SubjectTree(checkout, admission, subject_commit)
+        )
+        candidate = cac.Tree(checkout, commit)
+        found = disc.discover(checkout, before, candidate)
+        if found["status"] != "pass":
+            return Subject(
+                prior,
+                None,
+                "admission subject discovery is incomplete: "
+                + "; ".join(found["gaps"]),
+            )
+        document = disc.subject_document(found)
+        subject = {k: list(document.get(k, [])) for k in (*cac.ITEM_KINDS, "revisions")}
+        if not any(subject[k] for k in cac.ITEM_KINDS):
+            return Subject(prior, None, f"nothing changed since {prior}: no subject")
+        registered = cac.registration(candidate, subject)
+    except cac.InputError as exc:
+        return Subject(prior, None, f"admission subject unresolved: {exc}")
+    if (
+        registered["status"] != "pass"
+        or registered["gaps"]
+        or registered["unresolvable_declarations"]
+    ):
+        reasons = list(registered["gaps"]) + list(
+            registered["unresolvable_declarations"]
+        )
+        return Subject(
+            prior,
+            None,
+            "admission subject registration is incomplete: "
+            + ("; ".join(map(str, reasons)) or registered["status"]),
+        )
+    return Subject(prior, cac.digest(registered["records"]))
 
 
 # --------------------------------------------------------------------------- legacy reader
