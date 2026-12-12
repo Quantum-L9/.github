@@ -15603,6 +15603,8 @@ DOMAIN_010_LATER_PROFILES = frozenset(
         "l9.projection/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
         "l9.projection/technical-coordination@2",  # v3.56.0 (ADR-047)
         "l9.projection/cursor-governance-operating-plane@3",  # v3.56.0 (ADR-047)
+        "l9.projection/autonomy@1",  # v3.59.0 candidate (M-ASN-FND-170)
+        "l9.projection/technical-coordination@3",  # v3.59.0 candidate (M-ASN-FND-170)
     }
 )
 DOMAIN_010_LATER_COMPOSITIONS = frozenset(
@@ -15610,6 +15612,8 @@ DOMAIN_010_LATER_COMPOSITIONS = frozenset(
         "l9.compose/technical-coordination@1",  # v3.39.0
         "l9.compose/strategic-planner-value@2",  # v3.49.0 candidate (RC-038)
         "l9.compose/technical-coordination@2",  # v3.56.0 (ADR-047)
+        "l9.compose/autonomy@1",  # v3.59.0 candidate (M-ASN-FND-170)
+        "l9.compose/technical-coordination@3",  # v3.59.0 candidate (M-ASN-FND-170)
     }
 )
 # Admitted predecessors of declared domain successors (ADR-043, D6 and D12): the
