@@ -1623,6 +1623,19 @@ class AdmittedMachinery(unittest.TestCase):
         )
         _mgit(self.clone, "update-ref", f"refs/remotes/{_M_MAIN_REF}", self.main)
         self.admitted_catalog = _mgit(REPO, "show", f"{self.main}:{_M_CATALOG}")
+        self.assertEqual(
+            _mgit(
+                self.clone,
+                "ls-tree",
+                "--name-only",
+                self.main,
+                "--",
+                f"docs/semantic-foundation/{V357}/admission-decision.json",
+                "docs/semantic-foundation/v3.57.1/admission-decision.json",
+            ),
+            "",
+            "Historical admission fixture must start before packet introduction",
+        )
 
     def _commit(self, parent: str, files: dict[str, str]) -> str:
         """A commit on *parent* adding *files* (path -> text), built with plumbing."""
@@ -1706,6 +1719,7 @@ class AdmittedMachinery(unittest.TestCase):
             }
         )
         verdict = self._verdict(scripts, "v3.57.1", main, owner_record=False)
+        self.assertEqual(verdict["status"], "NOT_ADMITTED", verdict)
         self.assertEqual(verdict["verifier_base"], "v3.56.0", verdict)
 
     def test_candidate_altered_criteria_do_not_admit_an_extra_field(self) -> None:
