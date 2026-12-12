@@ -28,10 +28,11 @@ selector matching are still defined in the successor admission path.
 The runtime contract below is a lane-local choice. It is recorded in the FND-L7 PR, and the
 wiring may refine it while removing the markers:
 
-``admission_runtime.evaluate_release(checkout, version, *, github, base=None) -> Verdict``
+``admission_runtime.evaluate_release(checkout, version, *, github, main_ref=None, ref=None) -> Verdict``
     ``Verdict.status`` is one of ADMITTED, NOT_ADMITTED or REFUSED. ``Verdict.reasons`` is a
     list of strings. ``Verdict.legacy_reader_consulted`` is a bool. ``Verdict.verifier_base``
-    is the admitted version whose machinery verified the release.
+    is the admitted predecessor whose machinery verified the release (``None`` until it
+    is resolved).
     ``Verdict.correction_record_required`` is a bool.
 ``admission_runtime.RecordedGitHub(pulls=..., reviews=..., comments=..., permissions=..., main_commits=...)``
     A recorded REST reader. The runtime reads owner records only through it and never reads
@@ -263,6 +264,13 @@ def _release(
     *merged_semantics* changes ``semantics/`` in that merge, so it no longer is the subject.
     """
     _subject_commit(root)
+    # This repository's objects, so the recorded predecessor's admitted tree is readable.
+    objects = Path(
+        _git(REPO, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    )
+    (root / ".git" / "objects" / "info" / "alternates").write_text(
+        f"{objects / 'objects'}\n", encoding="utf-8"
+    )
     if merged_semantics is not None:
         (root / "semantics" / "subject.yaml").write_text(
             merged_semantics, encoding="utf-8"
@@ -306,17 +314,40 @@ def _recorded_subject(rt: Any) -> Callable[..., Any]:
     return derive
 
 
+def _recorded_predecessor(rt: Any) -> Callable[..., Any]:
+    """The recorded admitted predecessor of the synthetic checkouts.
+
+    Like ``_recorded_subject``: a synthetic checkout has no admitted history to walk, so
+    this records the predecessor those cases are not about. Its admission commit is a
+    real commit of this repository (the legacy reader's pin, an admitted tree carrying
+    the AdmissionDecisionPacket catalog), reachable from each synthetic checkout through
+    the object alternate ``_release`` adds, so the packet fields are still read with git
+    from an admitted tree. ``test_admitted_machinery`` resolves it unrecorded on real
+    history.
+    """
+    pin = rt.LEGACY_READER_PIN["commit"]
+
+    def resolve(checkout: Path, version: str, **_: Any) -> tuple[str, str, str]:
+        return ("fixture-predecessor", pin, pin)
+
+    return resolve
+
+
 class _Case(unittest.TestCase):
-    """A fresh temporary checkout root per case, with a recorded complete subject."""
+    """A fresh temporary checkout root per case, with a recorded predecessor and subject."""
 
     def setUp(self) -> None:
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
         rt = runtime()
-        patcher = mock.patch.object(rt, "derive_subject", _recorded_subject(rt))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for name, value in (
+            ("derive_subject", _recorded_subject(rt)),
+            ("admitted_predecessor", _recorded_predecessor(rt)),
+        ):
+            patcher = mock.patch.object(rt, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
 
 def _cases(
@@ -665,7 +696,15 @@ class SubjectBinding(_Case):
         verdict = rt.evaluate_release(
             plain, subject["version"], github=_github(rt, subject)
         )
-        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        # The verifier machinery is read with git from the admitted predecessor's tree, so a
+        # checkout that is no git repository cannot be verified at all: REFUSED, never admitted.
+        self.assertEqual(verdict.status, "REFUSED", verdict)
+        self.assertTrue(
+            any(
+                "admitted predecessor's admission commit" in r for r in verdict.reasons
+            ),
+            verdict,
+        )
 
 
 class _Runs:
@@ -1018,7 +1057,7 @@ class CompleteSubjectDigest(unittest.TestCase):
     def test_incomplete_discovery_refuses(self) -> None:
         rt = runtime()
         subject = rt.derive_subject(
-            REPO, V357, PRE_V356_COMMIT, github=None, base=None, main_ref=None
+            REPO, V357, PRE_V356_COMMIT, github=None, main_ref=None
         )
         self.assertEqual(subject.predecessor, "v3.56.0")
         self.assertIsNone(subject.digest)

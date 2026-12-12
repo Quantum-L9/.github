@@ -4,8 +4,10 @@ The decision input is an AdmissionDecisionPacket (``semantics/packet_catalog.yam
 ``admission_decision``): ``candidate_ref``, ``candidate_digest``, ``decision`` and
 ``authority_ref``. Successor acceptance reads no prose. It reads:
 
-1. the packet, checked against the admitted field list read from the **base** (the verifier
-   machinery), never from the release under evaluation (trust bootstrap, delta section 7);
+1. the packet, checked against the admitted field list read with git from the admission
+   commit of the predecessor this runtime verifies ADMITTED (``admitted_predecessor``), never
+   from the release under evaluation, a working copy or the highest release that merely
+   carries a packet (trust bootstrap, delta section 7);
 2. the owner record ``authority_ref`` names, read over REST: a human-authored record, not
    app-mediated, whose author holds admin permission on the repository, carrying the exact
    ``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`` line the packet
@@ -58,7 +60,6 @@ from typing import Any, Protocol
 import yaml
 
 SKILL_SCRIPTS = Path(__file__).resolve().parent
-RUNTIME_REPO = SKILL_SCRIPTS.parents[3]  # scripts -> skill -> skills -> .claude -> repo
 RELEASES = "docs/semantic-foundation"
 PACKET_CATALOG = "semantics/packet_catalog.yaml"
 REPOSITORY = "Quantum-L9/.github"
@@ -109,7 +110,7 @@ class Verdict:
     status: str
     reasons: list[str]
     legacy_reader_consulted: bool
-    verifier_base: str
+    verifier_base: str | None
     correction_record_required: bool = False
     evidence_bytes: bytes = b""
     # Successor provenance, as far as evaluation got: the packet read, the approved subject
@@ -395,23 +396,30 @@ def default_github() -> GitHub:
     return RestGitHub()
 
 
-def verifier_base(base: Path, version: str) -> str:
-    """The admitted release whose machinery verifies *version*: the highest packet release
-    below it in the base, else the cutover. A release never verifies itself."""
-    below = [
-        v
-        for v in _versions(base)
-        if _key(CUTOVER_VERSION) < _key(v) < _key(version) and _packets(base, v)
-    ]
-    return below[-1] if below else CUTOVER_VERSION
-
-
 # --------------------------------------------------------------------------- packet
 
 
-def packet_fields(base: Path) -> list[str]:
-    """The admitted AdmissionDecisionPacket fields, read from the base machinery."""
-    catalog = yaml.safe_load((base / PACKET_CATALOG).read_text(encoding="utf-8"))
+def packet_fields(checkout: Path, admission_commit: str) -> list[str]:
+    """The admitted AdmissionDecisionPacket fields, read with git at *admission_commit*.
+
+    *admission_commit* is the admission commit of the predecessor ``admitted_predecessor``
+    verifies ADMITTED: the verifier machinery is that admitted tree, never a working copy,
+    the release under evaluation or a release that merely carries a packet. The admitted
+    tree defines the packet catalog as the admission machinery; no admission workflow spec,
+    criteria profile or compiler pin is admitted, so none is read.
+    """
+    shown = subprocess.run(
+        ["git", "-C", str(checkout), "show", f"{admission_commit}:{PACKET_CATALOG}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if shown.returncode != 0:
+        raise RuntimeInputError(
+            f"{PACKET_CATALOG} unreadable at the admitted predecessor's admission "
+            f"commit {admission_commit}"
+        )
+    catalog = yaml.safe_load(shown.stdout) or {}
     entry = (catalog.get("packets") or {}).get("admission_decision") or {}
     if entry.get("canonical_name") != "AdmissionDecisionPacket":
         raise RuntimeInputError(f"{PACKET_CATALOG} declares no AdmissionDecisionPacket")
@@ -582,7 +590,6 @@ def evaluate_release(
     version: str,
     *,
     github: GitHub | None,
-    base: Path | None = None,
     main_ref: str | None = None,
     ref: str | None = None,
 ) -> Verdict:
@@ -593,6 +600,10 @@ def evaluate_release(
     main reads that merge as an edit to the release record. *ref*, when given, is the git
     revision the successor's packet is read at (the skill's entry points pass main's);
     otherwise it is read from the working copy.
+
+    A successor is verified by the machinery of the predecessor ``admitted_predecessor``
+    resolves ADMITTED on *main_ref* (its ``verifier_base``), resolved once and used for both
+    the packet fields and the complete subject.
     """
     checkout = Path(checkout)
     if _key(version) <= _key(CUTOVER_VERSION):
@@ -608,10 +619,8 @@ def evaluate_release(
             version,
             evidence_bytes=evidence,
         )
-    machinery = Path(base) if base is not None else RUNTIME_REPO
-    verifier = verifier_base(machinery, version)
-
     bound: dict[str, Any] = {}
+    verifier: str | None = None
 
     def verdict(status: str, reasons: list[str]) -> Verdict:
         return Verdict(status, reasons, False, verifier, **bound)
@@ -625,8 +634,17 @@ def evaluate_release(
     if len(packets) > 1:
         return verdict(REFUSED, [f"{version} carries {len(packets)} decision packets"])
     try:
+        predecessor = admitted_predecessor(
+            checkout, version, github=github, main_ref=main_ref or MAIN_REF
+        )
+    except RuntimeInputError as exc:
+        return verdict(REFUSED, [f"admitted predecessor unresolved: {exc}"])
+    verifier = predecessor[0]
+    try:
         packet = json.loads(packets[0][1])
-        problems = packet_problems(packet, packet_fields(machinery), version)
+        problems = packet_problems(
+            packet, packet_fields(checkout, predecessor[1]), version
+        )
     except (OSError, ValueError, RuntimeInputError) as exc:
         return verdict(REFUSED, [f"packet unreadable: {exc}"])
     if problems:
@@ -665,7 +683,12 @@ def evaluate_release(
     if packet["decision"] != "admit":
         return verdict(NOT_ADMITTED, [f"the owner decision is {packet['decision']!r}"])
     subject = derive_subject(
-        checkout, version, commit, github=github, base=base, main_ref=main_ref
+        checkout,
+        version,
+        commit,
+        github=github,
+        main_ref=main_ref,
+        predecessor=predecessor,
     )
     bound.update(predecessor=subject.predecessor, subject_digest=subject.digest)
     if subject.refusal is not None:
@@ -715,7 +738,6 @@ def admitted_predecessor(
     version: str,
     *,
     github: GitHub | None,
-    base: Path | None,
     main_ref: str,
 ) -> tuple[str, str, str]:
     """(release, admission commit, subject commit) of the predecessor this runtime verifies.
@@ -731,7 +753,7 @@ def admitted_predecessor(
         [v for v in _versions_at(checkout, main_ref) if _key(v) < _key(version)]
     ):
         verdict = evaluate_release(
-            checkout, prior, github=github, base=base, main_ref=main_ref, ref=main_ref
+            checkout, prior, github=github, main_ref=main_ref, ref=main_ref
         )
         if verdict.status == REFUSED:
             raise RuntimeInputError(
@@ -758,8 +780,8 @@ def derive_subject(
     commit: str,
     *,
     github: GitHub | None,
-    base: Path | None,
     main_ref: str | None,
+    predecessor: tuple[str, str, str] | None = None,
 ) -> Subject:
     """The complete admission subject of *commit*, measured from the admitted predecessor.
 
@@ -768,7 +790,8 @@ def derive_subject(
     ``subject_document`` for the subject, ``check_admission_closure.registration`` for its
     records and ``check_admission_closure.digest`` for the digest (the method behind
     v3.57.0's union ``sha256:6ffc2344…``). Any unresolved step is a refusal; nothing falls
-    back, defaults or admits a subset.
+    back, defaults or admits a subset. *predecessor*, when given, is the triple
+    ``admitted_predecessor`` already resolved for this evaluation; it is never re-resolved.
     """
     import check_admission_closure as cac  # local: check_admission_closure imports this
     import discover_admission_subject as disc
@@ -776,11 +799,10 @@ def derive_subject(
 
     checkout = Path(checkout)
     try:
-        prior, admission, subject_commit = admitted_predecessor(
+        prior, admission, subject_commit = predecessor or admitted_predecessor(
             checkout,
             version,
             github=github,
-            base=base,
             main_ref=main_ref or MAIN_REF,
         )
     except RuntimeInputError as exc:
