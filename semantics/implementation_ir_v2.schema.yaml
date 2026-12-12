@@ -22,7 +22,10 @@ purpose: Structural contract of l9.implementation-ir/v2, the output of compilati
   It adds no product meaning. Every value is lowered from one resolved ProductManifest and one admitted target
   binding, and every realizable obligation carries exactly one disposition. v2 is v1 plus the optional
   interfaces.public_programmatic_surfaces, preserved exactly from the manifest, so a dependency product's public
-  programmatic contract survives lowering (Quantum-L9/.github#305). Every v1 field, requirement and rule is unchanged.
+  programmatic contract survives lowering (Quantum-L9/.github#305). Every v1 field, requirement and rule is unchanged,
+  except that a declared revision (v3.58.0 candidate, Quantum-L9/.github#305 option A) adds the composition-root disposition
+  consumer_owned, its optional reason and owner_ref, and the rules that confine it to a target binding declaring a
+  consumer-owned process lifecycle; the closed disposition rule names that one exception.
 witness:
   representation_loss: l9.implementation-ir/v1 has no field for a ProductTopology interfaces.public_programmatic_surfaces
     entry, so lowering a dependency product loses its public programmatic contract and the dependency target binding
@@ -40,6 +43,9 @@ dispositions:
     obligation. It is verified and bound, never regenerated.
   unresolved: Neither complete executable semantics nor an acceptable binding exists. The obligation is recorded
     and its realization is refused.
+  consumer_owned: Composition root only. The selected target binding declares that the consumer owns the process
+    lifecycle, so the product has no composition root of its own to emit or bind. The root carries a non-empty reason
+    or an owner_ref naming who owns it, and nothing is emitted for it (Quantum-L9/.github#305, option A).
 type: object
 required:
 - schema
@@ -233,6 +239,11 @@ properties:
             - generable
             - bound
             - unresolved
+            - consumer_owned
+          reason:
+            type: string
+          owner_ref:
+            type: semantic_ref
       dependencies:
         type: array
         items:
@@ -337,7 +348,10 @@ semantic_rules:
 - unresolved_obligations_are_listed_in_unresolved_and_are_never_realized
 - each_unresolved_entry_result_is_the_resolution_model_result_for_that_obligation_and_never_resolved_and_its_reason_only_explains_it
 - no_optional_port_receives_an_invented_adapter_or_provider
-- no_disposition_named_or_implied_other_than_generable_bound_or_unresolved
+- no_disposition_named_or_implied_other_than_generable_bound_or_unresolved_except_consumer_owned_on_the_composition_root
+- composition_root_consumer_owned_is_valid_only_when_the_selected_target_binding_rules_declare_emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle
+- a_consumer_owned_composition_root_carries_a_non_empty_reason_or_an_owner_ref_and_emits_no_composition_root
+- reason_and_owner_ref_appear_on_the_composition_root_only_when_its_disposition_is_consumer_owned
 - provenance_digests_equal_the_manifest_provenance_digests
 - implementation_ir_adds_no_product_meaning_and_is_never_semantic_authority
 enforcement:
