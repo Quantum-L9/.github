@@ -1,0 +1,42 @@
+{
+  "schema": "l9.fnd-l10.registration-evidence/v1",
+  "base": "88fa40776dc926e569d3832ec33c527a7ee3c988",
+  "candidate_head": "41c4dff463075717f29cc4156548cc2f91580c75",
+  "registration_diff": "records/pr-audit-registration.diff",
+  "registration_diff_sha256": "05c696cf0b4087674836ce97a9ac01142e0d41c7cb901239d5feb9e970f0fc20",
+  "status": "proposed, not registered: this PR does not change semantics/domain_consumer_bindings.yaml; the four bindings are registered only when the owner admits the release that applies records/pr-audit-registration.diff",
+  "produced_in": "scratch clone (not this PR's tree): clone of candidate_head with records/pr-audit-registration.diff applied and committed as scratch_apply_commit; closure.verdict below is the scratch tree's check_admission_closure verdict, not a registration of these bindings",
+  "reproduce": [
+    "git clone https://github.com/Quantum-L9/.github scratch && cd scratch && git checkout --detach 41c4dff463075717f29cc4156548cc2f91580c75",
+    "git apply docs/candidates/specialist-bindings/records/pr-audit-registration.diff && git commit -qam 'scratch: apply pr-audit registration diff'",
+    "python3 scripts/validate-semantics.py",
+    "S=$(mktemp -d); python3 .claude/skills/l9-projection-admission/scripts/discover_admission_subject.py --checkout . --base 88fa40776dc926e569d3832ec33c527a7ee3c988 --write-subject $S/subject.json",
+    "python3 .claude/skills/l9-projection-admission/scripts/check_admission_closure.py --checkout . --subject $S/subject.json --require registered --main-ref 88fa40776dc926e569d3832ec33c527a7ee3c988",
+    "git rev-parse HEAD:semantics"
+  ],
+  "bindings_proposed": [
+    "l9.domain-consumer-binding/pr-audit@1",
+    "l9.domain-consumer-binding/coding-agent@2",
+    "l9.domain-consumer-binding/claude-code@3",
+    "l9.domain-consumer-binding/cursor@2"
+  ],
+  "scratch_apply_commit": "52cdf4fafb3d8547a09e4421abb83f5b9acb0c9c",
+  "scratch_apply_semantics_tree": "a1e4c6a801d4ecb5e63f7db3457365963eb69682",
+  "subject": "evidence/pr_audit_registration_subject.json",
+  "subject_digest": "sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3",
+  "closure": {
+    "verdict": "REGISTERED",
+    "registration": "pass",
+    "gaps": [],
+    "unresolved_obligations": [
+      "ci_verification",
+      "ci_suite:l9-projection-admission"
+    ]
+  },
+  "validate_semantics": {
+    "RC_034": "pass (12 bindings)",
+    "RC_034_NEG": "pass (50 cases, D47-D49; successor-selection witness passes)",
+    "SC_008": "fail: the open release v3.57.0 HASHES.sha256 records the pre-apply bytes of semantics/domain_consumer_bindings.yaml; clears when a successor release records the applied bytes"
+  },
+  "rc034_version_derivation": "committed in scripts/validate-semantics.py (3d108fd, c57f0a2, 41c4dff); the registration diff carries only the four binding appends and their DOMAIN_BINDING_IDS entries (CTO ruling 2)"
+}

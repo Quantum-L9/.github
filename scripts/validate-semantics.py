@@ -15915,6 +15915,23 @@ def _rc034_model(docs: dict[str, dict], report: Report) -> dict[str, dict]:
     return records
 
 
+def _rc034_profile_key(ref: object) -> tuple[str, str] | None:
+    """(key in the _rc034_profiles map, domain name) for a domain profile reference.
+
+    The version comes from the reference a binding declares, parsed with
+    DOMAIN_PROFILE_ID, so a binding selecting a declared successor resolves to
+    that successor's registered profile and an @1 binding to its v1 profile.
+    Whether the key resolves is decided by the profiles actually registered,
+    never by a version literal here. None when the reference is not a domain
+    profile id at all.
+    """
+    parsed = DOMAIN_PROFILE_ID.fullmatch(ref) if isinstance(ref, str) else None
+    if parsed is None:
+        return None
+    name, version = parsed["name"], int(parsed["version"])
+    return (name if version == 1 else f"{name}@{version}"), name
+
+
 def _rc034_profiles(
     docs: dict[str, dict], records: dict[str, dict], report: Report
 ) -> dict[str, dict]:
@@ -16561,7 +16578,6 @@ def _rc034_bindings(
         or []
         if isinstance(r, dict)
     }
-    domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}
     sources = _rc034_source_docs(docs)
     bindings = [b for b in catalog.get("bindings") or [] if isinstance(b, dict)]
     ids = [b.get("id") for b in bindings]
@@ -16628,12 +16644,11 @@ def _rc034_bindings(
             for c in binding.get("conditional") or []
             if isinstance(c, dict)
         ]
-        # BINDING-001
+        # BINDING-001: the version is the one the binding declares, and it must be
+        # a registered domain profile (v1 or a declared successor).
         for ref in list(requires) + conditional:
-            if (
-                ref not in domain_profile_ids
-                or ref.removeprefix("l9.projection/").removesuffix("@1") not in profiles
-            ):
+            resolved = _rc034_profile_key(ref)
+            if resolved is None or resolved[0] not in profiles:
                 _rc034_fail(
                     path,
                     f"{field}.profiles",
@@ -16641,11 +16656,22 @@ def _rc034_bindings(
                     "BINDING-001 must resolve to exactly one domain profile",
                     report,
                 )
-        if len(set(requires) | set(conditional)) != len(requires) + len(conditional):
+
+        # BINDING-002 counts domains, not profile ids: two versions of one domain
+        # (e.g. contracts-conformance@1 required, @2 conditional) are one domain twice.
+        def domain_of(ref: object) -> str:
+            resolved = _rc034_profile_key(ref)
+            return resolved[1] if resolved is not None else str(ref)
+
+        required_domains = [domain_of(r) for r in requires]
+        conditional_domains = [domain_of(r) for r in conditional]
+        if len(set(required_domains) | set(conditional_domains)) != len(
+            required_domains
+        ) + len(conditional_domains):
             _rc034_fail(
                 path,
                 f"{field}.conditional",
-                sorted(set(requires) & set(conditional)) or "duplicate",
+                sorted(set(required_domains) & set(conditional_domains)) or "duplicate",
                 "BINDING-002 a domain is required or conditional, once",
                 report,
             )
@@ -16807,18 +16833,26 @@ def _rc034_bindings(
                 report,
             )
         # COMPOSE-002: every bound domain's cross-domain references are bound too
-        bound = {
-            r.removeprefix("l9.projection/").removesuffix("@1")
-            for r in list(requires) + conditional
-            if isinstance(r, str)
-        }
+        # Domain records are versionless (a successor shares its predecessor's
+        # l9.domain/<name>@1 record, ADR-043), so cross-domain references are
+        # checked by domain name; COMPOSE-001 reads each bound profile by its key.
+        resolved_refs = [
+            resolved
+            for resolved in map(_rc034_profile_key, list(requires) + conditional)
+            if resolved is not None
+        ]
+        bound = {key for key, _ in resolved_refs}
+        bound_domains = {name for _, name in resolved_refs}
         for ref in requires:
-            name = str(ref).removeprefix("l9.projection/").removesuffix("@1")
+            resolved = _rc034_profile_key(ref)
+            if resolved is None:
+                continue
+            name = resolved[1]
             for other in (
                 _mapping(records.get(name)).get("cross_domain_references") or []
             ):
                 other_name = str(other).removeprefix("l9.domain/").removesuffix("@1")
-                if other_name not in bound:
+                if other_name not in bound_domains:
                     _rc034_fail(
                         path,
                         f"{field}.requires",
@@ -16943,6 +16977,14 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
     P, B, M, C = PROFILES_PATH, DOMAIN_BINDINGS_PATH, DOMAIN_MODEL_PATH, CONTRACTS_PATH
     arch = "projection_profiles[l9.projection/architecture@1]"
     cc2 = "projection_profiles[l9.projection/contracts-conformance@2]"
+    # D30/D31 target the current claude-code host binding: the highest registered
+    # version in DOMAIN_BINDING_IDS, so registering a successor moves them with it.
+    host_version = max(
+        int(m[2])
+        for m in map(DOMAIN_BINDING_VERSION.fullmatch, DOMAIN_BINDING_IDS)
+        if m is not None and m[1] == "l9.domain-consumer-binding/claude-code"
+    )
+    host = f"bindings[l9.domain-consumer-binding/claude-code@{host_version}]"
     return [
         (
             "D01 duplicate domain profile id",
@@ -17194,16 +17236,16 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
         (
             "D30 current host binding names a retired surface",
             B,
-            "bindings[l9.domain-consumer-binding/claude-code@2].consumer.surface_refs",
-            lambda d: binding_version(d, "claude-code", 2)["consumer"][
+            f"{host}.consumer.surface_refs",
+            lambda d: binding_version(d, "claude-code", host_version)["consumer"][
                 "surface_refs"
             ].append("l9.surface-registry/global@1#claude-code-desktop"),
         ),
         (
             "D31 current host binding names a superseded surface",
             B,
-            "bindings[l9.domain-consumer-binding/claude-code@2].consumer.surface_refs",
-            lambda d: binding_version(d, "claude-code", 2)["consumer"][
+            f"{host}.consumer.surface_refs",
+            lambda d: binding_version(d, "claude-code", host_version)["consumer"][
                 "surface_refs"
             ].append("l9.surface-registry/global@1#claude-code-mobile"),
         ),
@@ -17319,6 +17361,46 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
             ),
         ),
         (
+            "D47 binding selects an undeclared domain successor version",
+            B,
+            "bindings[l9.domain-consumer-binding/gar@1].profiles",
+            lambda d: binding(d, "gar")["requires"].__setitem__(
+                binding(d, "gar")["requires"].index(
+                    "l9.projection/contracts-conformance@1"
+                ),
+                "l9.projection/contracts-conformance@3",
+            ),
+        ),
+        (
+            "D48 binding selects a domain successor without its cross-domain references",
+            B,
+            "bindings[l9.domain-consumer-binding/gar@1].requires",
+            lambda d: binding(d, "gar").update(
+                requires=[
+                    "l9.projection/contracts-conformance@2"
+                    if r == "l9.projection/contracts-conformance@1"
+                    else r
+                    for r in binding(d, "gar")["requires"]
+                    if r != "l9.projection/evidence-provenance@1"
+                ]
+            ),
+        ),
+        (
+            "D49 binding requires a domain and conditionally selects its successor",
+            B,
+            "bindings[l9.domain-consumer-binding/manus@1].conditional",
+            lambda d: (
+                binding(d, "manus")
+                .setdefault("conditional", [])
+                .append(
+                    {
+                        "profile": "l9.projection/contracts-conformance@2",
+                        "activation": "explicit_task_requirement",
+                    }
+                )
+            ),
+        ),
+        (
             "D39 successor composition composes the predecessor",
             COMPOSITION_PROFILES_PATH,
             "profiles[l9.compose/contracts-conformance@2].merge_strategy",
@@ -17361,6 +17443,49 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int | 
                 label,
                 f"negative case did not fail closed at {path} {field}",
             )
+
+    # Successor-selection witness: BINDING-001 and COMPOSE-002 take the version a
+    # binding declares, so a binding that selects each declared successor in
+    # place of its v1 profile (cross-domain references kept) is accepted, while
+    # D47 and D48 above fail closed. Every unmutated @1 binding is the baseline.
+    for name, versions in DOMAIN_SUCCESSORS.items():
+        v1_ref = f"l9.projection/{name}@1"
+        for version in versions:
+            witness = copy.deepcopy(docs)
+            selecting = [
+                b
+                for b in _mapping(witness.get(DOMAIN_BINDINGS_PATH)).get("bindings")
+                or []
+                if isinstance(b, dict) and v1_ref in (b.get("requires") or [])
+            ]
+            if not selecting:
+                report.fail(
+                    "RC-034",
+                    VALIDATOR_PATH,
+                    "successor_witness",
+                    v1_ref,
+                    "no binding requires the predecessor, so successor selection is unwitnessed",
+                )
+                continue
+            for binding_doc in selecting:
+                binding_doc["requires"] = [
+                    f"l9.projection/{name}@{version}" if r == v1_ref else r
+                    for r in binding_doc["requires"]
+                ]
+            witness_report = Report()
+            _evaluate_rc034(witness, witness_report)
+            bindings_prefix = f"FAIL RC-034 {DOMAIN_BINDINGS_PATH} "
+            rejected = [
+                f for f in witness_report.failures if f.startswith(bindings_prefix)
+            ]
+            if rejected:
+                report.fail(
+                    "RC-034",
+                    VALIDATOR_PATH,
+                    "successor_witness",
+                    f"l9.projection/{name}@{version}",
+                    f"a binding selecting a declared successor was rejected: {rejected[0]}",
+                )
 
     # D16 determinism: re-keying every mapping leaves each domain profile digest unchanged.
     def rekey(value: object) -> object:
