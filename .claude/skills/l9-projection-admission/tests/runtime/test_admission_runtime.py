@@ -16,10 +16,11 @@ T1-T9, W3, G1 and G2 pass.
 The runtime contract below is a lane-local choice. It is recorded in the FND-L7 PR, and the
 wiring may refine it while removing the markers:
 
-``admission_runtime.evaluate_release(checkout, version, *, github, base=None) -> Verdict``
+``admission_runtime.evaluate_release(checkout, version, *, github, main_ref=None, ref=None) -> Verdict``
     ``Verdict.status`` is one of ADMITTED, NOT_ADMITTED or REFUSED. ``Verdict.reasons`` is a
     list of strings. ``Verdict.legacy_reader_consulted`` is a bool. ``Verdict.verifier_base``
-    is the admitted version whose machinery verified the release.
+    is the admitted predecessor whose machinery verified the release (``None`` until it
+    is resolved).
     ``Verdict.correction_record_required`` is a bool.
 ``admission_runtime.RecordedGitHub(pulls=..., reviews=..., comments=..., permissions=..., main_commits=...)``
     A recorded REST reader. The runtime reads owner records only through it and never reads
@@ -40,6 +41,7 @@ import hashlib
 import importlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -251,6 +253,13 @@ def _release(
     *merged_semantics* changes ``semantics/`` in that merge, so it no longer is the subject.
     """
     _subject_commit(root)
+    # This repository's objects, so the recorded predecessor's admitted tree is readable.
+    objects = Path(
+        _git(REPO, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    )
+    (root / ".git" / "objects" / "info" / "alternates").write_text(
+        f"{objects / 'objects'}\n", encoding="utf-8"
+    )
     if merged_semantics is not None:
         (root / "semantics" / "subject.yaml").write_text(
             merged_semantics, encoding="utf-8"
@@ -294,17 +303,40 @@ def _recorded_subject(rt: Any) -> Callable[..., Any]:
     return derive
 
 
+def _recorded_predecessor(rt: Any) -> Callable[..., Any]:
+    """The recorded admitted predecessor of the synthetic checkouts.
+
+    Like ``_recorded_subject``: a synthetic checkout has no admitted history to walk, so
+    this records the predecessor those cases are not about. Its admission commit is a
+    real commit of this repository (the legacy reader's pin, an admitted tree carrying
+    the AdmissionDecisionPacket catalog), reachable from each synthetic checkout through
+    the object alternate ``_release`` adds, so the packet fields are still read with git
+    from an admitted tree. ``test_admitted_machinery`` resolves it unrecorded on real
+    history.
+    """
+    pin = rt.LEGACY_READER_PIN["commit"]
+
+    def resolve(checkout: Path, version: str, **_: Any) -> tuple[str, str, str]:
+        return ("fixture-predecessor", pin, pin)
+
+    return resolve
+
+
 class _Case(unittest.TestCase):
-    """A fresh temporary checkout root per case, with a recorded complete subject."""
+    """A fresh temporary checkout root per case, with a recorded predecessor and subject."""
 
     def setUp(self) -> None:
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
         rt = runtime()
-        patcher = mock.patch.object(rt, "derive_subject", _recorded_subject(rt))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for name, value in (
+            ("derive_subject", _recorded_subject(rt)),
+            ("admitted_predecessor", _recorded_predecessor(rt)),
+        ):
+            patcher = mock.patch.object(rt, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
 
 def _cases(
@@ -652,7 +684,15 @@ class SubjectBinding(_Case):
         verdict = rt.evaluate_release(
             plain, subject["version"], github=_github(rt, subject)
         )
-        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        # The verifier machinery is read with git from the admitted predecessor's tree, so a
+        # checkout that is no git repository cannot be verified at all: REFUSED, never admitted.
+        self.assertEqual(verdict.status, "REFUSED", verdict)
+        self.assertTrue(
+            any(
+                "admitted predecessor's admission commit" in r for r in verdict.reasons
+            ),
+            verdict,
+        )
 
 
 class _Runs:
@@ -1005,7 +1045,7 @@ class CompleteSubjectDigest(unittest.TestCase):
     def test_incomplete_discovery_refuses(self) -> None:
         rt = runtime()
         subject = rt.derive_subject(
-            REPO, V357, PRE_V356_COMMIT, github=None, base=None, main_ref=None
+            REPO, V357, PRE_V356_COMMIT, github=None, main_ref=None
         )
         self.assertEqual(subject.predecessor, "v3.56.0")
         self.assertIsNone(subject.digest)
@@ -1266,10 +1306,7 @@ class EntryPointsUseThePacketRuntime(_Case):
             readme=SUCCESSOR_PROSE_README,
         )
         github = _github(rt, subject)
-        for target, value in (
-            ("admission_runtime.default_github", lambda: github),
-            ("admission_runtime.RUNTIME_REPO", REPO),
-        ):
+        for target, value in (("admission_runtime.default_github", lambda: github),):
             patcher = mock.patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -1366,3 +1403,244 @@ class EntryPointsUseThePacketRuntime(_Case):
 
         status_grammar.accepted_adr(cac.Tree(checkout, "HEAD"), subject["version"])
         self.assertEqual(self.trap.hits, [f"accepted_adr({subject['version']})"])
+
+
+# --- FND-L7 T2 (finding F01): the verifier machinery is the ADMITTED predecessor's git tree.
+#
+# A successor release is verified with the packet fields its admitted predecessor defines,
+# resolved by ``admitted_predecessor`` and read with git at that predecessor's admission
+# commit. Never with the highest release that merely carries a packet, and never with the
+# working copy the skill happens to run from.
+#
+# Each witness runs the runtime in a subprocess from a copy of the skill's scripts rooted in
+# a scenario working copy (``_MACHINERY_DRIVER``), the way the entry points run it from a
+# candidate checkout, on the repository's own history: v3.57.0 (#369 at ``34616cf4``,
+# approved tree ``436f9c6a``) measured from the admitted v3.56.0.
+#
+# - unadmitted intermediate: v3.57.0 carries a packet but no owner record, so it is not
+#   admitted; v3.57.1's verifier base is v3.56.0, not v3.57.0;
+# - candidate-altered criteria: the working copy's catalog admits an extra packet field; the
+#   packet carrying it is refused against the admitted catalog;
+# - stale packet catalog: the working copy's catalog declares no AdmissionDecisionPacket; the
+#   valid packet is still evaluated against the admitted catalog and admits.
+
+# Only the arguments every revision of the runtime accepts are passed, so the same witness
+# runs on the pre-fix and the fixed runtime.
+_MACHINERY_DRIVER = """
+import json, sys
+from pathlib import Path
+scripts, checkout, version, ref, records = sys.argv[1:6]
+sys.path.insert(0, scripts)
+import admission_runtime as rt
+raw = json.loads(Path(records).read_text(encoding="utf-8"))
+github = rt.RecordedGitHub(
+    pulls={int(k): v for k, v in raw["pulls"].items()},
+    reviews={int(k): v for k, v in raw["reviews"].items()},
+    comments={int(k): v for k, v in raw["comments"].items()},
+    permissions=raw["permissions"],
+    main_commits=set(raw["main_commits"]),
+)
+verdict = rt.evaluate_release(Path(checkout), version, github=github, ref=ref)
+print(json.dumps({"status": verdict.status, "reasons": verdict.reasons,
+                  "verifier_base": verdict.verifier_base}))
+"""
+_M_MAIN_REF = "origin/main"
+_M_CATALOG = "semantics/packet_catalog.yaml"
+_M_GIT_ENV = {
+    "GIT_AUTHOR_NAME": "fixture",
+    "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+    "GIT_AUTHOR_DATE": "2026-12-12T00:00:00+00:00",
+    "GIT_COMMITTER_NAME": "fixture",
+    "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+    "GIT_COMMITTER_DATE": "2026-12-12T00:00:00+00:00",
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "HOME": "/nonexistent",
+    "GIT_CONFIG_NOSYSTEM": "1",
+}
+
+
+def _mgit(
+    repo: Path, *args: str, env: dict[str, str] | None = None, data: str | None = None
+) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        input=data,
+        env=env or _M_GIT_ENV,
+    ).stdout.strip()
+
+
+def _m_packet(version: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "candidate_ref": {"version": version, "commit": V357_COMMIT},
+        "candidate_digest": f"sha256:{V357_UNION}",
+        "decision": "admit",
+        "authority_ref": {
+            "repository": "Quantum-L9/.github",
+            "kind": "issue_comment",
+            "id": 1,
+        },
+        **extra,
+    }
+
+
+def _m_records(*, owner_record: bool) -> dict[str, Any]:
+    """GitHub records: comment 1 on #900 carries the owner's v3.57.0 line, when present."""
+    line = f"ADMIT-SUBJECT {V357} {V357_TREE} sha256:{V357_UNION} verify=PASS"
+    comment = {"id": 1, "user": {"login": OWNER, "type": "User"}, "body": line}
+    return {
+        "pulls": {
+            "900": {
+                "merged": True,
+                "merge_commit_sha": V357_COMMIT,
+                "queue_state": "inactive",
+                "required_checks": True,
+            }
+        },
+        "reviews": {"900": []},
+        "comments": {"900": [comment] if owner_record else []},
+        "permissions": {OWNER: "admin"},
+        "main_commits": [V357_COMMIT],
+    }
+
+
+class AdmittedMachinery(unittest.TestCase):
+    """C2 witnesses for F01: each fails on the pre-fix runtime and passes on the fixed one."""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.root = Path(holder.name)
+        self.main = _mgit(REPO, "rev-parse", _M_MAIN_REF)
+        self.clone = self.root / "clone"
+        _mgit(
+            self.root,
+            "clone",
+            "--quiet",
+            "--shared",
+            "--no-checkout",
+            str(REPO),
+            str(self.clone),
+        )
+        _mgit(self.clone, "update-ref", f"refs/remotes/{_M_MAIN_REF}", self.main)
+        self.admitted_catalog = _mgit(REPO, "show", f"{self.main}:{_M_CATALOG}")
+
+    def _commit(self, parent: str, files: dict[str, str]) -> str:
+        """A commit on *parent* adding *files* (path -> text), built with plumbing."""
+        index = {**_M_GIT_ENV, "GIT_INDEX_FILE": str(self.root / "index")}
+        _mgit(self.clone, "read-tree", parent, env=index)
+        for path, text in files.items():
+            blob = _mgit(self.clone, "hash-object", "-w", "--stdin", data=text)
+            _mgit(
+                self.clone,
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                f"100644,{blob},{path}",
+                env=index,
+            )
+        tree = _mgit(self.clone, "write-tree", env=index)
+        return _mgit(
+            self.clone,
+            "commit-tree",
+            "--no-gpg-sign",
+            tree,
+            "-p",
+            parent,
+            "-m",
+            "witness",
+        )
+
+    def _working_copy(self, files: dict[str, str]) -> Path:
+        """A working copy holding the skill's scripts and *files*: the runtime's run root."""
+        wc = Path(tempfile.mkdtemp(dir=self.root)) / "wc"
+        scripts = wc / ".claude" / "skills" / "l9-projection-admission" / "scripts"
+        shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+        for path, text in files.items():
+            target = wc / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        return scripts
+
+    def _verdict(
+        self, scripts: Path, version: str, ref: str, *, owner_record: bool = True
+    ) -> dict[str, Any]:
+        records = self.root / "records.json"
+        records.write_text(
+            json.dumps(_m_records(owner_record=owner_record)), encoding="utf-8"
+        )
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                _MACHINERY_DRIVER,
+                str(scripts),
+                str(self.clone),
+                version,
+                ref,
+                str(records),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_unadmitted_intermediate_release_is_not_the_verifier_base(self) -> None:
+        packet = json.dumps(_m_packet(V357))
+        main = self._commit(
+            self.main,
+            {
+                f"docs/semantic-foundation/{V357}/admission-decision.json": packet,
+                "docs/semantic-foundation/v3.57.1/admission-decision.json": json.dumps(
+                    _m_packet("v3.57.1")
+                ),
+            },
+        )
+        _mgit(self.clone, "update-ref", f"refs/remotes/{_M_MAIN_REF}", main)
+        scripts = self._working_copy(
+            {
+                _M_CATALOG: self.admitted_catalog,
+                f"docs/semantic-foundation/{V357}/admission-decision.json": packet,
+            }
+        )
+        verdict = self._verdict(scripts, "v3.57.1", main, owner_record=False)
+        self.assertEqual(verdict["verifier_base"], "v3.56.0", verdict)
+
+    def test_candidate_altered_criteria_do_not_admit_an_extra_field(self) -> None:
+        import yaml
+
+        catalog = yaml.safe_load(self.admitted_catalog)
+        entry = catalog["packets"]["admission_decision"]
+        entry["required_semantics"] = [*entry["required_semantics"], "note"]
+        record = self._commit(
+            V357_COMMIT,
+            {
+                f"docs/semantic-foundation/{V357}/admission-decision.json": json.dumps(
+                    _m_packet(V357, note="admitted by the candidate's own catalog")
+                )
+            },
+        )
+        scripts = self._working_copy(
+            {_M_CATALOG: yaml.safe_dump(catalog, sort_keys=False)}
+        )
+        verdict = self._verdict(scripts, V357, record)
+        self.assertEqual(verdict["status"], "REFUSED", verdict)
+        self.assertIn("packet field not admitted: note", verdict["reasons"], verdict)
+
+    def test_stale_working_copy_catalog_is_not_read(self) -> None:
+        record = self._commit(
+            V357_COMMIT,
+            {
+                f"docs/semantic-foundation/{V357}/admission-decision.json": json.dumps(
+                    _m_packet(V357)
+                )
+            },
+        )
+        scripts = self._working_copy({_M_CATALOG: "packets: {}\n"})
+        verdict = self._verdict(scripts, V357, record)
+        self.assertEqual(verdict["status"], "ADMITTED", verdict)
+        self.assertEqual(verdict["verifier_base"], "v3.56.0", verdict)
