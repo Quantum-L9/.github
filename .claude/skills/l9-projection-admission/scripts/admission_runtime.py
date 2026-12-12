@@ -845,14 +845,47 @@ def packet_merge_problems(
     return [], []
 
 
+def _resolves(checkout: Path, rev: str) -> bool:
+    return (
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(checkout),
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                f"{rev}^{{commit}}",
+            ],
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    )
+
+
+def _is_ancestor(checkout: Path, commit: str, rev: str) -> bool:
+    return (
+        subprocess.run(
+            ["git", "-C", str(checkout), "merge-base", "--is-ancestor", commit, rev],
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    )
+
+
 def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[str]:
     """An admitted packet is immutable once it is on the line it is read from.
 
     Decided from the git history of the packet's own path, never from the packet's content
     (its ``authority_ref`` can be rewritten too): more than one commit on *ref*'s
-    first-parent line that changes *path* means the packet was edited after it landed.
-    That is tampered history, REFUSED, so it stops every later release. With *ref* None
-    the packet is read from the working copy and its history is HEAD's.
+    first-parent line that changes *path*, counting only commits already on main
+    (``MAIN_REF``), means the packet was edited after it landed. That is tampered history,
+    REFUSED, so it stops every later release. A packet amended on an unmerged branch
+    before its merge has not landed: those commits are not on main and are not counted.
+    Where ``MAIN_REF`` does not resolve, every commit on *ref*'s line counts (fail closed).
+    With *ref* None the packet is read from the working copy and its history is HEAD's.
     """
     rev = ref or "HEAD"
     done = subprocess.run(
@@ -876,6 +909,8 @@ def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[
             return []  # not a git checkout: the working copy has no history to judge
         raise RuntimeInputError(f"history of {path} at {rev} unreadable")
     commits = done.stdout.split()
+    if len(commits) > 1 and _resolves(checkout, MAIN_REF):
+        commits = [c for c in commits if _is_ancestor(checkout, c, MAIN_REF)]
     if len(commits) > 1:
         return [
             (
