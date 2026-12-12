@@ -1,0 +1,10 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "G8 apply against base 8dfbd788cd76d92ee2861ddd891815f8237baaea",
+  "source_classes": [
+    "conformance_profiles"
+  ],
+  "revisions": [
+    "source_classes:conformance_profiles"
+  ]
+}
