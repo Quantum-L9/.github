@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
 ## Install surface
 
-The release contains **135** canonical semantic YAML files:
+The release contains **139** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -20,6 +20,8 @@ The release contains **135** canonical semantic YAML files:
 - `semantics/authority_model.yaml`
 - `semantics/authority_resolution_composition.schema.yaml`
 - `semantics/authority_resolution_projection.schema.yaml`
+- `semantics/autonomy_composition.schema.yaml`
+- `semantics/autonomy_projection.schema.yaml`
 - `semantics/binding_catalog.yaml`
 - `semantics/canonical_sources.yaml`
 - `semantics/capabilities.yaml`
@@ -133,6 +135,8 @@ The release contains **135** canonical semantic YAML files:
 - `semantics/technical_coordination_projection.schema.yaml`
 - `semantics/technical_coordination_v2_composition.schema.yaml`
 - `semantics/technical_coordination_v2_projection.schema.yaml`
+- `semantics/technical_coordination_v3_composition.schema.yaml`
+- `semantics/technical_coordination_v3_projection.schema.yaml`
 - `semantics/technology_capabilities.yaml`
 - `semantics/technology_profiles.yaml`
 - `semantics/vocabulary.yaml`
@@ -143,7 +147,7 @@ The release contains **135** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0. This candidate adds no ADR: its decision record, which also records the owner's migration dispositions (FND-L9 packet Q1 and Q2), is written by a finalize once the owner decides the exact subject.
+The release contains **51** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0, and the **Proposed** (not accepted) decision records ADR-048 (v3.57.0, Quantum-L9/.github#391), ADR-049 (v3.57.1, Quantum-L9/.github#396), ADR-050 (v3.58.0, Quantum-L9/.github#394) and ADR-051 (v3.59.0, Quantum-L9/.github#395). This release cut adds no ADR.
 
 ## Semantic changes
 Two successor consumer bindings in `semantics/domain_consumer_bindings.yaml`. No admitted record changes in place.
@@ -153,8 +157,8 @@ Two successor consumer bindings in `semantics/domain_consumer_bindings.yaml`. No
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.56.0/` (ADR-047, admission commit `8dfbd788`), the admitted base.
-- Follows the unadmitted candidate `docs/semantic-foundation/v3.57.0/` on `main`, preserved unchanged. Admission order ahead of this candidate (CTO ruling FND-L6 04:02Z, from lane FND-L7's rehearsal; supersedes M-ANS-FND-205 for this candidate's position): v3.57.1 (Quantum-L9/.github#385), v3.58.0 (Quantum-L9/.github#384), autonomy@1 + technical-coordination@3 (Quantum-L9/.github#390, v3.59.0), with Quantum-L9/.github#389 merged under this branch. The number is provisional and is re-measured at landing; see `RELEASE_VALIDATION.md`.
+- Follows the unadmitted candidates `docs/semantic-foundation/v3.57.0/` (on `main`), `docs/semantic-foundation/v3.57.1/` (Quantum-L9/.github#385, packet #396), `docs/semantic-foundation/v3.58.0/` (Quantum-L9/.github#384, packet #394) and `docs/semantic-foundation/v3.59.0/` (Quantum-L9/.github#390, packet #395 with its index child #397), each preserved unchanged. Admission order (CTO ruling FND-L6 04:02Z, from lane FND-L7's rehearsal): v3.57.0, v3.57.1, v3.58.0, v3.59.0, then this candidate, with Quantum-L9/.github#389 merged under it. It is the last release in that order. The number is provisional and is re-measured at landing; see `RELEASE_VALIDATION.md`.
 
 ## Replacement basis
 
-Immediate predecessor on `main`: `docs/semantic-foundation/v3.57.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.59.0/`, preserved unchanged.
