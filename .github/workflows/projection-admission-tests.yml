@@ -18,6 +18,10 @@
 # closed against the base its last run saw, and a branch updated with the
 # current main gets a fresh run. No job here duplicates it.
 #
+# M-DIR-FND-315 (F03): on a pull request to main the suite is Core's alone; this
+# workflow runs it for stacked pull requests and on push, and evaluates the
+# released successors on main in every context (route (b)).
+#
 # Observational only: it reads the tree and the full history and writes
 # nothing (L9-VALIDATION-001). Campaign foundation-12-10, lane FND-L6,
 # master audits M-ASN-FND-04 and M-BLK-FND-16.
@@ -56,7 +60,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # M-DIR-FND-315 F03: the suite runs once per CI context. On a pull request to main,
+  # Core's required Analyze check runs it: .github is not a CI-CLASS repository
+  # (l9-ci-core org-ci.yml PR_CLASS_REPOSITORIES), so every such PR is class code and
+  # Core runs `make validate`, whose Repo.mk repo-validate recipe ends with this same
+  # `unittest discover`; ci_suite_obligations judges the admission suite from that
+  # Core run's artifacts and receipts, not from this job. Core does not run for a
+  # stacked pull request (base other than main) or on push, so this job keeps both.
   admission-suite:
+    if: github.event_name != 'pull_request' || github.base_ref != 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -80,10 +92,27 @@ jobs:
         run: |
           python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
 
-      # M-DIR-FND-315 route (b): the packet runtime evaluates every release above the
-      # cutover that main records, with the live REST reader, so CI proves the merged
-      # releases ADMITTED (v3.57.0), not only fixtures. Exit 1: a packet release is not
-      # admitted or is refused; exit 3: evidence unreadable (never treated as admitted).
+  # M-DIR-FND-315 route (b): the packet runtime evaluates every release above the
+  # cutover that main records, with the live REST reader, so CI proves the merged
+  # releases ADMITTED (v3.57.0), not only fixtures. Exit 1: a packet release is not
+  # admitted or is refused; exit 3: evidence unreadable (never treated as admitted).
+  released-successors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned parsers
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+
       - name: Evaluate the released successors on main
         env:
           GH_TOKEN: ${{ github.token }}
