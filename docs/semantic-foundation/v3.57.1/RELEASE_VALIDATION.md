@@ -7,9 +7,9 @@ Measured against `main` `31b8f3f2` (the open v3.57.0 candidate, Quantum-L9/.gith
 - **Subject digest:** `sha256:161df5c8607431563f191e8b6a03db6047b8da6559e29e144e360dc8bb9eecb3`, the canonical-JSON digest of the subject's registration records (`check_admission_closure.py`, registration `pass`, no gaps), the method ADR-046 used.
 - **Approved semantic tree (candidate):** `semantics/` tree `4c74cd0c2bba45a72c4485e274ca10513bbb6847`, the v3.57.0 candidate's tree plus this patch. The release-cut commit changes no `semantics/` file.
 ## Gate results
-- `scripts/validate-semantics.py`: run in CI on the pull request head (SC-008 proves this record).
-- `check_admission_closure.py --require released`: see the pull request for the verdict at the release-cut head. `ci_verification` and `ci_suite:l9-projection-admission` are CI obligations (skill interim rule A35).
-- Downstream: the subject names no profile, so the gate reports downstream `not_applicable` for it. The architecture-intelligence replay that F-M161 broke is proved separately on the pull request by compiling `l9.compose/architecture-intelligence@1` at the release-cut head.
+- `scripts/validate-semantics.py` at the release-cut commit `58649b55`: exit 0; `PASS SC-008 release v3.57.1: manifest lists all 135 canonical sources and 186 hashed files match delivered bytes`; SC-010 pass.
+- `check_admission_closure.py --require released` at `58649b55`: verdict `REGISTERED`; registration, release (sequence `pass`, new release `v3.57.1` after the open candidate `v3.57.0`; inventory 135 semantic and 186 hashed files `pass`) and local validation (`validate-semantics.py`, `make validate`, `make check`) `pass`. Unresolved: `ci_verification` and `ci_suite:l9-projection-admission`, CI obligations (skill interim rule A35).
+- Downstream: the subject names no profile, so the gate reports downstream `not_applicable` for it. The architecture-intelligence replay that F-M161 broke is proved separately at `58649b55` with `--require downstream` on a proof subject that adds `l9.projection/architecture-intelligence@1` and `l9.compose/architecture-intelligence@1` (compiler `0f3e789fc55a27614cf43920f2b20bb0a689e835`): downstream `pass`; the projection and the composition `pass` with no unresolved criteria; deterministic replay `pass` (50 files, none differing); composed content digest `sha256:16159de3470134218b212287d7f4ea92c85e3bcc238a8b2f8fc9775dd0633da6`.
 - The full `make test` suite is **NOT RUN** in-session (reserved to CI).
 ## Lifecycle phases
 - Phase 1: the renamed id is a declared ledger record.
@@ -17,4 +17,4 @@ Measured against `main` `31b8f3f2` (the open v3.57.0 candidate, Quantum-L9/.gith
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure (`sha256sum` with `./` paths, sorted with `LC_ALL=C sort -k2`). Prior release directories, v3.57.0 included, are byte-identical. The inventory counts **47** ADR records; this candidate adds no ADR.
 ## Admission state
-Not admitted. The decision record is written by the v3.57.1 finalize. Admission needs the owner's explicit decision for the exact subject and digest above.
+Not admitted. Predecessor: v3.57.0, admission pending; v3.57.1 admits after it, and its subject digest is measured relative to v3.57.0 as predecessor. The decision record is written by the v3.57.1 finalize. Admission needs the owner's explicit decision for the exact subject and digest above.
