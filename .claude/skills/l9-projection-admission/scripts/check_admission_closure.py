@@ -1598,13 +1598,20 @@ def successor_verdict(tree: Tree, version: str) -> runtime.Verdict:
         raise InputError(f"{version} is at or below the cutover: not a packet release")
     # One main: the packet and the admitted predecessor are both read at *tree*'s revision,
     # never the packet here and the predecessor at whatever origin/main the checkout holds.
-    return runtime.evaluate_release(
+    verdict = runtime.evaluate_release(
         tree.repo,
         version,
         github=runtime.default_github(checkout=tree.repo),
         main_ref=tree.ref,
         ref=tree.ref,
     )
+    if verdict.status == runtime.UNRESOLVED:
+        # F07/F08: evidence that could not be read is never a candidate, never admitted.
+        # Every entry point reports it as UNRESOLVED, with the typed failure and the reason.
+        raise InputError(
+            f"UNRESOLVED {version} ({verdict.failure}): " + "; ".join(verdict.reasons)
+        )
+    return verdict
 
 
 def release_decision(tree: Tree, version: str) -> str | None:
