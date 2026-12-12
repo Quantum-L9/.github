@@ -185,7 +185,11 @@ class RecordedGitHub:
         record = self.pulls.get(number)
         if record is None:
             return None
-        return {k: record[k] for k in ("merged", "merge_commit_sha") if k in record}
+        return {
+            k: record[k]
+            for k in ("merged", "merge_commit_sha", "merged_at")
+            if k in record
+        }
 
     def permission(self, login: str) -> str | None:
         return self.permissions.get(login)
@@ -772,6 +776,81 @@ def binding_problems(checkout: Path, tree: str, merge_sha: str) -> list[str]:
     return []
 
 
+def packet_merge_problems(
+    checkout: Path, version: str, packet: tuple[str, str], merge_sha: str
+) -> list[str]:
+    """The packet must be exactly the bytes the decision's own merge introduced.
+
+    A packet the effective merge does not carry, byte for byte (added or changed after the
+    merge), is not the packet the owner's decision took effect with. A packet already on
+    main before that merge was introduced by another pull request: the decision's pull
+    request is unrelated to it.
+    """
+    path, text = packet
+    parent = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(checkout),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{merge_sha}^1",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if parent.returncode != 0:
+        return [f"merge commit {merge_sha} has no parent in the checkout"]
+    merged = _packet_texts(checkout, version, merge_sha)
+    before = _packet_texts(checkout, version, parent.stdout.strip())
+    if (path, text) not in merged:
+        return [
+            (
+                f"{path} is not the packet the effective merge {merge_sha} carries: a "
+                "packet added or changed after the merge cannot admit the release"
+            )
+        ]
+    if any(name == path for name, _ in before):
+        return [
+            (
+                f"merge commit {merge_sha} did not introduce the packet: {path} was on "
+                "main before it, so the decision's pull request is unrelated to it"
+            )
+        ]
+    return []
+
+
+def decision_order_problems(
+    packet: dict[str, Any], number: int, github: GitHub
+) -> list[str]:
+    """The owner's record precedes the decision's merge and was not edited after it."""
+    found = github.comment(packet["authority_ref"]["id"])
+    record = found[1] if found is not None else {}
+    merged_at = (github.pull(number) or {}).get("merged_at")
+    created_at = record.get("created_at")
+    where = f"pull request #{number}"
+    if not isinstance(merged_at, str) or not isinstance(created_at, str):
+        return [
+            (
+                f"the owner decision and the merge of {where} cannot be ordered: "
+                "a timestamp is missing"
+            )
+        ]
+    merged = _instant(merged_at)
+    if _instant(created_at) > merged:
+        return [
+            f"the owner decision was recorded after its merge ({where}): retrospective"
+        ]
+    updated_at = record.get("updated_at")
+    if isinstance(updated_at, str) and _instant(updated_at) > merged:
+        return [
+            f"the owner decision was edited after its merge ({where}): retrospective"
+        ]
+    return []
+
+
 # --------------------------------------------------------------------------- evaluation
 
 
@@ -868,8 +947,14 @@ def evaluate_release(
         if number is not None:
             merge_problems, merge_sha = effectiveness_problems(number, github)
             problems += merge_problems
+            problems += decision_order_problems(packet, number, github)
             if merge_sha is not None:
                 problems += binding_problems(checkout, tree, merge_sha)
+                # One chain (F03): the packet admitted is exactly the bytes the decision's
+                # own merge introduced, not what the requested revision holds.
+                problems += packet_merge_problems(
+                    checkout, version, packets[0], merge_sha
+                )
                 bound["merge_commit"] = merge_sha
     except RuntimeInputError as exc:
         return verdict(REFUSED, [f"admission evidence unreadable: {exc}"])

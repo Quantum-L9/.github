@@ -216,24 +216,30 @@ def _github(
     queue: bool = True,
     queue_state: str = "active",
     required_checks: bool = True,
+    decided_at: str = "2026-12-11T11:00:00Z",
+    edited_at: str | None = None,
+    merged_at: str | None = "2026-12-11T12:00:00Z",
 ) -> Any:
     """A recorded GitHub in which comment 1 carries the owner's decision for `subject`.
 
     The admission pull request's merge commit is the fixture checkout's HEAD (set by
-    ``_release``), so the subject binding is checked against real git objects.
+    ``_release``), so the subject binding is checked against real git objects. The owner
+    records the decision (*decided_at*, edited at *edited_at*) before the merge
+    (*merged_at*).
     """
     merge = subject.get("merge", "2" * 40)
+    pull: dict[str, Any] = {
+        "merged": merged,
+        "merge_commit_sha": merge,
+        "merged_by": {"login": OWNER},  # must never be consulted
+        "via_merge_queue": queue,
+        "queue_state": queue_state,
+        "required_checks": required_checks,
+    }
+    if merged_at is not None:
+        pull["merged_at"] = merged_at
     return rt.RecordedGitHub(
-        pulls={
-            900: {
-                "merged": merged,
-                "merge_commit_sha": merge,
-                "merged_by": {"login": OWNER},  # must never be consulted
-                "via_merge_queue": queue,
-                "queue_state": queue_state,
-                "required_checks": required_checks,
-            }
-        },
+        pulls={900: pull},
         reviews={900: []},
         comments={
             900: [
@@ -242,6 +248,8 @@ def _github(
                     "user": {"login": author, "type": "User"},
                     "performed_via_github_app": app,
                     "body": line if line is not None else _owner_line(subject),
+                    "created_at": decided_at,
+                    "updated_at": edited_at or decided_at,
                 }
             ]
         },
@@ -1025,19 +1033,21 @@ class CompleteSubjectDigest(unittest.TestCase):
         return clone, record
 
     @staticmethod
-    def _subject(digest: str) -> dict[str, str]:
+    def _subject(digest: str, merge: str = V357_COMMIT) -> dict[str, str]:
         return {
             "version": V357,
             "commit": V357_COMMIT,
             "tree": V357_TREE,
             "digest": digest,
-            "merge": V357_COMMIT,
+            "merge": merge,  # the commit that introduces the packet (F03)
         }
 
     def _verdict(self, digest: str, **kwargs: Any) -> Any:
         rt = runtime()
         clone, record = self._clone(digest)
-        github = _github(rt, self._subject(digest), queue=False, queue_state="inactive")
+        github = _github(
+            rt, self._subject(digest, record), queue=False, queue_state="inactive"
+        )
         return rt.evaluate_release(clone, V357, github=github, ref=record, **kwargs)
 
     def test_union_digest_admits(self) -> None:
@@ -1090,7 +1100,7 @@ class CompleteSubjectDigest(unittest.TestCase):
         rt = runtime()
         clone, record = self._clone(V357_UNION)
         github = _github(
-            rt, self._subject(V357_UNION), queue=False, queue_state="inactive"
+            rt, self._subject(V357_UNION, record), queue=False, queue_state="inactive"
         )
         before = rt.evaluate_release(clone, V357, github=github, ref=record)
         root = _git(REPO, "rev-list", "--max-parents=0", self.main).split()[-1]
@@ -1355,15 +1365,26 @@ def _m_packet(version: str, **extra: Any) -> dict[str, Any]:
     }
 
 
-def _m_records(*, owner_record: bool) -> dict[str, Any]:
-    """GitHub records: comment 1 on #900 carries the owner's v3.57.0 line, when present."""
+def _m_records(*, owner_record: bool, merge: str = V357_COMMIT) -> dict[str, Any]:
+    """GitHub records: comment 1 on #900 carries the owner's v3.57.0 line, when present.
+
+    #900's merge is *merge*, the commit that introduces the packet; the owner's line is
+    recorded before it merged.
+    """
     line = f"ADMIT-SUBJECT {V357} {V357_TREE} sha256:{V357_UNION} verify=PASS"
-    comment = {"id": 1, "user": {"login": OWNER, "type": "User"}, "body": line}
+    comment = {
+        "id": 1,
+        "user": {"login": OWNER, "type": "User"},
+        "body": line,
+        "created_at": "2026-12-11T11:00:00Z",
+        "updated_at": "2026-12-11T11:00:00Z",
+    }
     return {
         "pulls": {
             "900": {
                 "merged": True,
-                "merge_commit_sha": V357_COMMIT,
+                "merge_commit_sha": merge,
+                "merged_at": "2026-12-11T12:00:00Z",
                 "queue_state": "inactive",
                 "required_checks": True,
             }
@@ -1371,7 +1392,7 @@ def _m_records(*, owner_record: bool) -> dict[str, Any]:
         "reviews": {"900": []},
         "comments": {"900": [comment] if owner_record else []},
         "permissions": {OWNER: "admin"},
-        "main_commits": [V357_COMMIT],
+        "main_commits": [V357_COMMIT, merge],
     }
 
 
@@ -1438,7 +1459,8 @@ class AdmittedMachinery(unittest.TestCase):
     ) -> dict[str, Any]:
         records = self.root / "records.json"
         records.write_text(
-            json.dumps(_m_records(owner_record=owner_record)), encoding="utf-8"
+            json.dumps(_m_records(owner_record=owner_record, merge=ref)),
+            encoding="utf-8",
         )
         done = subprocess.run(
             [
@@ -1830,3 +1852,118 @@ class F04TypedRefusal(_Case):
     def test_control_no_failure_is_admitted(self) -> None:
         verdict = self._verdict()
         self.assertEqual(verdict.status, "ADMITTED", verdict)
+
+
+# --- FND-L7 T4 (finding F03): one chain from the admitted predecessor to the effective merge.
+#
+# admitted predecessor -> complete subject -> exact owner decision -> exact packet bytes ->
+# effective merge. The packet that admits is the one the decision's own merge introduced,
+# byte for byte; the owner's record precedes that merge and was not edited after it.
+# Each refusal has its own witness, and each is ADMITTED by the runtime before the fix.
+
+
+def _later_commit(root: Path, parent: str, files: dict[str, str | None]) -> str:
+    """A commit on *parent* writing (or, for None, deleting) *files*; HEAD moves to it."""
+    for path, text in files.items():
+        target = root / path
+        if text is None:
+            target.unlink()
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+    return _commit(root, "after the merge", parent=parent)
+
+
+def _packet_path(subject: dict[str, str]) -> str:
+    return f"docs/semantic-foundation/{subject['version']}/admission-decision.json"
+
+
+class ChainBinding(_Case):
+    """C2 witnesses for F03: each fails on the pre-fix runtime and passes on the fixed one."""
+
+    def _evaluate(self, checkout: Path, github: Any, rt: Any) -> Any:
+        return rt.evaluate_release(checkout, "v9.0.0", github=github, ref="HEAD")
+
+    def test_chain_baseline_admits(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        verdict = self._evaluate(checkout, _github(rt, subject), rt)
+        self.assertEqual(verdict.status, rt.ADMITTED, verdict)
+
+    def test_packet_added_after_the_merge_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[])
+        merge = subject["merge"]
+        _later_commit(
+            checkout, merge, {_packet_path(subject): json.dumps(_packet(subject))}
+        )
+        verdict = self._evaluate(checkout, _github(rt, subject), rt)
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertTrue(
+            any("not the packet the effective merge" in r for r in verdict.reasons),
+            verdict,
+        )
+
+    def test_packet_changed_after_the_merge_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        merged = _packet(subject)
+        checkout = _release(self.root, subject, packets=[merged])
+        changed = json.dumps(merged, indent=2)  # same fields, other bytes
+        _later_commit(checkout, subject["merge"], {_packet_path(subject): changed})
+        verdict = self._evaluate(checkout, _github(rt, subject), rt)
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertTrue(
+            any("not the packet the effective merge" in r for r in verdict.reasons),
+            verdict,
+        )
+
+    def test_retrospective_approval_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject, decided_at="2026-12-11T13:00:00Z")
+        verdict = self._evaluate(checkout, github, rt)
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertTrue(any("after its merge" in r for r in verdict.reasons), verdict)
+
+    def test_approval_edited_after_the_merge_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject, edited_at="2026-12-11T13:00:00Z")
+        verdict = self._evaluate(checkout, github, rt)
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertTrue(
+            any("edited after its merge" in r for r in verdict.reasons), verdict
+        )
+
+    def test_unordered_approval_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject, merged_at=None)
+        verdict = self._evaluate(checkout, github, rt)
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertTrue(any("cannot be ordered" in r for r in verdict.reasons), verdict)
+
+    def test_unrelated_merged_pull_request_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        # The owner's line sits on #901, a later merge that never touched the packet.
+        unrelated = _later_commit(
+            checkout, subject["merge"], {"docs/unrelated.md": "unrelated\n"}
+        )
+        github = _github(rt, subject)
+        github.pulls[901] = {**github.pulls.pop(900), "merge_commit_sha": unrelated}
+        github.comments[901] = github.comments.pop(900)
+        github.main_commits.add(unrelated)
+        verdict = self._evaluate(checkout, github, rt)
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertTrue(
+            any("did not introduce the packet" in r for r in verdict.reasons),
+            verdict,
+        )
