@@ -68,8 +68,10 @@ ProductTopology
 - ADR-045: Admission of v3.48.0: the ChatGPT Actor and the chatgpt-web Surface
 - ADR-046: Cumulative Admission of v3.55.0 (v3.49.0–v3.55.0) and Forward Admission of the F-HIST-01 Identities
 - ADR-047: Autonomy Activation Successors: technical-coordination@2 and cursor-governance-operating-plane@3
+- ADR-048: Admission of v3.57.0: fixture-ir@2 and CNV-17 product_authored_source (Proposed)
+- ADR-049: Admission of v3.57.1: the gate-sdk-transport identifier correction (Proposed)
 
-ADR-001 through ADR-047 are the global semantic decisions. They live in this
+ADR-001 through ADR-049 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions
