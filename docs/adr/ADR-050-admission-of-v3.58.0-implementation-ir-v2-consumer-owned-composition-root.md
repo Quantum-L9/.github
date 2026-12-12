@@ -4,7 +4,7 @@
 
 ## Number
 
-ADR-049 is left to v3.57.1's decision record (lane FND-L10), which admits before this release. This stack does not carry it yet, so `docs/adr/` holds ADR-001 through ADR-048 and this record.
+ADR-049 is v3.57.1's decision record (lane FND-L10, Quantum-L9/.github#396), which admits before this release. This packet is stacked on #396, so `docs/adr/` holds ADR-001 through ADR-049 and this record.
 
 ## Decision form
 
