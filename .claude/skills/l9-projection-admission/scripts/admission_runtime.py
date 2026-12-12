@@ -382,8 +382,16 @@ class RestGitHub:
             for check in (rule.get("parameters") or {}).get(
                 "required_status_checks"
             ) or []:
-                if check.get("context"):
-                    required[check["context"]] = check.get("integration_id")
+                context = check.get("context")
+                if not context:
+                    continue
+                app = check.get("integration_id")
+                if context in required and required[context] != app:
+                    raise RuntimeInputError(
+                        f"main's rules require {context!r} from conflicting apps "
+                        f"({required[context]} and {app}): the conflict is not resolved"
+                    )
+                required[context] = app
         if not required:
             return False
         runs = self._paged(f"commits/{head}/check-runs", "check_runs")
@@ -516,7 +524,17 @@ class RestGitHub:
             if ci["status"] != "satisfied":
                 return False
             suites = cac.ci_suite_obligations(clone, ci, evidence)
-        return bool(suites) and all(s["status"] == "satisfied" for s in suites.values())
+        return bool(suites) and all(
+            s["status"] == "satisfied"
+            and any(
+                verdict.get("status") == "satisfied"
+                for verdict in (s.get("artifact_evidence") or {}).get(
+                    "core_receipt_verdicts"
+                )
+                or []
+            )
+            for s in suites.values()
+        )
 
 
 def _instant(stamp: str) -> datetime:
