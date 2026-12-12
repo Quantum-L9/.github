@@ -20900,7 +20900,10 @@ def composition_root_violations(
                     and here != "composition.root.disposition"
                 ):
                     out.append(
-                        (IMPL_IR_DISPOSITION_RULE, f"{here} is consumer_owned outside the composition root")
+                        (
+                            IMPL_IR_DISPOSITION_RULE,
+                            f"{here} is consumer_owned outside the composition root",
+                        )
                     )
                 walk(v, here)
         elif isinstance(node, list):
@@ -20909,7 +20912,9 @@ def composition_root_violations(
 
     walk(ir, "")
     has_reason = isinstance(root.get("reason"), str) and bool(root["reason"].strip())
-    has_owner = isinstance(root.get("owner_ref"), str) and bool(root["owner_ref"].strip())
+    has_owner = isinstance(root.get("owner_ref"), str) and bool(
+        root["owner_ref"].strip()
+    )
     if disp == IMPL_IR_CONSUMER_OWNED:
         ref = _mapping(ir.get("target")).get("binding_ref")
         hits = [
@@ -20923,7 +20928,10 @@ def composition_root_violations(
             str(r) for r in _list(hits[0].get("rules"))
         ]:
             out.append(
-                (IMPL_IR_CO_LIFECYCLE_RULE, f"target binding {ref!r} declares no consumer-owned process lifecycle")
+                (
+                    IMPL_IR_CO_LIFECYCLE_RULE,
+                    f"target binding {ref!r} declares no consumer-owned process lifecycle",
+                )
             )
         if not (has_reason or has_owner):
             out.append((IMPL_IR_CO_REASON_RULE, "no non-empty reason and no owner_ref"))
@@ -20931,7 +20939,12 @@ def composition_root_violations(
             if key in root and not isinstance(root[key], str):
                 out.append((IMPL_IR_CO_REASON_RULE, f"{key} is not a string"))
     elif "reason" in root or "owner_ref" in root:
-        out.append((IMPL_IR_CO_PLACEMENT_RULE, f"reason or owner_ref on a {disp!r} composition root"))
+        out.append(
+            (
+                IMPL_IR_CO_PLACEMENT_RULE,
+                f"reason or owner_ref on a {disp!r} composition root",
+            )
+        )
     return out
 
 
@@ -20944,7 +20957,11 @@ def check_rc040_composition_root(
     files = sorted(base.glob("*.yaml")) if base.is_dir() else []
     if not files:
         report.fail(
-            "RC-040", RC040_CR_FIXTURES, "fixtures", None, "no composition-root fixtures"
+            "RC-040",
+            RC040_CR_FIXTURES,
+            "fixtures",
+            None,
+            "no composition-root fixtures",
         )
         return
     accepted = refused = 0
@@ -20956,7 +20973,9 @@ def check_rc040_composition_root(
         rules = sorted({r for r, _ in got})
         if expect == "accept":
             if got:
-                report.fail("RC-040", rel, "positive fixture", rules, "valid fragment refused")
+                report.fail(
+                    "RC-040", rel, "positive fixture", rules, "valid fragment refused"
+                )
             else:
                 accepted += 1
         elif expect in (
@@ -20974,14 +20993,18 @@ def check_rc040_composition_root(
                     f"expected refusal by exactly {expect}",
                 )
         else:
-            report.fail("RC-040", rel, "expect", expect, "not accept or a governing rule")
+            report.fail(
+                "RC-040", rel, "expect", expect, "not accept or a governing rule"
+            )
     covered = {
         _mapping(yaml.safe_load(f.read_text(encoding="utf-8"))).get("expect")
         for f in files
     }
     for rule in (IMPL_IR_DISPOSITION_RULE, *IMPL_IR_CO_RULES, "accept"):
         if rule not in covered:
-            report.fail("RC-040", RC040_CR_FIXTURES, "coverage", rule, "no fixture exercises it")
+            report.fail(
+                "RC-040", RC040_CR_FIXTURES, "coverage", rule, "no fixture exercises it"
+            )
     if len(report.failures) == before:
         report.ok(
             "RC-040",
