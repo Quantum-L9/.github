@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Materialize a successor's AdmissionDecisionPacket from the owner's GitHub record (F01).
+
+The owner decides once, on GitHub, with the line
+``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS``. This writes the
+packet that line already determines, so nothing is transcribed by hand:
+
+- ``candidate_ref``  = ``{version, commit}``; *commit* is the candidate subject commit, whose
+  ``semantics/`` tree must be the tree the owner named;
+- ``candidate_digest`` = the digest the owner named;
+- ``decision`` = ``admit``;
+- ``authority_ref`` = ``{repository, kind: issue_comment, id}`` of that record.
+
+The field set is the AdmissionDecisionPacket entry of ``semantics/packet_catalog.yaml`` at
+the admission commit of the admitted predecessor, the same trust base the runtime verifies
+with, and the packet is checked with the runtime's own ``packet_problems`` and
+``authority_problems`` before anything is written. Re-running is idempotent: identical
+bytes are UNCHANGED, and different bytes already in place are REFUSED, never overwritten.
+
+Statuses (stdout JSON): MATERIALIZED, UNCHANGED, PLANNED (no --write), REFUSED (exit 1),
+UNRESOLVED (exit 3, evidence that could not be read). The runtime, not this tool, decides
+admission: the packet is effective only once its pull request merges (T9).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import admission_runtime as rt
+
+_LINE = re.compile(
+    r"^ADMIT-SUBJECT (?P<version>v\d+\.\d+\.\d+) (?P<tree>[0-9a-f]{40}) "
+    r"(?P<digest>sha256:[0-9a-f]{64}) verify=PASS$"
+)
+PACKET_NAME = "admission-decision.json"
+
+
+def packet_bytes(packet: dict[str, Any]) -> bytes:
+    """The canonical packet encoding (the v3.57.0 packet's form)."""
+    return (json.dumps(packet, indent=2) + "\n").encode("utf-8")
+
+
+def _result(status: str, version: str, **fields: Any) -> dict[str, Any]:
+    return {"status": status, "version": version, **fields}
+
+
+def materialize(
+    checkout: Path,
+    version: str,
+    commit: str,
+    comment_id: int,
+    *,
+    github: rt.GitHub,
+    main_ref: str,
+    write: bool,
+) -> dict[str, Any]:
+    """Build, check and (with *write*) persist the packet the owner's record determines."""
+
+    def refused(reason: str, failure: str = rt.EVIDENCE_MALFORMED) -> dict[str, Any]:
+        return _result(rt.REFUSED, version, failure=failure, reasons=[reason])
+
+    if not rt.is_successor(version):
+        return refused(f"{version} is at or below the cutover: it takes no packet")
+    target = checkout / rt.RELEASES / version / PACKET_NAME
+    if not target.parent.is_dir():
+        return refused(
+            f"{target.parent} does not exist: the release is not in this checkout"
+        )
+    try:
+        found = github.comment(comment_id)
+        if found is None:
+            return refused(
+                f"comment {comment_id} does not exist", rt.OWNER_APPROVAL_ABSENT
+            )
+        _, record = found
+        distinct = {
+            (match["tree"], match["digest"])
+            for line in str(record.get("body") or "").splitlines()
+            if (match := _LINE.match(line.strip())) and match["version"] == version
+        }
+        if not distinct:
+            return refused(
+                f"comment {comment_id} carries no ADMIT-SUBJECT {version} line",
+                rt.OWNER_APPROVAL_ABSENT,
+            )
+        if len(distinct) > 1:
+            return refused(
+                f"comment {comment_id} names {version} with more than one subject"
+            )
+        tree, digest = distinct.pop()
+        actual = rt.semantics_tree(checkout, commit)
+        if actual is None:
+            return _result(
+                rt.UNRESOLVED,
+                version,
+                failure=rt.GIT_OBJECTS_UNREADABLE,
+                reasons=[f"{commit} has no semantics/ tree in this checkout"],
+            )
+        if actual != tree:
+            return refused(
+                f"{commit}'s semantics/ tree {actual} is not the approved tree {tree}",
+                rt.SUBJECT_MISMATCH,
+            )
+        values: dict[str, Any] = {
+            "candidate_ref": {"version": version, "commit": commit},
+            "candidate_digest": digest,
+            "decision": "admit",
+            "authority_ref": {
+                "repository": rt.REPOSITORY,
+                "kind": "issue_comment",
+                "id": comment_id,
+            },
+        }
+        _, admission_commit, _ = rt.admitted_predecessor(
+            checkout, version, github=github, main_ref=main_ref
+        )
+        fields = rt.packet_fields(checkout, admission_commit)
+        missing = [f for f in fields if f not in values]
+        if missing:
+            return refused(f"the admitted packet catalog requires fields {missing}")
+        packet = {field: values[field] for field in fields}
+        problems = rt.packet_problems(packet, fields, version)
+        if not problems:
+            problems, _ = rt.authority_problems(packet, github, tree)
+        if problems:
+            failure = (
+                rt.OWNER_APPROVAL_ABSENT
+                if any("authority" in p for p in problems)
+                else rt.EVIDENCE_MALFORMED
+            )
+            return _result(rt.REFUSED, version, failure=failure, reasons=problems)
+    except rt.EvidenceUnavailable as exc:
+        return _result(rt.UNRESOLVED, version, failure=exc.failure, reasons=[str(exc)])
+    except rt.RuntimeInputError as exc:
+        return refused(str(exc))
+    data = packet_bytes(packet)
+    shown = str(target.relative_to(checkout))
+    if target.exists():
+        if target.read_bytes() == data:
+            return _result("UNCHANGED", version, path=shown, packet=packet)
+        return refused(
+            f"{shown} already holds a different packet; it is never overwritten"
+        )
+    if not write:
+        return _result("PLANNED", version, path=shown, packet=packet)
+    target.write_bytes(data)
+    return _result("MATERIALIZED", version, path=shown, packet=packet)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--checkout", type=Path, default=Path.cwd())
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--commit", required=True, help="candidate subject commit")
+    parser.add_argument("--comment-id", type=int, required=True)
+    parser.add_argument("--main-ref", default=rt.MAIN_REF)
+    parser.add_argument("--write", action="store_true")
+    args = parser.parse_args(argv)
+    checkout = args.checkout.resolve()
+    result = materialize(
+        checkout,
+        args.version,
+        args.commit,
+        args.comment_id,
+        github=rt.default_github(checkout=checkout),
+        main_ref=args.main_ref,
+        write=args.write,
+    )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return {rt.REFUSED: 1, rt.UNRESOLVED: 3}.get(result["status"], 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
