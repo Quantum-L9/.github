@@ -144,19 +144,20 @@ The release contains **135** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0. This candidate adds no ADR: its decision record is written by a finalize, together with its ADR index line, once the owner decides the exact subject.
+The release contains **48** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0, and ADR-048, v3.57.0's decision record, which is **Proposed** and not accepted (Quantum-L9/.github#391). This candidate adds no ADR: its decision record is written by a finalize, together with its ADR index line, once the owner decides the exact subject.
 
 ## Semantic changes
-One declared revision of an admitted schema in place, on top of the unadmitted v3.57.0 candidate. Nothing is removed or renamed.
+One declared revision of an admitted schema in place, on top of the unadmitted v3.57.1 candidate (itself on the unadmitted v3.57.0). Nothing is removed or renamed.
 - `semantics/implementation_ir_v2.schema.yaml` (declared revision of `l9.schema/implementation-ir@2`, Quantum-L9/.github#305, master ruling option A): the composition root gains the disposition `consumer_owned` and the optional `reason` (`string`) and `owner_ref` (`semantic_ref`). Three semantic rules confine it: it is valid only when the selected target binding's rules declare `emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle` (today exactly `l9.binding/python-dependency-package@1`); it carries a non-empty `reason` or an `owner_ref` and emits no composition root; `reason` and `owner_ref` appear only on a `consumer_owned` root. The closed disposition rule `no_disposition_named_or_implied_other_than_generable_bound_or_unresolved` becomes `…_except_consumer_owned_on_the_composition_root`. Port, adapter and action dispositions, every other field and rule, and `semantics/implementation_ir.schema.yaml` (`@1`, byte-pinned) are unchanged. The binding catalog is unchanged.
 - `scripts/validate-semantics.py`: RC-040 pins the revision, requires the dependency binding's lifecycle declaration, and rejects nine more mutations; its composition-root clause checks `ops/fixtures/python-dependency-package/composition-root/` (3 positive and 6 negative fragments).
-- Everything v3.57.0 adds (fixture-ir@2, CNV-17 `product_authored_source`) is carried unchanged.
+- Everything v3.57.0 adds (fixture-ir@2, CNV-17 `product_authored_source`) and everything v3.57.1 adds (F-M161, technology id `gate-sdk-transport`) is carried unchanged.
 
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.56.0/` (ADR-047, admission commit `8dfbd788`), the admitted base.
 - Follows the unadmitted candidate `docs/semantic-foundation/v3.57.0/` (merged by Quantum-L9/.github#380 at `31b8f3f2`), preserved unchanged. Its subject digest `sha256:6ffc2344…` is unchanged at this head.
+- Follows the unadmitted candidate `docs/semantic-foundation/v3.57.1/` (Quantum-L9/.github#385), preserved unchanged. Its subject digest `sha256:161df5c8…` and approved tree `4c74cd0c` are unchanged at this head.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.57.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.57.1/`, preserved unchanged. Admission order (CTO ruling M-ANS-FND-205): v3.57.0, then v3.57.1, then this release.
