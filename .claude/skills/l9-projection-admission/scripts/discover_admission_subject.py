@@ -91,7 +91,7 @@ def admitted_base(repo: Path, main: cac.Tree) -> dict[str, Any]:
     for version in reversed(cac.release_versions(main)):
         if cac.release_status(main, version) != "ADMITTED":
             continue
-        if cac.accepted_adr(main, version) is None:
+        if cac.release_decision(main, version) is None:
             tried.append({"release": version, "reason": "no ADR accepts this version"})
             continue
         proof = evidence._admission_proof(repo, main, version)
