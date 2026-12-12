@@ -15,7 +15,10 @@ import sys
 from importlib.metadata import version
 
 from l9_semantic_compiler.engine.candidate_authority import CandidateCanonicalAuthority
-from l9_semantic_compiler.passes.projection import project_profile, resolve_projection_profile
+from l9_semantic_compiler.passes.projection import (
+    project_profile,
+    resolve_projection_profile,
+)
 
 root, revision = sys.argv[1], sys.argv[2]
 authority = CandidateCanonicalAuthority(root, revision, repository="Quantum-L9/.github")
@@ -25,9 +28,13 @@ def leaves(value, path):
     if isinstance(value, dict):
         for key in sorted(value):
             yield from leaves(value[key], f"{path}.{key}")
-    elif isinstance(value, list) and value and all(isinstance(v, dict) and "id" in v for v in value):
+    elif (
+        isinstance(value, list)
+        and value
+        and all(isinstance(v, dict) and "id" in v for v in value)
+    ):
         for item in value:
-            yield from leaves(item, f'{path}[id={item["id"]}]')
+            yield from leaves(item, f"{path}[id={item['id']}]")
     else:
         yield path, json.dumps(value, sort_keys=True)
 
@@ -46,14 +53,20 @@ def project(ref):
         compiler_version=version("l9-semantic-compiler"),
     )
     nodes, records = set(), {}
-    by_ref = {authority.resolve_source(profile.catalog, c).ref: c for c in profile.record["sources"]}
+    by_ref = {
+        authority.resolve_source(profile.catalog, c).ref: c
+        for c in profile.record["sources"]
+    }
     for artifact in artifacts:
         cls = by_ref[artifact["source_ref"]]
         payload = artifact["payload"]
         for path, leaf in leaves(payload, "$"):
             nodes.add((cls, path, leaf))
         records[cls] = sorted(
-            {p.split("]")[0] + "]" if "[id=" in p else ".".join(p.split(".")[:3]) for p, _ in leaves(payload, "$")}
+            {
+                p.split("]")[0] + "]" if "[id=" in p else ".".join(p.split(".")[:3])
+                for p, _ in leaves(payload, "$")
+            }
         )
     return nodes, records
 
@@ -65,22 +78,36 @@ autonomy_ids = {"L9-AUTONOMY-001", "L9-AUTONOMY-002", "L9-AUTONOMY-003"}
 
 
 def ids(records):
-    return {p.split("[id=")[1].rstrip("]") for p in records.get("invariants", []) if "[id=" in p}
+    return {
+        p.split("[id=")[1].rstrip("]")
+        for p in records.get("invariants", [])
+        if "[id=" in p
+    }
 
 
 checks = {
     "tc@3 selects no L9-AUTONOMY id": not (ids(r3) & autonomy_ids),
     "autonomy@1 selects all three L9-AUTONOMY ids": ids(ra) == autonomy_ids,
-    "autonomy@1 selects $.terms.bounded_autonomy": "$.terms.bounded_autonomy" in ra.get("vocabulary", []),
-    "tc@3 does not select $.terms.bounded_autonomy": "$.terms.bounded_autonomy" not in r3.get("vocabulary", []),
+    "autonomy@1 selects $.terms.bounded_autonomy": "$.terms.bounded_autonomy"
+    in ra.get("vocabulary", []),
+    "tc@3 does not select $.terms.bounded_autonomy": "$.terms.bounded_autonomy"
+    not in r3.get("vocabulary", []),
     "tc@3 and autonomy@1 are disjoint": not (tc3 & auto),
     "tc@3 union autonomy@1 equals tc@2 exactly": (tc3 | auto) == tc2,
 }
 print(f"revision={revision}")
-for name, (n, r) in {"tc@2": (tc2, r2), "tc@3": (tc3, r3), "autonomy@1": (auto, ra)}.items():
+for name, (n, r) in {
+    "tc@2": (tc2, r2),
+    "tc@3": (tc3, r3),
+    "autonomy@1": (auto, ra),
+}.items():
     per = {cls: len(v) for cls, v in sorted(r.items())}
-    print(f"{name}: leaf_nodes={len(n)} selected_records={sum(per.values())} per_class={per}")
-print(f"union leaf_nodes={len(tc3 | auto)} (tc@2 {len(tc2)}); missing={sorted(tc2 - (tc3 | auto))[:5]} extra={sorted((tc3 | auto) - tc2)[:5]}")
+    print(
+        f"{name}: leaf_nodes={len(n)} selected_records={sum(per.values())} per_class={per}"
+    )
+print(
+    f"union leaf_nodes={len(tc3 | auto)} (tc@2 {len(tc2)}); missing={sorted(tc2 - (tc3 | auto))[:5]} extra={sorted((tc3 | auto) - tc2)[:5]}"
+)
 for name, ok in checks.items():
     print(("PASS " if ok else "FAIL ") + name)
 sys.exit(0 if all(checks.values()) else 1)
