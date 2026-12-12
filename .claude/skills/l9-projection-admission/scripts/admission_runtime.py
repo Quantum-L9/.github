@@ -670,11 +670,15 @@ def packet_problems(packet: Any, fields: list[str], version: str) -> list[str]:
     authority = packet["authority_ref"]
     if (
         not isinstance(authority, dict)
+        or set(authority) != {"repository", "kind", "id"}
         or authority.get("repository") != REPOSITORY
         or authority.get("kind") != "issue_comment"
         or not isinstance(authority.get("id"), int)
     ):
-        problems.append(f"authority_ref must name an issue_comment id on {REPOSITORY}")
+        problems.append(
+            f"authority_ref must be exactly {{repository, kind, id}} naming an "
+            f"issue_comment id on {REPOSITORY}"
+        )
     return problems
 
 
@@ -841,6 +845,48 @@ def packet_merge_problems(
     return [], []
 
 
+def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[str]:
+    """An admitted packet is immutable once it is on the line it is read from.
+
+    Decided from the git history of the packet's own path, never from the packet's content
+    (its ``authority_ref`` can be rewritten too): more than one commit on *ref*'s
+    first-parent line that changes *path* means the packet was edited after it landed.
+    That is tampered history, REFUSED, so it stops every later release. With *ref* None
+    the packet is read from the working copy and its history is HEAD's.
+    """
+    rev = ref or "HEAD"
+    done = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(checkout),
+            "log",
+            "--first-parent",
+            "--format=%H",
+            rev,
+            "--",
+            path,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        if ref is None:
+            return []  # not a git checkout: the working copy has no history to judge
+        raise RuntimeInputError(f"history of {path} at {rev} unreadable")
+    commits = done.stdout.split()
+    if len(commits) > 1:
+        return [
+            (
+                f"{path} was changed after it landed: {len(commits)} commits on {rev}'s "
+                f"first-parent line change it ({', '.join(c[:12] for c in commits)}); an "
+                "admitted packet is immutable"
+            )
+        ]
+    return []
+
+
 def decision_order_problems(
     packet: dict[str, Any], number: int, github: GitHub
 ) -> list[str]:
@@ -921,6 +967,12 @@ def evaluate_release(
         return verdict(NOT_ADMITTED, [f"{version} carries no AdmissionDecisionPacket"])
     if len(packets) > 1:
         return verdict(REFUSED, [f"{version} carries {len(packets)} decision packets"])
+    try:
+        tampered = packet_history_refusals(checkout, packets[0][0], ref)
+    except RuntimeInputError as exc:
+        return verdict(REFUSED, [f"packet unreadable: {exc}"])
+    if tampered:
+        return verdict(REFUSED, tampered)
     try:
         predecessor = admitted_predecessor(
             checkout, version, github=github, main_ref=main_ref or MAIN_REF
