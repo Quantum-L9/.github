@@ -200,7 +200,9 @@ Executing FND-D11-CC2 for any domain-consumer binding first needs a `contracts-c
 domain registration. Its shape is the owner's choice, and it is not drafted (see
 `docs/candidates/specialist-bindings/CC2-SUCCESSORS.md` on #376).
 
-**Drafted for the auditor-chain subject (2026-12-12).** The registration is
+**Drafted for the auditor-chain subject (2026-12-12): candidate registrations, not registered.**
+#389 does not change `semantics/domain_consumer_bindings.yaml`. The four bindings below take
+effect only when the operator admits #389's subject. The proposed registration is
 `docs/candidates/specialist-bindings/records/pr-audit-registration.diff`. It adds no domain record,
 because ADR-043:177 already maps `@2` to `l9.domain/contracts-conformance@1`.
 
@@ -209,13 +211,16 @@ version from each binding's declared reference (`DOMAIN_PROFILE_ID`) and resolve
 registered profiles. That change is committed in `scripts/validate-semantics.py` with D47, D48, D49
 and a successor-selection witness, so the diff carries only the binding appends and their ids.
 
-Per CTO ruling 2, the diff registers all four candidate bindings: `pr-audit@1`,
-`coding-agent@2`, `claude-code@3` and `cursor@2` (sha256 `05c696cf…`). Applied on main
-`88fa4077`, RC-034 passes with 12 bindings, RC-034-NEG passes with 50 cases, and the subject
-`[l9.source/domain-consumer-bindings@1]` is `REGISTERED` with digest
-`sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3`, applied semantics
-tree `a1e4c6a801d4ecb5e63f7db3457365963eb69682` (`SPECIALISTS.md`, "Registration"). The only
-failure is SC-008, which clears when the release carrying this subject records the applied bytes.
+Per CTO ruling 2, the diff covers all four candidate bindings: `pr-audit@1`,
+`coding-agent@2`, `claude-code@3` and `cursor@2` (sha256 `05c696cf…`). In a **scratch clone**
+(`41c4dff` plus the diff, on main `88fa4077`; not this PR's tree), RC-034 passes with 12 bindings,
+RC-034-NEG passes with 50 cases, and the closure tool reports the subject
+`[l9.source/domain-consumer-bindings@1]` as `REGISTERED` for that scratch tree, with digest
+`sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3` and applied semantics
+tree `a1e4c6a801d4ecb5e63f7db3457365963eb69682`. That verdict shows the subject would close once
+applied; it registers nothing. The reproducible command is in `SPECIALISTS.md`, "Proposed
+registration". The only failure is SC-008, which clears when the release carrying this subject
+records the applied bytes.
 
 **The `auditor` org-policy role (M-ANS-FND-139 (d)): dropped from the `.github` subject;
 Cursor-Governance-owned (CTO answer, routed to the master for CG).** `ROLE_UNKNOWN:
