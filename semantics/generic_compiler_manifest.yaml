@@ -128,6 +128,10 @@ requires:
   - technical_coordination_composition.schema.yaml
   - technical_coordination_v2_projection.schema.yaml
   - technical_coordination_v2_composition.schema.yaml
+  - technical_coordination_v3_projection.schema.yaml
+  - technical_coordination_v3_composition.schema.yaml
+  - autonomy_projection.schema.yaml
+  - autonomy_composition.schema.yaml
   - domain_architecture_projection.schema.yaml
   - domain_architecture_composition.schema.yaml
   - domain_strategic_value_projection.schema.yaml
