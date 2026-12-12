@@ -3905,6 +3905,121 @@ projection_profiles:
     - adapter_host_or_surface_specific_semantics
     - repository_local_policy_as_global_law
     - execution_publication_or_merge_authority_grant
+- id: l9.projection/autonomy@1
+  class: consumer
+  consumer: bounded_autonomy
+  purpose: >-
+    Select the smallest admitted source-bound semantic context that governs
+    bounded autonomous decision resolution: the bounded autonomy term and the
+    three admitted autonomy invariants, for inclusion as a separate profile
+    beside a role projection (operator ruling: autonomy is a separate
+    profile, not part of technical coordination). This projection grants no
+    authority or runtime capability and is not a domain projection.
+  sources:
+    vocabulary:
+      selectors:
+      - $.terms.bounded_autonomy
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-AUTONOMY-001")]
+      - $.invariants[?(@.id=="L9-AUTONOMY-002")]
+      - $.invariants[?(@.id=="L9-AUTONOMY-003")]
+  output:
+    schema: l9.projection.autonomy/v1
+  forbidden:
+  - obligation_not_admitted_in_a_selected_source
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - adapter_host_or_surface_specific_semantics
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/technical-coordination@3
+  successor_of: l9.projection/technical-coordination@2
+  class: consumer
+  consumer: technical_coordination_role
+  breaking_changes:
+    consumer_migration: explicit
+    rationale: >-
+      Operator ruling (M-ASN-FND-170): bounded autonomy is a separate profile,
+      not part of technical coordination. The four autonomy selections move
+      unchanged to l9.projection/autonomy@1; every other @2 selection is kept.
+      A consumer that needs bounded autonomy binds autonomy@1 beside this
+      profile. @2 stays immutable and historically resolvable, and this major
+      version requires opt-in consumer migration.
+    removed_selections:
+      - source_class: vocabulary
+        selector: $.terms.bounded_autonomy
+      - source_class: invariants
+        selector: $.invariants[?(@.id=="L9-AUTONOMY-001")]
+      - source_class: invariants
+        selector: $.invariants[?(@.id=="L9-AUTONOMY-002")]
+      - source_class: invariants
+        selector: $.invariants[?(@.id=="L9-AUTONOMY-003")]
+  purpose: >-
+    Select the smallest admitted source-bound semantic context needed by a
+    scope-bound technical coordination role to coordinate authorized
+    specialist assignments, identify shared integration obligations, reconcile
+    evidenced results, and preserve strategic, architecture, execution, and
+    state ownership boundaries. Bounded autonomy is selected by the separate
+    l9.projection/autonomy@1, not here. This projection grants no authority
+    or runtime capability and is not a domain projection.
+  sources:
+    vocabulary:
+      selectors:
+      - $.terms.technical_coordination_role
+      - $.terms.integration_responsibility
+      - $.terms.decision_resolution_class
+      - $.terms.material_decision_escalation
+      - $.terms.plan_keeper
+      - $.terms.signal_consumption
+      - $.terms.bounded_replanning
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-INTEGRATION-001")]
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-AUTH-002")]
+      - $.invariants[?(@.id=="L9-CAPABILITY-001")]
+      - $.invariants[?(@.id=="L9-HARD-001")]
+      - $.invariants[?(@.id=="L9-MONOTONIC-001")]
+      - $.invariants[?(@.id=="L9-OWNER-001")]
+      - $.invariants[?(@.id=="L9-ASSURANCE-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-COORD-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-STRATEGY-001")]
+      - $.invariants[?(@.id=="L9-SIGNAL-004")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+      - $.invariants[?(@.id=="L9-SEM-001")]
+      - $.invariants[?(@.id=="L9-SCOPE-001")]
+      - $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+      - $.invariants[?(@.id=="L9-EVIDENCE-001")]
+      - $.invariants[?(@.id=="L9-REVISION-001")]
+      - $.invariants[?(@.id=="L9-DERIVED-001")]
+    contracts:
+      selectors:
+      - $.contracts[?(@.id=="l9.contract/authority-boundary@1")]
+      - $.contracts[?(@.id=="l9.contract/semantic-ownership@1")]
+      - $.contracts[?(@.id=="l9.contract/assurance-and-verification@1")]
+      - $.contracts[?(@.id=="l9.contract/provenance-and-coordinate@1")]
+      - $.contracts[?(@.id=="l9.contract/projection@1")]
+    authority_model:
+      selectors:
+      - $.agent_authority
+      - $.escalation_rules
+    strategic_cognition_model:
+      selectors:
+      - $.global_rules
+      - $.roles.plan_keeper
+      - $.authority_separation
+  output:
+    schema: l9.projection.technical-coordination/v3
+  forbidden:
+  - obligation_not_admitted_in_a_selected_source
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - adapter_host_or_surface_specific_semantics
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
 projection_engine_contract_ref:
   artifact: projection_engine_contract.yaml
   artifact_id: l9.compiler/projection-engine@1
