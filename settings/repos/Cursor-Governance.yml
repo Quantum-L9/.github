@@ -1,19 +1,25 @@
 # GitHub settings as code for Quantum-L9/Cursor-Governance (settings/README.md).
-# Populated from live state at 2026-11-20T16:59:00Z; UNKNOWN = unreadable then, never applied.
+# Populated from live state at 2026-11-20T16:59:00Z; re-observed 2026-12-11T20:08:37Z
+# (foundation-12-10 FND-L8, docs/campaigns/foundation-12-10/lanes/FND-L8.md).
+# UNKNOWN = unreadable or undecided, never applied.
+# Decisions, not observations: visibility public (operator, 2026-12-11 ~19:02Z);
+# merge.allow_auto_merge UNKNOWN (no governed source); main-protection merge_queue
+# (Cursor-Governance ops/config/merge-queue.json, CANONICAL_LAW §6.2.17, operator M10;
+# parameters = the pre-apply live values of settings-apply run 48732281055).
 schema: l9.github-settings.repo/v1
 repository: Cursor-Governance
 observed:
-  at: '2026-11-20T16:59:00Z'
+  at: '2026-12-11T20:08:37Z'
   method: GitHub REST, repository-scoped endpoints, read through the agent proxy
   unreadable:
   - actions/permissions
   - environments
-visibility: private
+visibility: public
 merge:
   allow_merge_commit: true
   allow_squash_merge: true
   allow_rebase_merge: true
-  allow_auto_merge: false
+  allow_auto_merge: UNKNOWN
   allow_update_branch: true
   delete_branch_on_merge: true
   web_commit_signoff_required: false
@@ -83,6 +89,20 @@ rulesets:
       - context: Root-file append-only gate
       - context: governance-self-check
       - context: repo-hygiene
+  # Restores the operator's last live merge queue, removed by settings-apply run
+  # 48732281055 (2026-12-11T06:57:12Z). Every parameter is the pre-apply live value
+  # printed on the left of that run's `rulesets[main-protection]` plan line
+  # (FND-L8.md, Step 1); strict_required_status_checks_policy above stays true, as
+  # it was live then.
+  - type: merge_queue
+    parameters:
+      merge_method: MERGE
+      max_entries_to_build: 15
+      min_entries_to_merge: 1
+      max_entries_to_merge: 30
+      min_entries_to_merge_wait_minutes: 2
+      grouping_strategy: ALLGREEN
+      check_response_timeout_minutes: 40
   bypass_actors:
   - actor_id: null
     actor_type: EnterpriseOwner
