@@ -4,7 +4,17 @@
   "candidate_head": "41c4dff463075717f29cc4156548cc2f91580c75",
   "registration_diff": "records/pr-audit-registration.diff",
   "registration_diff_sha256": "05c696cf0b4087674836ce97a9ac01142e0d41c7cb901239d5feb9e970f0fc20",
-  "bindings_registered": [
+  "status": "proposed, not registered: this PR does not change semantics/domain_consumer_bindings.yaml; the four bindings are registered only when the owner admits the release that applies records/pr-audit-registration.diff",
+  "produced_in": "scratch clone (not this PR's tree): clone of candidate_head with records/pr-audit-registration.diff applied and committed as scratch_apply_commit; closure.verdict below is the scratch tree's check_admission_closure verdict, not a registration of these bindings",
+  "reproduce": [
+    "git clone https://github.com/Quantum-L9/.github scratch && cd scratch && git checkout --detach 41c4dff463075717f29cc4156548cc2f91580c75",
+    "git apply docs/candidates/specialist-bindings/records/pr-audit-registration.diff && git commit -qam 'scratch: apply pr-audit registration diff'",
+    "python3 scripts/validate-semantics.py",
+    "S=$(mktemp -d); python3 .claude/skills/l9-projection-admission/scripts/discover_admission_subject.py --checkout . --base 88fa40776dc926e569d3832ec33c527a7ee3c988 --write-subject $S/subject.json",
+    "python3 .claude/skills/l9-projection-admission/scripts/check_admission_closure.py --checkout . --subject $S/subject.json --require registered --main-ref 88fa40776dc926e569d3832ec33c527a7ee3c988",
+    "git rev-parse HEAD:semantics"
+  ],
+  "bindings_proposed": [
     "l9.domain-consumer-binding/pr-audit@1",
     "l9.domain-consumer-binding/coding-agent@2",
     "l9.domain-consumer-binding/claude-code@3",

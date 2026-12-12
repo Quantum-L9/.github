@@ -79,7 +79,13 @@ Proposed verdict: the 134 added selections are authority-neutral. **OWNER DECISI
 and admit `coding-agent@2` with `added_selection_review` closed, or keep @1's coordinate
 open.
 
-## Registration of `pr-audit@1`, `coding-agent@2`, `claude-code@3` and `cursor@2` with `contracts-conformance@2` (auditor-chain subject)
+## Proposed registration of `pr-audit@1`, `coding-agent@2`, `claude-code@3` and `cursor@2` with `contracts-conformance@2` (auditor-chain subject)
+
+**Status: proposed, not registered.** This PR does not change
+`semantics/domain_consumer_bindings.yaml`. None of the four bindings is registered by this PR or
+by its merge: they are registered only when the owner admits the release that applies
+`records/pr-audit-registration.diff`. Every result below that names a registration verdict was
+produced in a scratch clone with that diff applied, not in this PR's tree.
 
 Two parts, landing separately:
 
@@ -104,20 +110,38 @@ Two parts, landing separately:
    - D30 and D31 take the current `claude-code` host binding as the highest registered
      `l9.domain-consumer-binding/claude-code@N` in `DOMAIN_BINDING_IDS`, so they keep testing
      the live host binding after `claude-code@3` is appended (`41c4dff`).
-2. **The registration**: `records/pr-audit-registration.diff` (sha256
+2. **The proposed registration**: `records/pr-audit-registration.diff` (sha256
    `05c696cf0b4087674836ce97a9ac01142e0d41c7cb901239d5feb9e970f0fc20`), the exact apply on top
-   of part 1. Per CTO ruling 2 it registers all four candidate bindings: it appends
+   of part 1. Per CTO ruling 2 it covers all four candidate bindings; once applied in an
+   admitted release, it appends
    `l9.domain-consumer-binding/pr-audit@1`, `coding-agent@2`, `claude-code@3` and `cursor@2`
    (each successor with `successor_of` its predecessor) to
    `semantics/domain_consumer_bindings.yaml`, and adds the four ids to `DOMAIN_BINDING_IDS`.
    This PR does not write `semantics/`. The diff is applied at relay, the way the CNV-17
-   registration was.
+   registration was, and registration happens only through admission of that release.
 
 No domain record is added. Before part 1, BINDING-001 accepted only `@1` ids and COMPOSE-002
 stripped only `@1`, so no binding could select the admitted successor.
 
-Applied in a scratch clone of `41c4dff` (part 1) on main `88fa4077`, scratch commit `52cdf4fa`
-(`evidence/pr_audit_registration.json`):
+Evidence produced in a **scratch clone**, not in this PR's tree: a clone of `41c4dff` (part 1)
+on main `88fa4077` with the diff applied and committed as scratch commit `52cdf4fa`
+(`evidence/pr_audit_registration.json`). The `REGISTERED` verdict below is the closure tool's
+verdict for that scratch tree. It shows that the subject would close if the diff were applied;
+it does not register anything. To reproduce it:
+
+```bash
+git clone https://github.com/Quantum-L9/.github scratch && cd scratch
+git checkout --detach 41c4dff463075717f29cc4156548cc2f91580c75
+git apply docs/candidates/specialist-bindings/records/pr-audit-registration.diff
+git commit -qam 'scratch: apply pr-audit registration diff'
+python3 scripts/validate-semantics.py
+S=$(mktemp -d)
+python3 .claude/skills/l9-projection-admission/scripts/discover_admission_subject.py --checkout . --base 88fa40776dc926e569d3832ec33c527a7ee3c988 --write-subject "$S/subject.json"
+python3 .claude/skills/l9-projection-admission/scripts/check_admission_closure.py --checkout . --subject "$S/subject.json" --require registered --main-ref 88fa40776dc926e569d3832ec33c527a7ee3c988
+git rev-parse HEAD:semantics   # a1e4c6a801d4ecb5e63f7db3457365963eb69682
+```
+
+Results in that scratch clone:
 
 - `validate-semantics.py`: RC-034 pass (12 bindings, every cross-domain reference bound);
   RC-034-NEG pass, 50 cases. The only failure is SC-008: the open release `v3.57.0` records the
