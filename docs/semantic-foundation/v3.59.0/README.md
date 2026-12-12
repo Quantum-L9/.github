@@ -1,5 +1,5 @@
 # Semantic Foundation v3.59.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. This candidate adds no ADR; its decision record is written by a finalize.
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. Its decision record is ADR-051, Proposed and not accepted; the executable decision is the AdmissionDecisionPacket `docs/candidates/founder-decisions/v3.59.0-admission-decision.json`, which the owner completes.
 ## What this release adds
 One subject, prepared under CTO assignment M-ASN-FND-170 from the operator ruling: "Autonomy doesn't belong in [coordination] it belongs as a separate profile/projection that should be included in LCTO mode like architect and coordinate separately."
 ### `l9.projection/autonomy@1` + `l9.projection/technical-coordination@3`
