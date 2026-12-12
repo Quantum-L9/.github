@@ -2247,6 +2247,42 @@ class ChainBinding(_Case):
             any("authority_ref must be exactly" in r for r in verdict.reasons)
         )
 
+    def test_packet_amended_on_an_unmerged_branch_is_not_refused(self) -> None:
+        """Case A': a lane amends its packet before merge; main has neither commit.
+
+        The packet has not landed, so the amendment is not tampered history: the release
+        is NOT_ADMITTED (its pull request is not merged), never REFUSED.
+        """
+        rt = runtime()
+        subject = _subject()
+        merged = _packet(subject)
+        checkout = _release(self.root, subject, packets=[merged])
+        _later_commit(
+            checkout,
+            subject["merge"],
+            {_packet_path(subject): json.dumps(merged, indent=2)},
+        )
+        _git(checkout, "update-ref", "refs/remotes/origin/main", subject["commit"])
+        verdict = self._evaluate(checkout, _github(rt, subject, merged=False), rt)
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertFalse(any("changed after it landed" in r for r in verdict.reasons))
+
+    def test_packet_changed_after_landing_on_main_is_refused(self) -> None:
+        """The main-side counterpart of case A': both packet commits are on main."""
+        rt = runtime()
+        subject = _subject()
+        merged = _packet(subject)
+        checkout = _release(self.root, subject, packets=[merged])
+        head = _later_commit(
+            checkout,
+            subject["merge"],
+            {_packet_path(subject): json.dumps(merged, indent=2)},
+        )
+        _git(checkout, "update-ref", "refs/remotes/origin/main", head)
+        verdict = self._evaluate(checkout, _github(rt, subject, merged=False), rt)
+        self.assertEqual(verdict.status, rt.REFUSED, verdict)
+        self.assertTrue(any("changed after it landed" in r for r in verdict.reasons))
+
     def test_retrospective_approval_is_refused(self) -> None:
         rt = runtime()
         subject = _subject()
