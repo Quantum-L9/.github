@@ -3937,6 +3937,24 @@ projection_profiles:
   successor_of: l9.projection/technical-coordination@2
   class: consumer
   consumer: technical_coordination_role
+  breaking_changes:
+    consumer_migration: explicit
+    rationale: >-
+      Operator ruling (M-ASN-FND-170): bounded autonomy is a separate profile,
+      not part of technical coordination. The four autonomy selections move
+      unchanged to l9.projection/autonomy@1; every other @2 selection is kept.
+      A consumer that needs bounded autonomy binds autonomy@1 beside this
+      profile. @2 stays immutable and historically resolvable, and this major
+      version requires opt-in consumer migration.
+    removed_selections:
+      - source_class: vocabulary
+        selector: $.terms.bounded_autonomy
+      - source_class: invariants
+        selector: $.invariants[?(@.id=="L9-AUTONOMY-001")]
+      - source_class: invariants
+        selector: $.invariants[?(@.id=="L9-AUTONOMY-002")]
+      - source_class: invariants
+        selector: $.invariants[?(@.id=="L9-AUTONOMY-003")]
   purpose: >-
     Select the smallest admitted source-bound semantic context needed by a
     scope-bound technical coordination role to coordinate authorized
