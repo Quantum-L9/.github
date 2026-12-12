@@ -147,7 +147,7 @@ The release contains **139** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0. This candidate adds no ADR: its decision record is written by a finalize, together with its ADR index line, once the owner decides the exact subject.
+The release contains **49** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0, and the **Proposed** (not accepted) decision records ADR-048 (v3.57.0, Quantum-L9/.github#391) and ADR-050 (v3.58.0, Quantum-L9/.github#394). ADR-049 is left to v3.57.1's decision record. This candidate adds no ADR: its decision record is written by a finalize, together with its ADR index line, once the owner decides the exact subject.
 
 ## Semantic changes
 Two new profiles, one declared major successor and four payload schemas. No admitted record changes in place.
@@ -159,8 +159,8 @@ Two new profiles, one declared major successor and four payload schemas. No admi
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.56.0/` (ADR-047, admission commit `8dfbd788`), the admitted base.
-- Follows the unadmitted candidate `docs/semantic-foundation/v3.57.0/` on `main`, preserved unchanged. Admission order ahead of this candidate (CTO ruling FND-L6 04:02Z, from lane FND-L7's rehearsal): v3.57.1 (Quantum-L9/.github#385) and v3.58.0 (Quantum-L9/.github#384), both unmerged. gar@2 + strategic-planner@2 (Quantum-L9/.github#393) admits after it. The directory number is provisional and is re-measured at landing; see `RELEASE_VALIDATION.md`.
+- Follows the unadmitted candidates `docs/semantic-foundation/v3.57.0/` (on `main`), `docs/semantic-foundation/v3.57.1/` (Quantum-L9/.github#385) and `docs/semantic-foundation/v3.58.0/` (Quantum-L9/.github#384, re-cut by #394), each preserved unchanged. Admission order (CTO ruling FND-L6 04:02Z, from lane FND-L7's rehearsal): v3.57.0, v3.57.1, v3.58.0, then this candidate. gar@2 + strategic-planner@2 (Quantum-L9/.github#393) admits after it. The directory number is provisional and is re-measured at landing; see `RELEASE_VALIDATION.md`.
 
 ## Replacement basis
 
-Immediate predecessor on `main`: `docs/semantic-foundation/v3.57.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.58.0/`, preserved unchanged.
