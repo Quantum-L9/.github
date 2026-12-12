@@ -1273,6 +1273,219 @@ _cases(
 )
 
 
+# ------------------------------------------------------------- M-DIR-FND-105 finding 1
+# Every admission entry point decides a successor release through the packet runtime. The
+# old acceptance path (the frozen README status grammar and ADR grammar under legacy/)
+# serves only releases at or below the cutover; reaching it for a successor fails here.
+SUCCESSOR_PROSE_README = "Release status: **admitted additive successor**\n"
+SUCCESSOR_PROSE_ADR = "**Status:** Accepted for semantic-foundation {version}."
+
+
+class _ProseTrap:
+    """Sentinels over the legacy acceptance grammar that record any successor use."""
+
+    def __init__(self, version: str) -> None:
+        self.version = version
+        self.hits: list[str] = []
+
+    def install(self, case: unittest.TestCase) -> None:
+        from unittest import mock
+
+        import check_admission_closure as cac
+        from legacy import status_grammar
+
+        real_adr, real_line = status_grammar.accepted_adr, cac.classify_status_line
+
+        def adr(tree: Any, version: str) -> Any:
+            if version == self.version:
+                self.hits.append(f"accepted_adr({version})")
+            return real_adr(tree, version)
+
+        def line(text: str, where: str = "status line") -> str:
+            if f"/{self.version}/" in where:
+                self.hits.append(f"classify_status_line({where})")
+            return real_line(text, where)
+
+        for target, value in (
+            ("legacy.status_grammar.accepted_adr", adr),
+            ("check_admission_closure.accepted_adr", adr),
+            ("legacy.status_grammar.classify_status_line", line),
+            ("check_admission_closure.classify_status_line", line),
+        ):
+            patcher = mock.patch(target, value)
+            patcher.start()
+            case.addCleanup(patcher.stop)
+
+
+class EntryPointsUseThePacketRuntime(_Case):
+    """Each entry point reaches the runtime, and never the prose grammar, for a successor."""
+
+    def _fixture(self, *, packet: bool) -> tuple[Any, dict[str, str], Any]:
+        from unittest import mock
+
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(
+            self.root,
+            subject,
+            packets=[_packet(subject)] if packet else [],
+            adr=SUCCESSOR_PROSE_ADR.format(**subject),
+            readme=SUCCESSOR_PROSE_README,
+        )
+        github = _github(rt, subject)
+        for target, value in (
+            ("admission_runtime.default_github", lambda checkout=None: github),
+        ):
+            patcher = mock.patch(target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.trap = _ProseTrap(subject["version"])
+        self.trap.install(self)
+        calls: list[str] = []
+        real = rt.evaluate_release
+
+        def spy(*args: Any, **kwargs: Any) -> Any:
+            calls.append(args[1])
+            return real(*args, **kwargs)
+
+        patcher = mock.patch("admission_runtime.evaluate_release", spy)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.runtime_calls = calls
+        return checkout, subject, rt
+
+    def _entry_points(self, checkout: Path, version: str) -> dict[str, Any]:
+        import check_admission_closure as cac
+        import discover_admission_subject as discover
+        import verify_admission_evidence as vae
+
+        main = cac.Tree(checkout, "HEAD")
+        subject_file = checkout.parent / f"{checkout.name}-subject.json"
+        subject_file.write_text(
+            json.dumps(
+                {"schema": cac.SUBJECT_SCHEMA, "invariants": ["L9-FIXTURE-001"]}
+            ),
+            encoding="utf-8",
+        )
+        self.addCleanup(subject_file.unlink)
+        results: dict[str, Any] = {}
+
+        def run(name: str, call: Callable[[], Any]) -> None:
+            try:
+                results[name] = call()
+            except Exception as exc:  # noqa: BLE001 - the path is under test; verdicts are asserted below
+                results[name] = exc
+
+        run("release_status", lambda: cac.release_status(main, version))
+        run("release_decision", lambda: cac.release_decision(main, version))
+        run("admission_commit", lambda: cac.admission_commit(checkout, "HEAD", version))
+        run("release_sequence", lambda: cac.release_sequence(main, main))
+        run("release_admission", lambda: vae.release_admission(checkout, main, version))
+        run("admitted_base", lambda: discover.admitted_base(checkout, main))
+        run(
+            "verify_cli",
+            lambda: vae.main(
+                [
+                    "--checkout",
+                    str(checkout),
+                    "--subject",
+                    str(subject_file),
+                    "--release",
+                    version,
+                    "--main-ref",
+                    "HEAD",
+                ]
+            ),
+        )
+        return results
+
+    def test_admitted_successor_is_decided_by_the_runtime_only(self) -> None:
+        checkout, subject, _ = self._fixture(packet=True)
+        results = self._entry_points(checkout, subject["version"])
+        self.assertEqual(self.trap.hits, [], "an entry point reached the prose grammar")
+        self.assertEqual(results["release_status"], "ADMITTED", results)
+        self.assertEqual(results["admission_commit"], subject["merge"], results)
+        self.assertEqual(
+            results["release_admission"]["decision_basis"], "AdmissionDecisionPacket"
+        )
+        self.assertEqual(
+            results["release_admission"]["admission_commit"], subject["merge"]
+        )
+        self.assertIn(subject["version"], self.runtime_calls)
+
+    def test_prose_alone_never_admits_a_successor(self) -> None:
+        checkout, subject, _ = self._fixture(packet=False)
+        results = self._entry_points(checkout, subject["version"])
+        self.assertEqual(self.trap.hits, [], "an entry point reached the prose grammar")
+        self.assertEqual(results["release_status"], "CANDIDATE", results)
+        self.assertIsNone(results["release_decision"], results)
+        self.assertIsNone(results["admission_commit"], results)
+        self.assertEqual(results["release_admission"]["status"], "fail", results)
+        self.assertEqual(results["verify_cli"], 1, results)
+        self.assertIn(subject["version"], self.runtime_calls)
+
+    def test_the_trap_catches_the_old_path(self) -> None:
+        """Control: the sentinel fires when the legacy grammar reads a successor."""
+        checkout, subject, _ = self._fixture(packet=True)
+        import check_admission_closure as cac
+        from legacy import status_grammar
+
+        status_grammar.accepted_adr(cac.Tree(checkout, "HEAD"), subject["version"])
+        self.assertEqual(self.trap.hits, [f"accepted_adr({subject['version']})"])
+
+    def test_entry_points_read_packet_and_predecessor_at_one_main(self) -> None:
+        """The predecessor is resolved on the same main the packet is read at.
+
+        Found by the admission rehearsal: with the predecessor walked on origin/main while
+        the packet was read at the given main, a successor whose predecessor is a packet
+        release admitted on that main came out CANDIDATE.
+        """
+        from unittest import mock
+
+        import check_admission_closure as cac
+
+        checkout, subject, rt = self._fixture(packet=True)
+        inner = rt.evaluate_release
+        seen: list[tuple[str, Any]] = []
+
+        def spy(*args: Any, **kwargs: Any) -> Any:
+            seen.append((args[1], kwargs.get("main_ref")))
+            return inner(*args, **kwargs)
+
+        patcher = mock.patch("admission_runtime.evaluate_release", spy)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        main = cac.Tree(checkout, "HEAD")
+        cac.successor_verdict(main, subject["version"])
+        self.assertTrue(seen, "the entry point did not reach the runtime")
+        self.assertEqual(seen[0], (subject["version"], main.ref))
+
+    def test_entry_points_bind_the_core_reader_to_the_checkout(self) -> None:
+        """F02: the reader judging "Analyze (central Core)" clones the checkout under test.
+
+        Without a checkout, the reader raises an "unreadable" error at the first Core check.
+        """
+        from unittest import mock
+
+        checkout, subject, rt = self._fixture(packet=True)
+        fixture_github = rt.default_github
+        seen: list[Any] = []
+
+        def recorder(checkout: Any = None) -> Any:
+            seen.append(checkout)
+            return fixture_github()
+
+        patcher = mock.patch("admission_runtime.default_github", recorder)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self._entry_points(checkout, subject["version"])
+        self.assertTrue(seen, "no entry point built the GitHub reader")
+        self.assertEqual(
+            {Path(c).resolve() if c is not None else None for c in seen},
+            {checkout.resolve()},
+        )
+
+
 # --- FND-L7 T2 (finding F01): the verifier machinery is the ADMITTED predecessor's git tree.
 #
 # A successor release is verified with the packet fields its admitted predecessor defines,
