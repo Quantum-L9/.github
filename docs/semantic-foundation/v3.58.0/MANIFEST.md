@@ -144,7 +144,7 @@ The release contains **135** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **48** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0, and ADR-048, v3.57.0's decision record, which is **Proposed** and not accepted (Quantum-L9/.github#391). This candidate adds no ADR: its decision record is written by a finalize, together with its ADR index line, once the owner decides the exact subject.
+The release contains **49** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047, the decision record accepting v3.56.0, and ADR-048, v3.57.0's decision record, which is **Proposed** and not accepted (Quantum-L9/.github#391), and ADR-050, this candidate's decision record, which is **Proposed** and not accepted. ADR-050 is narrative; the executable decision is the AdmissionDecisionPacket `docs/candidates/founder-decisions/v3.58.0-admission-decision.json`, whose `decision` and `authority_ref` are the owner's. ADR-049 is left to v3.57.1's decision record.
 
 ## Semantic changes
 One declared revision of an admitted schema in place, on top of the unadmitted v3.57.1 candidate (itself on the unadmitted v3.57.0). Nothing is removed or renamed.

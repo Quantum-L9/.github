@@ -1,5 +1,5 @@
 # Semantic Foundation v3.58.0
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. This candidate adds no ADR; its decision record is written by a finalize.
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. Its decision record is ADR-050, Proposed and not accepted; the executable decision is the AdmissionDecisionPacket `docs/candidates/founder-decisions/v3.58.0-admission-decision.json`, which the owner completes.
 ## What this release adds
 One declared revision, following the unadmitted v3.57.1 candidate (itself on the unadmitted v3.57.0), whose content it carries unchanged.
 ### implementation-ir@2: composition-root `consumer_owned` (Quantum-L9/.github#305, option A)
