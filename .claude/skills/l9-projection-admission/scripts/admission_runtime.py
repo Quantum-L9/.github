@@ -1,0 +1,1263 @@
+"""Packet-based admission runtime (FND-L7 wiring, M-DIR-FND-17).
+
+The decision input is an AdmissionDecisionPacket (``semantics/packet_catalog.yaml``
+``admission_decision``): ``candidate_ref``, ``candidate_digest``, ``decision`` and
+``authority_ref``. Successor acceptance reads no prose. It reads:
+
+1. the packet, checked against the admitted field list read with git from the admission
+   commit of the predecessor this runtime verifies ADMITTED (``admitted_predecessor``), never
+   from the release under evaluation, a working copy or the highest release that merely
+   carries a packet (trust bootstrap, delta section 7);
+2. the owner record ``authority_ref`` names, read over REST: a human-authored record, not
+   app-mediated, whose author holds admin permission on the repository, carrying the exact
+   ``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`` line the packet
+   binds. The 40-hex is the approved ``semantics/`` tree, as in the owner's decisions to
+   date (v3.56.0 RELEASE_VALIDATION.md): the tree of ``candidate_ref.commit``;
+3. effectiveness: the pull request holding that record is merged and its merge commit is on
+   ``main``. How that merge is evidenced depends on whether a merge queue governed ``main``
+   when it merged (M-DIR-FND-105): with a queue active, the queue built that very merge (a
+   ``merge_group`` run of that pull request whose head is the merge commit); with none,
+   every required check succeeded on the commit GitHub tested for it. .github has no
+   queue (M-DIR-FND-118), so the no-queue path is the admission path, and an unknown
+   state depends on no queue: either evidence suffices. ``merged_by`` is never read;
+4. subject binding: the merge commit's ``semantics/`` tree is the approved tree, so the
+   owner's decision cannot admit any other semantics. A checkout that is not a git
+   repository holding both commits is never admitted;
+5. subject completeness (operator correction 2026-12-12): the complete admission subject,
+   derived with the skill's own discovery, registration and canonical digest from the
+   predecessor this runtime itself verifies ADMITTED (never the packet's claim, the
+   checkout's HEAD or the working tree) to ``candidate_ref.commit``, has exactly the digest
+   ``candidate_digest`` names. A partial subject never admits the release; independently
+   admitted subjects need separate closed release candidates. An unresolved predecessor or
+   an incomplete discovery is REFUSED.
+
+Releases at or below ``CUTOVER_VERSION`` are history: they are evaluated only by the frozen
+legacy reader, pinned by commit and file digests (delta section 6), and no packet is read or
+written for them. Above the cutover a packet is mandatory and the legacy reader is never
+consulted.
+
+Selector and closure mechanics belong to the compiler. ``close_membership`` validates the
+authority input shape (G1, G2) and then calls the compiler's own ``close_membership`` through
+its public ``l9_semantic_compiler.mechanics`` seam at an exact, clean checkout; it keeps no
+copy of the selector grammar.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import importlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Protocol
+
+import yaml
+
+SKILL_SCRIPTS = Path(__file__).resolve().parent
+RELEASES = "docs/semantic-foundation"
+PACKET_CATALOG = "semantics/packet_catalog.yaml"
+REPOSITORY = "Quantum-L9/.github"
+
+# The last release the legacy reader governs. Above it, a packet is mandatory.
+CUTOVER_VERSION = "v3.56.0"
+# main's history, as verify_admission_evidence.py --main-ref defaults it.
+MAIN_REF = "origin/main"
+
+# The frozen legacy reader: the verifier exactly as merged by Quantum-L9/.github#371.
+LEGACY_READER_PIN: dict[str, Any] = {
+    "commit": "4eeb77b495275a23811c87ae4516b49f2cb5f237",
+    "files": {
+        ".claude/skills/l9-projection-admission/scripts/check_admission_closure.py": (
+            "b65a891fc935fe6dc1b70622b4467c0891a4a9ee2c517bae64c5db99f35284c1"
+        ),
+        ".claude/skills/l9-projection-admission/scripts/verify_admission_evidence.py": (
+            "9c73f6792b099c4366775a2bb8f83ff6270cef664e753b18d3c8567e5247f0a0"
+        ),
+        ".claude/skills/l9-projection-admission/scripts/discover_admission_subject.py": (
+            "919c4121e6569b8d0977aa5ad5b4d66a42355ac381712f1910b03998ec2ed787"
+        ),
+    },
+}
+LEGACY_ENTRY = (
+    ".claude/skills/l9-projection-admission/scripts/verify_admission_evidence.py"
+)
+
+ADMITTED, NOT_ADMITTED, REFUSED = "ADMITTED", "NOT_ADMITTED", "REFUSED"
+RESOLVED, UNRESOLVED = "RESOLVED", "UNRESOLVED"
+DECISIONS = ("admit", "reject")
+_SHA = re.compile(r"^[0-9a-f]{40}$")
+_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+_VERSION = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+_PACKET = re.compile(r"^admission-decision(-\d+)?\.json$")
+_BOTS = frozenset({"github-actions", "dependabot", "copilot"})
+# The app a required check must come from when main's rule names none: GitHub Actions,
+# which runs the one required check (`Analyze (central Core)`) in this repository.
+GITHUB_ACTIONS_APP_ID = 15368
+# The required check that is Core's full-suite run. It is judged by the existing CI
+# evidence consumer (check_admission_closure.ci_verification + ci_suite_obligations), never
+# by its conclusion alone.
+CORE_CHECK = "Analyze (central Core)"
+_PAGE = 100
+
+
+class RuntimeInputError(Exception):
+    """Authority or release input the runtime cannot evaluate."""
+
+
+# --------------------------------------------------------------------------- verdicts
+
+
+@dataclass(frozen=True)
+class Verdict:
+    status: str
+    reasons: list[str]
+    legacy_reader_consulted: bool
+    verifier_base: str | None
+    correction_record_required: bool = False
+    evidence_bytes: bytes = b""
+    # Successor provenance, as far as evaluation got: the packet read, the approved subject
+    # commit and its semantics/ tree, the owner record, and the admission merge commit.
+    packet: str | None = None
+    subject_commit: str | None = None
+    approved_tree: str | None = None
+    authority_ref: Any = None
+    merge_commit: str | None = None
+    # The admitted predecessor and the complete subject digest derived from it.
+    predecessor: str | None = None
+    subject_digest: str | None = None
+
+
+@dataclass(frozen=True)
+class Closure:
+    status: str
+    gaps: list[str]
+    selectors: list[str] = field(default_factory=list)
+    members: list[dict[str, Any]] = field(default_factory=list)
+
+
+# --------------------------------------------------------------------------- GitHub records
+
+
+class GitHub(Protocol):
+    def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None: ...
+    def pull(self, number: int) -> dict[str, Any] | None: ...
+    def permission(self, login: str) -> str | None: ...
+    def on_main(self, sha: str) -> bool: ...
+    def merged_via_queue(self, number: int) -> bool: ...
+    def queue_state(self, number: int) -> str: ...
+    def required_checks_passed(self, number: int) -> bool: ...
+
+
+# Whether a merge queue governed main when the admission pull request merged.
+QUEUE_ACTIVE, QUEUE_INACTIVE, QUEUE_UNKNOWN = "active", "inactive", "unknown"
+
+
+@dataclass
+class RecordedGitHub:
+    """GitHub records captured from REST; the runtime reads owner records only through it.
+
+    A pull record may carry ``queue_state`` (default ``active``) and ``required_checks``
+    (default True): the merge-queue state on main at its merge, and whether every required
+    check passed on the commit GitHub tested for it.
+    """
+
+    pulls: dict[int, dict[str, Any]]
+    reviews: dict[int, list[dict[str, Any]]]
+    comments: dict[int, list[dict[str, Any]]]
+    permissions: dict[str, str]
+    main_commits: set[str]
+
+    def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None:
+        for number, records in self.comments.items():
+            for record in records:
+                if record.get("id") == comment_id:
+                    return number, record
+        return None
+
+    def pull(self, number: int) -> dict[str, Any] | None:
+        record = self.pulls.get(number)
+        if record is None:
+            return None
+        return {
+            k: record[k]
+            for k in ("merged", "merge_commit_sha", "merged_at")
+            if k in record
+        }
+
+    def permission(self, login: str) -> str | None:
+        return self.permissions.get(login)
+
+    def on_main(self, sha: str) -> bool:
+        return sha in self.main_commits
+
+    def merged_via_queue(self, number: int) -> bool:
+        return bool((self.pulls.get(number) or {}).get("via_merge_queue"))
+
+    def queue_state(self, number: int) -> str:
+        return str((self.pulls.get(number) or {}).get("queue_state", QUEUE_ACTIVE))
+
+    def required_checks_passed(self, number: int) -> bool:
+        return bool((self.pulls.get(number) or {}).get("required_checks", True))
+
+
+def _merge_queue_applies(ruleset: dict[str, Any], main_ref: str) -> bool:
+    """Whether *ruleset* carries a merge-queue rule targeting the default branch."""
+    if ruleset.get("target") not in (None, "branch"):
+        return False
+    if not any(
+        rule.get("type") == "merge_queue" for rule in ruleset.get("rules") or []
+    ):
+        return False
+    include = (((ruleset.get("conditions") or {}).get("ref_name")) or {}).get(
+        "include"
+    ) or []
+    return any(
+        ref in ("~DEFAULT_BRANCH", "~ALL", f"refs/heads/{main_ref}") for ref in include
+    )
+
+
+class RestGitHub:
+    """The live reader: ``gh api`` GET over REST only. ``merged_by`` is never requested."""
+
+    def __init__(
+        self,
+        repository: str = REPOSITORY,
+        main_ref: str = "main",
+        checkout: Path | None = None,
+    ) -> None:
+        self.repository = repository
+        self.main_ref = main_ref
+        # Used only to clone the candidate head the Core evidence is judged against.
+        self.checkout = checkout
+
+    def _raw(self, path: str) -> bytes:
+        """The body of ``GET /{path}`` exactly as GitHub serves it."""
+        done = subprocess.run(
+            ["gh", "api", "--method", "GET", "--allow-escape-sequences", path],
+            capture_output=True,
+            check=False,
+        )
+        if done.returncode != 0:
+            raise RuntimeInputError(
+                f"GitHub read failed: {path}: {done.stderr.decode(errors='replace').strip()}"
+            )
+        return done.stdout
+
+    def _get_in(self, repository: str, path: str) -> Any:
+        """A JSON body of ``repos/{repository}/{path}``; unreadable is RuntimeInputError."""
+        body = self._raw(f"repos/{repository}/{path}")
+        try:
+            return json.loads(body)
+        except ValueError as exc:
+            raise RuntimeInputError(f"GitHub read is not JSON: {path}: {exc}") from exc
+
+    def _get(self, path: str) -> Any:
+        return self._get_in(self.repository, path)
+
+    def _get_raw(self, path: str) -> bytes:
+        """A non-JSON body (a job log, an artifact zip) of this repository."""
+        return self._raw(f"repos/{self.repository}/{path}")
+
+    def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None:
+        record = self._get(f"issues/comments/{comment_id}")
+        issue_url = record.get("issue_url") if isinstance(record, dict) else None
+        tail = str(issue_url or "").rsplit("/", 1)[-1]
+        if not isinstance(issue_url, str) or not tail.isdigit():
+            raise RuntimeInputError(
+                f"comment {comment_id} names no issue (issue_url {issue_url!r})"
+            )
+        return int(tail), record
+
+    def pull(self, number: int) -> dict[str, Any] | None:
+        record = self._get(f"pulls/{number}")
+        return {
+            "merged": record.get("merged"),
+            "merge_commit_sha": record.get("merge_commit_sha"),
+            "merged_at": record.get("merged_at"),
+            "head_sha": (record.get("head") or {}).get("sha"),
+        }
+
+    def permission(self, login: str) -> str | None:
+        return self._get(f"collaborators/{login}/permission").get("permission")
+
+    def on_main(self, sha: str) -> bool:
+        compare = self._get(f"compare/{sha}...{self.main_ref}")
+        return compare.get("status") in {"identical", "ahead"}
+
+    def merged_via_queue(self, number: int) -> bool:
+        """Whether this pull request's own merge was built by the merge queue.
+
+        Branch policy says nothing about how one pull request merged (a bypass, or a merge
+        before the rule existed), so this reads the record of that merge: a successful
+        ``merge_group`` run on ``gh-readonly-queue/<main>/pr-<number>-…`` whose head is the
+        pull request's merge commit (the queue moves main to the group's commit).
+        """
+        sha = (self.pull(number) or {}).get("merge_commit_sha")
+        if not isinstance(sha, str) or not _SHA.match(sha):
+            return False
+        runs = self._get(f"actions/runs?event=merge_group&head_sha={sha}&per_page=100")
+        prefix = f"gh-readonly-queue/{self.main_ref}/pr-{number}-"
+        return any(
+            run.get("head_sha") == sha
+            and str(run.get("head_branch") or "").startswith(prefix)
+            and run.get("conclusion") == "success"
+            for run in runs.get("workflow_runs") or []
+        )
+
+    def queue_state(self, number: int) -> str:
+        """The merge-queue state on main when this pull request merged.
+
+        A ruleset carrying a ``merge_queue`` rule for main counts as it stood at the merge:
+        last changed at or before ``merged_at``, its current enforcement is the enforcement
+        then. A queue ruleset changed after the merge leaves that state unknown; GitHub
+        keeps no ruleset history to read it from.
+        """
+        merged_at = (self.pull(number) or {}).get("merged_at")
+        if not isinstance(merged_at, str):
+            return QUEUE_UNKNOWN
+        listed = self._get("rulesets?includes_parents=true&per_page=100")
+        state = QUEUE_INACTIVE
+        for entry in listed if isinstance(listed, list) else []:
+            ruleset = self._get(f"rulesets/{entry.get('id')}?includes_parents=true")
+            if not _merge_queue_applies(ruleset, self.main_ref):
+                continue
+            updated = ruleset.get("updated_at")
+            if not isinstance(updated, str) or _instant(updated) > _instant(merged_at):
+                state = QUEUE_UNKNOWN if state != QUEUE_ACTIVE else state
+            elif ruleset.get("enforcement") == "active":
+                state = QUEUE_ACTIVE
+        return state
+
+    def _paged(self, path: str, key: str) -> list[dict[str, Any]]:
+        """Every entry of a paged REST listing; a listing short of its total is unreadable."""
+        entries: list[dict[str, Any]] = []
+        page = 1
+        while True:
+            doc = self._get(
+                f"{path}{'&' if '?' in path else '?'}per_page={_PAGE}&page={page}"
+            )
+            batch = doc.get(key) if isinstance(doc, dict) else None
+            total = doc.get("total_count") if isinstance(doc, dict) else None
+            if (
+                not isinstance(batch, list)
+                or isinstance(total, bool)
+                or not isinstance(total, int)
+            ):
+                raise RuntimeInputError(f"{path}: the listing is malformed")
+            entries += batch
+            if not batch or len(entries) >= total:
+                break
+            page += 1
+        if len(entries) != total or not all(isinstance(e, dict) for e in entries):
+            raise RuntimeInputError(
+                f"{path}: the listing is incomplete ({len(entries)} of {total} {key})"
+            )
+        return entries
+
+    def required_checks_passed(self, number: int) -> bool:
+        """Whether every check main requires succeeded on the commit GitHub tested.
+
+        A pull request's checks run on its merge ref and report on its head commit, which
+        is the commit GitHub gated the merge on. No required check means nothing proves CI.
+        Each required check is judged by its LATEST run on that commit (a later failed or
+        pending run supersedes an earlier success), bound to the tested head and to the app
+        main's rule names (GitHub Actions when it names none). Commit statuses never count.
+        Core's check is judged by its CI evidence (``core_check_passed``). Evidence that
+        cannot be read completely raises RuntimeInputError.
+        """
+        head = (self.pull(number) or {}).get("head_sha")
+        if not isinstance(head, str) or not _SHA.match(head):
+            return False
+        required: dict[str, Any] = {}
+        for rule in self._get(f"rules/branches/{self.main_ref}") or []:
+            if rule.get("type") != "required_status_checks":
+                continue
+            for check in (rule.get("parameters") or {}).get(
+                "required_status_checks"
+            ) or []:
+                if check.get("context"):
+                    required[check["context"]] = check.get("integration_id")
+        if not required:
+            return False
+        runs = self._paged(f"commits/{head}/check-runs", "check_runs")
+        for context, app in required.items():
+            named = [run for run in runs if run.get("name") == context]
+            if not named:
+                return False
+            latest = max(named, key=lambda run: int(run.get("id") or 0))
+            if (
+                latest.get("head_sha") != head
+                or (latest.get("app") or {}).get("id") != (app or GITHUB_ACTIONS_APP_ID)
+                or latest.get("status") != "completed"
+                or latest.get("conclusion") != "success"
+            ):
+                return False
+            if context == CORE_CHECK and not self.core_check_passed(
+                number, head, latest
+            ):
+                return False
+        return True
+
+    def core_evidence(self, check: dict[str, Any]) -> dict[str, Any]:
+        """The existing ``l9.projection-admission-ci-evidence/v1`` envelope, over REST.
+
+        It groups GitHub's own records of the run attempt behind Core's check run (whose id
+        is its job id), as ``check_admission_closure.load_ci_evidence`` documents them.
+        """
+        import check_admission_closure as cac  # local: check_admission_closure imports this
+
+        job_id = check.get("id")
+        job = self._get(f"actions/jobs/{job_id}")
+        run_id, attempt = job.get("run_id"), job.get("run_attempt")
+        base = f"actions/runs/{run_id}/attempts/{attempt}"
+        jobs = self._paged(f"{base}/jobs", "jobs")
+        text = self._get_raw(f"actions/jobs/{job_id}/logs").decode("utf-8", "replace")
+        run = self._get(base)
+        evidence: dict[str, Any] = {
+            "schema": cac.CI_EVIDENCE_SCHEMA,
+            "run": run,
+            "jobs": {"total_count": len(jobs), "jobs": jobs},
+            "job_log": {"job_id": job_id, "text": text},
+        }
+        lines = cac._log_lines(text)
+        requirement = cac.CI_DEFAULT_REQUIREMENT
+        core = sorted(cac._log_values(lines, "CORE_SHA"))
+        if len(core) == 1:
+            source = requirement["workflow_repository"]
+            evidence["workflow_definition"] = {
+                "repository": source,
+                "ref": core[0],
+                "content": self._get_in(
+                    source, f"contents/{requirement['workflow_path']}?ref={core[0]}"
+                ),
+            }
+            evidence["workflow_ancestry"] = self._get_in(
+                source, f"compare/{core[0]}...main"
+            )
+        revisions = sorted(set(cac._log_entries(lines, "REVISION")))
+        if run.get("event") in cac.CI_MERGE_EVENTS and len(revisions) == 1:
+            evidence["tested_revision"] = self._get(f"git/commits/{revisions[0]}")
+        artifacts = self._paged(f"actions/runs/{run_id}/artifacts", "artifacts")
+        evidence["test_artifacts"] = [
+            {
+                "artifact": artifact,
+                "archive_base64": base64.b64encode(
+                    self._get_raw(f"actions/artifacts/{artifact.get('id')}/zip")
+                ).decode(),
+            }
+            for artifact in artifacts
+            if str(artifact.get("name") or "").startswith(cac.CORE_RECEIPT_ARTIFACT)
+        ]
+        return evidence
+
+    def core_check_passed(self, number: int, head: str, check: dict[str, Any]) -> bool:
+        """Core's check, judged by the existing CI evidence consumer on the candidate head.
+
+        ``ci_verification`` binds the run to the head, its tested merge to main as it stood
+        at the decision's merge (the merge commit's first parent), and the workflow to Core;
+        ``ci_suite_obligations`` then requires every suite satisfied, which only a verified
+        Core receipt does.
+        """
+        import check_admission_closure as cac  # local: check_admission_closure imports this
+
+        if self.checkout is None:
+            raise RuntimeInputError(
+                "no checkout: the Core evidence cannot be judged against the candidate head"
+            )
+        evidence = self.core_evidence(check)
+        merge = (self.pull(number) or {}).get("merge_commit_sha")
+        with tempfile.TemporaryDirectory() as tmp:
+            clone = Path(tmp) / "candidate"
+            steps = (
+                [
+                    "clone",
+                    "--quiet",
+                    "--shared",
+                    "--no-checkout",
+                    str(self.checkout),
+                    str(clone),
+                ],
+                ["-C", str(clone), "update-ref", "--no-deref", "HEAD", head],
+            )
+            for args in steps:
+                done = subprocess.run(
+                    ["git", *args], capture_output=True, text=True, check=False
+                )
+                if done.returncode != 0:
+                    raise RuntimeInputError(
+                        f"candidate head {head} unreadable: {done.stderr.strip()}"
+                    )
+            main = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(clone),
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    f"{merge}^1",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if main.returncode != 0:
+                raise RuntimeInputError(
+                    f"the merge {merge} has no readable first parent"
+                )
+            ci = cac.ci_verification(clone, evidence, main_revision=main.stdout.strip())
+            if ci["status"] != "satisfied":
+                return False
+            suites = cac.ci_suite_obligations(clone, ci, evidence)
+        return bool(suites) and all(s["status"] == "satisfied" for s in suites.values())
+
+
+def _instant(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+# --------------------------------------------------------------------------- versions
+
+
+def _key(version: str) -> tuple[int, int, int]:
+    match = _VERSION.match(version)
+    if not match:
+        raise RuntimeInputError(f"not a release version: {version}")
+    return int(match[1]), int(match[2]), int(match[3])
+
+
+def _versions(repo: Path) -> list[str]:
+    root = repo / RELEASES
+    if not root.is_dir():
+        return []
+    return sorted((p.name for p in root.iterdir() if _VERSION.match(p.name)), key=_key)
+
+
+def _packets(repo: Path, version: str) -> list[Path]:
+    root = repo / RELEASES / version
+    if not root.is_dir():
+        return []
+    return sorted(p for p in root.iterdir() if _PACKET.match(p.name))
+
+
+def _packet_texts(repo: Path, version: str, ref: str | None) -> list[tuple[str, str]]:
+    """``(path, text)`` of each decision packet of *version*, at git *ref* or on disk."""
+    if ref is None:
+        return [
+            (f"{RELEASES}/{version}/{p.name}", p.read_text(encoding="utf-8"))
+            for p in _packets(repo, version)
+        ]
+    where = f"{ref}:{RELEASES}/{version}"
+    listed = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "--name-only", where],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if listed.returncode != 0:
+        return []
+    texts = []
+    for name in sorted(n for n in listed.stdout.splitlines() if _PACKET.match(n)):
+        shown = subprocess.run(
+            ["git", "-C", str(repo), "show", f"{where}/{name}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if shown.returncode != 0:
+            raise RuntimeInputError(f"{where}/{name} listed but unreadable")
+        texts.append((f"{RELEASES}/{version}/{name}", shown.stdout))
+    return texts
+
+
+def is_successor(version: str) -> bool:
+    """Whether *version* is above the cutover: admitted only by its decision packet."""
+    return _key(version) > _key(CUTOVER_VERSION)
+
+
+def default_github(checkout: Path | None = None) -> GitHub:
+    """The GitHub reader the skill's entry points use. Tests replace it.
+
+    *checkout* is used only to clone the candidate head Core's evidence is judged on.
+    """
+    return RestGitHub(checkout=checkout)
+
+
+# --------------------------------------------------------------------------- packet
+
+
+def packet_fields(checkout: Path, admission_commit: str) -> list[str]:
+    """The admitted AdmissionDecisionPacket fields, read with git at *admission_commit*.
+
+    *admission_commit* is the admission commit of the predecessor ``admitted_predecessor``
+    verifies ADMITTED: the verifier machinery is that admitted tree, never a working copy,
+    the release under evaluation or a release that merely carries a packet. The admitted
+    tree defines the packet catalog as the admission machinery; no admission workflow spec,
+    criteria profile or compiler pin is admitted, so none is read.
+    """
+    shown = subprocess.run(
+        ["git", "-C", str(checkout), "show", f"{admission_commit}:{PACKET_CATALOG}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if shown.returncode != 0:
+        raise RuntimeInputError(
+            f"{PACKET_CATALOG} unreadable at the admitted predecessor's admission "
+            f"commit {admission_commit}"
+        )
+    catalog = yaml.safe_load(shown.stdout) or {}
+    entry = (catalog.get("packets") or {}).get("admission_decision") or {}
+    if entry.get("canonical_name") != "AdmissionDecisionPacket":
+        raise RuntimeInputError(f"{PACKET_CATALOG} declares no AdmissionDecisionPacket")
+    fields = entry.get("required_semantics")
+    if not isinstance(fields, list) or not fields:
+        raise RuntimeInputError(
+            "AdmissionDecisionPacket declares no required semantics"
+        )
+    return [str(f) for f in fields]
+
+
+def packet_problems(packet: Any, fields: list[str], version: str) -> list[str]:
+    if not isinstance(packet, dict):
+        return ["packet is not a JSON object"]
+    problems = [f"packet field missing: {f}" for f in fields if f not in packet]
+    extra = sorted(set(packet) - set(fields))
+    problems += [f"packet field not admitted: {f}" for f in extra]
+    if problems:
+        return problems
+    ref = packet["candidate_ref"]
+    if not isinstance(ref, dict) or set(ref) != {"version", "commit"}:
+        problems.append("candidate_ref must be {version, commit}")
+    else:
+        if ref["version"] != version:
+            problems.append(
+                f"candidate_ref.version {ref['version']!r} is not {version}"
+            )
+        if not isinstance(ref["commit"], str) or not _SHA.match(ref["commit"]):
+            problems.append("candidate_ref.commit is not a full commit id")
+    if not isinstance(packet["candidate_digest"], str) or not _DIGEST.match(
+        packet["candidate_digest"]
+    ):
+        problems.append("candidate_digest is not a sha256 digest")
+    if packet["decision"] not in DECISIONS:
+        problems.append(f"decision must be one of {list(DECISIONS)}")
+    authority = packet["authority_ref"]
+    if (
+        not isinstance(authority, dict)
+        or authority.get("repository") != REPOSITORY
+        or authority.get("kind") != "issue_comment"
+        or not isinstance(authority.get("id"), int)
+    ):
+        problems.append(f"authority_ref must name an issue_comment id on {REPOSITORY}")
+    return problems
+
+
+def semantics_tree(repo: Path, commit: str) -> str | None:
+    """The ``semantics/`` tree of *commit* in *repo*, or None when it cannot be resolved."""
+    if not isinstance(commit, str) or not _SHA.match(commit):
+        return None
+    done = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{commit}:semantics",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    tree = done.stdout.strip()
+    return tree if done.returncode == 0 and _SHA.match(tree) else None
+
+
+def owner_line(packet: dict[str, Any], tree: str) -> str:
+    """The exact line the owner writes: version, approved ``semantics/`` tree, subject digest."""
+    ref = packet["candidate_ref"]
+    return f"ADMIT-SUBJECT {ref['version']} {tree} {packet['candidate_digest']} verify=PASS"
+
+
+def authority_problems(
+    packet: dict[str, Any], github: GitHub, tree: str
+) -> tuple[list[str], int | None]:
+    found = github.comment(packet["authority_ref"]["id"])
+    if found is None:
+        return ["authority_ref names no GitHub record"], None
+    number, record = found
+    user = record.get("user") or {}
+    login = str(user.get("login") or "")
+    problems = []
+    if user.get("type") != "User" or login.endswith("[bot]") or login in _BOTS:
+        problems.append(f"authority record author {login!r} is not a human account")
+    if record.get("performed_via_github_app"):
+        problems.append("authority record was posted through a GitHub App")
+    if github.permission(login) != "admin":
+        problems.append(f"authority record author {login!r} lacks admin permission")
+    lines = str(record.get("body") or "").splitlines()
+    if owner_line(packet, tree) not in (line.strip() for line in lines):
+        problems.append(
+            "authority record does not carry the packet's ADMIT-SUBJECT line"
+        )
+    return problems, number
+
+
+def effectiveness_problems(number: int, github: GitHub) -> tuple[list[str], str | None]:
+    """Problems with the decision's merge, and the merge commit when there is one."""
+    pull = github.pull(number) or {}
+    problems = []
+    if pull.get("merged") is not True:
+        problems.append(f"pull request #{number} holding the decision is not merged")
+    sha = pull.get("merge_commit_sha")
+    if not isinstance(sha, str) or not github.on_main(sha):
+        problems.append(f"pull request #{number} merge commit is not on main")
+        sha = None
+    problems += merge_evidence_problems(number, github)
+    return problems, sha
+
+
+def merge_evidence_problems(number: int, github: GitHub) -> list[str]:
+    """How the admission merge must be evidenced, by the queue state on main at the merge.
+
+    .github has no merge queue (operator ruling, M-DIR-FND-118), so the no-queue path is
+    the admission path: every required check passed on the commit GitHub tested for the
+    pull request. A queue that was demonstrably active at the merge must have built it
+    (its ``merge_group`` evidence). A state that cannot be established (a disabled queue
+    ruleset edited after the merge) depends on no queue: either evidence proves the
+    merge. ``merged_by`` is never read.
+    """
+    state = github.queue_state(number)
+    where = f"pull request #{number}"
+    if state == QUEUE_ACTIVE:
+        if github.merged_via_queue(number):
+            return []
+        reason = (
+            f"{where}: a merge queue was active on main at its merge, but no "
+            "merge_group run of this pull request built the merge commit"
+        )
+        return [reason]
+    if github.required_checks_passed(number):
+        return []
+    if state != QUEUE_INACTIVE and github.merged_via_queue(number):
+        return []
+    reason = (
+        f"{where}: no merge queue was active on main at its merge, and its "
+        "required checks did not all succeed"
+        if state == QUEUE_INACTIVE
+        else f"{where}: the merge-queue state on main at its merge cannot be "
+        "established, its required checks did not all succeed, and no merge_group "
+        "run of this pull request built the merge commit"
+    )
+    return [reason]
+
+
+def binding_problems(checkout: Path, tree: str, merge_sha: str) -> list[str]:
+    """The merged ``semantics/`` must be exactly the approved tree."""
+    merged = semantics_tree(checkout, merge_sha)
+    if merged is None:
+        return [f"merge commit {merge_sha} has no semantics/ tree in the checkout"]
+    if merged != tree:
+        return [
+            (
+                f"merge commit {merge_sha} carries semantics/ tree {merged}, "
+                f"not the approved tree {tree}"
+            )
+        ]
+    return []
+
+
+def packet_merge_problems(
+    checkout: Path, version: str, packet: tuple[str, str], merge_sha: str
+) -> list[str]:
+    """The packet must be exactly the bytes the decision's own merge introduced.
+
+    A packet the effective merge does not carry, byte for byte (added or changed after the
+    merge), is not the packet the owner's decision took effect with. A packet already on
+    main before that merge was introduced by another pull request: the decision's pull
+    request is unrelated to it.
+    """
+    path, text = packet
+    parent = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(checkout),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{merge_sha}^1",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if parent.returncode != 0:
+        return [f"merge commit {merge_sha} has no parent in the checkout"]
+    merged = _packet_texts(checkout, version, merge_sha)
+    before = _packet_texts(checkout, version, parent.stdout.strip())
+    if (path, text) not in merged:
+        return [
+            (
+                f"{path} is not the packet the effective merge {merge_sha} carries: a "
+                "packet added or changed after the merge cannot admit the release"
+            )
+        ]
+    if any(name == path for name, _ in before):
+        return [
+            (
+                f"merge commit {merge_sha} did not introduce the packet: {path} was on "
+                "main before it, so the decision's pull request is unrelated to it"
+            )
+        ]
+    return []
+
+
+def decision_order_problems(
+    packet: dict[str, Any], number: int, github: GitHub
+) -> list[str]:
+    """The owner's record precedes the decision's merge and was not edited after it."""
+    found = github.comment(packet["authority_ref"]["id"])
+    record = found[1] if found is not None else {}
+    merged_at = (github.pull(number) or {}).get("merged_at")
+    created_at = record.get("created_at")
+    where = f"pull request #{number}"
+    if not isinstance(merged_at, str) or not isinstance(created_at, str):
+        return [
+            (
+                f"the owner decision and the merge of {where} cannot be ordered: "
+                "a timestamp is missing"
+            )
+        ]
+    merged = _instant(merged_at)
+    if _instant(created_at) > merged:
+        return [
+            f"the owner decision was recorded after its merge ({where}): retrospective"
+        ]
+    updated_at = record.get("updated_at")
+    if isinstance(updated_at, str) and _instant(updated_at) > merged:
+        return [
+            f"the owner decision was edited after its merge ({where}): retrospective"
+        ]
+    return []
+
+
+# --------------------------------------------------------------------------- evaluation
+
+
+def evaluate_release(
+    checkout: Path,
+    version: str,
+    *,
+    github: GitHub | None,
+    main_ref: str | None = None,
+    ref: str | None = None,
+) -> Verdict:
+    """Evaluate one release. History goes to the pinned legacy reader; successors to packets.
+
+    *main_ref* names main's history for the legacy reader, as its own CLI does (default
+    ``MAIN_REF``). A feature-branch head is not main: walking first parents from one that merged
+    main reads that merge as an edit to the release record. *ref*, when given, is the git
+    revision the successor's packet is read at (the skill's entry points pass main's);
+    otherwise it is read from the working copy.
+
+    A successor is verified by the machinery of the predecessor ``admitted_predecessor``
+    resolves ADMITTED on *main_ref* (its ``verifier_base``), resolved once and used for both
+    the packet fields and the complete subject.
+    """
+    checkout = Path(checkout)
+    if _key(version) <= _key(CUTOVER_VERSION):
+        evidence = legacy_evidence(
+            checkout, version, reader="pinned", main_ref=main_ref or MAIN_REF
+        )
+        proof = json.loads(evidence)
+        status = ADMITTED if proof.get("status") == "pass" else NOT_ADMITTED
+        return Verdict(
+            status,
+            list(proof.get("gaps") or []),
+            True,
+            version,
+            evidence_bytes=evidence,
+        )
+    bound: dict[str, Any] = {}
+    verifier: str | None = None
+
+    def verdict(status: str, reasons: list[str]) -> Verdict:
+        return Verdict(status, reasons, False, verifier, **bound)
+
+    try:
+        packets = _packet_texts(checkout, version, ref)
+    except RuntimeInputError as exc:
+        return verdict(REFUSED, [f"packet unreadable: {exc}"])
+    if not packets:
+        return verdict(NOT_ADMITTED, [f"{version} carries no AdmissionDecisionPacket"])
+    if len(packets) > 1:
+        return verdict(REFUSED, [f"{version} carries {len(packets)} decision packets"])
+    try:
+        predecessor = admitted_predecessor(
+            checkout, version, github=github, main_ref=main_ref or MAIN_REF
+        )
+    except RuntimeInputError as exc:
+        return verdict(REFUSED, [f"admitted predecessor unresolved: {exc}"])
+    verifier = predecessor[0]
+    try:
+        packet = json.loads(packets[0][1])
+        problems = packet_problems(
+            packet, packet_fields(checkout, predecessor[1]), version
+        )
+    except (OSError, ValueError, RuntimeInputError) as exc:
+        return verdict(REFUSED, [f"packet unreadable: {exc}"])
+    if problems:
+        return verdict(REFUSED, problems)
+    commit = packet["candidate_ref"]["commit"]
+    tree = semantics_tree(checkout, commit)
+    if tree is None:
+        return verdict(
+            NOT_ADMITTED,
+            [
+                (
+                    f"candidate_ref.commit {commit} has no semantics/ tree in the "
+                    "checkout: the approved subject cannot be bound"
+                )
+            ],
+        )
+    bound.update(
+        packet=packets[0][0],
+        subject_commit=commit,
+        approved_tree=tree,
+        authority_ref=packet["authority_ref"],
+    )
+    if github is None:
+        return verdict(
+            NOT_ADMITTED, ["no GitHub reader: the owner record cannot be read"]
+        )
+    # Every GitHub and git read of the owner record, the merge and its binding is inside
+    # one typed boundary: evidence that cannot be read is REFUSED, never an exception.
+    try:
+        problems, number = authority_problems(packet, github, tree)
+        if number is not None:
+            merge_problems, merge_sha = effectiveness_problems(number, github)
+            problems += merge_problems
+            problems += decision_order_problems(packet, number, github)
+            if merge_sha is not None:
+                problems += binding_problems(checkout, tree, merge_sha)
+                # One chain (F03): the packet admitted is exactly the bytes the decision's
+                # own merge introduced, not what the requested revision holds.
+                problems += packet_merge_problems(
+                    checkout, version, packets[0], merge_sha
+                )
+                bound["merge_commit"] = merge_sha
+    except RuntimeInputError as exc:
+        return verdict(REFUSED, [f"admission evidence unreadable: {exc}"])
+    if problems:
+        return verdict(NOT_ADMITTED, problems)
+    if packet["decision"] != "admit":
+        return verdict(NOT_ADMITTED, [f"the owner decision is {packet['decision']!r}"])
+    subject = derive_subject(
+        checkout,
+        version,
+        commit,
+        github=github,
+        main_ref=main_ref,
+        predecessor=predecessor,
+    )
+    bound.update(predecessor=subject.predecessor, subject_digest=subject.digest)
+    if subject.refusal is not None:
+        return verdict(REFUSED, [subject.refusal])
+    if subject.digest != packet["candidate_digest"]:
+        return verdict(
+            NOT_ADMITTED,
+            [
+                (
+                    f"candidate_digest {packet['candidate_digest']} is not the complete "
+                    f"admission subject {subject.digest} derived from the admitted "
+                    f"predecessor {subject.predecessor}: a partial subject cannot admit "
+                    "the release"
+                )
+            ],
+        )
+    return verdict(ADMITTED, [])
+
+
+# --------------------------------------------------------------------------- subject
+
+
+@dataclass(frozen=True)
+class Subject:
+    """The complete admission subject the runtime derives for a successor."""
+
+    predecessor: str | None
+    digest: str | None
+    refusal: str | None = None
+
+
+def _versions_at(repo: Path, ref: str) -> list[str]:
+    """Release versions recorded at *ref*, oldest first."""
+    done = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "--name-only", f"{ref}:{RELEASES}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise RuntimeInputError(f"no release records at {ref}")
+    return sorted((n for n in done.stdout.split() if _VERSION.match(n)), key=_key)
+
+
+def admitted_predecessor(
+    checkout: Path,
+    version: str,
+    *,
+    github: GitHub | None,
+    main_ref: str,
+) -> tuple[str, str, str]:
+    """(release, admission commit, subject commit) of the predecessor this runtime verifies.
+
+    The predecessor is the highest release below *version* in main's release history that
+    this same runtime evaluates ADMITTED: the pinned legacy reader at or below the cutover,
+    the release's own packet above it. Its commits come from that verification, never from
+    the candidate's packet, the checkout's HEAD or the working tree. A release that is not
+    admitted is not history and is passed over; one whose verification cannot complete
+    (REFUSED, or a reader failure) leaves the predecessor unresolved.
+    """
+    for prior in reversed(
+        [v for v in _versions_at(checkout, main_ref) if _key(v) < _key(version)]
+    ):
+        verdict = evaluate_release(
+            checkout, prior, github=github, main_ref=main_ref, ref=main_ref
+        )
+        if verdict.status == REFUSED:
+            raise RuntimeInputError(
+                f"{prior} cannot be verified: {'; '.join(verdict.reasons)}"
+            )
+        if verdict.status != ADMITTED:
+            continue
+        if verdict.legacy_reader_consulted:
+            proof = json.loads(verdict.evidence_bytes)
+            commit, subject = proof.get("admission_commit"), proof.get("subject_commit")
+        else:
+            commit, subject = verdict.merge_commit, verdict.subject_commit
+        if not commit or not subject:
+            raise RuntimeInputError(
+                f"{prior} is admitted but its admission or subject commit is not bound"
+            )
+        return prior, commit, subject
+    raise RuntimeInputError(f"no release below {version} is admitted on {main_ref}")
+
+
+def derive_subject(
+    checkout: Path,
+    version: str,
+    commit: str,
+    *,
+    github: GitHub | None,
+    main_ref: str | None,
+    predecessor: tuple[str, str, str] | None = None,
+) -> Subject:
+    """The complete admission subject of *commit*, measured from the admitted predecessor.
+
+    Reuses the skill's own machinery, unchanged: the verifier's approved-subject tree
+    (``verify_admission_evidence._SubjectTree``), ``discover_admission_subject.discover`` and
+    ``subject_document`` for the subject, ``check_admission_closure.registration`` for its
+    records and ``check_admission_closure.digest`` for the digest (the method behind
+    v3.57.0's union ``sha256:6ffc2344…``). Any unresolved step is a refusal; nothing falls
+    back, defaults or admits a subset. *predecessor*, when given, is the triple
+    ``admitted_predecessor`` already resolved for this evaluation; it is never re-resolved.
+    """
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+    import discover_admission_subject as disc
+    import verify_admission_evidence as vae
+
+    checkout = Path(checkout)
+    try:
+        prior, admission, subject_commit = predecessor or admitted_predecessor(
+            checkout,
+            version,
+            github=github,
+            main_ref=main_ref or MAIN_REF,
+        )
+    except RuntimeInputError as exc:
+        return Subject(None, None, f"admitted predecessor unresolved: {exc}")
+    try:
+        before = (
+            cac.Tree(checkout, admission)
+            if subject_commit == admission
+            else vae._SubjectTree(checkout, admission, subject_commit)
+        )
+        candidate = cac.Tree(checkout, commit)
+        found = disc.discover(checkout, before, candidate)
+        if found["status"] != "pass":
+            return Subject(
+                prior,
+                None,
+                "admission subject discovery is incomplete: "
+                + "; ".join(found["gaps"]),
+            )
+        document = disc.subject_document(found)
+        subject = {k: list(document.get(k, [])) for k in (*cac.ITEM_KINDS, "revisions")}
+        if not any(subject[k] for k in cac.ITEM_KINDS):
+            return Subject(prior, None, f"nothing changed since {prior}: no subject")
+        registered = cac.registration(candidate, subject)
+    except cac.InputError as exc:
+        return Subject(prior, None, f"admission subject unresolved: {exc}")
+    if (
+        registered["status"] != "pass"
+        or registered["gaps"]
+        or registered["unresolvable_declarations"]
+    ):
+        reasons = list(registered["gaps"]) + list(
+            registered["unresolvable_declarations"]
+        )
+        return Subject(
+            prior,
+            None,
+            "admission subject registration is incomplete: "
+            + ("; ".join(map(str, reasons)) or registered["status"]),
+        )
+    return Subject(prior, cac.digest(registered["records"]))
+
+
+# --------------------------------------------------------------------------- legacy reader
+
+
+def _pinned_bytes(repo: Path, path: str) -> bytes:
+    done = subprocess.run(
+        ["git", "-C", str(repo), "show", f"{LEGACY_READER_PIN['commit']}:{path}"],
+        capture_output=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise RuntimeInputError(f"legacy reader pin unreadable: {path}")
+    if hashlib.sha256(done.stdout).hexdigest() != LEGACY_READER_PIN["files"][path]:
+        raise RuntimeInputError(f"legacy reader file digest mismatch: {path}")
+    return done.stdout
+
+
+def admitted_versions_at_or_below_cutover(repo: Path) -> list[str]:
+    return [v for v in _versions(Path(repo)) if _key(v) <= _key(CUTOVER_VERSION)]
+
+
+def legacy_evidence(
+    repo: Path, version: str, *, reader: str = "pinned", main_ref: str | None = None
+) -> bytes:
+    """The legacy reader's subject-independent admission evidence for *version*, as bytes.
+
+    ``reader="pinned"`` runs the verifier exactly as pinned in ``LEGACY_READER_PIN``, extracted
+    from git and digest-checked, never the working copy.
+    """
+    if reader != "pinned":
+        raise RuntimeInputError(f"unknown legacy reader {reader!r}")
+    repo = Path(repo).resolve()
+    with tempfile.TemporaryDirectory() as tmp:
+        for path in LEGACY_READER_PIN["files"]:
+            (Path(tmp) / Path(path).name).write_bytes(_pinned_bytes(repo, path))
+        done = subprocess.run(
+            [
+                sys.executable,
+                str(SKILL_SCRIPTS / "legacy_reader_driver.py"),
+                tmp,
+                str(repo),
+                main_ref or MAIN_REF,
+                version,
+            ],
+            capture_output=True,
+            check=False,
+        )
+    if done.returncode != 0:
+        raise RuntimeInputError(
+            f"legacy reader failed for {version}: {done.stderr.decode()[-400:]}"
+        )
+    return done.stdout
+
+
+# --------------------------------------------------------------------------- closure
+
+
+def _shape_gaps(profile: Any, sources: Any) -> list[str]:
+    """Structural refusals for the closure inputs, so malformed authority is a gap."""
+    if not isinstance(profile, dict) or not isinstance(profile.get("sources"), dict):
+        return ["profile is not a mapping with a mapping of sources"]
+    if not isinstance(sources, list) or not all(isinstance(s, dict) for s in sources):
+        return ["sources is not a list of mappings"]
+    gaps = []
+    for cls in ("contracts", "invariants"):
+        entry = profile["sources"].get(cls)
+        if not isinstance(entry, dict) or not isinstance(entry.get("selectors"), list):
+            gaps.append(f"profile source {cls} declares no selector list")
+    for source in sources:
+        if source.get("class") in ("contracts", "invariants") and not isinstance(
+            source.get("document"), dict
+        ):
+            gaps.append(f"the {source.get('class')} source document is not a mapping")
+    return gaps
+
+
+def _source_shape_gaps(
+    profile: dict[str, Any], sources: Iterable[dict[str, Any]]
+) -> tuple[list[str], dict[str, Any]]:
+    gaps: list[str] = []
+    by_class: dict[str, Any] = {}
+    for source in sources:
+        cls = source.get("class")
+        if cls in by_class:
+            gaps.append(f"two sources declare the {cls} class: closure is ambiguous")
+        else:
+            by_class[cls] = source.get("document")
+    for cls in profile.get("sources") or {}:
+        if cls not in by_class:
+            gaps.append(f"no source declares the {cls} class")
+    contracts = by_class.get("contracts")
+    records = contracts.get("contracts") if isinstance(contracts, dict) else None
+    for record in records if isinstance(records, list) else []:
+        if isinstance(record, dict) and "source_invariants" not in record:
+            gaps.append(f"contract {record.get('id')!r} declares no source_invariants")
+    return gaps, by_class
+
+
+def _mechanics(compiler_src: Path | None) -> Any:
+    """The compiler's public seam at an exact, clean checkout."""
+    if compiler_src is None:
+        raise RuntimeInputError(
+            "no compiler checkout: closure is computed by the compiler only"
+        )
+    src = (Path(compiler_src) / "src").resolve()
+    if str(src) not in sys.path:
+        sys.path.insert(0, str(src))
+    return importlib.import_module("l9_semantic_compiler.mechanics")
+
+
+def close_membership(
+    profile: dict[str, Any],
+    sources: list[dict[str, Any]],
+    *,
+    compiler_src: Path | None = None,
+    mechanics: Callable[[Path | None], Any] = _mechanics,
+) -> Closure:
+    """The profile's membership closure. Never raises for malformed authority input."""
+    gaps = _shape_gaps(profile, sources)
+    if gaps:
+        return Closure(UNRESOLVED, gaps)
+    gaps, by_class = _source_shape_gaps(profile, sources)
+    if gaps:
+        return Closure(UNRESOLVED, gaps)
+    selectors = profile["sources"]
+    try:
+        seam = mechanics(compiler_src)
+        closed = seam.close_membership(
+            by_class["contracts"],
+            selectors["contracts"]["selectors"],
+            by_class["invariants"],
+            [s for s in selectors["invariants"]["selectors"] if "$sources." not in s],
+        )
+    except Exception as exc:  # noqa: BLE001 - every compiler refusal is a typed gap here
+        return Closure(UNRESOLVED, [f"{type(exc).__name__}: {exc}"])
+    return Closure(RESOLVED, [], closed["selectors"], closed["members"])
