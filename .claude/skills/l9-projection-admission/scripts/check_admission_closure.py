@@ -157,10 +157,10 @@ VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # The release-README status grammar (STATUS_LINE ... NOT_ADMITTED) is legacy/status_grammar.
 # Targeted local validation: the gates this script runs itself. `make test`, the full
 # suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*).
-# `make validate` is not either (M-DIR-FND-315 F02/F03): it re-runs validate-semantics.py,
-# which ``run_validator`` already ran once, and then this skill's whole test suite, the
-# suite CI runs once per context. Its SHA-pin audit is CI's `validate` phase
-# (CI_REQUIRED_PHASES), proven by the same evidence.
+# `make validate` is not either (M-DIR-FND-315 F02): it re-runs validate-semantics.py,
+# which ``run_validator`` already ran once (and, under GITHUB_ACTIONS, this skill's
+# suite, #405). Its SHA-pin audit is CI's `validate` phase (CI_REQUIRED_PHASES),
+# proven by the same evidence.
 MAKE_GATES = ("check",)
 # The full suite, as a separate obligation: never executed here, only verified from the
 # records of a CI run bound to the exact candidate (ci_verification).

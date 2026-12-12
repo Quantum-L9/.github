@@ -3,8 +3,11 @@
 # #368 changed an admitted decision record (docs/adr/ADR-047) and merged with
 # every check green while .claude/skills/l9-projection-admission/tests failed
 # on main (RealHistoryCriterionIII): no pull_request workflow ran that suite.
-# `make validate` runs it locally (Repo.mk repo-validate); this job runs the
-# same unittest discovery in CI for the paths whose bytes the suite reads.
+# Hosted Core runs that suite inside `make validate` on a pull request whose
+# base is the default branch. This job runs the same unittest discovery for
+# the paths whose bytes the suite reads when that Core run is absent: a push
+# to main (Core's default-branch push does not execute repo-validate here),
+# and a pull request whose base is not the default branch.
 #
 # #369 then merged at a head cut before #368 and #371 changed ADR-047 and
 # docs/adr/README.md, so its v3.57.0 HASHES.sha256 named stale bytes and main
@@ -18,9 +21,9 @@
 # closed against the base its last run saw, and a branch updated with the
 # current main gets a fresh run. No job here duplicates it.
 #
-# M-DIR-FND-315 (F03): on a pull request to main the suite is Core's alone; this
-# workflow runs it for stacked pull requests and on push, and evaluates the
-# released successors on main in every context (route (b)).
+# M-DIR-FND-315: the released-successors job evaluates every release above the
+# cutover on main with the packet runtime in every context (route (b)). It runs
+# no suite and no semantic closure.
 #
 # Observational only: it reads the tree and the full history and writes
 # nothing (L9-VALIDATION-001). Campaign foundation-12-10, lane FND-L6,
@@ -60,15 +63,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # M-DIR-FND-315 F03: the suite runs once per CI context. On a pull request to main,
-  # Core's required Analyze check runs it: .github is not a CI-CLASS repository
-  # (l9-ci-core org-ci.yml PR_CLASS_REPOSITORIES), so every such PR is class code and
-  # Core runs `make validate`, whose Repo.mk repo-validate recipe ends with this same
-  # `unittest discover`; ci_suite_obligations judges the admission suite from that
-  # Core run's artifacts and receipts, not from this job. Core does not run for a
-  # stacked pull request (base other than main) or on push, so this job keeps both.
   admission-suite:
-    if: github.event_name != 'pull_request' || github.base_ref != 'main'
+    # Default-branch pull requests already run this suite inside Analyze
+    # (central Core). Keep the job for pushes to main and for stacked bases.
+    if: github.event_name == 'push' || github.base_ref != github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

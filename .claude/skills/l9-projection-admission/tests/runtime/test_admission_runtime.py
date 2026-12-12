@@ -1526,6 +1526,8 @@ print(json.dumps({"status": verdict.status, "reasons": verdict.reasons,
                   "verifier_base": verdict.verifier_base}))
 """
 _M_MAIN_REF = "origin/main"
+#: main before v3.57.0's real packet landed (#391); AdmittedMachinery builds on it.
+_M_FIXTURE_MAIN = "7245104579f6f2f65abe9588dfcd3941e4320817"
 _M_CATALOG = "semantics/packet_catalog.yaml"
 _M_GIT_ENV = {
     "GIT_AUTHOR_NAME": "fixture",
@@ -1605,7 +1607,10 @@ class AdmittedMachinery(unittest.TestCase):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
-        self.main = _mgit(REPO, "rev-parse", _M_MAIN_REF)
+        # Pinned: the fixture builds a synthetic v3.57.0 on this base. Live main
+        # now carries the real v3.57.0 packet (#391), which the synthetic one would
+        # collide with as a "changed after it landed" admitted packet.
+        self.main = _mgit(REPO, "rev-parse", _M_FIXTURE_MAIN)
         self.clone = self.root / "clone"
         _mgit(
             self.root,
@@ -1618,6 +1623,19 @@ class AdmittedMachinery(unittest.TestCase):
         )
         _mgit(self.clone, "update-ref", f"refs/remotes/{_M_MAIN_REF}", self.main)
         self.admitted_catalog = _mgit(REPO, "show", f"{self.main}:{_M_CATALOG}")
+        self.assertEqual(
+            _mgit(
+                self.clone,
+                "ls-tree",
+                "--name-only",
+                self.main,
+                "--",
+                f"docs/semantic-foundation/{V357}/admission-decision.json",
+                "docs/semantic-foundation/v3.57.1/admission-decision.json",
+            ),
+            "",
+            "Historical admission fixture must start before packet introduction",
+        )
 
     def _commit(self, parent: str, files: dict[str, str]) -> str:
         """A commit on *parent* adding *files* (path -> text), built with plumbing."""
@@ -1701,6 +1719,7 @@ class AdmittedMachinery(unittest.TestCase):
             }
         )
         verdict = self._verdict(scripts, "v3.57.1", main, owner_record=False)
+        self.assertEqual(verdict["status"], "NOT_ADMITTED", verdict)
         self.assertEqual(verdict["verifier_base"], "v3.56.0", verdict)
 
     def test_candidate_altered_criteria_do_not_admit_an_extra_field(self) -> None:
