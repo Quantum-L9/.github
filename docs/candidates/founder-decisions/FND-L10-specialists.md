@@ -135,6 +135,33 @@ Per the CTO's (a)3 answer, D3 is the CTO's owner disposition, not the operator's
 decides `would_be_carried_by: []`, and for none does it decide between D3b and D3c, so all 33
 are listed for the CTO.
 
+**Resolution sweep (CTO answer, 03:05Z, 2026-12-12): 0 of 33 resolved; one residual decision,
+FND-D18-PRAUDIT-DISP.** Sources searched, all at `.github` main `88fa4077`:
+
+- `evidence/pr_audit_equivalence.json` (`0ad190c7`): every one of the 33 rows records
+  `proposed_disposition: unresolved` with a rationale that says removal changes what an audit
+  can cite. The evidence proposes no removal for any node.
+- `semantics/domain_consumer_bindings.yaml`: no admitted binding records a predecessor migration
+  disposition. Four admitted bindings carry the same unresolved coordinate
+  (`blocks: consumer_migration`): `gar@1` (:132), `strategic-planner@1` (:166), `cursor@1`
+  (:198) and `coding-agent@1` (:230).
+- `evidence/gar_dispositions.json`: class recommendations are proposals, not rulings, and its
+  `authority_model` recommendation is also `unresolved`.
+- The ledger (FND-D9, D15, D16, D17) and the master answers: none rules on predecessor migration
+  dispositions.
+
+FND-D18-PRAUDIT-DISP options (one choice for all 33, or per source class):
+
+| Option | Mechanical consequence |
+|---|---|
+| **A = `unresolved` (recommended)** | No semantics change. The binding admits as drafted in #389: the coordinate stays, RC-034 counts it in `migration_blocked` only (`scripts/validate-semantics.py:16898`), and neither admission nor `binding_activation` is blocked. The CG [FND-A132] rebind can activate; the predecessor `pr-audit@1` cannot be retired until a later decision. |
+| B = `removed` | A new binding revision in #389 records 33 `removed` dispositions and drops the coordinate. The audit stops receiving the 27 terms (including `authority`, `provenance`, `receipt`) and the six rule sets, and cites them undefined. Re-run closure; the subject digest changes. |
+| C = carried by domain successors | New domain selection: a successor of each affected domain profile that selects the nodes, each its own registration, closure and release, ahead of #389. Changes the admission order. |
+
+Recommendation A: it is the no-meaning-change option, it is the state the four admitted bindings
+already carry, and it unblocks the [FND-A132] apply. B and C stay available later as a
+successor of `pr-audit@1`.
+
 **D7. `contracts-conformance@1` vs `@2` across consumers.**
 
 Facts at `8dfbd78`:
