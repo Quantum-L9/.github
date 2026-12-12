@@ -1431,6 +1431,33 @@ class EntryPointsUseThePacketRuntime(_Case):
         status_grammar.accepted_adr(cac.Tree(checkout, "HEAD"), subject["version"])
         self.assertEqual(self.trap.hits, [f"accepted_adr({subject['version']})"])
 
+    def test_entry_points_read_packet_and_predecessor_at_one_main(self) -> None:
+        """The predecessor is resolved on the same main the packet is read at.
+
+        Found by the admission rehearsal: with the predecessor walked on origin/main while
+        the packet was read at the given main, a successor whose predecessor is a packet
+        release admitted on that main came out CANDIDATE.
+        """
+        from unittest import mock
+
+        import check_admission_closure as cac
+
+        checkout, subject, rt = self._fixture(packet=True)
+        inner = rt.evaluate_release
+        seen: list[tuple[str, Any]] = []
+
+        def spy(*args: Any, **kwargs: Any) -> Any:
+            seen.append((args[1], kwargs.get("main_ref")))
+            return inner(*args, **kwargs)
+
+        patcher = mock.patch("admission_runtime.evaluate_release", spy)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        main = cac.Tree(checkout, "HEAD")
+        cac.successor_verdict(main, subject["version"])
+        self.assertTrue(seen, "the entry point did not reach the runtime")
+        self.assertEqual(seen[0], (subject["version"], main.ref))
+
     def test_entry_points_bind_the_core_reader_to_the_checkout(self) -> None:
         """F02: the reader judging "Analyze (central Core)" clones the checkout under test.
 

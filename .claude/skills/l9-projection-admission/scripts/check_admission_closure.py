@@ -1596,10 +1596,13 @@ def successor_verdict(tree: Tree, version: str) -> runtime.Verdict:
     """
     if not successor(version):
         raise InputError(f"{version} is at or below the cutover: not a packet release")
+    # One main: the packet and the admitted predecessor are both read at *tree*'s revision,
+    # never the packet here and the predecessor at whatever origin/main the checkout holds.
     return runtime.evaluate_release(
         tree.repo,
         version,
         github=runtime.default_github(checkout=tree.repo),
+        main_ref=tree.ref,
         ref=tree.ref,
     )
 
