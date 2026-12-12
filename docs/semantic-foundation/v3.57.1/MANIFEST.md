@@ -143,7 +143,7 @@ The release contains **135** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **47** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`. This candidate adds no ADR: its decision record is written by the v3.57.1 finalize, together with its ADR index line, once the owner decides the exact subject.
+The release contains **49** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md` under that label, and the count includes ADR-048, v3.57.0's decision record, and ADR-049, this candidate's decision record. Both are **Proposed** and not accepted. ADR-049 is narrative; the executable decision is the AdmissionDecisionPacket `docs/candidates/founder-decisions/v3.57.1-admission-decision.json`, whose `decision` and `authority_ref` are the owner's.
 
 ## Semantic changes
 Patch. One technology id is renamed so it no longer collides with a repository id; nothing else changes.

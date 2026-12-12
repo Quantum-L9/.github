@@ -1,5 +1,5 @@
 # Semantic Foundation v3.57.1
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. This candidate adds no ADR; its decision record is written by the v3.57.1 finalize.
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. Its decision record is ADR-049, Proposed and not accepted, which classifies the rename against L9-REVISION-001; the executable decision is the AdmissionDecisionPacket `docs/candidates/founder-decisions/v3.57.1-admission-decision.json`, which the owner completes after deciding v3.57.0.
 ## What this release adds
 One patch subject, stacked on the open v3.57.0 candidate (merged at `31b8f3f2`) and decided on its own (CTO decision M-BLK-FND-144: F-M161 is not folded into v3.57.0).
 ### F-M161: gate-sdk id collision, option C
