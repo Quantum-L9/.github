@@ -13,7 +13,7 @@ packet holds facts and exact choices only. It continues
 | Validator | Stacked on Quantum-L9/.github#389, whose RC-034 resolves a binding's declared successor version (BINDING-001, BINDING-002, COMPOSE-002). This PR adds the two ids to `DOMAIN_BINDING_IDS` and updates the bindings-count message. |
 | How built | The records are the documented rebuild of `FND-L9-apply.diff` on main `88fa4077`. `planner-binding/tools/candidate.py apply --variant B` runs first, then `founder-decisions/tools/apply_gar2.py`. The output equals that diff byte for byte, except the base blob index of `scripts/validate-semantics.py`, because main moved. |
 | Subject | `canonical_sources: [l9.source/domain-consumer-bindings@1]`. The own-subject digest is `sha256:5da19b1c6099d473ab2d09fdd28224d8fd205831138797b76f764e75b50c5aeb` (2 registration records). |
-| Release | Directory `v3.60.0` (provisional number). Admission order, CTO ruling M-ANS-FND-205: v3.57.0 → v3.57.1 (#385) → v3.58.0 (#384) → G8 → #389 → **this candidate** → autonomy@1 + technical-coordination@3 (#390) → R4b. The number is re-measured when the predecessors land: the candidate takes the next free version above the base it lands on (precedent `docs/candidates/req-sem-v1/SUCCESSOR.md` item 7). |
+| Release | Directory `v3.60.0` (provisional number). Admission order, CTO ruling FND-L6 04:02Z, from lane FND-L7's rehearsal; supersedes M-ANS-FND-205 for this candidate's position: v3.57.0 → v3.57.1 (#385) → v3.58.0 (#384) → autonomy@1 + technical-coordination@3 (#390, v3.59.0) → **this candidate** (with #389). Admission-position tree `586dde579d5e24e3832ceae5f1805df1d5b5710c`, own subject unchanged. The number is re-measured when the predecessors land: the candidate takes the next free version above the base it lands on (precedent `docs/candidates/req-sem-v1/SUCCESSOR.md` item 7). |
 
 ## 2. Rows resolved from recorded rulings or admitted evidence
 
@@ -36,11 +36,11 @@ The operator ruling of M-ASN-FND-170 reads, verbatim: "Autonomy doesn't belong i
 it belongs as a separate profile/projection that should be included in LCTO mode like architect
 and coordinate separately."
 
-`l9.projection/autonomy@1` (Quantum-L9/.github#390, admitted after this candidate) selects exactly these three
+`l9.projection/autonomy@1` (Quantum-L9/.github#390, admitted before this candidate) selects exactly these three
 records and `$.terms.bounded_autonomy`. Under the ruling, the 12 rows are carried by that
 separate profile, which the mode binds beside the role. They are not carried by gar@2's domains.
-This resolution holds once autonomy@1 is admitted. Under M-ANS-FND-205, autonomy@1 is admitted
-after this candidate, so between the two admissions the 12 rows behave as packet Q1 option A.
+This resolution holds once autonomy@1 is admitted. In the rehearsed order autonomy@1 is admitted
+before this candidate, so no interval exists in which the 12 rows behave as packet Q1 option A.
 
 ### Not resolvable from any record (searched)
 
@@ -109,8 +109,8 @@ As built, both records keep the coordinate. A yes to R2 or a B to R1 changes exa
   - This PR's own validator change is therefore only its two `DOMAIN_BINDING_IDS` entries and the
     bindings-count message.
   - #389 merges first.
-- Admission order (CTO ruling M-ANS-FND-205): v3.57.0 → v3.57.1 (#385) → v3.58.0 (#384) → G8 →
-  #389 → this candidate → autonomy@1 + technical-coordination@3 (#390) → R4b. Each predecessor
+- Admission order (CTO ruling FND-L6 04:02Z, from lane FND-L7's rehearsal; supersedes M-ANS-FND-205 for this candidate's position): v3.57.0 → v3.57.1 (#385) → v3.58.0 (#384) →
+  autonomy@1 + technical-coordination@3 (#390, v3.59.0) → this candidate (with #389). The reverse order is refused. Each predecessor
   that lands changes the base. The release number, HASHES and subject digest are then re-measured
   and re-qualified by merging the base in, never by rebasing.
 - No dependency on #373–#383.
