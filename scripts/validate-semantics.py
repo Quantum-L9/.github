@@ -16656,11 +16656,22 @@ def _rc034_bindings(
                     "BINDING-001 must resolve to exactly one domain profile",
                     report,
                 )
-        if len(set(requires) | set(conditional)) != len(requires) + len(conditional):
+
+        # BINDING-002 counts domains, not profile ids: two versions of one domain
+        # (e.g. contracts-conformance@1 required, @2 conditional) are one domain twice.
+        def domain_of(ref: object) -> str:
+            resolved = _rc034_profile_key(ref)
+            return resolved[1] if resolved is not None else str(ref)
+
+        required_domains = [domain_of(r) for r in requires]
+        conditional_domains = [domain_of(r) for r in conditional]
+        if len(set(required_domains) | set(conditional_domains)) != len(
+            required_domains
+        ) + len(conditional_domains):
             _rc034_fail(
                 path,
                 f"{field}.conditional",
-                sorted(set(requires) & set(conditional)) or "duplicate",
+                sorted(set(required_domains) & set(conditional_domains)) or "duplicate",
                 "BINDING-002 a domain is required or conditional, once",
                 report,
             )
@@ -17364,6 +17375,21 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
                     for r in binding(d, "gar")["requires"]
                     if r != "l9.projection/evidence-provenance@1"
                 ]
+            ),
+        ),
+        (
+            "D49 binding requires a domain and conditionally selects its successor",
+            B,
+            "bindings[l9.domain-consumer-binding/manus@1].conditional",
+            lambda d: (
+                binding(d, "manus")
+                .setdefault("conditional", [])
+                .append(
+                    {
+                        "profile": "l9.projection/contracts-conformance@2",
+                        "activation": "explicit_task_requirement",
+                    }
+                )
             ),
         ),
         (

@@ -179,7 +179,7 @@ because ADR-043:177 already maps `@2` to `l9.domain/contracts-conformance@1`.
 
 Per the CTO's answer, the literal was not swapped. BINDING-001 and COMPOSE-002 now derive the
 version from each binding's declared reference (`DOMAIN_PROFILE_ID`) and resolve it against the
-registered profiles. That change is committed in `scripts/validate-semantics.py` with D47, D48
+registered profiles. That change is committed in `scripts/validate-semantics.py` with D47, D48, D49
 and a successor-selection witness, so the diff carries only the binding append and its id.
 
 Applied with `pr-audit@1`, RC-034 passes, and the subject `[l9.source/domain-consumer-bindings@1]`

@@ -98,7 +98,9 @@ Two parts, landing separately:
      to `@1`-only, the witness fails on `manus@1`.
    - D47: a binding declaring the unregistered `contracts-conformance@3` fails BINDING-001.
    - D48: a binding selecting `@2` without `evidence-provenance@1` fails COMPOSE-002.
-   - RC-034-NEG has 49 cases.
+   - D49: a binding requiring `contracts-conformance@1` and conditionally selecting `@2` fails
+     BINDING-002, which counts domains, not profile ids (Codex finding on #389).
+   - RC-034-NEG has 50 cases.
 2. **The registration**: `records/pr-audit-registration.diff` (sha256
    `ea04c0dd7b2b689a95b3fba4356ea67de54d3e49fe6867eeb81bb50b8cc36d99`), the exact apply on top
    of part 1. It appends `pr_audit_binding.candidate.yaml` to
@@ -113,7 +115,7 @@ Applied in a scratch clone of `3d108fd` (part 1) on main `88fa4077`
 (`evidence/pr_audit_registration.json`):
 
 - `validate-semantics.py`: RC-034 pass (9 bindings, every cross-domain reference bound);
-  RC-034-NEG pass, 49 cases. The only failure is SC-008: the open release `v3.57.0` records the
+  RC-034-NEG pass, 50 cases. The only failure is SC-008: the open release `v3.57.0` records the
   pre-apply bytes of `semantics/domain_consumer_bindings.yaml`. It clears when the release that
   carries this subject records the applied bytes.
 - `discover_admission_subject.py --base 88fa4077`: status `pass`, no gaps;
