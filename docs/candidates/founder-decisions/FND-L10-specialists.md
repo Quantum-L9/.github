@@ -44,7 +44,7 @@ Main has moved past `34616cf4` (#369) to `6759347` (#364, #361). Each row below 
 
 | | |
 |---|---|
-| Owner decision this packet asks for | **FND-D9.1. Admit the option C subject below as its own release line: yes or no.** **Answered yes from recorded decision FND-D9 = A** (operator, "5-a", relayed by the master 2026-12-11T20:53Z; ledger: canonical memory `dot-github` decision record `8af73262-81b8-4cc8-9af2-3e600345d186`, "Foundation qualifies the gate-sdk fix on current main as its own admission line … not folded into v3.57.0"). It is the only path that changes admitted meaning and makes `l9.compose/architecture-intelligence@1` compose at a current revision. **FND-D9.2. `l9.binding/python-gate-node@1`: keep @1 with the changed `transport_technology` value (recommended; discovery requires no successor), or cut a `python-gate-node@2` successor.** |
+| Owner decision this packet asks for | **FND-D9.1. Admit the option C subject below as its own release line: yes or no.** **Answered yes from recorded decision FND-D9 = A** (ledger FND-D9; operator, "5-a", relayed by the master 2026-12-11T20:53Z; ledger: canonical memory `dot-github` decision record `8af73262-81b8-4cc8-9af2-3e600345d186`, "Foundation qualifies the gate-sdk fix on current main as its own admission line … not folded into v3.57.0"). It is the only path that changes admitted meaning and makes `l9.compose/architecture-intelligence@1` compose at a current revision. **FND-D9.2. `l9.binding/python-gate-node@1`: keep @1 with the changed `transport_technology` value (recommended; discovery requires no successor), or cut a `python-gate-node@2` successor.** **Answered by ruling FND-D14-PGN = B** (ledger FND-D14-PGN, master M-ANS-FND-141: "use @2 if @2 is the newest"). No `python-gate-node@2` exists as an admitted or candidate version (none in `semantics/` at main or on any `origin` branch; checked 2026-12-12), so under that ruling the subject keeps `python-gate-node@1` with the changed `transport_technology` value. |
 | The no-meaning-change path (#364's recommendation) | It admits nothing. Both `gate-sdk` records stay as admitted, and `architecture-intelligence@1` stays non-composable at current main (L9-REVISION-001). Its consumer leaves only through gar@2 (#362, FND-L9). That unblocks neither Cursor-Governance R1 nor the `architecture_intelligence` bundle rebuild. So under A it is recorded, not proposed. |
 | Semantic diff (sha256 `836d41eda48ba9213f4854f7afb22dfcb300a888b7ea55998285f9223f29df9b`, `git diff` output) | `semantics/technology_capabilities.yaml:86` `id: gate-sdk` → `gate-sdk-transport`; `semantics/binding_catalog.yaml:160` `transport_technology: gate-sdk` → `gate-sdk-transport`. Same two lines as at `8dfbd78`. |
 | Exact admission subject | `{"schema":"l9.projection-admission-subject/v1","canonical_sources":["l9.source/binding-catalog@1","l9.source/technology-capabilities@1"]}`. `discover_admission_subject.py --base 6759347`: `status: pass`, `gaps: []`, `changed_derived_coordinates: []`. Changed: those 2 canonical sources. Unchanged: 48 sources, 62 projection profiles, 31 composition profiles, 32 contracts, 45 invariants, 9 compiler artifacts. No revisions to declare (declaring them fails closure, as found at `8dfbd78`). |
@@ -180,7 +180,10 @@ l9-state `7cdb55b` (`501060a1…`).
 
 This supersedes any earlier "no passing revision" relay.
 
-**D8. Which l9-conformance revision G8 admits (owner decision).**
+**D8. Which l9-conformance revision G8 admits (owner decision).** **Answered: FND-D15-G8REV = B**
+(ledger FND-D15-G8REV, master M-ANS-FND-141). G8 admits the l9-conformance main sha produced by
+merging #26 (CONF-G8-REISSUE): never an unmerged PR head, and never `6478f850`. **Pending that
+merge sha**; `check` and `apply` are run again at it.
 
 - **D8a = main `6478f850` (bodies before fixture-ir@2).** It is merged and admissible now. G8
   can be admitted before v3.57.0. Consequence: the four admitted profiles bind State's v1
@@ -271,7 +274,9 @@ At every revision, each profile digest equals the line for that profile in that 
 - The same run at main `6478f85` also passes (diff sha256 `dec71a65…6554`), but it binds the v1
   set.
 
-**D4. Release placement for the G8 subject.**
+**D4. Release placement for the G8 subject.** **Answered: FND-D16-G8REL = A** (ledger
+FND-D16-G8REL, master M-ANS-FND-141). G8 ships as its own patch subject after v3.57.0 (for example
+`v3.57.1`), not folded in, so D4b's `apply` version-argument change is not needed.
 
 - **D4a = its own release.** `apply` cuts patch+1 of the highest release directory present when
   it runs:
@@ -283,7 +288,9 @@ At every revision, each profile digest equals the line for that profile in that 
   That conflicts with "diff = `apply` output byte for byte". If D4b is chosen, the tool needs a
   version argument, which is a Foundation tool change outside this lane.
 
-**D5. The `core@1` `distribution_path` correction.** `projection_profiles.yaml:113` reads
+**D5. The `core@1` `distribution_path` correction.** **Answered: FND-D17-CORE = A** (ledger
+FND-D17-CORE, master M-ANS-FND-141): the correction is a separate subject; the G8 apply stays pure
+`apply` output. `projection_profiles.yaml:113` reads
 `catalog/fixture-profile-core-1.yaml`. At l9-conformance `6478f85` the bytes are at
 `l9_conformance/catalog/fixture-profile-core-1.yaml`, with the same digest `3d2cb01a…`. `apply`
 does not produce that correction, so the brief's two requirements conflict: "core@1 path
