@@ -8,8 +8,8 @@ metadata:
   tags: [l9, semantics, admission, projection, release, closure]
   owner: Quantum-L9/.github
   status: active
-  version: "2.0.0"
-  updated: "2026-11-08"
+  version: "2.1.0"
+  updated: "2026-12-11"
   license: Proprietary
   tier: strong
 ---
@@ -46,6 +46,7 @@ When two sources conflict, the higher one wins. Report the lower one as stale.
 | **Plan**: compute the complete subject and its closure | `scripts/discover_admission_subject.py` | No |
 | **Verify** a rung: registration, qualification, release, admission, downstream | `scripts/check_admission_closure.py` | No |
 | **Verify** admission evidence for one release | `scripts/verify_admission_evidence.py` | No |
+| **Decide** whether a release is admitted: from its AdmissionDecisionPacket above the cutover, from the frozen legacy reader at or below it | `scripts/admission_runtime.py` (`evaluate_release`) | No |
 | **Apply**: edit `semantics/`, cut the release, write the ADR, flip the status, merge | You, through the governed PR path | Yes. Admission steps need the owner's decision first. |
 
 A passing plan or verify step never leads automatically to apply. Technical qualification is not authorization.
@@ -75,6 +76,20 @@ python3 $S/verify_admission_evidence.py --checkout . --subject subject.json --re
 python3 $S/check_admission_closure.py --checkout . --subject subject.json --require downstream \
   --compiler-src ../l9-semantic-compiler-engine --output-root "$SCRATCH/out"                   # 8
 ```
+
+## Successor admission: the packet, not the prose (FND-L7)
+
+`admission_runtime.py` decides admission. The cutover is `CUTOVER_VERSION` (v3.56.0).
+
+- **At or below the cutover:** the release goes to the frozen legacy reader. That reader is `verify_admission_evidence.py` exactly as pinned in `LEGACY_READER_PIN` (commit and file sha256s). It is extracted from git and digest-checked, never run from the working copy, and run against main's history (`MAIN_REF`, `origin/main`). Its evidence for every such release is byte-identical to before (T6, W3). No packet is written for history.
+- **Above the cutover:** a release is admitted only by exactly one AdmissionDecisionPacket in its release directory (`admission-decision.json`). Its fields are read from the *base* `semantics/packet_catalog.yaml`, never the candidate's (trust bootstrap). Admission also needs two GitHub records, read over REST:
+  - an owner-authored record (a human with admin permission, not an app) carrying exactly `ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`, where the tree is the approved `semantics/` tree of the packet's `candidate_ref.commit`;
+  - the admission PR merged into main, its merge commit carrying exactly that tree, and the merge evidenced by every required check succeeding on the commit GitHub tested for that PR. .github has no merge queue (M-DIR-FND-118), so that is the admission path; only a queue demonstrably active at the merge would instead require its own `merge_group` run. `merged_by` is never read.
+
+  `merged_by` is never read. With no packet the release is `NOT_ADMITTED`, and the legacy reader is not consulted. No ADR or README wording changes the result.
+- **Legacy grammar:** the decision-prose grammar (status lines, `Accepted for vX`) and the hand-written `l9.selector/v1` mirror live only under `scripts/legacy/`. They are frozen: add nothing there. `tests/runtime` T8 fails if they reappear elsewhere.
+
+Every entry point decides a successor through the runtime. `check_admission_closure.py`, `verify_admission_evidence.py` and `discover_admission_subject.py` call `release_status`, `release_decision`, `admission_commit` and `release_admission`. Above the cutover, each of those returns the runtime's verdict (`check_admission_closure.successor_verdict`): the release is `ADMITTED` or a `CANDIDATE`, its decision record is its packet, and its admission commit is the admission PR's merge commit. The README status line and the ADR are documentation there. The make target (`repo-validate`) and CI (`projection-admission-tests`) run this suite, and `tests/runtime` `EntryPointsUseThePacketRuntime` fails if any entry point reaches the legacy grammar for a successor.
 
 ## Verdicts
 
@@ -136,5 +151,5 @@ State the exact gap from the report: its file, its id and the rung it blocks. Fi
 - `references/registration-surfaces.md`: type-specific registration policy, entry shapes, the digest cascade and the successor release record.
 - `references/admission-lifecycle.md`: authority, rungs, the ADR-025 precedent, the admission evidence schema, and what an agent must never do.
 - `references/downstream-confirmation.md`: the producer run, independent verification, replay, negative controls, consumers and wording.
-- `scripts/`: the three deterministic, read-only tools above.
+- `scripts/`: the deterministic, read-only tools above. `scripts/legacy/` holds the frozen pre-cutover grammar. `scripts/admission_errors.py` holds the shared error types.
 - `tests/`: synthetic rung, closure, evidence and adversarial tests, plus real-repository integration tests. Run them with `python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests`.

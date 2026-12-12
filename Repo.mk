@@ -73,7 +73,9 @@ activate: ## Run full activation (secret scanning, rulesets, labels, seed, prefl
 preflight: ## Run preflight health check (read-only)
 	@bash scripts/preflight.sh
 
-repo-validate: repo-setup ## Validate SHA pins, semantic-foundation closure and the projection-admission tests (no starter suite)
+# Local validate is the SHA-pin audit and semantic-foundation closure.
+# The projection-admission suite runs here only when GITHUB_ACTIONS is true.
+repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (no starter suite)
 	@set -euo pipefail; $(USE_VENV) \
 	bash ops/audit-sha-pins.sh; \
 	if python3 -c 'import yaml' >/dev/null 2>&1; then \
@@ -84,11 +86,13 @@ repo-validate: repo-setup ## Validate SHA pins, semantic-foundation closure and 
 	  PY=.venv/bin/python; \
 	fi; \
 	"$$PY" scripts/validate-semantics.py; \
-	if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
-	  echo "repo-validate: shallow checkout; fetching full history for the release-history tests"; \
-	  git fetch --quiet --unshallow origin; \
-	fi; \
-	"$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests
+	if [ "$${GITHUB_ACTIONS:-}" = true ]; then \
+	  if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
+	    echo "repo-validate: shallow checkout; fetching full history for the release-history tests"; \
+	    git fetch --quiet --unshallow origin; \
+	  fi; \
+	  "$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests; \
+	fi
 
 # ─── Fan-out Operations ──────────────────────────────────────────────────────
 sync-labels: ## Sync org label taxonomy to one repo (REPO=owner/name)
