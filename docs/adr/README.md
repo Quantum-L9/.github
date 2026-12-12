@@ -69,10 +69,8 @@ ProductTopology
 - ADR-046: Cumulative Admission of v3.55.0 (v3.49.0–v3.55.0) and Forward Admission of the F-HIST-01 Identities
 - ADR-047: Autonomy Activation Successors: technical-coordination@2 and cursor-governance-operating-plane@3
 - ADR-048: Admission of v3.57.0: fixture-ir@2 and CNV-17 product_authored_source (Proposed)
-- ADR-050: Admission of v3.58.0: implementation-ir@2 consumer_owned composition root (Proposed)
 
-ADR-001 through ADR-048, and ADR-050, are the global semantic decisions
-(ADR-049 is left to v3.57.1's decision record). They live in this
+ADR-001 through ADR-048 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions
