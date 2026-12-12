@@ -74,7 +74,25 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
+import admission_runtime as runtime
 import yaml
+
+# The error types are shared with the frozen legacy grammar; the decision-prose grammar and
+# the hand-written selector mirror live only under legacy/ (FND-L7 W4, delta §5) and are
+# re-exported here for this gate's existing checks and callers.
+from admission_errors import InputError, SelectorError
+from legacy.selector_mirror import (
+    REFERENCE_CLOSURE_MODEL,
+    REFERENCE_CLOSURE_SELECTOR,
+    parse_selector,
+    resolve_selector,
+    select_payload,
+)
+from legacy.status_grammar import (
+    STATUS_LINE,
+    accepted_adr,
+    classify_status_line,
+)
 
 SUBJECT_SCHEMA = "l9.projection-admission-subject/v1"
 REPORT_SCHEMA = "l9.projection-admission-closure/v1"
@@ -136,32 +154,7 @@ COMPILER_ARTIFACT_HOSTED = {
 ARTIFACT_VERSION = re.compile(r"^(?P<family>[^@\s]+)@(?P<version>[1-9]\d*)$")
 RELEASES = "docs/semantic-foundation"
 VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-# A release README's status line. Both labels are in use on main:
-#   "Status: **ADMITTED ADDITIVE SUCCESSOR** (ADR-025, 2026-11-08)."
-#   "Release status: **admitted additive successor** (ADR-042, 2026-11-21). ..."
-# and every candidate form ("**ADDITIVE SUCCESSOR CANDIDATE**", "**CORRECTIVE SUCCESSOR
-# CANDIDATE**", "**REPLACEMENT CANDIDATE / RELEASE-READY**", ...) names "candidate".
-STATUS_LINE = re.compile(r"^(?:release )?status:", re.IGNORECASE)
-STATUS_LABEL = re.compile(
-    r"^(?:release )?status:\s*\*\*(?P<label>[^*\n]+)\*\*", re.IGNORECASE
-)
-# The whole bold label, in any case: "admitted" alone, or "admitted <kind> successor" for a
-# kind a candidate label names. Any other suffix ("admitted but revoked") is not recognised
-# and fails closed, rather than reading as admitted.
-ADMITTED_LABEL = re.compile(
-    r"^admitted(?: (?:additive|corrective|registry-only|replacement) successor)?$",
-    re.IGNORECASE,
-)
-# A bold label that opens with the word "admitted" claims admission; if it is not an
-# ADMITTED_LABEL form it is contradicted or unknown, and fails closed.
-ADMITTED_PREFIX = re.compile(r"^admitted\b", re.IGNORECASE)
-# Words that make a release status line a recognised not-admitted form.
-NOT_ADMITTED = re.compile(
-    r"\bcandidate\b|\bnot (?:yet )?admitted\b|\bunadmitted\b|does not admit"
-    r"|\bnot accepted\b|\bpending\b|\bawaiting\b|\bwithdrawn\b|\bsuperseded\b"
-    r"|\bdraft\b",
-    re.IGNORECASE,
-)
+# The release-README status grammar (STATUS_LINE ... NOT_ADMITTED) is legacy/status_grammar.
 # Targeted local validation: the gates this script runs itself. `make test`, the full
 # suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*).
 MAKE_GATES = ("validate", "check")
@@ -284,14 +277,7 @@ CORE_PASS = re.compile(
     r"^repository verification: PASS \((?P<mode>[a-z]+); (?P<contract>v\d+); (?P<phases>[^)]*)\)$"
 )
 SHA1 = re.compile(r"^[0-9a-f]{40}$")
-# Words that turn an "Accepted for vX" status line into something other than acceptance.
-NOT_ACCEPTED = re.compile(
-    r"\bcandidate\b|does not admit|not admitted|not accepted|pending|withdrawn|superseded",
-    re.IGNORECASE,
-)
-# Quoted words are the owner's, reported verbatim ("The GT candidate IS to be admitted"),
-# and code spans are names; neither is the record's own disclaimer of acceptance.
-QUOTED = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|`[^`\n]*`')
+# The ADR acceptance grammar (NOT_ACCEPTED, QUOTED) is legacy/status_grammar.
 
 # Identity shapes for new subject items (all ids on main at 9488d8f conform).
 PROJECTION_ID = re.compile(r"^l9\.projection/[a-z0-9][a-z0-9.-]*@([1-9]\d*)$")
@@ -355,14 +341,6 @@ DEEP_MERGE = {
     "scalar_collision": "conflict",
     "semantic_identity_collision": "require_equivalence",
 }
-
-
-class InputError(Exception):
-    """A required input is missing, unreadable or malformed: UNRESOLVED, never a rung."""
-
-
-class SelectorError(Exception):
-    """A selector is outside the l9.selector/v1 grammar or does not fit its source."""
 
 
 # --------------------------------------------------------------------------- git and trees
@@ -543,144 +521,6 @@ def load_subject(path: Path) -> dict[str, list[str]]:
                 f"subject.revisions entry {entry} is not also listed in subject.{kind}"
             )
     return subject
-
-
-# --------------------------------------------------------------------------- selectors
-#
-# The l9.selector/v1 grammar (semantics/selector_model.yaml), with the compiler's semantics
-# (l9_semantic_compiler/engine/selectors.py): every selector is required, a filter that
-# matches nothing or a [*] over a non-empty list that reaches nothing is unresolved.
-
-_FILTER = re.compile(
-    r"^\$\.(?P<collection>[A-Za-z0-9_-]+)\[\?\(@\.(?P<field>[A-Za-z0-9_-]+)\s*"
-    r'(?P<op>==|contains)\s*"(?P<value>[^"]*)"\)\]$'
-)
-# l9.selector/v2 (semantics/selector_model_v2.yaml) admits exactly one reference triple,
-# contracts.source_invariants -> invariants.id, one hop, as this exact opt-in string. It is
-# resolved in Registration._reference_closure because it reads a second source; anywhere
-# else (including select_payload) it stays outside the grammar and fails closed.
-REFERENCE_CLOSURE_SELECTOR = (
-    "$.invariants[?(@.id in $sources.contracts[*].source_invariants)]"
-)
-REFERENCE_CLOSURE_MODEL = "semantics/selector_model_v2.yaml"
-_SEGMENT = re.compile(r"^(?P<key>[A-Za-z0-9_-]+)(?P<all>\[\*\])?$")
-
-
-def parse_selector(selector: Any) -> list[tuple[str, ...]]:
-    if not isinstance(selector, str):
-        raise SelectorError("selector is not a string")
-    if selector == "$":
-        return []
-    match = _FILTER.match(selector)
-    if match:
-        return [
-            ("field", match["collection"]),
-            ("filter", match["field"], match["op"], match["value"]),
-        ]
-    if not selector.startswith("$."):
-        raise SelectorError("selector is outside the l9.selector/v1 grammar")
-    steps: list[tuple[str, ...]] = []
-    for token in selector[2:].split("."):
-        seg = _SEGMENT.match(token)
-        if not seg:
-            raise SelectorError("selector is outside the l9.selector/v1 grammar")
-        steps.append(("field", seg["key"]))
-        if seg["all"]:
-            steps.append(("all",))
-    return steps
-
-
-def _matches(item: dict[str, Any], field: str, op: str, expected: str) -> bool:
-    actual = item.get(field)
-    if op == "==":
-        return actual == expected
-    return expected in actual if isinstance(actual, (list, str)) else False
-
-
-def resolve_selector(document: Any, steps: list[tuple[str, ...]]) -> bool:
-    """True when the selector selects something; raises SelectorError on a type mismatch."""
-    if not steps:
-        return True
-    step, rest = steps[0], steps[1:]
-    if step[0] == "field":
-        if not isinstance(document, dict) or step[1] not in document:
-            return False
-        return resolve_selector(document[step[1]], rest)
-    if not isinstance(document, list):
-        raise SelectorError("selector expects a list")
-    if step[0] == "all":
-        reached = [resolve_selector(item, rest) for item in document]
-        return not document or any(reached)
-    _, field, op, expected = step
-    return any(
-        isinstance(item, dict) and _matches(item, field, op, expected)
-        for item in document
-    )
-
-
-_WHOLE = True
-
-
-def _mask(value: Any, steps: list[tuple[str, ...]]) -> Any:
-    """The compiler's selection mask: _WHOLE, a {member: mask} dict, or None when absent."""
-    if not steps:
-        return _WHOLE
-    step, rest = steps[0], steps[1:]
-    if step[0] == "field":
-        if not isinstance(value, dict) or step[1] not in value:
-            return None
-        child = _mask(value[step[1]], rest)
-        return None if child is None else {step[1]: child}
-    if not isinstance(value, list):
-        raise SelectorError("selector expects a list")
-    members: dict[Any, Any] = {}
-    if step[0] == "all":
-        for index, item in enumerate(value):
-            child = _mask(item, rest)
-            if child is not None:
-                members[index] = child
-        return None if value and not members else members
-    _, field, op, expected = step
-    for index, item in enumerate(value):
-        if isinstance(item, dict) and _matches(item, field, op, expected):
-            members[index] = _WHOLE
-    return members or None
-
-
-def _merge_mask(existing: Any, new: Any) -> Any:
-    if existing is _WHOLE or new is _WHOLE:
-        return _WHOLE
-    if existing is None:
-        return new
-    for key, value in new.items():
-        existing[key] = _merge_mask(existing.get(key), value)
-    return existing
-
-
-def _apply(value: Any, mask: Any) -> Any:
-    if mask is _WHOLE:
-        return copy.deepcopy(value)
-    if isinstance(value, dict):
-        return {key: _apply(value[key], sub) for key, sub in mask.items()}
-    return [_apply(value[index], mask[index]) for index in sorted(mask)]
-
-
-def select_payload(document: Any, selectors: list[str]) -> Any:
-    """The exact record-preserving payload the selectors select from `document`.
-
-    An independent re-implementation of the compiler's `select_records`: the union of every
-    selected path, each collection item one record carrying exactly its selected fields, in
-    source order. Raises SelectorError when a selector is unresolved.
-    """
-    mask: Any = None
-    for selector in selectors:
-        selected = _mask(document, parse_selector(selector))
-        if selected is None:
-            raise SelectorError(f"missing required selector result: {selector}")
-        mask = _merge_mask(mask, selected)
-    if mask is None:
-        raise SelectorError("selection requires a non-empty selector list")
-    return _apply(document, mask)
 
 
 # --------------------------------------------------------------------------- registries
@@ -1740,72 +1580,56 @@ def release_versions(tree: Tree) -> list[str]:
     return sorted(names, key=version_key)
 
 
+def successor(version: str) -> bool:
+    """Whether *version* is above the cutover, where only its decision packet admits it."""
+    try:
+        return runtime.is_successor(version)
+    except runtime.RuntimeInputError:
+        return False  # not a release version: no release reads it either way
+
+
+def successor_verdict(tree: Tree, version: str) -> runtime.Verdict:
+    """The packet runtime's verdict for a successor release, read at *tree*'s revision.
+
+    Every acceptance decision for a release above the cutover comes from here: its decision
+    packet, the owner record bound to its digest, and the evidenced merge. No prose is read.
+    """
+    if not successor(version):
+        raise InputError(f"{version} is at or below the cutover: not a packet release")
+    return runtime.evaluate_release(
+        tree.repo,
+        version,
+        github=runtime.default_github(checkout=tree.repo),
+        ref=tree.ref,
+    )
+
+
+def release_decision(tree: Tree, version: str) -> str | None:
+    """The record that decides *version*: its packet above the cutover, else its ADR.
+
+    At or below the cutover this is the frozen ADR grammar (``legacy.status_grammar``).
+    Above it, the decision packet the runtime admitted; prose never decides a successor.
+    """
+    if successor(version):
+        verdict = successor_verdict(tree, version)
+        return verdict.packet if verdict.status == runtime.ADMITTED else None
+    return accepted_adr(tree, version)
+
+
 def release_status(tree: Tree, version: str) -> str:
     data = tree.read(f"{RELEASES}/{version}/README.md")
     if data is None:
         return "MISSING"
+    if successor(version):
+        # Above the cutover the README's status line is documentation: ADMITTED only on the
+        # runtime's verdict, and an unadmitted successor is a candidate.
+        verdict = successor_verdict(tree, version)
+        return "ADMITTED" if verdict.status == runtime.ADMITTED else "CANDIDATE"
     where = f"{tree.label()}:{RELEASES}/{version}/README.md"
     for line in data.decode("utf-8", "replace").splitlines():
         if STATUS_LINE.match(line):
             return classify_status_line(line, where)
     raise InputError(f"UNRESOLVED release status: {where} has no status line")
-
-
-def classify_status_line(line: str, where: str = "status line") -> str:
-    """ADMITTED, CANDIDATE or NOT_ADMITTED for a recognised form; InputError otherwise.
-
-    Fails closed: a line that is neither a recognised admitted form nor a recognised
-    not-admitted form, or an admitted label contradicted on the same line, is UNRESOLVED.
-    A caller choosing an admitted base must never skip such a release and fall back to an
-    older one, so this raises rather than returning a value a caller could pass over.
-    """
-    label = STATUS_LABEL.match(line)
-    unquoted = QUOTED.sub("", line)
-    marked = NOT_ADMITTED.search(unquoted)
-    if label and ADMITTED_LABEL.match(label.group("label").strip()):
-        if marked:
-            raise InputError(
-                f"UNRESOLVED release status: {where} labels the release admitted but "
-                f"also says {marked.group(0)!r}: {line.strip()!r}"
-            )
-        return "ADMITTED"
-    if label and ADMITTED_PREFIX.match(label.group("label").strip()):
-        # A label that opens "admitted" but is not a recognised admitted form
-        # ("admitted but withdrawn"): never read as NOT_ADMITTED, which would let a caller
-        # skip the release and fall back to an older admitted base.
-        raise InputError(
-            f"UNRESOLVED release status: {where} opens its label with 'admitted' but is "
-            f"not a recognised admitted form: {line.strip()!r}"
-        )
-    if marked:
-        return (
-            "CANDIDATE"
-            if re.search(r"\bcandidate\b", unquoted, re.IGNORECASE)
-            else "NOT_ADMITTED"
-        )
-    raise InputError(
-        f"UNRESOLVED release status: {where} is neither a recognised admitted form nor a "
-        f"recognised candidate or not-admitted form: {line.strip()!r}"
-    )
-
-
-def accepted_adr(tree: Tree, version: str) -> str | None:
-    """The ADR whose status accepts exactly this version, not a candidate of it."""
-    pattern = re.compile(
-        r"^\*\*Status:\*\*\s*Accepted for (?:semantic-foundation )?"
-        + re.escape(version)
-        + r"(?![\w-]|\.\w)(?!\s+candidate)"
-    )
-    for name in tree.listdir("docs/adr"):
-        if not name.startswith("ADR-"):
-            continue
-        data = tree.read(f"docs/adr/{name}")
-        if data is None:
-            raise InputError(f"docs/adr/{name} listed but unreadable")
-        for line in data.decode("utf-8", "replace").splitlines()[:8]:
-            if pattern.match(line) and not NOT_ACCEPTED.search(QUOTED.sub("", line)):
-                return name
-    return None
 
 
 def _hash_lines(raw: bytes, version: str) -> tuple[dict[str, str], list[str]]:
@@ -1969,7 +1793,13 @@ def admission_commit(repo: Path, main: str, version: str) -> str | None:
     Mainline is the first-parent history: what `main` itself recorded, one commit per
     landing. A pull request's own commits were never on `main`; its admission takes
     effect at the commit that lands it, whether that is a squash or a merge commit.
+
+    Above the cutover it is the merge commit of the admission pull request the runtime
+    verified, never a README status flip.
     """
+    if successor(version):
+        verdict = successor_verdict(Tree(repo, main), version)
+        return verdict.merge_commit if verdict.status == runtime.ADMITTED else None
     log = git_out(
         repo,
         "log",
@@ -2010,7 +1840,7 @@ def admission(
     tried: list[dict[str, Any]] = []
     for version in reversed(release_versions(main)):
         status = release_status(main, version)
-        adr = accepted_adr(main, version)
+        adr = release_decision(main, version)
         entry: dict[str, Any] = {
             "release": version,
             "release_status": status,
