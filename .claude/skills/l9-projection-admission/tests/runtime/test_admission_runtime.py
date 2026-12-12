@@ -59,6 +59,7 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 SKILL = Path(__file__).resolve().parents[2]
 SCRIPTS = SKILL / "scripts"
@@ -288,13 +289,34 @@ def _release(
     return root
 
 
+def _recorded_subject(rt: Any) -> Callable[..., Any]:
+    """A recorded complete admission subject for the synthetic checkouts.
+
+    A synthetic checkout holds one release and no admitted history, so the runtime's
+    predecessor walk (the pinned legacy reader over main's records) has nothing to verify.
+    Like ``RecordedGitHub``, this records the fact those cases are not about: the subject
+    derived from the admitted predecessor is exactly the fixture subject's digest. The
+    derivation itself runs unrecorded on real history in ``CompleteSubjectDigest``.
+    """
+
+    def derive(checkout: Path, version: str, commit: str, **_: Any) -> Any:
+        digest = hashlib.sha256(f"subject:{version}".encode()).hexdigest()
+        return rt.Subject("fixture-predecessor", f"sha256:{digest}")
+
+    return derive
+
+
 class _Case(unittest.TestCase):
-    """A fresh temporary checkout root per case."""
+    """A fresh temporary checkout root per case, with a recorded complete subject."""
 
     def setUp(self) -> None:
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
+        rt = runtime()
+        patcher = mock.patch.object(rt, "derive_subject", _recorded_subject(rt))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
 
 def _cases(
@@ -865,6 +887,168 @@ class PacketAtRef(_Case):
         self.assertEqual(at_ref.status, "ADMITTED", at_ref)
         self.assertEqual(at_ref.merge_commit, subject["merge"])
         self.assertEqual(at_ref.approved_tree, subject["tree"])
+
+
+# Complete admission subject (operator correction 2026-12-12, CTO directive FND-L7): before
+# ADMITTED the runtime derives the complete subject from the admitted predecessor it verifies
+# itself to the candidate's approved tree, with the skill's own discovery, registration and
+# digest, and requires that digest to equal candidate_digest exactly. Real history: v3.57.0
+# (#369 at 34616cf4, approved tree 436f9c6a) measured from v3.56.0 (8dfbd788).
+V357 = "v3.57.0"
+V357_COMMIT = ADMITTING_READER  # #369's merge into main
+V357_TREE = "436f9c6a9930bed519c2e9633514e2b4166cc8ed"
+V357_UNION = "6ffc2344b5af2bf1bf4a49f346949b6b646f24e59a026ac15e9f38bbb95b9c90"
+V357_FIXTURE_IR = "16ca9937353cc5518a2cf6098146ff3f3036137264777e92a9d346020c1941c5"
+V357_CNV17 = "28c9e9dfcf64a35c7d529489aef11fc0db7b8b2818f649325c0661b8d917584a"
+# A real commit before v3.56.0: measured from v3.56.0 it removes admitted identities.
+PRE_V356_COMMIT = "02ee4b1508cb52b630dab62f192b501eea2d86ac"
+
+
+class CompleteSubjectDigest(unittest.TestCase):
+    """The complete-subject gate, unrecorded, on the repository's own history."""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.root = Path(holder.name)
+        self.main = _git(REPO, "rev-parse", runtime().MAIN_REF)
+
+    def _clone(self, digest: str) -> tuple[Path, str]:
+        """A shared clone of the repository whose v3.57.0 record carries a packet.
+
+        The packet lands in a commit on top of #369's merge (never in the repository under
+        test); main's history is the repository's own ``origin/main``.
+        """
+        clone = Path(tempfile.mkdtemp(dir=self.root)) / "clone"
+        _git(
+            self.root,
+            "clone",
+            "--quiet",
+            "--shared",
+            "--no-checkout",
+            str(REPO),
+            str(clone),
+        )
+        _git(clone, "update-ref", f"refs/remotes/{runtime().MAIN_REF}", self.main)
+        subject = self._subject(digest)
+        blob = subprocess.run(
+            ["git", "-C", str(clone), "hash-object", "-w", "--stdin"],
+            input=json.dumps(_packet(subject)),
+            check=True,
+            capture_output=True,
+            text=True,
+            env=_GIT_ENV,
+        ).stdout.strip()
+        index = {**_GIT_ENV, "GIT_INDEX_FILE": str(clone.parent / "index")}
+        for args in (
+            ("read-tree", V357_COMMIT),
+            (
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                f"100644,{blob},docs/semantic-foundation/{V357}/admission-decision.json",
+            ),
+        ):
+            subprocess.run(["git", "-C", str(clone), *args], check=True, env=index)
+        tree = subprocess.run(
+            ["git", "-C", str(clone), "write-tree"],
+            check=True,
+            capture_output=True,
+            text=True,
+            env=index,
+        ).stdout.strip()
+        record = _git(
+            clone,
+            "commit-tree",
+            "--no-gpg-sign",
+            tree,
+            "-p",
+            V357_COMMIT,
+            "-m",
+            "packet",
+        )
+        return clone, record
+
+    @staticmethod
+    def _subject(digest: str) -> dict[str, str]:
+        return {
+            "version": V357,
+            "commit": V357_COMMIT,
+            "tree": V357_TREE,
+            "digest": digest,
+            "merge": V357_COMMIT,
+        }
+
+    def _verdict(self, digest: str, **kwargs: Any) -> Any:
+        rt = runtime()
+        clone, record = self._clone(digest)
+        github = _github(rt, self._subject(digest), queue=False, queue_state="inactive")
+        return rt.evaluate_release(clone, V357, github=github, ref=record, **kwargs)
+
+    def test_union_digest_admits(self) -> None:
+        verdict = self._verdict(V357_UNION)
+        self.assertEqual(verdict.status, "ADMITTED", verdict.reasons)
+        self.assertEqual(verdict.predecessor, "v3.56.0")
+        self.assertEqual(verdict.subject_digest, f"sha256:{V357_UNION}")
+
+    def test_either_individual_subject_digest_is_not_admitted(self) -> None:
+        for name, digest in (("fixture-ir@2", V357_FIXTURE_IR), ("CNV-17", V357_CNV17)):
+            with self.subTest(name):
+                verdict = self._verdict(digest)
+                self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+                self.assertEqual(verdict.subject_digest, f"sha256:{V357_UNION}")
+                self.assertTrue(
+                    any("partial subject" in r for r in verdict.reasons), verdict
+                )
+
+    def test_incorrect_digest_is_not_admitted(self) -> None:
+        verdict = self._verdict("0" * 64)
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        self.assertEqual(verdict.subject_digest, f"sha256:{V357_UNION}")
+
+    def test_unresolved_predecessor_refuses(self) -> None:
+        root = _git(REPO, "rev-list", "--max-parents=0", self.main).split()[-1]
+        verdict = self._verdict(V357_UNION, main_ref=root)
+        self.assertEqual(verdict.status, "REFUSED", verdict)
+        self.assertIsNone(verdict.subject_digest)
+        self.assertTrue(
+            any("predecessor unresolved" in r for r in verdict.reasons), verdict
+        )
+
+    def test_incomplete_discovery_refuses(self) -> None:
+        rt = runtime()
+        subject = rt.derive_subject(
+            REPO, V357, PRE_V356_COMMIT, github=None, base=None, main_ref=None
+        )
+        self.assertEqual(subject.predecessor, "v3.56.0")
+        self.assertIsNone(subject.digest)
+        self.assertIn("discovery is incomplete", subject.refusal or "")
+
+    def test_predecessor_is_not_taken_from_the_packet_or_main_head(self) -> None:
+        """Negative control: moving the checkout's HEAD and main's tip changes nothing.
+
+        The packet names only its own candidate; HEAD is moved to the repository's root
+        commit, and ``refs/heads/main`` to the pre-v3.56.0 commit (an empty base and one
+        missing v3.56.0's identities). Were the base taken from either, the derived subject
+        would differ; it stays v3.56.0's verified subject and the union digest.
+        """
+        rt = runtime()
+        clone, record = self._clone(V357_UNION)
+        github = _github(
+            rt, self._subject(V357_UNION), queue=False, queue_state="inactive"
+        )
+        before = rt.evaluate_release(clone, V357, github=github, ref=record)
+        root = _git(REPO, "rev-list", "--max-parents=0", self.main).split()[-1]
+        _git(clone, "update-ref", "refs/heads/main", PRE_V356_COMMIT)
+        _git(clone, "update-ref", "--no-deref", "HEAD", root)
+        after = rt.evaluate_release(clone, V357, github=github, ref=record)
+        self.assertEqual(
+            (after.status, after.predecessor, after.subject_digest),
+            (before.status, before.predecessor, before.subject_digest),
+        )
+        self.assertEqual(after.status, "ADMITTED", after.reasons)
+        self.assertEqual(after.predecessor, "v3.56.0")
+        self.assertEqual(after.subject_digest, f"sha256:{V357_UNION}")
 
 
 class MergeQueueEvidence(unittest.TestCase):
