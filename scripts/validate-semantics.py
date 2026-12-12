@@ -16639,10 +16639,7 @@ def _rc034_bindings(
         ]
         # BINDING-001
         for ref in list(requires) + conditional:
-            if (
-                ref not in domain_profile_ids
-                or domain_profile_ids[ref] not in profiles
-            ):
+            if ref not in domain_profile_ids or domain_profile_ids[ref] not in profiles:
                 _rc034_fail(
                     path,
                     f"{field}.profiles",
@@ -16817,7 +16814,9 @@ def _rc034_bindings(
             )
         # COMPOSE-002: every bound domain's cross-domain references are bound too
         bound = {
-            domain_profile_ids.get(r, r.removeprefix("l9.projection/").removesuffix("@1"))
+            domain_profile_ids.get(
+                r, r.removeprefix("l9.projection/").removesuffix("@1")
+            )
             for r in list(requires) + conditional
             if isinstance(r, str)
         }
