@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any
 
 import check_admission_closure as cac
+from legacy import status_grammar
 
 EVIDENCE_SCHEMA = "l9.projection-admission-evidence/v1"
 TARGET_AUTHORITY_CLASS = "canonical global semantics"
@@ -968,7 +969,7 @@ def _correction_shape_gaps(
     # is the closed allow-grammar (FND-A115); the deny-list, with quoted owner words and
     # code spans set aside exactly as `accepted_adr` does, is defence in depth only.
     gaps += _residual_grammar_gaps(expected, version, adr)
-    denial = _STATUS_DENIAL.findall(cac.QUOTED.sub("", expected))
+    denial = _STATUS_DENIAL.findall(status_grammar.QUOTED.sub("", expected))
     if denial:
         gaps.append(
             "the admitted status line still carries non-acceptance semantics once the "
