@@ -33,7 +33,7 @@ Measured on `main` `88fa4077` plus this candidate, against the admitted v3.56.0 
     | union of tc@3 and autonomy@1 | — | 210 (missing 0, extra 0) |
 ### Release placement and order
 - The release-sequence gate (`check_admission_closure.py` `release_sequence`) allows one new directory above every release on `main`. On `main` the highest release is the open candidate v3.57.0.
-- Two pending releases precede this one: v3.57.1 (F-M161) and v3.58.0 (Quantum-L9/.github#384). This candidate is therefore numbered v3.59.0. Its digest is valid only in the order v3.57.0 → v3.57.1 → v3.58.0 → v3.59.0.
+- Admission order (CTO ruling M-ANS-FND-205): v3.57.0 → v3.57.1 (Quantum-L9/.github#385) → v3.58.0 (Quantum-L9/.github#384) → G8 → Quantum-L9/.github#389 → gar@2 + strategic-planner@2 (Quantum-L9/.github#393) → this candidate → R4b. The directory number `v3.59.0` is provisional. When the predecessors land, this candidate takes the next free version above the base it lands on (precedent `docs/candidates/req-sem-v1/SUCCESSOR.md` item 7). Its HASHES and digests are then re-measured by merging that base in, never by rebasing. A digest is valid only at the base it was measured on.
 - When a predecessor lands, `main` is merged into this branch, never rebased. The inventory (`MANIFEST.md`, `HASHES.sha256`) is then re-cut, and the subject and closure are re-measured.
 - The subject's own records are not files those predecessors touch. Its digest changes only if one of them changes a record of this subject.
 - Nothing is folded into another subject, and there is no partial admission.

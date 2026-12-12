@@ -159,7 +159,7 @@ Two new profiles, one declared major successor and four payload schemas. No admi
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.56.0/` (ADR-047, admission commit `8dfbd788`), the admitted base.
-- Follows the unadmitted candidate `docs/semantic-foundation/v3.57.0/` on `main`, preserved unchanged. Release order ahead of this candidate: v3.57.0 (on `main`), v3.57.1 (F-M161) and v3.58.0 (Quantum-L9/.github#384), both unmerged. This candidate's digests are valid only in that order; see `RELEASE_VALIDATION.md`.
+- Follows the unadmitted candidate `docs/semantic-foundation/v3.57.0/` on `main`, preserved unchanged. Admission order ahead of this candidate (CTO ruling M-ANS-FND-205): v3.57.1 (Quantum-L9/.github#385), v3.58.0 (Quantum-L9/.github#384), G8, Quantum-L9/.github#389 and gar@2 + strategic-planner@2 (Quantum-L9/.github#393), all unmerged. The directory number is provisional and is re-measured at landing; see `RELEASE_VALIDATION.md`.
 
 ## Replacement basis
 
