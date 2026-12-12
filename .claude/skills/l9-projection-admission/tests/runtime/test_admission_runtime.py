@@ -1983,7 +1983,7 @@ class ChainBinding(_Case):
         verdict = self._evaluate(checkout, _github(rt, subject), rt)
         self.assertEqual(verdict.status, rt.REFUSED, verdict)
         self.assertTrue(
-            any("not the packet the effective merge" in r for r in verdict.reasons),
+            any("changed after it landed" in r for r in verdict.reasons),
             verdict,
         )
 
@@ -2005,6 +2005,47 @@ class ChainBinding(_Case):
             self.real_predecessor(
                 checkout, "v9.0.1", github=_github(rt, subject), main_ref="HEAD"
             )
+
+    def _rewrite_authority(self, subject: dict[str, str], checkout: Path) -> None:
+        """Tamper the admitted packet AND its authority_ref, so no merge is left to compare."""
+        tampered = _packet(subject)
+        tampered["authority_ref"] = dict(tampered["authority_ref"], id=987654321)
+        _later_commit(
+            checkout, subject["merge"], {_packet_path(subject): json.dumps(tampered)}
+        )
+
+    def test_authority_ref_rewritten_to_no_record_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        self._rewrite_authority(subject, checkout)
+        verdict = self._evaluate(checkout, _github(rt, subject), rt)
+        self.assertEqual(verdict.status, rt.REFUSED, verdict)
+        self.assertTrue(any("changed after it landed" in r for r in verdict.reasons))
+
+    def test_authority_ref_rewritten_stops_every_later_release(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        self._rewrite_authority(subject, checkout)
+        with self.assertRaisesRegex(
+            rt.RuntimeInputError, f"{subject['version']} cannot be verified"
+        ):
+            self.real_predecessor(
+                checkout, "v9.0.1", github=_github(rt, subject), main_ref="HEAD"
+            )
+
+    def test_authority_ref_with_another_field_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        packet = _packet(subject)
+        packet["authority_ref"] = dict(packet["authority_ref"], note="extra")
+        checkout = _release(self.root, subject, packets=[packet])
+        verdict = self._evaluate(checkout, _github(rt, subject), rt)
+        self.assertEqual(verdict.status, rt.REFUSED, verdict)
+        self.assertTrue(
+            any("authority_ref must be exactly" in r for r in verdict.reasons)
+        )
 
     def test_retrospective_approval_is_refused(self) -> None:
         rt = runtime()
