@@ -15512,6 +15512,10 @@ DOMAIN_BINDING_IDS = tuple(
     # host has exactly the surfaces claude-code-cli and claude-code-web. The
     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
     "l9.domain-consumer-binding/claude-code@2",
+    # Successor of strategic-planner@1 (FND-L3 candidate): the same consumer identity,
+    # now carried by skills/l9-strategic-plan/SKILL.md in cursor-governance.
+    "l9.domain-consumer-binding/strategic-planner@2",
+    "l9.domain-consumer-binding/gar@2",
 )
 DOMAIN_BINDING_VERSION = re.compile(
     r"^(l9\.domain-consumer-binding/[a-z0-9-]+)@([1-9]\d*)$"
@@ -16562,6 +16566,11 @@ def _rc034_bindings(
         if isinstance(r, dict)
     }
     domain_profile_ids = {f"l9.projection/{n}@1": n for n in DOMAIN_NAMES}
+    # A binding may select an admitted domain successor (ADR-043 D6/D12); it resolves
+    # to the same domain record, whose sources the successor keeps unchanged.
+    domain_profile_ids.update(
+        {f"l9.projection/{n}@{v}": n for n, vs in DOMAIN_SUCCESSORS.items() for v in vs}
+    )
     sources = _rc034_source_docs(docs)
     bindings = [b for b in catalog.get("bindings") or [] if isinstance(b, dict)]
     ids = [b.get("id") for b in bindings]
@@ -16570,7 +16579,7 @@ def _rc034_bindings(
             path,
             "bindings",
             ids,
-            "must declare exactly the seven v1 bindings and the claude-code@2 successor once each",
+            "must declare exactly the seven v1 bindings and the claude-code@2, strategic-planner@2 and gar@2 successors once each",
             report,
         )
     by_id = {str(b.get("id")): b for b in bindings}
@@ -16632,7 +16641,7 @@ def _rc034_bindings(
         for ref in list(requires) + conditional:
             if (
                 ref not in domain_profile_ids
-                or ref.removeprefix("l9.projection/").removesuffix("@1") not in profiles
+                or domain_profile_ids[ref] not in profiles
             ):
                 _rc034_fail(
                     path,
@@ -16808,12 +16817,14 @@ def _rc034_bindings(
             )
         # COMPOSE-002: every bound domain's cross-domain references are bound too
         bound = {
-            r.removeprefix("l9.projection/").removesuffix("@1")
+            domain_profile_ids.get(r, r.removeprefix("l9.projection/").removesuffix("@1"))
             for r in list(requires) + conditional
             if isinstance(r, str)
         }
         for ref in requires:
-            name = str(ref).removeprefix("l9.projection/").removesuffix("@1")
+            name = domain_profile_ids.get(
+                str(ref), str(ref).removeprefix("l9.projection/").removesuffix("@1")
+            )
             for other in (
                 _mapping(records.get(name)).get("cross_domain_references") or []
             ):
