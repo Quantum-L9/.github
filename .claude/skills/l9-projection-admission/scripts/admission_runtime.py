@@ -15,8 +15,9 @@ The decision input is an AdmissionDecisionPacket (``semantics/packet_catalog.yam
    ``main``. How that merge is evidenced depends on whether a merge queue governed ``main``
    when it merged (M-DIR-FND-105): with a queue active, the queue built that very merge (a
    ``merge_group`` run of that pull request whose head is the merge commit); with none,
-   every required check succeeded on the commit GitHub tested for it; with the state
-   unknown, only the queue's evidence. ``merged_by`` is never read;
+   every required check succeeded on the commit GitHub tested for it. .github has no
+   queue (M-DIR-FND-118), so the no-queue path is the admission path, and an unknown
+   state depends on no queue: either evidence suffices. ``merged_by`` is never read;
 4. subject binding: the merge commit's ``semantics/`` tree is the approved tree, so the
    owner's decision cannot admit any other semantics. A checkout that is not a git
    repository holding both commits is never admitted.
@@ -516,32 +517,35 @@ def effectiveness_problems(number: int, github: GitHub) -> tuple[list[str], str 
 def merge_evidence_problems(number: int, github: GitHub) -> list[str]:
     """How the admission merge must be evidenced, by the queue state on main at the merge.
 
-    Queue active: the queue built this merge (its ``merge_group`` evidence). No queue:
-    every required check passed on the commit GitHub tested for the pull request. Unknown
-    state: only the queue's own evidence proves the merge. ``merged_by`` is never read.
+    .github has no merge queue (operator ruling, M-DIR-FND-118), so the no-queue path is
+    the admission path: every required check passed on the commit GitHub tested for the
+    pull request. A queue that was demonstrably active at the merge must have built it
+    (its ``merge_group`` evidence). A state that cannot be established (a disabled queue
+    ruleset edited after the merge) depends on no queue: either evidence proves the
+    merge. ``merged_by`` is never read.
     """
     state = github.queue_state(number)
     where = f"pull request #{number}"
-    if state == QUEUE_INACTIVE:
-        if github.required_checks_passed(number):
-            return []
-        reason = (
-            f"{where}: no merge queue was active on main at its merge, and its "
-            "required checks did not all succeed"
-        )
-        return [reason]
-    if github.merged_via_queue(number):
-        return []
     if state == QUEUE_ACTIVE:
+        if github.merged_via_queue(number):
+            return []
         reason = (
             f"{where}: a merge queue was active on main at its merge, but no "
             "merge_group run of this pull request built the merge commit"
         )
-    else:
-        reason = (
-            f"{where}: the merge-queue state on main at its merge cannot be established, "
-            "and no merge_group run of this pull request built the merge commit"
-        )
+        return [reason]
+    if github.required_checks_passed(number):
+        return []
+    if state != QUEUE_INACTIVE and github.merged_via_queue(number):
+        return []
+    reason = (
+        f"{where}: no merge queue was active on main at its merge, and its "
+        "required checks did not all succeed"
+        if state == QUEUE_INACTIVE
+        else f"{where}: the merge-queue state on main at its merge cannot be "
+        "established, its required checks did not all succeed, and no merge_group "
+        "run of this pull request built the merge commit"
+    )
     return [reason]
 
 
