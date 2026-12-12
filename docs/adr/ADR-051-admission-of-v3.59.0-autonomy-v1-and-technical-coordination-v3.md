@@ -36,8 +36,8 @@ No invariant, contract, source class or selector grammar changes.
 | Release | v3.59.0 |
 | Candidate subject commit | `536e894f825f6f0f1b0897ed0cd2bcf22295dc19` (release-cut commit of this stack; #390 head `2f895570` merged on #394 `45b8edb`) |
 | Approved `semantics/` tree | `b48f67cf0998e10ce13d52e355c9774d54360db3` |
-| Predecessor in the admission order | v3.58.0, `semantics/` tree `cc9297f35d828fbc6c72fb9b82d0f6666860541f`, admission pending |
-| Admitted base today | v3.56.0, ADR-047, admission commit `8dfbd788cd76d92ee2861ddd891815f8237baaea` |
+| Predecessor in the admission order | v3.58.0, `semantics/` tree `cc9297f35d828fbc6c72fb9b82d0f6666860541f`, admitted on `main` (Quantum-L9/.github#394, merge `c40374846c35772be570371b50f52d6f4f61417b`; subject commit `f6de3edd`) |
+| Admitted base today | v3.58.0 (merge `c4037484`), over v3.57.1, v3.57.0 and v3.56.0 (ADR-047, admission commit `8dfbd788cd76d92ee2861ddd891815f8237baaea`) |
 | Subject digest over v3.58.0 | `sha256:32cd0bf16e4aab854ca43ad4876d8316c63e8f6fe74130e2d8adad56d7fb6759` (21 records) |
 | Subject digest over v3.56.0 | `sha256:8ceec159c17f9c19f677570ebced0c28b5595e0c82435e15af57e0920b4cca63` (32 records) |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |

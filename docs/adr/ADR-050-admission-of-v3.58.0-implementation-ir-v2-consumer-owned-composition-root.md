@@ -35,8 +35,8 @@ Admit the declared revision of `l9.schema/implementation-ir@2`:
 | Release | v3.58.0 |
 | Candidate subject commit | `830f709f6a163678f5b7f034b18c68be27e2a0fb` (release-cut commit of this stack; #384 head `b03b8565` merged on #391 and #385) |
 | Approved `semantics/` tree | `cc9297f35d828fbc6c72fb9b82d0f6666860541f` |
-| Predecessor in the admission order | v3.57.1, `semantics/` tree `4c74cd0c2bba45a72c4485e274ca10513bbb6847`, admission pending |
-| Admitted base today | v3.56.0, ADR-047, admission commit `8dfbd788cd76d92ee2861ddd891815f8237baaea` |
+| Predecessor in the admission order | v3.57.1, `semantics/` tree `4c74cd0c2bba45a72c4485e274ca10513bbb6847`, admitted on `main` (Quantum-L9/.github#396, merge `3d8e88c66e2dfd4e4ce2187f7516ae9d238164e1`; subject commit `69a6e02d`) |
+| Admitted base today | v3.57.1 (merge `3d8e88c6`), over v3.57.0 and v3.56.0 (ADR-047, admission commit `8dfbd788cd76d92ee2861ddd891815f8237baaea`) |
 | Subject digest over v3.57.1 | `sha256:a82698a2d6005e81aeecde7d5350a854ef63207ecaab27f9f7a7e915aa2544ac` (1 record) |
 | Subject digest over v3.56.0 | `sha256:8808007f677faf6bb530e57b74130cc547e965e927bf4e5cedca8fc091f5ecc9` (11 records) |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
