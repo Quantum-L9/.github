@@ -106,6 +106,39 @@ Selector evaluation, including `reference_closure`; reference resolution; schema
 - T8 **Single implementation:** a static test fails if selector or decision-prose matching appears in the .github admission path outside the legacy reader.
 - T9 **Effectiveness:** a packet is effective only when an owner-authored GitHub record binds the exact subject digest AND the admission PR is merged into main through the merge queue. A packet lacking either is not effective, and merged_by is never consulted.
 
+### Complete admission subject (operator correction 2026-12-12, CTO directive FND-L7)
+
+Operator, verbatim: "Before returning ADMITTED, mechanically derive the complete admission
+subject from the verified previously admitted semantic subject to the candidate commit's
+approved semantic tree. Reuse existing subject discovery, scope closure, registration and
+canonical digest machinery. Require the computed complete subject digest to equal
+AdmissionDecisionPacket.candidate_digest. Resolve the predecessor independently of the
+candidate's claimed admission. Avoid circular verification or fallback to the current physical
+main tree. A partial subject digest cannot admit the entire release. For independently admitted
+subjects, prepare separate closed release candidates. Do not introduce partial-tree admission
+machinery."
+
+Acceptance criteria (tests in `tests/runtime`, real history where it exists):
+
+- T10 **Complete subject admits:** v3.57.0 (#369 at `34616cf4`, approved tree `436f9c6a`),
+  measured from the runtime-verified v3.56.0 predecessor (`8dfbd788`), derives the union digest
+  `sha256:6ffc2344…9c90`; with every other condition met, that digest is ADMITTED.
+- T11 **Partial subject refused:** either individual subject digest (fixture-ir@2
+  `sha256:16ca9937…`, CNV-17 `sha256:28c9e9df…`) against the union tree is NOT_ADMITTED.
+- T12 **Incorrect digest refused:** any other digest is NOT_ADMITTED.
+- T13 **Unresolved predecessor refuses:** no runtime-verified admitted release below the
+  candidate is REFUSED, never defaulted.
+- T14 **Incomplete discovery refuses:** a candidate whose discovery against the predecessor has
+  gaps is REFUSED, never partially admitted.
+- T15 **Predecessor independence (negative control):** moving the checkout's HEAD and main's
+  local tip changes neither the predecessor nor the derived digest; the packet names no base.
+- **History unchanged:** the v3.56.0 replay (W3) and every existing runtime and skill test pass
+  with no expectation edited.
+
+No new semantics, schema or digest algorithm; one discovery path (`discover_admission_subject`);
+nothing in the runtime admits a subset. Under M-DIR-FND-118, .github has no merge queue: T9's
+"through the merge queue" is evidenced by required CI success on the PR head (#381).
+
 ---
 
 ## Scope correction (M-DIR-FND-17, M-ANS-FND-20, 2026-12-11): a wiring lane
