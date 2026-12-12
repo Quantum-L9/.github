@@ -340,13 +340,7 @@ bindings:
   authority:
     binding_grants_permissions: false
     action_authority: externally_resolved
-  unresolved:
-  - coordinate: predecessor_migration_dispositions
-    reason: >-
-      The fourteen predecessor selections absent from the bound domains each have a candidate
-      disposition by an admitted record (docs/candidates/planner-binding/evidence/migration_dispositions.json);
-      the owner has not recorded acceptance of them.
-    blocks: consumer_migration
+  unresolved: []
 - id: l9.domain-consumer-binding/gar@2
   successor_of: l9.domain-consumer-binding/gar@1
   consumer:
