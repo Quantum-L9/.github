@@ -36,6 +36,31 @@ class VerifyReleased(_Case):
         self.assertEqual(report["status"], "fail", report)
         self.assertEqual(report["failed"], ["v9.0.0"])
 
+    def test_packet_naming_an_absent_subject_fails(self) -> None:
+        # PR #407 review: a packet whose candidate commit is absent from a complete
+        # checkout is NOT_ADMITTED before the packet is attached to the verdict; it
+        # must still fail the job, because only MISSING_PACKET is a pending candidate.
+        rt = runtime()
+        subject = _subject()
+        absent = dict(subject, commit="0" * 40)
+        checkout = _release(
+            self.root,
+            subject,
+            packets=[
+                _packet(
+                    subject,
+                    candidate_ref={
+                        "version": subject["version"],
+                        "commit": absent["commit"],
+                    },
+                )
+            ],
+        )
+        report = released().evaluate(checkout, "HEAD", _github(rt, subject))
+        self.assertEqual(report["status"], "fail", report)
+        self.assertEqual(report["failed"], ["v9.0.0"])
+        self.assertNotEqual(report["releases"][0]["failure"], rt.MISSING_PACKET)
+
     def test_unreadable_evidence_is_unresolved_never_pass(self) -> None:
         rt = runtime()
         subject = _subject()

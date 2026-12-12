@@ -1127,21 +1127,21 @@ def evaluate_release(
             memo = None
         if memo is not None:
             try:
-                main_sha = _commit_of(Path(checkout), main_ref or MAIN_REF)
-                ref_sha = _commit_of(Path(checkout), ref)
-            except EvidenceUnavailable:
-                main_sha = ref_sha = None
-            if main_sha and ref_sha:
                 key = (
                     str(Path(checkout).resolve()),
                     version,
-                    main_sha,
-                    ref_sha,
+                    _commit_of(Path(checkout), main_ref or MAIN_REF),
+                    _commit_of(Path(checkout), ref),
                     MAIN_REF,
                 )
+            except EvidenceUnavailable:
+                key = None
+            if key is not None and all(key[2:4]):
                 if key in memo:
                     STATS["reused"] += 1
                     return memo[key]
+            else:
+                key = None
     progress(f"{version}: evaluating at {ref or 'the working copy'}")
     verdict = _evaluate_release(
         checkout, version, github=github, main_ref=main_ref, ref=ref

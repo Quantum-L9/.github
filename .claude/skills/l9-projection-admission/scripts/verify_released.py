@@ -49,7 +49,7 @@ def evaluate(checkout: Path, main_ref: str, github: rt.GitHub | None) -> dict[st
         r["version"]
         for r in rows
         if r["status"] == rt.REFUSED
-        or (r["packet"] and r["status"] not in (rt.ADMITTED, rt.UNRESOLVED))
+        or (r["status"] == rt.NOT_ADMITTED and r["failure"] != rt.MISSING_PACKET)
     ]
     unresolved = [r["version"] for r in rows if r["status"] == rt.UNRESOLVED]
     status = "fail" if failed else ("unresolved" if unresolved else "pass")
