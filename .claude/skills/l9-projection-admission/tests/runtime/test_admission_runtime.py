@@ -1331,7 +1331,9 @@ class EntryPointsUseThePacketRuntime(_Case):
             readme=SUCCESSOR_PROSE_README,
         )
         github = _github(rt, subject)
-        for target, value in (("admission_runtime.default_github", lambda: github),):
+        for target, value in (
+            ("admission_runtime.default_github", lambda checkout=None: github),
+        ):
             patcher = mock.patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -1428,6 +1430,31 @@ class EntryPointsUseThePacketRuntime(_Case):
 
         status_grammar.accepted_adr(cac.Tree(checkout, "HEAD"), subject["version"])
         self.assertEqual(self.trap.hits, [f"accepted_adr({subject['version']})"])
+
+    def test_entry_points_bind_the_core_reader_to_the_checkout(self) -> None:
+        """F02: the reader judging "Analyze (central Core)" clones the checkout under test.
+
+        Without a checkout, the reader raises an "unreadable" error at the first Core check.
+        """
+        from unittest import mock
+
+        checkout, subject, rt = self._fixture(packet=True)
+        fixture_github = rt.default_github
+        seen: list[Any] = []
+
+        def recorder(checkout: Any = None) -> Any:
+            seen.append(checkout)
+            return fixture_github()
+
+        patcher = mock.patch("admission_runtime.default_github", recorder)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self._entry_points(checkout, subject["version"])
+        self.assertTrue(seen, "no entry point built the GitHub reader")
+        self.assertEqual(
+            {Path(c).resolve() if c is not None else None for c in seen},
+            {checkout.resolve()},
+        )
 
 
 # --- FND-L7 T2 (finding F01): the verifier machinery is the ADMITTED predecessor's git tree.
