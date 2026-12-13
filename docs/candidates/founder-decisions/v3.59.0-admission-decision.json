@@ -1,0 +1,9 @@
+{
+  "candidate_ref": {
+    "version": "v3.59.0",
+    "commit": "536e894f825f6f0f1b0897ed0cd2bcf22295dc19"
+  },
+  "candidate_digest": "sha256:32cd0bf16e4aab854ca43ad4876d8316c63e8f6fe74130e2d8adad56d7fb6759",
+  "decision": null,
+  "authority_ref": null
+}

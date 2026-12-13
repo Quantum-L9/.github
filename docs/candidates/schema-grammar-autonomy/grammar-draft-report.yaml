@@ -1,0 +1,15 @@
+authority_repository: Quantum-L9/.github
+authority_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+projection_profile: l9.projection/autonomy@1
+composition_profile: l9.compose/autonomy@1
+written:
+- source_class: vocabulary
+  path: docs/candidates/schema-grammar-autonomy/grammars/vocabulary.yaml
+  digest: sha256:e8384f7f3cc7621b00c518935ffc2ab38dfa77ab08c85079385776532ce4f26f
+  normative_overlay: []
+- source_class: invariants
+  path: docs/candidates/schema-grammar-autonomy/grammars/invariants.yaml
+  digest: sha256:299a2e96e43a3d8a248cfc2df341e8f194d86a08ba23448d26d8073d31a1ca7e
+  normative_overlay: []
+inexpressible: []
+pack_dir: docs/candidates/schema-grammar-autonomy

@@ -1,0 +1,35 @@
+document_kind: source_field_grammar_bindings_candidate
+artifact_id: l9.candidate.schema-synthesis/autonomy/bindings@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+bindings:
+- source_class: vocabulary
+  source_ref: l9.source/vocabulary@1
+  source_path: semantics/vocabulary.yaml
+  source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+  source_digest: sha256:4c9ffb3e8bf6abeef16ee72e37ea9cfe997c28b66ede118c95d9e8c6693f28c9
+  grammar_ref: l9.candidate.schema-synthesis/autonomy/grammar/vocabulary@1
+  grammar_path: docs/candidates/schema-grammar-autonomy/grammars/vocabulary.yaml
+  grammar_revision: bbd98a9d68d40d72d0cc6103f56c5385a00cf1cd
+  grammar_digest: sha256:e8384f7f3cc7621b00c518935ffc2ab38dfa77ab08c85079385776532ce4f26f
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.terms.bounded_autonomy
+  approval_status: candidate
+- source_class: invariants
+  source_ref: l9.source/invariants@1
+  source_path: semantics/invariants.yaml
+  source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+  source_digest: sha256:a2d454c13e0eada529490f2c1584f79e4d90da4a30155b2ee35cc28e388274e4
+  grammar_ref: l9.candidate.schema-synthesis/autonomy/grammar/invariants@1
+  grammar_path: docs/candidates/schema-grammar-autonomy/grammars/invariants.yaml
+  grammar_revision: bbd98a9d68d40d72d0cc6103f56c5385a00cf1cd
+  grammar_digest: sha256:299a2e96e43a3d8a248cfc2df341e8f194d86a08ba23448d26d8073d31a1ca7e
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.invariants[?(@.id=="L9-AUTONOMY-001")]
+  - $.invariants[?(@.id=="L9-AUTONOMY-002")]
+  - $.invariants[?(@.id=="L9-AUTONOMY-003")]
+  approval_status: candidate
