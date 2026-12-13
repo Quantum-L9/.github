@@ -138,6 +138,15 @@ class F01Materialize(_Case):
         self.assertEqual(result["failure"], rt.SUBJECT_MISMATCH, result)
         self.assertFalse(target.exists())
 
+    def test_line_digest_other_than_the_derived_subject_is_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        wrong = _owner_line({**subject, "digest": "0" * 64})
+        result, target, _ = self._run(line=wrong)
+        self.assertEqual(result["status"], rt.REFUSED, result)
+        self.assertEqual(result["failure"], rt.SUBJECT_MISMATCH, result)
+        self.assertFalse(target.exists())
+
     def test_two_subjects_for_one_version_are_refused(self) -> None:
         rt = runtime()
         subject = _subject()
