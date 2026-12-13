@@ -7,7 +7,9 @@ This organization uses a governed CI constellation. All CI pipelines are owned b
 CI workflows at all — canonical CI is `Quantum-L9/l9-ci-core/.github/workflows/org-ci.yml`,
 enforced by an organization required-workflow ruleset.
 
-The policy source of truth is `CANONICAL_LAW.md` in `Quantum-L9/Cursor-Governance`.
+Organization policy (`policies/ORG_INVARIANTS.yaml`) and organization semantics
+are the authority. `CANONICAL_LAW.md` in `Quantum-L9/Cursor-Governance` is local
+operating law. `rules/*.mdc` are local operating rules.
 
 ## Language & Tooling
 
