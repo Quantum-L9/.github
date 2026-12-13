@@ -48,10 +48,12 @@ import base64
 import hashlib
 import importlib
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -90,6 +92,9 @@ LEGACY_ENTRY = (
 )
 
 ADMITTED, NOT_ADMITTED, REFUSED = "ADMITTED", "NOT_ADMITTED", "REFUSED"
+# Evidence that could not be read or decided in bounded time (F07): never ADMITTED,
+# never REFUSED, never collapsed into a candidate by an entry point.
+UNRESOLVED = "UNRESOLVED"
 RESOLVED, UNRESOLVED = "RESOLVED", "UNRESOLVED"
 DECISIONS = ("admit", "reject")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -104,11 +109,87 @@ GITHUB_ACTIONS_APP_ID = 15368
 # evidence consumer (check_admission_closure.ci_verification + ci_suite_obligations), never
 # by its conclusion alone.
 CORE_CHECK = "Analyze (central Core)"
+# F06: the recorded admission evidence of one released successor (CTO ruling, #407).
+EVIDENCE_SCHEMA_V2 = "l9.projection-admission-ci-evidence/v2"
+EVIDENCE_DIR = f"{RELEASES}/admission-evidence"
 _PAGE = 100
 
 
 class RuntimeInputError(Exception):
     """Authority or release input the runtime cannot evaluate."""
+
+
+# Typed failures (F07). Each verdict that is not ADMITTED names exactly one.
+MISSING_PACKET = "missing_packet"
+GIT_OBJECTS_UNREADABLE = "git_objects_unreadable"
+EVIDENCE_MALFORMED = "evidence_malformed"
+OWNER_APPROVAL_ABSENT = "owner_approval_absent"
+UNMERGED = "unmerged_pull_request"
+ADMISSION_REFUSED = "refused_admission"
+DEPENDENCY_HOLD = "dependency_hold"
+EVIDENCE_UNAVAILABLE = "evidence_unavailable"
+TIMEOUT = "timeout"
+SUBJECT_MISMATCH = "subject_mismatch"
+
+
+class EvidenceUnavailable(RuntimeInputError):
+    """Evidence that exists but could not be read: UNRESOLVED, never REFUSED (F07).
+
+    A timeout, a transport or permission failure, or git objects absent from the checkout.
+    """
+
+    def __init__(self, failure: str, message: str) -> None:
+        super().__init__(message)
+        self.failure = failure
+
+
+# --------------------------------------------------------------------------- bounded runs
+
+# Every git, gh and legacy-reader subprocess is bounded (F05). An operation that does not
+# finish in time is an actionable UNRESOLVED naming it, never an indefinite wait.
+GIT_TIMEOUT_S = float(os.environ.get("L9_ADMISSION_GIT_TIMEOUT_S", "120"))
+GH_TIMEOUT_S = float(os.environ.get("L9_ADMISSION_GH_TIMEOUT_S", "60"))
+LEGACY_TIMEOUT_S = float(os.environ.get("L9_ADMISSION_LEGACY_TIMEOUT_S", "900"))
+SLOW_S = 5.0
+_STARTED = time.monotonic()
+STATS: dict[str, int] = {"evaluations": 0, "reused": 0, "git": 0, "gh": 0, "legacy": 0}
+
+
+def progress(message: str) -> None:
+    """One phase line on stderr: elapsed seconds and what is running (F05)."""
+    if os.environ.get("L9_ADMISSION_PROGRESS", "1") != "0":
+        elapsed = time.monotonic() - _STARTED
+        print(f"admission +{elapsed:7.1f}s {message}", file=sys.stderr, flush=True)
+
+
+def _run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+    """``subprocess.run`` with a bound chosen by the program it runs."""
+    program = Path(str(argv[0])).name
+    if program == "git":
+        bound, kind = GIT_TIMEOUT_S, "git"
+    elif program == "gh":
+        bound, kind = GH_TIMEOUT_S, "gh"
+    else:
+        bound, kind = LEGACY_TIMEOUT_S, "legacy"
+    STATS[kind] += 1
+    kwargs.setdefault("timeout", bound)
+    check = bool(kwargs.pop("check", False))
+    started = time.monotonic()
+    shown = " ".join(str(a) for a in argv[:8])
+    try:
+        return subprocess.run(argv, check=check, **kwargs)
+    except subprocess.TimeoutExpired as exc:
+        raise EvidenceUnavailable(
+            TIMEOUT, f"{shown} did not finish within {exc.timeout:.0f}s"
+        ) from exc
+    except OSError as exc:
+        raise EvidenceUnavailable(
+            EVIDENCE_UNAVAILABLE, f"{shown} cannot run: {exc}"
+        ) from exc
+    finally:
+        spent = time.monotonic() - started
+        if spent >= SLOW_S:
+            progress(f"slow operation {spent:.1f}s: {shown}")
 
 
 # --------------------------------------------------------------------------- verdicts
@@ -132,6 +213,8 @@ class Verdict:
     # The admitted predecessor and the complete subject digest derived from it.
     predecessor: str | None = None
     subject_digest: str | None = None
+    # The typed failure (F07) of a verdict that is not ADMITTED.
+    failure: str | None = None
 
 
 @dataclass(frozen=True)
@@ -236,23 +319,27 @@ class RestGitHub:
         self.main_ref = main_ref
         # Used only to clone the candidate head the Core evidence is judged against.
         self.checkout = checkout
-        # Successful GET bodies are read once on this reader. Failures are not stored,
-        # so a later call can retry an unreadable path.
+        # F04: within one invocation each GET is read once; nothing outlives the process.
         self._bodies: dict[str, bytes] = {}
 
     def _raw(self, path: str) -> bytes:
-        """The body of ``GET /{path}`` exactly as GitHub serves it."""
-        cached = self._bodies.get(path)
-        if cached is not None:
-            return cached
-        done = subprocess.run(
+        """The body of ``GET /{path}`` exactly as GitHub serves it, read once per reader."""
+        if path in self._bodies:
+            return self._bodies[path]
+        body = self._fetch(path)
+        self._bodies[path] = body
+        return body
+
+    def _fetch(self, path: str) -> bytes:
+        done = _run(
             ["gh", "api", "--method", "GET", "--allow-escape-sequences", path],
             capture_output=True,
             check=False,
         )
         if done.returncode != 0:
-            raise RuntimeInputError(
-                f"GitHub read failed: {path}: {done.stderr.decode(errors='replace').strip()}"
+            raise EvidenceUnavailable(
+                EVIDENCE_UNAVAILABLE,
+                f"GitHub read failed: {path}: {done.stderr.decode(errors='replace').strip()}",
             )
         self._bodies[path] = done.stdout
         return done.stdout
@@ -502,14 +589,12 @@ class RestGitHub:
                 ["-C", str(clone), "update-ref", "--no-deref", "HEAD", head],
             )
             for args in steps:
-                done = subprocess.run(
-                    ["git", *args], capture_output=True, text=True, check=False
-                )
+                done = _run(["git", *args], capture_output=True, text=True, check=False)
                 if done.returncode != 0:
                     raise RuntimeInputError(
                         f"candidate head {head} unreadable: {done.stderr.strip()}"
                     )
-            main = subprocess.run(
+            main = _run(
                 [
                     "git",
                     "-C",
@@ -542,6 +627,170 @@ class RestGitHub:
             )
             for s in suites.values()
         )
+
+
+class RecordingGitHub(RestGitHub):
+    """The live reader for one *target* release, keeping every body it reads (F06 capture).
+
+    Only the target's own evaluation is recorded: a predecessor evaluated on the way is read
+    by ``plain``, so each envelope holds one release's evidence.
+    """
+
+    def __init__(self, target: str, checkout: Path | None = None) -> None:
+        super().__init__(checkout=checkout)
+        self.target = target
+        self.plain = RestGitHub(checkout=checkout)
+        self.records: dict[str, bytes] = {}
+
+    def _fetch(self, path: str) -> bytes:
+        body = super()._fetch(path)
+        self.records[path] = body
+        return body
+
+    def envelope(self, verdict: Verdict, captured_at: str) -> dict[str, Any]:
+        ref = verdict.authority_ref if isinstance(verdict.authority_ref, dict) else {}
+        return {
+            "schema": EVIDENCE_SCHEMA_V2,
+            "version": self.target,
+            "captured_at": captured_at,
+            "authority_comment_id": ref.get("id"),
+            "merge_commit_sha": verdict.merge_commit,
+            "records": {
+                path: {
+                    "sha256": hashlib.sha256(body).hexdigest(),
+                    "body_base64": base64.b64encode(body).decode(),
+                }
+                for path, body in sorted(self.records.items())
+            },
+        }
+
+
+class EnvelopeGitHub(RestGitHub):
+    """Offline replay of one release's v2 envelope: the live checks over recorded bodies.
+
+    A body the envelope does not hold is unavailable, never fetched. The owner comment and the
+    admission pull request it serves must be the ones the envelope binds.
+    """
+
+    def __init__(self, envelope: dict[str, Any], checkout: Path | None = None) -> None:
+        super().__init__(checkout=checkout)
+        self.envelope = envelope
+        self.bodies = {
+            path: base64.b64decode(record["body_base64"])
+            for path, record in envelope["records"].items()
+        }
+
+    def _fetch(self, path: str) -> bytes:
+        if path not in self.bodies:
+            raise EvidenceUnavailable(
+                EVIDENCE_UNAVAILABLE,
+                f"{self.envelope['version']} admission evidence holds no record of {path}",
+            )
+        return self.bodies[path]
+
+    def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None:
+        bound = self.envelope["authority_comment_id"]
+        if comment_id != bound:
+            raise EvidenceUnavailable(
+                EVIDENCE_MALFORMED,
+                f"{self.envelope['version']} admission evidence binds comment {bound}, "
+                f"the packet names {comment_id}",
+            )
+        return super().comment(comment_id)
+
+    def pull(self, number: int) -> dict[str, Any] | None:
+        record = super().pull(number)
+        bound = self.envelope["merge_commit_sha"]
+        if (record or {}).get("merge_commit_sha") != bound:
+            raise EvidenceUnavailable(
+                EVIDENCE_MALFORMED,
+                f"{self.envelope['version']} admission evidence binds merge {bound}, "
+                f"its pull request #{number} record names "
+                f"{(record or {}).get('merge_commit_sha')}",
+            )
+        return record
+
+
+def _envelope_raw(checkout: Path, path: str, ref: str | None) -> bytes | None:
+    """The envelope bytes at *ref*, or from the working tree when *ref* is None."""
+    if ref is None:
+        target = Path(checkout) / path
+        if not target.is_file():
+            return None
+        return target.read_bytes()
+    listed = _run(
+        ["git", "-C", str(checkout), "ls-tree", "--name-only", ref, "--", path],
+        capture_output=True,
+        text=True,
+    )
+    if listed.returncode != 0:
+        raise EvidenceUnavailable(
+            GIT_OBJECTS_UNREADABLE, f"{ref}: {listed.stderr.strip()}"
+        )
+    if not listed.stdout.strip():
+        return None
+    shown = _run(
+        ["git", "-C", str(checkout), "show", f"{ref}:{path}"], capture_output=True
+    )
+    if shown.returncode != 0:
+        raise EvidenceUnavailable(GIT_OBJECTS_UNREADABLE, f"{ref}:{path} is unreadable")
+    return shown.stdout
+
+
+def evidence_envelope(
+    checkout: Path, version: str, ref: str | None
+) -> dict[str, Any] | None:
+    """The v2 admission evidence of *version* at *ref*, checked; None when there is none.
+
+    A present envelope that is unreadable, malformed, bound to another release or whose body
+    digests do not match raises EvidenceUnavailable (EVIDENCE_MALFORMED): typed UNRESOLVED.
+
+    Predecessor evaluation reads an admitted release at origin/main. The captured envelope
+    for that release is committed on the candidate before it is on main, so an absent
+    envelope at *ref* is read from this checkout when the file is present there.
+    """
+    path = f"{EVIDENCE_DIR}/{version}.json"
+    raw = _envelope_raw(Path(checkout), path, ref)
+    if raw is None and ref is not None:
+        raw = _envelope_raw(Path(checkout), path, None)
+    if raw is None:
+        return None
+
+    def malformed(why: str) -> EvidenceUnavailable:
+        return EvidenceUnavailable(EVIDENCE_MALFORMED, f"{path}: {why}")
+
+    try:
+        doc = json.loads(raw)
+    except ValueError as exc:
+        raise malformed(f"not JSON ({exc})") from exc
+    if not isinstance(doc, dict) or doc.get("schema") != EVIDENCE_SCHEMA_V2:
+        raise malformed(f"not a {EVIDENCE_SCHEMA_V2} object")
+    if doc.get("version") != version:
+        raise malformed(f"records {doc.get('version')!r}, not {version}")
+    if not isinstance(doc.get("captured_at"), str):
+        raise malformed("no capture time")
+    comment = doc.get("authority_comment_id")
+    if isinstance(comment, bool) or not isinstance(comment, int):
+        raise malformed("authority_comment_id is not an integer")
+    if not isinstance(doc.get("merge_commit_sha"), str) or not _SHA.match(
+        doc["merge_commit_sha"]
+    ):
+        raise malformed("merge_commit_sha is not a commit sha")
+    records = doc.get("records")
+    if not isinstance(records, dict) or not records:
+        raise malformed("no records")
+    for name, record in records.items():
+        if not isinstance(record, dict) or not isinstance(
+            record.get("body_base64"), str
+        ):
+            raise malformed(f"record {name} is malformed")
+        try:
+            body = base64.b64decode(record["body_base64"], validate=True)
+        except ValueError as exc:
+            raise malformed(f"record {name} is not base64") from exc
+        if hashlib.sha256(body).hexdigest() != record.get("sha256"):
+            raise malformed(f"record {name} does not match its sha256")
+    return doc
 
 
 def _instant(stamp: str) -> datetime:
@@ -580,24 +829,43 @@ def _packet_texts(repo: Path, version: str, ref: str | None) -> list[tuple[str, 
             for p in _packets(repo, version)
         ]
     where = f"{ref}:{RELEASES}/{version}"
-    listed = subprocess.run(
-        ["git", "-C", str(repo), "ls-tree", "--name-only", where],
+    if not _resolves(repo, ref):
+        raise EvidenceUnavailable(
+            GIT_OBJECTS_UNREADABLE, f"revision {ref} is not a commit in the checkout"
+        )
+    listed = _run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "ls-tree",
+            "--name-only",
+            f"{ref}",
+            "--",
+            f"{RELEASES}/{version}/",
+        ],
         capture_output=True,
         text=True,
         check=False,
     )
     if listed.returncode != 0:
-        return []
+        raise EvidenceUnavailable(
+            GIT_OBJECTS_UNREADABLE,
+            f"{where} unreadable: {listed.stderr.strip()[-300:]}",
+        )
     texts = []
-    for name in sorted(n for n in listed.stdout.splitlines() if _PACKET.match(n)):
-        shown = subprocess.run(
+    names = (n.rsplit("/", 1)[-1] for n in listed.stdout.splitlines())
+    for name in sorted(n for n in names if _PACKET.match(n)):
+        shown = _run(
             ["git", "-C", str(repo), "show", f"{where}/{name}"],
             capture_output=True,
             text=True,
             check=False,
         )
         if shown.returncode != 0:
-            raise RuntimeInputError(f"{where}/{name} listed but unreadable")
+            raise EvidenceUnavailable(
+                GIT_OBJECTS_UNREADABLE, f"{where}/{name} listed but unreadable"
+            )
         texts.append((f"{RELEASES}/{version}/{name}", shown.stdout))
     return texts
 
@@ -610,9 +878,9 @@ def is_successor(version: str) -> bool:
 def default_github(checkout: Path | None = None) -> GitHub:
     """The GitHub reader the skill's entry points use. Tests replace it.
 
-    *checkout* is used only to clone the candidate head Core's evidence is judged on.
-    One live reader per resolved checkout lets successor evaluation reuse verdicts
-    already computed for the same resolved commits on that checkout.
+    *checkout* is used only to clone the candidate head Core's evidence is judged on. One
+    reader per checkout for the life of the process (F04), so every entry point and every
+    recursive predecessor evaluation shares its read-once GitHub bodies.
     """
     key = str(Path(checkout).resolve()) if checkout is not None else ""
     reader = _READERS.get(key)
@@ -636,7 +904,7 @@ def packet_fields(checkout: Path, admission_commit: str) -> list[str]:
     tree defines the packet catalog as the admission machinery; no admission workflow spec,
     criteria profile or compiler pin is admitted, so none is read.
     """
-    shown = subprocess.run(
+    shown = _run(
         ["git", "-C", str(checkout), "show", f"{admission_commit}:{PACKET_CATALOG}"],
         capture_output=True,
         text=True,
@@ -702,7 +970,7 @@ def semantics_tree(repo: Path, commit: str) -> str | None:
     """The ``semantics/`` tree of *commit* in *repo*, or None when it cannot be resolved."""
     if not isinstance(commit, str) or not _SHA.match(commit):
         return None
-    done = subprocess.run(
+    done = _run(
         [
             "git",
             "-C",
@@ -755,7 +1023,8 @@ def effectiveness_problems(number: int, github: GitHub) -> tuple[list[str], str 
     pull = github.pull(number) or {}
     problems = []
     if pull.get("merged") is not True:
-        problems.append(f"pull request #{number} holding the decision is not merged")
+        # Known pending: nothing about a merge that has not happened is read (F05).
+        return [f"pull request #{number} holding the decision is not merged"], None
     sha = pull.get("merge_commit_sha")
     if not isinstance(sha, str) or not github.on_main(sha):
         problems.append(f"pull request #{number} merge commit is not on main")
@@ -826,7 +1095,7 @@ def packet_merge_problems(
     introduced by another pull request: the decision's pull request is unrelated to it.
     """
     path, text = packet
-    parent = subprocess.run(
+    parent = _run(
         [
             "git",
             "-C",
@@ -863,7 +1132,7 @@ def packet_merge_problems(
 
 def _resolves(checkout: Path, rev: str) -> bool:
     return (
-        subprocess.run(
+        _run(
             [
                 "git",
                 "-C",
@@ -881,13 +1150,18 @@ def _resolves(checkout: Path, rev: str) -> bool:
 
 
 def _is_ancestor(checkout: Path, commit: str, rev: str) -> bool:
-    return (
-        subprocess.run(
-            ["git", "-C", str(checkout), "merge-base", "--is-ancestor", commit, rev],
-            capture_output=True,
-            check=False,
-        ).returncode
-        == 0
+    """Whether *commit* is an ancestor of *rev*; an error (missing objects) is unresolved."""
+    done = _run(
+        ["git", "-C", str(checkout), "merge-base", "--is-ancestor", commit, rev],
+        capture_output=True,
+        check=False,
+    )
+    if done.returncode in (0, 1):
+        return done.returncode == 0
+    raise EvidenceUnavailable(
+        GIT_OBJECTS_UNREADABLE,
+        f"ancestry of {commit[:12]} on {rev} unreadable: "
+        f"{done.stderr.decode(errors='replace').strip()[-300:]}",
     )
 
 
@@ -904,7 +1178,7 @@ def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[
     With *ref* None the packet is read from the working copy and its history is HEAD's.
     """
     rev = ref or "HEAD"
-    done = subprocess.run(
+    done = _run(
         [
             "git",
             "-C",
@@ -980,40 +1254,46 @@ def _public_verdict(verdict: Verdict) -> Verdict:
     return replace(verdict, reasons=list(verdict.reasons), authority_ref=authority)
 
 
-def _resolved_commit(checkout: Path, ref: str) -> str | None:
-    done = subprocess.run(
-        ["git", "-C", str(checkout), "rev-parse", "--verify", f"{ref}^{{commit}}"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    sha = done.stdout.strip()
-    if done.returncode != 0 or not sha:
-        return None
-    return sha
-
-
 def _evidence_fingerprint(github: GitHub) -> tuple[Any, ...]:
-    """Bind the memo to this reader and, for recorded evidence, to the current records."""
+    """Bind the memo to the current recorded evidence, so an edited record is not reused."""
     pulls = getattr(github, "pulls", None)
     if isinstance(pulls, dict):
         commits = getattr(github, "main_commits", set()) or set()
         return (
             "recorded",
-            id(github),
             repr(pulls),
             repr(getattr(github, "reviews", None)),
             repr(getattr(github, "comments", None)),
             repr(getattr(github, "permissions", None)),
             repr(sorted(commits)),
         )
-    return (
-        "reader",
-        id(github),
-        type(github).__name__,
-        getattr(github, "repository", None),
-        getattr(github, "main_ref", None),
+    return ("reader",)
+
+
+# Releases whose evaluation is pending, not decided: a successor measured past one of them
+# waits for it (F09) instead of being judged against an older predecessor.
+PENDING_FAILURES = frozenset(
+    {MISSING_PACKET, UNMERGED, OWNER_APPROVAL_ABSENT, DEPENDENCY_HOLD}
+)
+
+
+def _commit_of(checkout: Path, rev: str) -> str | None:
+    done = _run(
+        [
+            "git",
+            "-C",
+            str(checkout),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{rev}^{{commit}}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
+    sha = done.stdout.strip()
+    return sha if done.returncode == 0 and _SHA.match(sha) else None
 
 
 def evaluate_release(
@@ -1024,55 +1304,89 @@ def evaluate_release(
     main_ref: str | None = None,
     ref: str | None = None,
 ) -> Verdict:
-    """Evaluate one release. History goes to the pinned legacy reader; successors to packets.
+    """One release's verdict, evaluated once per GitHub reader for the same revisions (F04).
 
-    A committed evaluation is reused on the same reader for the same checkout, version,
-    resolved main commit and resolved ref commit, while the evidence records still match.
-    A working-copy read (``ref`` is None) is never reused. REFUSED is never reused, so an
-    unreadable input can be retried.
+    The memo lives on the reader, so it is scoped to one invocation and to one set of
+    GitHub records: the same release at the same resolved ``main_ref`` and ``ref`` commits is
+    not re-evaluated by a second entry point or a second recursive predecessor walk. A
+    working-copy read (``ref`` None) is never reused.
     """
-    import check_admission_closure as cac
-
-    checkout = Path(checkout)
-    token = cac.begin_committed_reads()
-    try:
-        memo: dict[tuple[Any, ...], Verdict] | None = None
-        key: tuple[Any, ...] | None = None
-        if github is not None and ref is not None:
+    STATS["evaluations"] += 1
+    # F06: a replay or recording reader serves one release; the memo and every other release
+    # go through the reader the entry point gave.
+    github = getattr(github, "_l9_live", github)
+    memo: dict[tuple[Any, ...], Verdict] | None = None
+    key: tuple[Any, ...] | None = None
+    if github is not None and ref is not None:
+        try:
+            memo = github.__dict__.setdefault("_l9_verdicts", {})
+        except AttributeError:
+            memo = None
+        if memo is not None:
             try:
-                memo = github.__dict__.setdefault("_l9_verdicts", {})
-            except AttributeError:
-                memo = None
-            if memo is not None:
-                main_name = main_ref or MAIN_REF
-                main_commit = _resolved_commit(checkout, main_name)
-                ref_commit = _resolved_commit(checkout, ref)
-                if ref_commit:
-                    key = (
-                        str(checkout.resolve()),
-                        version,
-                        main_commit or f"unresolved:{main_name}",
-                        ref_commit,
-                        main_name,
-                        _evidence_fingerprint(github),
-                    )
-                    cached = memo.get(key)
-                    if cached is not None:
-                        return _public_verdict(cached)
-                else:
-                    key = None
-        verdict = _evaluate_release(
-            checkout, version, github=github, main_ref=main_ref, ref=ref
+                key = (
+                    str(Path(checkout).resolve()),
+                    version,
+                    _commit_of(Path(checkout), main_ref or MAIN_REF),
+                    _commit_of(Path(checkout), ref),
+                    MAIN_REF,
+                    _evidence_fingerprint(github),
+                )
+            except EvidenceUnavailable:
+                key = None
+            if key is not None and all(key[2:4]):
+                if key in memo:
+                    STATS["reused"] += 1
+                    return _public_verdict(memo[key])
+            else:
+                key = None
+    progress(f"{version}: evaluating at {ref or 'the working copy'}")
+    try:
+        reader = release_reader(checkout, version, github, ref)
+    except EvidenceUnavailable as exc:
+        verdict = Verdict(
+            UNRESOLVED, [f"admission evidence: {exc}"], False, None, failure=exc.failure
         )
-        if (
-            memo is not None
-            and key is not None
-            and verdict.status in {ADMITTED, NOT_ADMITTED}
-        ):
-            memo[key] = _public_verdict(verdict)
-        return verdict
-    finally:
-        cac.end_committed_reads(token)
+    else:
+        verdict = _evaluate_release(
+            checkout, version, github=reader, main_ref=main_ref, ref=ref
+        )
+    progress(
+        f"{version}: {verdict.status}"
+        + (f" ({verdict.failure})" if verdict.failure else "")
+    )
+    if (
+        memo is not None
+        and key is not None
+        and verdict.status in {ADMITTED, NOT_ADMITTED}
+    ):
+        memo[key] = verdict
+    return _public_verdict(verdict)
+
+
+def release_reader(
+    checkout: Path, version: str, github: GitHub | None, ref: str | None
+) -> GitHub | None:
+    """The reader one release is verified through (F06).
+
+    A successor whose v2 admission evidence is in the tree at *ref* is verified offline from
+    it; any other release uses *github*, the entry point's reader. A capture records only its
+    target release. Each returned reader carries ``_l9_live``, the entry point's reader, so
+    every other release, and the verdict memo, stay on it.
+    """
+    if not is_successor(version):
+        return github
+    if isinstance(github, RecordingGitHub):
+        if github.target == version:
+            return github
+        github.plain.__dict__["_l9_live"] = github
+        return github.plain
+    envelope = evidence_envelope(Path(checkout), version, ref)
+    if envelope is None:
+        return github
+    reader = EnvelopeGitHub(envelope, checkout=Path(checkout))
+    reader.__dict__["_l9_live"] = github
+    return reader
 
 
 def _evaluate_release(
@@ -1097,9 +1411,14 @@ def _evaluate_release(
     """
     checkout = Path(checkout)
     if _key(version) <= _key(CUTOVER_VERSION):
-        evidence = legacy_evidence(
-            checkout, version, reader="pinned", main_ref=main_ref or MAIN_REF
-        )
+        try:
+            evidence = legacy_evidence(
+                checkout, version, reader="pinned", main_ref=main_ref or MAIN_REF
+            )
+        except EvidenceUnavailable as exc:
+            return Verdict(
+                UNRESOLVED, [f"legacy reader: {exc}"], True, None, failure=exc.failure
+            )
         proof = json.loads(evidence)
         status = ADMITTED if proof.get("status") == "pass" else NOT_ADMITTED
         return Verdict(
@@ -1108,55 +1427,109 @@ def _evaluate_release(
             True,
             version,
             evidence_bytes=evidence,
+            failure=None if status == ADMITTED else ADMISSION_REFUSED,
         )
     bound: dict[str, Any] = {}
     verifier: str | None = None
 
-    def verdict(status: str, reasons: list[str]) -> Verdict:
-        return Verdict(status, reasons, False, verifier, **bound)
+    def verdict(status: str, reasons: list[str], failure: str | None = None) -> Verdict:
+        return Verdict(status, reasons, False, verifier, failure=failure, **bound)
+
+    def unreadable(prefix: str, exc: Exception) -> Verdict:
+        # Evidence that could not be read is unresolved; evidence read and malformed refuses.
+        if isinstance(exc, EvidenceUnavailable):
+            return verdict(UNRESOLVED, [f"{prefix}: {exc}"], exc.failure)
+        return verdict(REFUSED, [f"{prefix}: {exc}"], EVIDENCE_MALFORMED)
 
     try:
         packets = _packet_texts(checkout, version, ref)
     except RuntimeInputError as exc:
-        return verdict(REFUSED, [f"packet unreadable: {exc}"])
+        return unreadable("packet unreadable", exc)
     if not packets:
-        return verdict(NOT_ADMITTED, [f"{version} carries no AdmissionDecisionPacket"])
+        return verdict(
+            NOT_ADMITTED,
+            [f"{version} carries no AdmissionDecisionPacket"],
+            MISSING_PACKET,
+        )
     if len(packets) > 1:
-        return verdict(REFUSED, [f"{version} carries {len(packets)} decision packets"])
+        return verdict(
+            REFUSED,
+            [f"{version} carries {len(packets)} decision packets"],
+            ADMISSION_REFUSED,
+        )
     try:
         tampered = packet_history_refusals(checkout, packets[0][0], ref)
     except RuntimeInputError as exc:
-        return verdict(REFUSED, [f"packet unreadable: {exc}"])
+        return unreadable("packet unreadable", exc)
     if tampered:
-        return verdict(REFUSED, tampered)
+        return verdict(REFUSED, tampered, ADMISSION_REFUSED)
+    progress(f"{version}: resolving the admitted predecessor")
     try:
         predecessor = admitted_predecessor(
             checkout, version, github=github, main_ref=main_ref or MAIN_REF
         )
+    except EvidenceUnavailable as exc:
+        return verdict(
+            UNRESOLVED, [f"admitted predecessor unresolved: {exc}"], DEPENDENCY_HOLD
+        )
     except RuntimeInputError as exc:
-        return verdict(REFUSED, [f"admitted predecessor unresolved: {exc}"])
+        return verdict(
+            REFUSED, [f"admitted predecessor unresolved: {exc}"], ADMISSION_REFUSED
+        )
     verifier = predecessor[0]
+    try:
+        held = pending_between(
+            checkout,
+            predecessor[0],
+            version,
+            github=github,
+            main_ref=main_ref or MAIN_REF,
+        )
+    except RuntimeInputError as exc:
+        return unreadable("an intermediate release is unreadable", exc)
+    if held:
+        return verdict(
+            UNRESOLVED,
+            [
+                f"{version} waits for {name} ({failure}): it is between the admitted "
+                f"predecessor {predecessor[0]} and {version} and is not yet decided"
+                for name, failure in held
+            ],
+            DEPENDENCY_HOLD,
+        )
     try:
         packet = json.loads(packets[0][1])
         problems = packet_problems(
             packet, packet_fields(checkout, predecessor[1]), version
         )
     except (OSError, ValueError, RuntimeInputError) as exc:
-        return verdict(REFUSED, [f"packet unreadable: {exc}"])
+        return unreadable("packet unreadable", exc)
     if problems:
-        return verdict(REFUSED, problems)
+        return verdict(REFUSED, problems, EVIDENCE_MALFORMED)
     commit = packet["candidate_ref"]["commit"]
-    tree = semantics_tree(checkout, commit)
+    try:
+        tree = semantics_tree(checkout, commit)
+    except EvidenceUnavailable as exc:
+        return unreadable("approved subject unreadable", exc)
     if tree is None:
-        return verdict(
-            NOT_ADMITTED,
-            [
-                (
-                    f"candidate_ref.commit {commit} has no semantics/ tree in the "
-                    "checkout: the approved subject cannot be bound"
-                )
-            ],
+        # A complete checkout without the commit means the packet names the wrong subject
+        # (T2): not admitted. Only a shallow checkout can be missing the objects: that is
+        # unresolved evidence, never a refusal of the owner's decision (F07).
+        shallow = _run(
+            ["git", "-C", str(checkout), "rev-parse", "--is-shallow-repository"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        reason = (
+            f"candidate_ref.commit {commit} has no semantics/ tree in the "
+            "checkout: the approved subject cannot be bound"
         )
+        if shallow == "true":
+            return verdict(
+                UNRESOLVED, [reason + " (shallow checkout)"], GIT_OBJECTS_UNREADABLE
+            )
+        return verdict(NOT_ADMITTED, [reason], SUBJECT_MISMATCH)
     bound.update(
         packet=packets[0][0],
         subject_commit=commit,
@@ -1165,19 +1538,34 @@ def _evaluate_release(
     )
     if github is None:
         return verdict(
-            NOT_ADMITTED, ["no GitHub reader: the owner record cannot be read"]
+            UNRESOLVED,
+            ["no GitHub reader: the owner record cannot be read"],
+            EVIDENCE_UNAVAILABLE,
         )
     # Every GitHub and git read of the owner record, the merge and its binding is inside
-    # one typed boundary: evidence that cannot be read is REFUSED, never an exception.
+    # one typed boundary: evidence that cannot be read is UNRESOLVED, evidence that is read
+    # and malformed is REFUSED, never an exception (F07).
     refusals: list[str] = []
+    failure: str | None = None
+    progress(f"{version}: reading the owner record and the admission merge")
     try:
         problems, number = authority_problems(packet, github, tree)
+        if problems or number is None:
+            failure = OWNER_APPROVAL_ABSENT
         if number is not None:
             merge_problems, merge_sha = effectiveness_problems(number, github)
             problems += merge_problems
-            problems += decision_order_problems(packet, number, github)
+            if merge_problems and failure is None:
+                failure = UNMERGED
+            order = decision_order_problems(packet, number, github)
+            problems += order
+            if order and failure is None:
+                failure = OWNER_APPROVAL_ABSENT
             if merge_sha is not None:
-                problems += binding_problems(checkout, tree, merge_sha)
+                bound_problems = binding_problems(checkout, tree, merge_sha)
+                problems += bound_problems
+                if bound_problems and failure is None:
+                    failure = SUBJECT_MISMATCH
                 # One chain (F03): the packet admitted is exactly the bytes the decision's
                 # own merge introduced, not what the requested revision holds. A packet
                 # re-written after that merge is tampered history: REFUSED, never skipped.
@@ -1185,15 +1573,22 @@ def _evaluate_release(
                     checkout, version, packets[0], merge_sha
                 )
                 problems += unrelated
+                if unrelated and failure is None:
+                    failure = SUBJECT_MISMATCH
                 bound["merge_commit"] = merge_sha
     except RuntimeInputError as exc:
-        return verdict(REFUSED, [f"admission evidence unreadable: {exc}"])
+        return unreadable("admission evidence unreadable", exc)
     if refusals:
-        return verdict(REFUSED, refusals + problems)
+        return verdict(REFUSED, refusals + problems, ADMISSION_REFUSED)
     if problems:
-        return verdict(NOT_ADMITTED, problems)
+        return verdict(NOT_ADMITTED, problems, failure or OWNER_APPROVAL_ABSENT)
     if packet["decision"] != "admit":
-        return verdict(NOT_ADMITTED, [f"the owner decision is {packet['decision']!r}"])
+        return verdict(
+            NOT_ADMITTED,
+            [f"the owner decision is {packet['decision']!r}"],
+            ADMISSION_REFUSED,
+        )
+    progress(f"{version}: deriving the complete subject from {predecessor[0]}")
     subject = derive_subject(
         checkout,
         version,
@@ -1204,7 +1599,7 @@ def _evaluate_release(
     )
     bound.update(predecessor=subject.predecessor, subject_digest=subject.digest)
     if subject.refusal is not None:
-        return verdict(REFUSED, [subject.refusal])
+        return verdict(REFUSED, [subject.refusal], ADMISSION_REFUSED)
     if subject.digest != packet["candidate_digest"]:
         return verdict(
             NOT_ADMITTED,
@@ -1216,6 +1611,7 @@ def _evaluate_release(
                     "the release"
                 )
             ],
+            SUBJECT_MISMATCH,
         )
     return verdict(ADMITTED, [])
 
@@ -1234,7 +1630,7 @@ class Subject:
 
 def _versions_at(repo: Path, ref: str) -> list[str]:
     """Release versions recorded at *ref*, oldest first."""
-    done = subprocess.run(
+    done = _run(
         ["git", "-C", str(repo), "ls-tree", "--name-only", f"{ref}:{RELEASES}"],
         capture_output=True,
         text=True,
@@ -1271,6 +1667,11 @@ def admitted_predecessor(
             raise RuntimeInputError(
                 f"{prior} cannot be verified: {'; '.join(verdict.reasons)}"
             )
+        if verdict.status == UNRESOLVED:
+            raise EvidenceUnavailable(
+                verdict.failure or DEPENDENCY_HOLD,
+                f"{prior} is unresolved: {'; '.join(verdict.reasons)}",
+            )
         if verdict.status != ADMITTED:
             continue
         if verdict.legacy_reader_consulted:
@@ -1284,6 +1685,31 @@ def admitted_predecessor(
             )
         return prior, commit, subject
     raise RuntimeInputError(f"no release below {version} is admitted on {main_ref}")
+
+
+def pending_between(
+    checkout: Path, base: str, version: str, *, github: GitHub | None, main_ref: str
+) -> list[tuple[str, str]]:
+    """Releases strictly between *base* and *version* on *main_ref* that are still pending.
+
+    A successor is approved against the release directly below it. While that release is
+    only pending (no packet yet, an unmerged decision, no owner record), the successor
+    holds: it is neither judged against an older predecessor nor re-checked (F09). A
+    release that was decided and not admitted (a reject) is passed over, as before.
+    Evaluations are the memoized ones ``admitted_predecessor`` just made.
+    """
+    if not _VERSION.match(str(base)):
+        return []  # a verifier that is not a release (a pinned fixture) bounds nothing
+    held = []
+    for prior in _versions_at(checkout, main_ref):
+        if not (_key(base) < _key(prior) < _key(version)):
+            continue
+        verdict = evaluate_release(
+            checkout, prior, github=github, main_ref=main_ref, ref=main_ref
+        )
+        if verdict.status != ADMITTED and verdict.failure in PENDING_FAILURES:
+            held.append((prior, str(verdict.failure)))
+    return held
 
 
 def derive_subject(
@@ -1366,7 +1792,7 @@ def _pinned_bytes(repo: Path, path: str) -> bytes:
     cached = _PINNED_BYTES.get(key)
     if cached is not None:
         return cached
-    done = subprocess.run(
+    done = _run(
         ["git", "-C", str(repo), "show", f"{LEGACY_READER_PIN['commit']}:{path}"],
         capture_output=True,
         check=False,
@@ -1400,7 +1826,7 @@ def legacy_evidence(
         raise RuntimeInputError(f"unknown legacy reader {reader!r}")
     repo = Path(repo).resolve()
     main_name = main_ref or MAIN_REF
-    main_commit = _resolved_commit(repo, main_name)
+    main_commit = _commit_of(repo, main_name)
     cache_key = None
     if main_commit:
         cache_key = (str(repo), version, reader, main_name, main_commit)
@@ -1418,7 +1844,7 @@ def _legacy_evidence(repo: Path, version: str, *, reader: str, main_ref: str) ->
     with tempfile.TemporaryDirectory() as tmp:
         for path in LEGACY_READER_PIN["files"]:
             (Path(tmp) / Path(path).name).write_bytes(_pinned_bytes(repo, path))
-        done = subprocess.run(
+        done = _run(
             [
                 sys.executable,
                 str(SKILL_SCRIPTS / "legacy_reader_driver.py"),

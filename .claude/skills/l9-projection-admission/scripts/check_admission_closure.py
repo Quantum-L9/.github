@@ -10,7 +10,7 @@ reports the highest rung every lower rung supports:
                       schema id), a type-specific admission rule fails, or an admitted profile
                       version was edited in place
   REGISTERED          registered at HEAD, but a qualification gate fails or is unresolved:
-                      targeted local validation (the native validator, `make validate`,
+                      targeted local validation (the native validator, once,
                       `make check`); the full suite (`make test`), which this script never
                       runs and accepts only as CI evidence bound to HEAD's commit and tree
                       (for a pull-request run, a merge of exactly current main and HEAD), the
@@ -158,7 +158,11 @@ VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # The release-README status grammar (STATUS_LINE ... NOT_ADMITTED) is legacy/status_grammar.
 # Targeted local validation: the gates this script runs itself. `make test`, the full
 # suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*).
-MAKE_GATES = ("validate", "check")
+# `make validate` is not either (M-DIR-FND-315 F02): it re-runs validate-semantics.py,
+# which ``run_validator`` already ran once (and, under GITHUB_ACTIONS, this skill's
+# suite, #405). Its SHA-pin audit is CI's `validate` phase (CI_REQUIRED_PHASES),
+# proven by the same evidence.
+MAKE_GATES = ("check",)
 # The full suite, as a separate obligation: never executed here, only verified from the
 # records of a CI run bound to the exact candidate (ci_verification).
 CI_SUITE_TARGET = "test"
@@ -1644,13 +1648,20 @@ def successor_verdict(tree: Tree, version: str) -> runtime.Verdict:
         raise InputError(f"{version} is at or below the cutover: not a packet release")
     # One main: the packet and the admitted predecessor are both read at *tree*'s revision,
     # never the packet here and the predecessor at whatever origin/main the checkout holds.
-    return runtime.evaluate_release(
+    verdict = runtime.evaluate_release(
         tree.repo,
         version,
         github=runtime.default_github(checkout=tree.repo),
         main_ref=tree.ref,
         ref=tree.ref,
     )
+    if verdict.status == runtime.UNRESOLVED:
+        # F07/F08: evidence that could not be read is never a candidate, never admitted.
+        # Every entry point reports it as UNRESOLVED, with the typed failure and the reason.
+        raise InputError(
+            f"UNRESOLVED {version} ({verdict.failure}): " + "; ".join(verdict.reasons)
+        )
+    return verdict
 
 
 def release_decision(tree: Tree, version: str) -> str | None:
@@ -2237,7 +2248,7 @@ def run_validator(repo: Path) -> dict[str, Any]:
 
 
 def run_make_gates(repo: Path) -> dict[str, Any]:
-    """Targeted local validation: `make validate` and `make check` (MAKE_GATES).
+    """Targeted local validation: `make check` (MAKE_GATES); the validator runs once, apart.
 
     `make test`, the full suite, is never run here: it is a separate obligation proven by
     CI evidence bound to the candidate (ci_verification).
