@@ -1,0 +1,9 @@
+# Fragment of an l9.implementation-ir/v2 document: only the fields the composition-root
+# rules read (target.binding_ref, composition.root, other dispositions). Checked by
+# scripts/validate-semantics.py RC-040 (composition_root_violations). Quantum-L9/.github#305.
+expect: composition_root_consumer_owned_is_valid_only_when_the_selected_target_binding_rules_declare_emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle
+implementation_ir:
+  target: {binding_ref: l9.binding/python-gate-node@1}
+  composition:
+    root: {binding_map: composition_root, disposition: consumer_owned, reason: Claimed consumer ownership on a Gate Node.}
+    dependencies: []
