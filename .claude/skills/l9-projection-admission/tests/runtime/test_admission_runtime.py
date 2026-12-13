@@ -1719,7 +1719,13 @@ class AdmittedMachinery(unittest.TestCase):
             }
         )
         verdict = self._verdict(scripts, "v3.57.1", main, owner_record=False)
-        self.assertEqual(verdict["status"], "NOT_ADMITTED", verdict)
+        # M-DIR-FND-315 F09 (case 7): v3.57.0 below is still pending (no owner record),
+        # so v3.57.1 holds on it instead of being judged against an older predecessor.
+        # The verifier base is still the admitted v3.56.0, never the pending v3.57.0.
+        self.assertEqual(verdict["status"], "UNRESOLVED", verdict)
+        self.assertTrue(
+            any("waits for v3.57.0" in r for r in verdict["reasons"]), verdict
+        )
         self.assertEqual(verdict["verifier_base"], "v3.56.0", verdict)
 
     def test_candidate_altered_criteria_do_not_admit_an_extra_field(self) -> None:
@@ -2349,3 +2355,222 @@ class ChainBinding(_Case):
             any("did not introduce the packet" in r for r in verdict.reasons),
             verdict,
         )
+
+
+# --- M-DIR-FND-315 witnesses: F04 reuse, F05 bounds, F07 typed outcomes, F08 one truth.
+
+
+class F05BoundedEvidence(_Case):
+    """F05: every subprocess is bounded; a read that does not finish is UNRESOLVED/timeout."""
+
+    def test_timed_out_gh_read_raises_typed_timeout(self) -> None:
+        rt = runtime()
+        expired = subprocess.TimeoutExpired(["gh", "api"], 1)
+        with (
+            mock.patch.object(rt.subprocess, "run", side_effect=expired),
+            self.assertRaises(rt.EvidenceUnavailable) as caught,
+        ):
+            rt.RestGitHub()._raw("repos/Quantum-L9/.github/pulls/900")
+        self.assertEqual(caught.exception.failure, rt.TIMEOUT)
+
+    def test_every_run_carries_a_timeout(self) -> None:
+        rt = runtime()
+        seen: list[Any] = []
+
+        def record(argv: list[str], **kwargs: Any) -> Any:
+            seen.append(kwargs.get("timeout"))
+            return subprocess.CompletedProcess(argv, 0, b"{}", b"")
+
+        with mock.patch.object(rt.subprocess, "run", side_effect=record):
+            rt._run(["git", "status"], capture_output=True)
+            rt._run(["gh", "api", "x"], capture_output=True)
+            rt._run(["python3", "legacy.py"], capture_output=True)
+        self.assertEqual(seen, [rt.GIT_TIMEOUT_S, rt.GH_TIMEOUT_S, rt.LEGACY_TIMEOUT_S])
+
+    def test_timeout_in_owner_evidence_is_unresolved_not_refused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        reader = rt.RestGitHub()
+
+        def timed_out(path: str) -> Any:
+            raise rt.EvidenceUnavailable(rt.TIMEOUT, f"gh api {path} did not finish")
+
+        reader._get = timed_out
+        verdict = rt.evaluate_release(checkout, subject["version"], github=reader)
+        self.assertEqual(verdict.status, rt.UNRESOLVED, verdict)
+        self.assertEqual(verdict.failure, rt.TIMEOUT, verdict)
+
+
+class F05PendingShortCircuit(_Case):
+    """F05: an unmerged admission PR reads no merge, queue or check evidence."""
+
+    def test_unmerged_pull_request_reads_no_merge_evidence(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        records = {
+            "issues/comments/1": {
+                "id": 1,
+                "issue_url": "https://api.github.com/repos/Quantum-L9/.github/issues/900",
+                "user": {"login": OWNER, "type": "User"},
+                "performed_via_github_app": None,
+                "body": _owner_line(subject),
+                "created_at": "2026-12-11T11:00:00Z",
+                "updated_at": "2026-12-11T11:00:00Z",
+            },
+            f"collaborators/{OWNER}/permission": {"permission": "admin"},
+            "pulls/900": {
+                "merged": False,
+                "merge_commit_sha": None,
+                "merged_at": None,
+                "head": {"sha": _F_HEAD},
+            },
+        }
+        recorded = _Records(rt, records)
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=recorded.reader
+        )
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertEqual(verdict.failure, rt.UNMERGED, verdict)
+        merge_reads = [
+            path
+            for path in recorded.read
+            if path.startswith(
+                ("compare/", "rulesets", "rules/", "commits/", "actions/")
+            )
+        ]
+        self.assertEqual(merge_reads, [], recorded.read)
+
+
+class F07TypedOutcomes(_Case):
+    """F07: every non-admission carries a typed failure; unresolved is its own outcome."""
+
+    def _checkout(self, **packet: Any) -> tuple[Path, dict[str, str]]:
+        subject = _subject()
+        packets = [] if packet.get("absent") else [_packet(subject, **packet)]
+        return _release(self.root, subject, packets=packets), subject
+
+    def test_missing_packet_is_typed(self) -> None:
+        rt = runtime()
+        checkout, subject = self._checkout(absent=True)
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertEqual(verdict.failure, rt.MISSING_PACKET, verdict)
+
+    def test_absent_owner_record_is_typed(self) -> None:
+        rt = runtime()
+        checkout, subject = self._checkout()
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject, author="an-agent")
+        )
+        self.assertEqual(verdict.status, rt.NOT_ADMITTED, verdict)
+        self.assertEqual(verdict.failure, rt.OWNER_APPROVAL_ABSENT, verdict)
+
+    def test_no_reader_is_unresolved(self) -> None:
+        rt = runtime()
+        checkout, subject = self._checkout()
+        verdict = rt.evaluate_release(checkout, subject["version"], github=None)
+        self.assertEqual(verdict.status, rt.UNRESOLVED, verdict)
+        self.assertEqual(verdict.failure, rt.EVIDENCE_UNAVAILABLE, verdict)
+
+    def test_admitted_carries_no_failure(self) -> None:
+        rt = runtime()
+        checkout, subject = self._checkout()
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, rt.ADMITTED, verdict)
+        self.assertIsNone(verdict.failure, verdict)
+
+
+class F08UnresolvedIsNeverCandidate(_Case):
+    """F07/F08: the closure entry point reports UNRESOLVED; it never returns a status."""
+
+    def test_entry_point_raises_unresolved(self) -> None:
+        import check_admission_closure as cac
+
+        rt = runtime()
+        held = rt.Verdict(
+            rt.UNRESOLVED,
+            ["dependency v9.0.0 pending"],
+            False,
+            None,
+            failure=rt.DEPENDENCY_HOLD,
+        )
+        tree = mock.Mock(repo=self.root, ref="HEAD")
+        with (
+            mock.patch.object(cac.runtime, "evaluate_release", return_value=held),
+            mock.patch.object(cac.runtime, "default_github", return_value=None),
+            self.assertRaises(cac.InputError) as caught,
+        ):
+            cac.successor_verdict(tree, "v9.1.0")
+        self.assertIn("UNRESOLVED v9.1.0 (dependency_hold)", str(caught.exception))
+        self.assertNotIn("CANDIDATE", str(caught.exception))
+
+
+class F04InvocationReuse(_Case):
+    """F04: one release at one pair of revisions is evaluated once per reader."""
+
+    def test_second_evaluation_is_reused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject)
+        calls: list[str] = []
+        real = rt._evaluate_release
+
+        def counted(*args: Any, **kwargs: Any) -> Any:
+            calls.append(args[1])
+            return real(*args, **kwargs)
+
+        with mock.patch.object(rt, "_evaluate_release", side_effect=counted):
+            first = rt.evaluate_release(
+                checkout, subject["version"], github=github, main_ref="HEAD", ref="HEAD"
+            )
+            second = rt.evaluate_release(
+                checkout, subject["version"], github=github, main_ref="HEAD", ref="HEAD"
+            )
+        self.assertEqual(first, second)
+        self.assertEqual(calls, [subject["version"]])
+
+    def test_a_new_reader_is_not_reused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        calls: list[str] = []
+        real = rt._evaluate_release
+
+        def counted(*args: Any, **kwargs: Any) -> Any:
+            calls.append(args[1])
+            return real(*args, **kwargs)
+
+        with mock.patch.object(rt, "_evaluate_release", side_effect=counted):
+            for _ in range(2):
+                rt.evaluate_release(
+                    checkout,
+                    subject["version"],
+                    github=_github(rt, subject),
+                    main_ref="HEAD",
+                    ref="HEAD",
+                )
+        self.assertEqual(len(calls), 2)
+
+    def test_working_copy_is_never_reused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject)
+        calls: list[str] = []
+        real = rt._evaluate_release
+
+        def counted(*args: Any, **kwargs: Any) -> Any:
+            calls.append(args[1])
+            return real(*args, **kwargs)
+
+        with mock.patch.object(rt, "_evaluate_release", side_effect=counted):
+            for _ in range(2):
+                rt.evaluate_release(checkout, subject["version"], github=github)
+        self.assertEqual(len(calls), 2)

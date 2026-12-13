@@ -85,7 +85,7 @@ class SeparateObligations(_CI):
         self.assertEqual(report["local_validation"]["status"], "pass")
         self.assertEqual(
             report["local_validation"]["gates"],
-            ["validate-semantics.py", "make validate", "make check"],
+            ["validate-semantics.py", "make check"],
         )
         self.assertEqual(report["ci_verification"]["status"], "satisfied")
         self.assertIn("make test", report["ci_verification"]["obligation"])
@@ -1572,6 +1572,18 @@ class NeverRunsTheFullSuite(_CI):
     def test_full_suite_is_not_a_local_gate(self):
         self.assertNotIn(cac.CI_SUITE_TARGET, cac.MAKE_GATES)
 
+    def test_validator_runs_once_and_make_validate_never(self):
+        # M-DIR-FND-315 F02/F03: `make validate` re-runs the validator and this suite.
+        self.verdict()
+        validators = [
+            argv
+            for argv in self.calls
+            if any(a.endswith("validate-semantics.py") for a in argv)
+        ]
+        self.assertEqual(len(validators), 1, self.calls)
+        makes = [a[-1] for a in self.calls if Path(a[0]).name == "make"]
+        self.assertNotIn("validate", makes)
+
 
 class ExistingCallers(_CI):
     """(f) Existing positional calls, report keys and importers keep working."""
@@ -1672,12 +1684,17 @@ def receipt_files(
         "expected-tests.json": json.dumps(expected, indent=2, sort_keys=True) + "\n",
         "phases.json": json.dumps({"phases": []}) + "\n",
         "test-scope.json": json.dumps({"action": "full"}) + "\n",
-        "pytest-sessions-test.jsonl": json.dumps({"role": "session", "items": tests}) + "\n",
+        "pytest-sessions-test.jsonl": json.dumps({"role": "session", "items": tests})
+        + "\n",
     }
 
     def attach(name):
         data = members[name].encode()
-        return {"file": name, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+        return {
+            "file": name,
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "bytes": len(data),
+        }
 
     counts = {
         "status": "known",
@@ -1702,7 +1719,11 @@ def receipt_files(
         "event": event,
         "tested_revision": tested,
         "requested_revision": tested,
-        "base": {"sha": base, "source": "pull_request.base.sha" if base else None, "reason": None},
+        "base": {
+            "sha": base,
+            "source": "pull_request.base.sha" if base else None,
+            "reason": None,
+        },
         "core_sha": CI_CORE_SHA,
         "workflow_path": "Quantum-L9/l9-ci-core/.github/workflows/org-ci.yml",
         "workflow_blob": CI_BLOB,
@@ -1744,7 +1765,8 @@ def receipt_files(
             "empty_roots": [],
         },
         "obligations": [
-            {"id": i, "status": "satisfied", "detail": "ok"} for i in cac.CORE_OBLIGATIONS
+            {"id": i, "status": "satisfied", "detail": "ok"}
+            for i in cac.CORE_OBLIGATIONS
         ],
         "verdict": {
             "result": "pass",
@@ -1771,7 +1793,9 @@ def receipt_files(
             target[int(keys[-1])] = value
         else:
             target[keys[-1]] = value
-    members[cac.CORE_RECEIPT_FILE] = json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+    members[cac.CORE_RECEIPT_FILE] = (
+        json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+    )
     return members
 
 
@@ -1810,9 +1834,13 @@ class CoreReceiptConsumption(_CI):
     # The positive control: a real, complete, passing receipt satisfies the suite.
     def test_complete_receipt_satisfies_the_suite(self):
         report, suite = self.assert_suite(
-            self.receipt_evidence(), "satisfied", "collected every one of 2 expected tests"
+            self.receipt_evidence(),
+            "satisfied",
+            "collected every one of 2 expected tests",
         )
-        self.assertNotIn("ci_suite:l9-projection-admission", report["unresolved_obligations"])
+        self.assertNotIn(
+            "ci_suite:l9-projection-admission", report["unresolved_obligations"]
+        )
         verdicts = suite["artifact_evidence"]["core_receipt_verdicts"]
         self.assertEqual([v["status"] for v in verdicts], ["satisfied"])
 
@@ -1835,23 +1863,33 @@ class CoreReceiptConsumption(_CI):
     # Stale or mismatched subject and coordinates: not_satisfied.
     def test_receipt_for_another_revision(self):
         self.assert_suite(
-            self.receipt_evidence(tested_revision="1" * 40), "not_satisfied", "tested_revision"
+            self.receipt_evidence(tested_revision="1" * 40),
+            "not_satisfied",
+            "tested_revision",
         )
 
     def test_receipt_for_another_run_attempt(self):
-        self.assert_suite(self.receipt_evidence(run_attempt=2), "not_satisfied", "run_attempt")
+        self.assert_suite(
+            self.receipt_evidence(run_attempt=2), "not_satisfied", "run_attempt"
+        )
 
     def test_receipt_for_another_repository(self):
         self.assert_suite(
-            self.receipt_evidence(repository="Quantum-L9/other"), "not_satisfied", "repository"
+            self.receipt_evidence(repository="Quantum-L9/other"),
+            "not_satisfied",
+            "repository",
         )
 
     def test_receipt_for_another_core_commit(self):
-        self.assert_suite(self.receipt_evidence(core_sha="2" * 40), "not_satisfied", "core_sha")
+        self.assert_suite(
+            self.receipt_evidence(core_sha="2" * 40), "not_satisfied", "core_sha"
+        )
 
     def test_receipt_for_another_workflow_blob(self):
         self.assert_suite(
-            self.receipt_evidence(workflow_blob="3" * 40), "not_satisfied", "workflow_blob"
+            self.receipt_evidence(workflow_blob="3" * 40),
+            "not_satisfied",
+            "workflow_blob",
         )
 
     def test_artifact_named_for_another_run(self):
@@ -1873,7 +1911,9 @@ class CoreReceiptConsumption(_CI):
 
     def test_missing_expected_tests(self):
         self.assert_suite(
-            self.receipt_evidence(completeness__missing=1), "unresolved", "collection complete"
+            self.receipt_evidence(completeness__missing=1),
+            "unresolved",
+            "collection complete",
         )
 
     def test_no_declared_roots(self):
@@ -1885,24 +1925,36 @@ class CoreReceiptConsumption(_CI):
 
     def test_scoped_run(self):
         self.assert_suite(
-            self.receipt_evidence(completeness__scope="scoped"), "unresolved", "collection"
+            self.receipt_evidence(completeness__scope="scoped"),
+            "unresolved",
+            "collection",
         )
 
     def test_verdict_incomplete(self):
         self.assert_suite(
-            self.receipt_evidence(verdict__result="incomplete"), "unresolved", "incomplete"
+            self.receipt_evidence(verdict__result="incomplete"),
+            "unresolved",
+            "incomplete",
         )
 
     def test_obligation_unknown(self):
         self.assert_suite(
-            self.receipt_evidence(obligations__3={"id": "collection_complete", "status": "unknown", "detail": "x"}),
+            self.receipt_evidence(
+                obligations__3={
+                    "id": "collection_complete",
+                    "status": "unknown",
+                    "detail": "x",
+                }
+            ),
             "unresolved",
             "collection_complete unknown",
         )
 
     def test_skipped_tests_do_not_satisfy(self):
         self.assert_suite(
-            self.receipt_evidence(phases__0__counts__skipped=3), "unresolved", "skipped 3"
+            self.receipt_evidence(phases__0__counts__skipped=3),
+            "unresolved",
+            "skipped 3",
         )
 
     def test_suite_outside_the_declared_roots(self):
@@ -1925,12 +1977,16 @@ class CoreReceiptConsumption(_CI):
 
     def test_older_schema_is_not_consumed(self):
         self.assert_suite(
-            self.receipt_evidence(schema="l9.core-analyze-receipt/v2"), "unresolved", "/v4"
+            self.receipt_evidence(schema="l9.core-analyze-receipt/v2"),
+            "unresolved",
+            "/v4",
         )
 
     def test_unhashable_schema_is_unresolved_not_an_exception(self):
         # Codex review on #357: a list or object schema must not raise in the lookup.
-        self.assert_suite(self.receipt_evidence(schema=[]), "unresolved", "receipt (schema")
+        self.assert_suite(
+            self.receipt_evidence(schema=[]), "unresolved", "receipt (schema"
+        )
 
     # FND-L2c: each receipt version is judged by its own full-run completeness status.
     def test_v3_receipt_keeps_its_own_complete_status(self):
@@ -1998,7 +2054,8 @@ class CoreReceiptConsumption(_CI):
     def test_v4_unscoped_but_not_whole(self):
         self.assert_suite(
             self.receipt_evidence(
-                completeness__complete=False, completeness__uncovered_roots=["ops/tests/**"]
+                completeness__complete=False,
+                completeness__uncovered_roots=["ops/tests/**"],
             ),
             "unresolved",
             "'unscoped'",
@@ -2023,7 +2080,11 @@ class CoreReceiptConsumption(_CI):
         self.assert_suite(
             self.receipt_evidence(
                 verdict__result="fail",
-                obligations__4={"id": "tests_passed", "status": "unsatisfied", "detail": "1 failed"},
+                obligations__4={
+                    "id": "tests_passed",
+                    "status": "unsatisfied",
+                    "detail": "1 failed",
+                },
             ),
             "not_satisfied",
             "failed",
@@ -2074,7 +2135,9 @@ class CoreReceiptConsumption(_CI):
         files = receipt_files(run["head_sha"], run["id"])
         receipt = json.loads(files[cac.CORE_RECEIPT_FILE])
         mutate(receipt)
-        files[cac.CORE_RECEIPT_FILE] = json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+        files[cac.CORE_RECEIPT_FILE] = (
+            json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+        )
         return with_artifact(
             evidence, files, name=f"{cac.CORE_RECEIPT_ARTIFACT}{run['id']}-1-{MATRIX}"
         )
@@ -2134,10 +2197,19 @@ class CoreReceiptConsumption(_CI):
                 ("verdict null", put(None, "verdict")),
                 ("completeness a list", put([], "completeness")),
                 ("completeness.missing null", put(None, "completeness", "missing")),
-                ("declared_roots a string", put("**", "completeness", "declared_roots")),
+                (
+                    "declared_roots a string",
+                    put("**", "completeness", "declared_roots"),
+                ),
                 ("run_id a string", put("1", "run_id")),
-                ("attachment sha256 not hex", put("z" * 64, "raw_report", "phases", "sha256")),
-                ("attachment bytes a string", put("1", "raw_report", "phases", "bytes")),
+                (
+                    "attachment sha256 not hex",
+                    put("z" * 64, "raw_report", "phases", "sha256"),
+                ),
+                (
+                    "attachment bytes a string",
+                    put("1", "raw_report", "phases", "bytes"),
+                ),
             ],
             "receipt structure",
         )
@@ -2149,17 +2221,26 @@ class CoreReceiptConsumption(_CI):
                     target = receipt
                     keys = path.split("__")
                     for key in keys[:-1]:
-                        target = target[int(key)] if isinstance(target, list) else target[key]
+                        target = (
+                            target[int(key)]
+                            if isinstance(target, list)
+                            else target[key]
+                        )
                     target[keys[-1]] = value
 
             return mutate
 
         self.assert_mutations(
             [
-                ("collected is not expected minus missing", edit(completeness__collected=1)),
+                (
+                    "collected is not expected minus missing",
+                    edit(completeness__collected=1),
+                ),
                 ("executed is not passed", edit(phases__0__counts__executed=99)),
-                ("passed fewer than collected", edit(phases__0__counts__passed=1,
-                                                     phases__0__counts__executed=1)),
+                (
+                    "passed fewer than collected",
+                    edit(phases__0__counts__passed=1, phases__0__counts__executed=1),
+                ),
             ],
             "contradicts itself",
         )
@@ -2169,7 +2250,9 @@ class CoreReceiptConsumption(_CI):
             phases__0__counts__collected=3, phases__0__counts__executed=3,
             phases__0__counts__passed=3,
         )  # fmt: skip
-        self.assert_suite(self.mutated_evidence(inflated), "unresolved", "receipt says 3")
+        self.assert_suite(
+            self.mutated_evidence(inflated), "unresolved", "receipt says 3"
+        )
 
     def test_an_attachment_of_another_size_is_unresolved(self):
         self.wire()
@@ -2177,7 +2260,9 @@ class CoreReceiptConsumption(_CI):
         def mutate(receipt):
             receipt["raw_report"]["expected_tests"]["bytes"] += 1
 
-        self.assert_suite(self.mutated_evidence(mutate), "unresolved", "sha256 and size")
+        self.assert_suite(
+            self.mutated_evidence(mutate), "unresolved", "sha256 and size"
+        )
 
     # Supplemental audit 2026-12-09 (F333-01, F333-02, Q333-03): phase status, the
     # job's status, the phase's own collected count, duplicate phases, the selected
@@ -2192,7 +2277,9 @@ class CoreReceiptConsumption(_CI):
         ]  # fmt: skip
         for label, mutate, needle in cases:
             with self.subTest(label):
-                self.assert_suite(self.mutated_evidence(mutate), "not_satisfied", needle)
+                self.assert_suite(
+                    self.mutated_evidence(mutate), "not_satisfied", needle
+                )
 
     def test_a_phase_that_did_not_pass_is_unresolved(self):
         def status(value):
@@ -2212,7 +2299,10 @@ class CoreReceiptConsumption(_CI):
     def test_a_job_status_other_than_success_is_unresolved(self):
         self.assert_mutations(
             [
-                ("cancelled", lambda r: r["verdict"].__setitem__("job_status", "cancelled")),
+                (
+                    "cancelled",
+                    lambda r: r["verdict"].__setitem__("job_status", "cancelled"),
+                ),
                 ("null", lambda r: r["verdict"].__setitem__("job_status", None)),
             ],
             "not 'success'",
@@ -2279,7 +2369,10 @@ class CoreReceiptConsumption(_CI):
 
     def test_a_final_phase_that_did_not_pass_is_unresolved(self):
         self.assert_mutations(
-            [(s, self.measured_earlier(final_status=s)) for s in ("not_run", "unknown")],
+            [
+                (s, self.measured_earlier(final_status=s))
+                for s in ("not_run", "unknown")
+            ],
             "final phase 'test'",
         )
 
@@ -2352,7 +2445,9 @@ class ContradictionsOutweighAReceipt(unittest.TestCase):
     def test_absent_or_incomplete_legacy_reports_do_not_block_a_receipt(self):
         a = f"{self.MODULE}::test_a"
         self.assertEqual(self.combined([])[0], "satisfied")
-        self.assertEqual(self.combined([self.report("junit", {a: "passed"})])[0], "satisfied")
+        self.assertEqual(
+            self.combined([self.report("junit", {a: "passed"})])[0], "satisfied"
+        )
 
     def test_a_failure_still_wins(self):
         a = f"{self.MODULE}::test_a"
@@ -2403,7 +2498,9 @@ class RecordedCoreReceipts(unittest.TestCase):
         for record in _recorded_receipts().values():
             with self.subTest(artifact=record["artifact"]["id"]):
                 binding = record["binding"]
-                self.assertEqual(binding["run_id"], record["artifact"]["workflow_run"]["id"])
+                self.assertEqual(
+                    binding["run_id"], record["artifact"]["workflow_run"]["id"]
+                )
                 if binding["event"] == "pull_request":
                     self.assertEqual(
                         record["merge_parents"],
