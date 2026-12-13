@@ -70,6 +70,7 @@ import subprocess
 import sys
 import zipfile
 import zlib
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -346,6 +347,30 @@ DEEP_MERGE = {
 # --------------------------------------------------------------------------- git and trees
 
 
+# Committed blob reads are immutable for one resolved repository, commit, and path.
+# Working-copy reads are never stored. The store holds bytes only, never verdicts.
+_COMMITTED_READ_STORE: dict[tuple[str, str, str], bytes | None] = {}
+# Committed directory listings are immutable for the same identity. Callers receive a copy.
+_COMMITTED_LIST_STORE: dict[tuple[str, str, str], tuple[str, ...]] = {}
+_COMMITTED_READS: ContextVar[dict[tuple[str, str, str], bytes | None] | None] = (
+    ContextVar("l9_committed_reads", default=None)
+)
+_MISSING = object()
+
+
+def begin_committed_reads() -> object | None:
+    """Expose the committed-read store for the current evaluation."""
+    if _COMMITTED_READS.get() is not None:
+        return None
+    return _COMMITTED_READS.set(_COMMITTED_READ_STORE)
+
+
+def end_committed_reads(token: object | None) -> None:
+    """Leave the committed-read store available to the next evaluation."""
+    if token is not None:
+        _COMMITTED_READS.reset(token)  # type: ignore[arg-type]
+
+
 def run_git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
@@ -392,26 +417,45 @@ class Tree:
                 return path.read_bytes()
             except OSError as exc:
                 raise InputError(f"cannot read {rel}: {exc}") from exc
-        if not self._exists(rel):
-            return None
+        key = (str(Path(self.repo).resolve()), self.ref, rel)
+        cached = _COMMITTED_READ_STORE.get(key, _MISSING)
+        if cached is not _MISSING:
+            return None if cached is None else bytes(cached)  # type: ignore[arg-type]
+        # A successful show already proves the committed path. Existence is checked
+        # only after a failed show, so a missing path stays None and any other
+        # unreadable object stays UNRESOLVED.
         done = subprocess.run(
             ["git", "-C", str(self.repo), "show", f"{self.ref}:{rel}"],
             capture_output=True,
             check=False,
         )
         if done.returncode != 0:
+            if not self._exists(rel):
+                _COMMITTED_READ_STORE[key] = None
+                return None
             raise InputError(f"git show {self.label()}:{rel} failed")
-        return done.stdout
+        data = bytes(done.stdout)
+        _COMMITTED_READ_STORE[key] = data
+        return bytes(data)
 
     def listdir(self, rel: str) -> list[str]:
         if self.ref is None:
             path = self.repo / rel
             return sorted(p.name for p in path.iterdir()) if path.is_dir() else []
+        key = (str(Path(self.repo).resolve()), self.ref, rel)
+        cached = _COMMITTED_LIST_STORE.get(key)
+        if cached is not None:
+            return list(cached)
         if not self._exists(rel):
+            _COMMITTED_LIST_STORE[key] = ()
             return []
-        return sorted(
-            git_out(self.repo, "ls-tree", "--name-only", f"{self.ref}:{rel}").split()
+        listed = tuple(
+            sorted(
+                git_out(self.repo, "ls-tree", "--name-only", f"{self.ref}:{rel}").split()
+            )
         )
+        _COMMITTED_LIST_STORE[key] = listed
+        return list(listed)
 
     def yaml(self, rel: str) -> dict[str, Any]:
         data = self.read(rel)

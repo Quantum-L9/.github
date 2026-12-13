@@ -53,7 +53,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -236,9 +236,15 @@ class RestGitHub:
         self.main_ref = main_ref
         # Used only to clone the candidate head the Core evidence is judged against.
         self.checkout = checkout
+        # Successful GET bodies are read once on this reader. Failures are not stored,
+        # so a later call can retry an unreadable path.
+        self._bodies: dict[str, bytes] = {}
 
     def _raw(self, path: str) -> bytes:
         """The body of ``GET /{path}`` exactly as GitHub serves it."""
+        cached = self._bodies.get(path)
+        if cached is not None:
+            return cached
         done = subprocess.run(
             ["gh", "api", "--method", "GET", "--allow-escape-sequences", path],
             capture_output=True,
@@ -248,6 +254,7 @@ class RestGitHub:
             raise RuntimeInputError(
                 f"GitHub read failed: {path}: {done.stderr.decode(errors='replace').strip()}"
             )
+        self._bodies[path] = done.stdout
         return done.stdout
 
     def _get_in(self, repository: str, path: str) -> Any:
@@ -604,8 +611,17 @@ def default_github(checkout: Path | None = None) -> GitHub:
     """The GitHub reader the skill's entry points use. Tests replace it.
 
     *checkout* is used only to clone the candidate head Core's evidence is judged on.
+    One live reader per resolved checkout lets successor evaluation reuse verdicts
+    already computed for the same resolved commits on that checkout.
     """
-    return RestGitHub(checkout=checkout)
+    key = str(Path(checkout).resolve()) if checkout is not None else ""
+    reader = _READERS.get(key)
+    if reader is None:
+        reader = _READERS[key] = RestGitHub(checkout=checkout)
+    return reader
+
+
+_READERS: dict[str, GitHub] = {}
 
 
 # --------------------------------------------------------------------------- packet
@@ -954,7 +970,112 @@ def decision_order_problems(
 # --------------------------------------------------------------------------- evaluation
 
 
+def _public_verdict(verdict: Verdict) -> Verdict:
+    """A caller-owned copy, so a cached verdict cannot be mutated through a return value."""
+    authority = verdict.authority_ref
+    if isinstance(authority, dict):
+        authority = dict(authority)
+    elif isinstance(authority, list):
+        authority = list(authority)
+    return replace(verdict, reasons=list(verdict.reasons), authority_ref=authority)
+
+
+def _resolved_commit(checkout: Path, ref: str) -> str | None:
+    done = subprocess.run(
+        ["git", "-C", str(checkout), "rev-parse", "--verify", f"{ref}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    sha = done.stdout.strip()
+    if done.returncode != 0 or not sha:
+        return None
+    return sha
+
+
+def _evidence_fingerprint(github: GitHub) -> tuple[Any, ...]:
+    """Bind the memo to this reader and, for recorded evidence, to the current records."""
+    pulls = getattr(github, "pulls", None)
+    if isinstance(pulls, dict):
+        commits = getattr(github, "main_commits", set()) or set()
+        return (
+            "recorded",
+            id(github),
+            repr(pulls),
+            repr(getattr(github, "reviews", None)),
+            repr(getattr(github, "comments", None)),
+            repr(getattr(github, "permissions", None)),
+            repr(sorted(commits)),
+        )
+    return (
+        "reader",
+        id(github),
+        type(github).__name__,
+        getattr(github, "repository", None),
+        getattr(github, "main_ref", None),
+    )
+
+
 def evaluate_release(
+    checkout: Path,
+    version: str,
+    *,
+    github: GitHub | None,
+    main_ref: str | None = None,
+    ref: str | None = None,
+) -> Verdict:
+    """Evaluate one release. History goes to the pinned legacy reader; successors to packets.
+
+    A committed evaluation is reused on the same reader for the same checkout, version,
+    resolved main commit and resolved ref commit, while the evidence records still match.
+    A working-copy read (``ref`` is None) is never reused. REFUSED is never reused, so an
+    unreadable input can be retried.
+    """
+    import check_admission_closure as cac
+
+    checkout = Path(checkout)
+    token = cac.begin_committed_reads()
+    try:
+        memo: dict[tuple[Any, ...], Verdict] | None = None
+        key: tuple[Any, ...] | None = None
+        if github is not None and ref is not None:
+            try:
+                memo = github.__dict__.setdefault("_l9_verdicts", {})
+            except AttributeError:
+                memo = None
+            if memo is not None:
+                main_name = main_ref or MAIN_REF
+                main_commit = _resolved_commit(checkout, main_name)
+                ref_commit = _resolved_commit(checkout, ref)
+                if ref_commit:
+                    key = (
+                        str(checkout.resolve()),
+                        version,
+                        main_commit or f"unresolved:{main_name}",
+                        ref_commit,
+                        main_name,
+                        _evidence_fingerprint(github),
+                    )
+                    cached = memo.get(key)
+                    if cached is not None:
+                        return _public_verdict(cached)
+                else:
+                    key = None
+        verdict = _evaluate_release(
+            checkout, version, github=github, main_ref=main_ref, ref=ref
+        )
+        if (
+            memo is not None
+            and key is not None
+            and verdict.status in {ADMITTED, NOT_ADMITTED}
+        ):
+            memo[key] = _public_verdict(verdict)
+        return verdict
+    finally:
+        cac.end_committed_reads(token)
+
+
+def _evaluate_release(
     checkout: Path,
     version: str,
     *,
@@ -1241,6 +1362,10 @@ def derive_subject(
 
 
 def _pinned_bytes(repo: Path, path: str) -> bytes:
+    key = (str(Path(repo).resolve()), path)
+    cached = _PINNED_BYTES.get(key)
+    if cached is not None:
+        return cached
     done = subprocess.run(
         ["git", "-C", str(repo), "show", f"{LEGACY_READER_PIN['commit']}:{path}"],
         capture_output=True,
@@ -1250,11 +1375,16 @@ def _pinned_bytes(repo: Path, path: str) -> bytes:
         raise RuntimeInputError(f"legacy reader pin unreadable: {path}")
     if hashlib.sha256(done.stdout).hexdigest() != LEGACY_READER_PIN["files"][path]:
         raise RuntimeInputError(f"legacy reader file digest mismatch: {path}")
+    _PINNED_BYTES[key] = done.stdout
     return done.stdout
 
 
 def admitted_versions_at_or_below_cutover(repo: Path) -> list[str]:
     return [v for v in _versions(Path(repo)) if _key(v) <= _key(CUTOVER_VERSION)]
+
+
+_LEGACY_EVIDENCE: dict[tuple[str, str, str, str, str], bytes] = {}
+_PINNED_BYTES: dict[tuple[str, str], bytes] = {}
 
 
 def legacy_evidence(
@@ -1263,11 +1393,30 @@ def legacy_evidence(
     """The legacy reader's subject-independent admission evidence for *version*, as bytes.
 
     ``reader="pinned"`` runs the verifier exactly as pinned in ``LEGACY_READER_PIN``, extracted
-    from git and digest-checked, never the working copy.
+    from git and digest-checked, never the working copy. Identical inputs reuse the bytes
+    already produced for the same resolved repository, version, and main commit.
     """
     if reader != "pinned":
         raise RuntimeInputError(f"unknown legacy reader {reader!r}")
     repo = Path(repo).resolve()
+    main_name = main_ref or MAIN_REF
+    main_commit = _resolved_commit(repo, main_name)
+    cache_key = None
+    if main_commit:
+        cache_key = (str(repo), version, reader, main_name, main_commit)
+        cached = _LEGACY_EVIDENCE.get(cache_key)
+        if cached is not None:
+            return cached
+    evidence = _legacy_evidence(repo, version, reader=reader, main_ref=main_name)
+    if cache_key is not None:
+        _LEGACY_EVIDENCE[cache_key] = evidence
+    return evidence
+
+
+def _legacy_evidence(
+    repo: Path, version: str, *, reader: str, main_ref: str
+) -> bytes:
+    """Run the pinned legacy reader for one version."""
     with tempfile.TemporaryDirectory() as tmp:
         for path in LEGACY_READER_PIN["files"]:
             (Path(tmp) / Path(path).name).write_bytes(_pinned_bytes(repo, path))

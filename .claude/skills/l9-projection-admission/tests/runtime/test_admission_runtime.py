@@ -2349,3 +2349,241 @@ class ChainBinding(_Case):
             any("did not introduce the packet" in r for r in verdict.reasons),
             verdict,
         )
+
+
+def _git_show_calls(counter: list[int]):
+    real = subprocess.run
+
+    def wrapped(*args: Any, **kwargs: Any) -> Any:
+        cmd = args[0] if args else kwargs.get("args")
+        if isinstance(cmd, (list, tuple)) and len(cmd) > 3 and cmd[3] == "show":
+            counter[0] += 1
+        elif isinstance(cmd, (list, tuple)) and len(cmd) > 1 and cmd[1] == "show":
+            counter[0] += 1
+        return real(*args, **kwargs)
+
+    return wrapped
+
+
+class InvocationLocalReuse(_Case):
+    """Repeated identical committed evaluation reuses work; changed inputs do not."""
+
+    def test_repeated_identical_call_reuses_the_committed_verdict(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject)
+        first_shows = [0]
+        with mock.patch("subprocess.run", side_effect=_git_show_calls(first_shows)):
+            first = rt.evaluate_release(
+                checkout, subject["version"], github=github, ref="HEAD"
+            )
+        second_shows = [0]
+        with mock.patch("subprocess.run", side_effect=_git_show_calls(second_shows)):
+            second = rt.evaluate_release(
+                checkout, subject["version"], github=github, ref="HEAD"
+            )
+        self.assertEqual(first.status, rt.ADMITTED, first)
+        self.assertEqual(
+            (second.status, second.reasons, second.subject_digest),
+            (first.status, first.reasons, first.subject_digest),
+        )
+        self.assertGreater(first_shows[0], 0)
+        self.assertEqual(second_shows[0], 0)
+        second.reasons.append("mutated by caller")
+        third = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        self.assertEqual(third.reasons, first.reasons)
+        self.assertIsNot(third.reasons, first.reasons)
+
+    def test_different_ref_is_evaluated_again(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject)
+        admitted = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref=subject["merge"]
+        )
+        self.assertEqual(admitted.status, rt.ADMITTED, admitted)
+        later = _later_commit(
+            checkout,
+            subject["merge"],
+            {_packet_path(subject): json.dumps(_packet(subject, decision="reject"))},
+        )
+        changed = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref=later
+        )
+        self.assertNotEqual(changed.status, admitted.status, changed)
+
+    def test_working_copy_change_is_never_reused(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject)
+        before = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref=None
+        )
+        self.assertEqual(before.status, rt.ADMITTED, before)
+        packet = checkout / _packet_path(subject)
+        packet.write_text(
+            json.dumps(_packet(subject, decision="reject")), encoding="utf-8"
+        )
+        after = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref=None
+        )
+        self.assertNotEqual(after.status, before.status, after)
+
+    def test_different_readers_and_repositories_do_not_alias(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        admitted_reader = _github(rt, subject)
+        rejected_reader = _github(rt, subject, line="not the owner line")
+        admitted = rt.evaluate_release(
+            checkout, subject["version"], github=admitted_reader, ref="HEAD"
+        )
+        rejected = rt.evaluate_release(
+            checkout, subject["version"], github=rejected_reader, ref="HEAD"
+        )
+        self.assertEqual(admitted.status, rt.ADMITTED, admitted)
+        self.assertNotEqual(rejected.status, rt.ADMITTED, rejected)
+
+        other_root = self.root / "other"
+        other_root.mkdir()
+        other = _release(other_root, _subject(), packets=[])
+        missing = rt.evaluate_release(
+            other, subject["version"], github=admitted_reader, ref="HEAD"
+        )
+        self.assertNotEqual(missing.status, rt.ADMITTED, missing)
+        again = rt.evaluate_release(
+            checkout, subject["version"], github=admitted_reader, ref="HEAD"
+        )
+        self.assertEqual(again.status, rt.ADMITTED, again)
+
+    def test_changed_owner_record_is_not_a_cache_hit(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject)
+        first = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        self.assertEqual(first.status, rt.ADMITTED, first)
+        github.comments[900][0]["body"] = "edited owner record"
+        changed = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        self.assertNotEqual(changed.status, rt.ADMITTED, changed)
+
+    def test_wrong_digest_and_unmerged_decision_stay_rejected(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(
+            self.root, subject, packets=[_packet(subject, candidate_digest="sha256:" + "0" * 64)]
+        )
+        github = _github(rt, subject)
+        wrong = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        again = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        self.assertEqual(wrong.status, rt.NOT_ADMITTED, wrong)
+        self.assertEqual(again.status, wrong.status, again)
+        self.assertEqual(again.reasons, wrong.reasons)
+
+        other = self.root / "unmerged"
+        other.mkdir()
+        unmerged_subject = _subject()
+        unmerged_checkout = _release(
+            other, unmerged_subject, packets=[_packet(unmerged_subject)]
+        )
+        unmerged = rt.evaluate_release(
+            unmerged_checkout,
+            unmerged_subject["version"],
+            github=_github(rt, unmerged_subject, merged=False),
+            ref="HEAD",
+        )
+        self.assertNotEqual(unmerged.status, rt.ADMITTED, unmerged)
+
+    def test_default_github_reuses_one_reader_per_checkout(self) -> None:
+        rt = runtime()
+        first = rt.default_github(checkout=self.root)
+        second = rt.default_github(checkout=self.root)
+        other = rt.default_github(checkout=self.root / "elsewhere")
+        self.assertIs(first, second)
+        self.assertIsNot(first, other)
+
+    def test_missing_committed_path_reads_as_absent(self) -> None:
+        import check_admission_closure as cac
+
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        committed = cac.Tree(checkout, "HEAD")
+        self.assertIsNone(committed.read("docs/semantic-foundation/missing-packet.json"))
+        self.assertIsNone(committed.read("docs/semantic-foundation/missing-packet.json"))
+        self.assertEqual(committed.listdir("docs/semantic-foundation/no-such-dir"), [])
+
+    def test_committed_listdir_reuse_does_not_hide_a_working_copy_change(self) -> None:
+        import check_admission_closure as cac
+
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        committed = cac.Tree(checkout, "HEAD")
+        folder = "docs/semantic-foundation"
+        first = committed.listdir(folder)
+        second = committed.listdir(folder)
+        self.assertEqual(first, second)
+        self.assertIsNot(first, second)
+        first.append("mutated-by-caller")
+        self.assertEqual(committed.listdir(folder), second)
+        working = cac.Tree(checkout)
+        before = working.listdir(folder)
+        (checkout / folder / "added-by-test").mkdir()
+        after = working.listdir(folder)
+        self.assertNotEqual(before, after)
+        self.assertEqual(committed.listdir(folder), second)
+
+    def test_committed_blob_reuse_does_not_hide_a_working_copy_change(self) -> None:
+        import check_admission_closure as cac
+
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        committed = cac.Tree(checkout, "HEAD")
+        path = _packet_path(subject)
+        first = committed.read(path)
+        second = committed.read(path)
+        self.assertEqual(first, second)
+        working = cac.Tree(checkout)
+        before = working.read(path)
+        (checkout / path).write_text("changed\n", encoding="utf-8")
+        after = working.read(path)
+        self.assertNotEqual(before, after)
+        self.assertEqual(committed.read(path), first)
+
+    def test_repeated_legacy_evidence_reuses_identical_bytes(self) -> None:
+        rt = runtime()
+        versions = rt.admitted_versions_at_or_below_cutover(REPO)
+        self.assertTrue(versions)
+        version = versions[0]
+        first = rt.legacy_evidence(REPO, version, reader="pinned")
+        calls = [0]
+        real = subprocess.run
+
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            cmd = args[0] if args else kwargs.get("args")
+            if isinstance(cmd, (list, tuple)) and any(
+                "legacy_reader_driver.py" in str(part) for part in cmd
+            ):
+                calls[0] += 1
+            return real(*args, **kwargs)
+
+        with mock.patch("subprocess.run", side_effect=wrapped):
+            second = rt.legacy_evidence(REPO, version, reader="pinned")
+        self.assertEqual(first, second)
+        self.assertEqual(calls[0], 0)
+        if len(versions) > 1:
+            other = rt.legacy_evidence(REPO, versions[1], reader="pinned")
+            self.assertNotEqual(other, first)
