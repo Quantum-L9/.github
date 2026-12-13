@@ -1,0 +1,688 @@
+{
+  "root": "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+  "wall_seconds": 5411.972,
+  "tests_run": 716,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 1,
+  "was_successful": true,
+  "counts": {
+    "git:rev-parse": 12008,
+    "git:clone": 61,
+    "git:update-ref": 1118,
+    "git:show": 152385,
+    "git:ls-tree": 9245,
+    "git:read-tree": 9,
+    "git:hash-object": 10,
+    "git:update-index": 10,
+    "git:write-tree": 937,
+    "git:commit-tree": 173,
+    "python": 504,
+    "git:init": 712,
+    "git:add": 2030,
+    "git:log": 2989,
+    "call:evaluate_release": 210,
+    "eval:ref_set": 109,
+    "call:admitted_predecessor": 55,
+    "git:merge-base": 124,
+    "legacy": 130,
+    "call:legacy_evidence": 129,
+    "git:cat-file": 167342,
+    "call:derive_subject": 52,
+    "git:rev-list": 2,
+    "eval:ref_none": 101,
+    "call:successor_verdict": 41,
+    "call:release_admission": 910,
+    "call:_admission_proof": 1034,
+    "git:config": 1302,
+    "git:commit": 1104,
+    "git:merge-tree": 98,
+    "git:diff": 160,
+    "call:_unadmitted_in_predecessor": 303,
+    "call:_predecessor_subject": 586,
+    "git:checkout": 42,
+    "proc:make": 510,
+    "gh": 1080,
+    "git:symbolic-ref": 4,
+    "git:merge": 3,
+    "git:status": 34,
+    "git:rm": 2
+  },
+  "times": {
+    "git:rev-parse": 137.517,
+    "git:clone": 1.721,
+    "git:update-ref": 13.362,
+    "git:show": 1789.724,
+    "git:ls-tree": 108.921,
+    "git:read-tree": 0.125,
+    "git:hash-object": 0.11,
+    "git:update-index": 0.107,
+    "git:write-tree": 11.519,
+    "git:commit-tree": 1.951,
+    "python": 108.011,
+    "git:init": 10.453,
+    "git:add": 29.93,
+    "git:log": 35.5,
+    "call:evaluate_release": 3470.438,
+    "call:admitted_predecessor": 1949.484,
+    "git:merge-base": 1.465,
+    "legacy": 393.242,
+    "call:legacy_evidence": 390.097,
+    "git:cat-file": 1944.763,
+    "call:derive_subject": 820.022,
+    "git:rev-list": 0.04,
+    "call:successor_verdict": 1265.181,
+    "call:release_admission": 1224.767,
+    "call:_admission_proof": 853.241,
+    "git:config": 14.516,
+    "git:commit": 21.392,
+    "git:merge-tree": 1.144,
+    "git:diff": 1.879,
+    "call:_unadmitted_in_predecessor": 1184.147,
+    "call:_predecessor_subject": 995.199,
+    "git:checkout": 0.557,
+    "proc:make": 5.15,
+    "gh": 418.376,
+    "git:symbolic-ref": 0.048,
+    "git:merge": 0.061,
+    "git:status": 0.455,
+    "git:rm": 0.025
+  },
+  "evaluate_release_unique_keys": 184,
+  "evaluate_release_repeated_keys": 10,
+  "evaluate_release_repeat_extra_calls": 26,
+  "evaluate_release_top_repeats": [
+    [
+      "4399490032|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpgm306j7k|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      8
+    ],
+    [
+      "4399490368|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp0e5l9e2n|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      8
+    ],
+    [
+      "4399490656|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpg01kwk6f|v9.0.0|01e4e4f04f308a1f179e287b224f6fce4df95357|01e4e4f04f308a1f179e287b224f6fce4df95357",
+      6
+    ],
+    [
+      "4398728736|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp1zc71m3x/tmp9qjhmxfr/clone|v3.56.0|origin/main|origin/main",
+      2
+    ],
+    [
+      "4398728736|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp1zc71m3x/tmp9qjhmxfr/clone|v3.57.0|None|0984c4950cf1967ff58c66a68412dd8dd91579db",
+      2
+    ],
+    [
+      "4311244032|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.56.0|None|None",
+      2
+    ],
+    [
+      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.56.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      2
+    ],
+    [
+      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.57.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      2
+    ],
+    [
+      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.57.1|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      2
+    ],
+    [
+      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.58.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      2
+    ],
+    [
+      "4385629456|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpo0kll_h5|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4385629312|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpsy10kppb|v9.0.0|HEAD|HEAD",
+      1
+    ],
+    [
+      "4389271360|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpom8j763m|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4398590976|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp3ldd25_t|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4398590592|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpw8c_ktv4|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4389271552|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpkpuu6c6z|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4396284672|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmplnmdbsky|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4401199008|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpleiaigsa|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4401199584|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp_g1vjf5f|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4401398656|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp6bp3p4or|v9.0.0|HEAD|HEAD",
+      1
+    ],
+    [
+      "4401400192|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpiodxzvzm|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4381096320|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpfwhh2lgr|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4399489888|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpzyzwyv07|v9.0.0|None|HEAD",
+      1
+    ],
+    [
+      "4381096320|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpciucrphh/tmpidt76pzu/clone|v3.56.0|origin/main|origin/main",
+      1
+    ],
+    [
+      "4381096320|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpciucrphh/tmpidt76pzu/clone|v3.57.0|None|6827616ff4f241b32c4a9329cbb465d47be3a0f8",
+      1
+    ]
+  ],
+  "top_tests": [
+    {
+      "id": "test_admission_evidence.RealHistoryCriterionIII.test_only_the_never_admitted_identity_is_reclassified",
+      "seconds": 1082.270299
+    },
+    {
+      "id": "test_release_status.RealTree.test_every_release_record_resolves",
+      "seconds": 428.898335
+    },
+    {
+      "id": "runtime.test_admission_runtime.T4ToT7Runtime.test_t6_history_is_byte_identical_through_the_pinned_legacy_reader",
+      "seconds": 204.191313
+    },
+    {
+      "id": "test_ci_evidence_obligation.CoreReceiptConsumption.test_mistyped_fields_are_unresolved_not_crashes",
+      "seconds": 145.793785
+    },
+    {
+      "id": "test_admission_evidence.RealHistoryDecisionLayouts.test_adr029_eleven_vocabulary_terms_are_named",
+      "seconds": 130.86448
+    },
+    {
+      "id": "test_admission_evidence.RealHistoryDecisionLayouts.test_adr030_g_layout_names_its_exact_ids",
+      "seconds": 98.84148
+    },
+    {
+      "id": "test_ci_evidence_obligation.SuiteArtifactEvidence.test_bypass_forms_without_an_artifact_are_unresolved",
+      "seconds": 85.006321
+    },
+    {
+      "id": "test_ci_evidence_obligation.CoreReceiptConsumption.test_missing_fields_are_unresolved",
+      "seconds": 51.758339
+    },
+    {
+      "id": "test_ci_evidence_obligation.CoreReceiptConsumption.test_schema_required_members_are_enforced",
+      "seconds": 49.91894
+    },
+    {
+      "id": "runtime.test_admission_runtime.AdmittedMachinery.test_stale_working_copy_catalog_is_not_read",
+      "seconds": 47.73085
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_predecessor_is_not_taken_from_the_packet_or_main_head",
+      "seconds": 47.414005
+    },
+    {
+      "id": "test_release_status.RealApprovedSubjectBase.test_named_and_automatic_bases_measure_from_the_approved_subject",
+      "seconds": 46.71874
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_either_individual_subject_digest_is_not_admitted",
+      "seconds": 45.957218
+    },
+    {
+      "id": "test_ci_evidence_obligation.CoreReceiptConsumption.test_self_contradicting_receipts_are_unresolved",
+      "seconds": 35.226054
+    },
+    {
+      "id": "test_admission_evidence.RealHistoryDecisionLayouts.test_adr031_g_layout_names_its_exact_ids",
+      "seconds": 28.81866
+    },
+    {
+      "id": "test_ci_evidence_obligation.SuiteArtifactEvidence.test_unreadable_archives_exit_unresolved_from_the_cli",
+      "seconds": 27.102782
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_union_digest_admits",
+      "seconds": 23.477456
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_incorrect_digest_is_not_admitted",
+      "seconds": 23.123431
+    },
+    {
+      "id": "test_check_admission_closure.QualificationGates.test_failing_make_target_stops_at_registered",
+      "seconds": 21.605
+    },
+    {
+      "id": "test_release_status.RealTree.test_named_admitted_base_resolves_to_v3_45_0",
+      "seconds": 20.913955
+    }
+  ],
+  "top_classes": [
+    {
+      "class": "test_admission_evidence.RealHistoryCriterionIII",
+      "seconds": 1082.27
+    },
+    {
+      "class": "test_ci_evidence_obligation.CoreReceiptConsumption",
+      "seconds": 767.587
+    },
+    {
+      "class": "test_ci_evidence_obligation.SuiteArtifactEvidence",
+      "seconds": 655.858
+    },
+    {
+      "class": "test_release_status.RealTree",
+      "seconds": 456.127
+    },
+    {
+      "class": "test_ci_evidence_obligation.NegativeWitnesses",
+      "seconds": 298.253
+    },
+    {
+      "class": "test_admission_evidence.RealHistoryDecisionLayouts",
+      "seconds": 258.525
+    },
+    {
+      "class": "runtime.test_admission_runtime.T4ToT7Runtime",
+      "seconds": 220.452
+    },
+    {
+      "class": "test_admission_evidence.DecisionLayouts",
+      "seconds": 194.481
+    },
+    {
+      "class": "runtime.test_admission_runtime.CompleteSubjectDigest",
+      "seconds": 159.675
+    },
+    {
+      "class": "test_admission_correction.AdmissionCorrection",
+      "seconds": 86.686
+    },
+    {
+      "class": "test_ci_evidence_obligation.ExecutedScope",
+      "seconds": 80.531
+    },
+    {
+      "class": "test_check_admission_closure.Ladder",
+      "seconds": 78.285
+    },
+    {
+      "class": "runtime.test_admission_runtime.AdmittedMachinery",
+      "seconds": 72.484
+    },
+    {
+      "class": "test_check_admission_closure.ReviewRegressions",
+      "seconds": 71.837
+    },
+    {
+      "class": "test_check_admission_closure.SecondReview",
+      "seconds": 64.818
+    },
+    {
+      "class": "test_admission_evidence.PredecessorApprovedSubject",
+      "seconds": 58.512
+    },
+    {
+      "class": "test_check_admission_closure.QualificationGates",
+      "seconds": 56.093
+    },
+    {
+      "class": "test_admission_evidence.PredecessorCandidateIdentities",
+      "seconds": 52.032
+    },
+    {
+      "class": "test_subject_closure.CompilerArtifacts",
+      "seconds": 51.042
+    },
+    {
+      "class": "test_subject_closure.NamedBase",
+      "seconds": 49.633
+    }
+  ],
+  "top_test_counts": {
+    "test_admission_evidence.RealHistoryCriterionIII.test_only_the_never_admitted_identity_is_reclassified": {
+      "git:rev-parse": 411,
+      "git:cat-file": 25779,
+      "git:ls-tree": 362,
+      "git:log": 88,
+      "git:show": 25660,
+      "git:merge-base": 27,
+      "call:release_admission": 21,
+      "call:_admission_proof": 24,
+      "call:_predecessor_subject": 22,
+      "legacy": 10,
+      "call:legacy_evidence": 10,
+      "call:evaluate_release": 40,
+      "call:admitted_predecessor": 30,
+      "gh": 720,
+      "git:clone": 30,
+      "git:update-ref": 30,
+      "git:merge-tree": 30,
+      "call:derive_subject": 30,
+      "call:successor_verdict": 10,
+      "git:diff": 3,
+      "call:_unadmitted_in_predecessor": 1
+    },
+    "test_release_status.RealTree.test_every_release_record_resolves": {
+      "git:log": 15,
+      "git:ls-tree": 100,
+      "git:show": 7974,
+      "legacy": 5,
+      "call:legacy_evidence": 5,
+      "call:evaluate_release": 20,
+      "call:admitted_predecessor": 15,
+      "git:rev-parse": 130,
+      "gh": 360,
+      "git:clone": 15,
+      "git:update-ref": 15,
+      "git:merge-tree": 15,
+      "git:cat-file": 7949,
+      "call:derive_subject": 15,
+      "call:successor_verdict": 5
+    },
+    "runtime.test_admission_runtime.T4ToT7Runtime.test_t6_history_is_byte_identical_through_the_pinned_legacy_reader": {
+      "git:show": 321,
+      "legacy": 106,
+      "call:legacy_evidence": 106,
+      "call:evaluate_release": 53
+    },
+    "test_ci_evidence_obligation.CoreReceiptConsumption.test_mistyped_fields_are_unresolved_not_crashes": {
+      "git:init": 1,
+      "git:config": 2,
+      "git:add": 3,
+      "git:write-tree": 1,
+      "git:commit": 2,
+      "git:update-ref": 1,
+      "git:rev-parse": 294,
+      "git:cat-file": 6011,
+      "git:ls-tree": 293,
+      "git:show": 5293,
+      "git:log": 54,
+      "call:release_admission": 18,
+      "call:_admission_proof": 34,
+      "call:_predecessor_subject": 17,
+      "python": 17,
+      "proc:make": 34,
+      "call:_unadmitted_in_predecessor": 17
+    },
+    "test_admission_evidence.RealHistoryDecisionLayouts.test_adr029_eleven_vocabulary_terms_are_named": {
+      "git:rev-parse": 12,
+      "git:log": 3,
+      "git:cat-file": 4318,
+      "git:show": 4295,
+      "git:ls-tree": 15,
+      "call:release_admission": 1,
+      "call:_admission_proof": 2,
+      "call:_predecessor_subject": 2,
+      "git:merge-base": 1
+    },
+    "test_admission_evidence.RealHistoryDecisionLayouts.test_adr030_g_layout_names_its_exact_ids": {
+      "git:rev-parse": 12,
+      "git:log": 3,
+      "git:cat-file": 3177,
+      "git:show": 3159,
+      "git:ls-tree": 14,
+      "call:release_admission": 1,
+      "call:_admission_proof": 2,
+      "call:_predecessor_subject": 2,
+      "git:merge-base": 1
+    },
+    "test_ci_evidence_obligation.SuiteArtifactEvidence.test_bypass_forms_without_an_artifact_are_unresolved": {
+      "git:init": 1,
+      "git:config": 2,
+      "git:add": 12,
+      "git:write-tree": 1,
+      "git:commit": 11,
+      "git:update-ref": 1,
+      "git:rev-parse": 175,
+      "git:cat-file": 3547,
+      "git:ls-tree": 174,
+      "git:show": 3123,
+      "git:log": 33,
+      "call:release_admission": 11,
+      "call:_admission_proof": 20,
+      "call:_predecessor_subject": 10,
+      "python": 10,
+      "proc:make": 20,
+      "call:_unadmitted_in_predecessor": 10
+    },
+    "test_ci_evidence_obligation.CoreReceiptConsumption.test_missing_fields_are_unresolved": {
+      "git:init": 1,
+      "git:config": 2,
+      "git:add": 3,
+      "git:write-tree": 1,
+      "git:commit": 2,
+      "git:update-ref": 1,
+      "git:rev-parse": 107,
+      "git:cat-file": 2139,
+      "git:ls-tree": 106,
+      "git:show": 1883,
+      "git:log": 21,
+      "call:release_admission": 7,
+      "call:_admission_proof": 12,
+      "call:_predecessor_subject": 6,
+      "python": 6,
+      "proc:make": 12,
+      "call:_unadmitted_in_predecessor": 6
+    },
+    "test_ci_evidence_obligation.CoreReceiptConsumption.test_schema_required_members_are_enforced": {
+      "git:init": 1,
+      "git:config": 2,
+      "git:add": 3,
+      "git:write-tree": 1,
+      "git:commit": 2,
+      "git:update-ref": 1,
+      "git:rev-parse": 107,
+      "git:cat-file": 2139,
+      "git:ls-tree": 106,
+      "git:show": 1883,
+      "git:log": 21,
+      "call:release_admission": 7,
+      "call:_admission_proof": 12,
+      "call:_predecessor_subject": 6,
+      "python": 6,
+      "proc:make": 12,
+      "call:_unadmitted_in_predecessor": 6
+    },
+    "runtime.test_admission_runtime.AdmittedMachinery.test_stale_working_copy_catalog_is_not_read": {
+      "git:rev-parse": 1,
+      "git:clone": 1,
+      "git:update-ref": 1,
+      "git:show": 1,
+      "git:ls-tree": 1,
+      "git:read-tree": 1,
+      "git:hash-object": 1,
+      "git:update-index": 1,
+      "git:write-tree": 1,
+      "git:commit-tree": 1,
+      "python": 1
+    },
+    "runtime.test_admission_runtime.CompleteSubjectDigest.test_predecessor_is_not_taken_from_the_packet_or_main_head": {
+      "git:rev-parse": 11,
+      "git:clone": 1,
+      "git:update-ref": 3,
+      "git:hash-object": 1,
+      "git:read-tree": 1,
+      "git:update-index": 1,
+      "git:write-tree": 1,
+      "git:commit-tree": 1,
+      "git:ls-tree": 12,
+      "git:show": 1052,
+      "git:log": 2,
+      "legacy": 2,
+      "call:legacy_evidence": 2,
+      "call:evaluate_release": 4,
+      "call:admitted_predecessor": 2,
+      "git:cat-file": 1044,
+      "call:derive_subject": 2,
+      "git:rev-list": 1
+    },
+    "test_release_status.RealApprovedSubjectBase.test_named_and_automatic_bases_measure_from_the_approved_subject": {
+      "git:cat-file": 1719,
+      "git:rev-parse": 24,
+      "git:show": 1690,
+      "git:ls-tree": 25,
+      "git:log": 3,
+      "git:merge-base": 11,
+      "git:diff": 4,
+      "call:release_admission": 1,
+      "call:_admission_proof": 6,
+      "call:_predecessor_subject": 3
+    },
+    "runtime.test_admission_runtime.CompleteSubjectDigest.test_either_individual_subject_digest_is_not_admitted": {
+      "git:rev-parse": 11,
+      "git:clone": 2,
+      "git:update-ref": 2,
+      "git:hash-object": 2,
+      "git:read-tree": 2,
+      "git:update-index": 2,
+      "git:write-tree": 2,
+      "git:commit-tree": 2,
+      "git:ls-tree": 12,
+      "git:show": 1052,
+      "git:log": 2,
+      "legacy": 2,
+      "call:legacy_evidence": 2,
+      "call:evaluate_release": 4,
+      "call:admitted_predecessor": 2,
+      "git:cat-file": 1044,
+      "call:derive_subject": 2
+    },
+    "test_ci_evidence_obligation.CoreReceiptConsumption.test_self_contradicting_receipts_are_unresolved": {
+      "git:init": 1,
+      "git:config": 2,
+      "git:add": 3,
+      "git:write-tree": 1,
+      "git:commit": 2,
+      "git:update-ref": 1,
+      "git:rev-parse": 73,
+      "git:cat-file": 1435,
+      "git:ls-tree": 72,
+      "git:show": 1263,
+      "git:log": 15,
+      "call:release_admission": 5,
+      "call:_admission_proof": 8,
+      "call:_predecessor_subject": 4,
+      "python": 4,
+      "proc:make": 8,
+      "call:_unadmitted_in_predecessor": 4
+    },
+    "test_admission_evidence.RealHistoryDecisionLayouts.test_adr031_g_layout_names_its_exact_ids": {
+      "git:rev-parse": 12,
+      "git:log": 3,
+      "git:cat-file": 940,
+      "git:show": 924,
+      "git:ls-tree": 14,
+      "call:release_admission": 1,
+      "call:_admission_proof": 2,
+      "call:_predecessor_subject": 2,
+      "git:merge-base": 1
+    },
+    "test_ci_evidence_obligation.SuiteArtifactEvidence.test_unreadable_archives_exit_unresolved_from_the_cli": {
+      "git:init": 1,
+      "git:config": 2,
+      "git:add": 3,
+      "git:write-tree": 1,
+      "git:commit": 2,
+      "git:update-ref": 1,
+      "git:rev-parse": 53,
+      "git:cat-file": 1083,
+      "git:ls-tree": 55,
+      "git:show": 953,
+      "git:log": 12,
+      "call:release_admission": 4,
+      "call:_admission_proof": 6,
+      "call:_predecessor_subject": 3,
+      "python": 3,
+      "proc:make": 6,
+      "call:_unadmitted_in_predecessor": 3
+    },
+    "runtime.test_admission_runtime.CompleteSubjectDigest.test_union_digest_admits": {
+      "git:rev-parse": 6,
+      "git:clone": 1,
+      "git:update-ref": 1,
+      "git:hash-object": 1,
+      "git:read-tree": 1,
+      "git:update-index": 1,
+      "git:write-tree": 1,
+      "git:commit-tree": 1,
+      "git:ls-tree": 6,
+      "git:show": 526,
+      "git:log": 1,
+      "legacy": 1,
+      "call:legacy_evidence": 1,
+      "call:evaluate_release": 2,
+      "call:admitted_predecessor": 1,
+      "git:cat-file": 522,
+      "call:derive_subject": 1
+    },
+    "runtime.test_admission_runtime.CompleteSubjectDigest.test_incorrect_digest_is_not_admitted": {
+      "git:rev-parse": 6,
+      "git:clone": 1,
+      "git:update-ref": 1,
+      "git:hash-object": 1,
+      "git:read-tree": 1,
+      "git:update-index": 1,
+      "git:write-tree": 1,
+      "git:commit-tree": 1,
+      "git:ls-tree": 6,
+      "git:show": 526,
+      "git:log": 1,
+      "legacy": 1,
+      "call:legacy_evidence": 1,
+      "call:evaluate_release": 2,
+      "call:admitted_predecessor": 1,
+      "git:cat-file": 522,
+      "call:derive_subject": 1
+    },
+    "test_check_admission_closure.QualificationGates.test_failing_make_target_stops_at_registered": {
+      "git:init": 1,
+      "git:config": 2,
+      "git:add": 2,
+      "git:write-tree": 1,
+      "git:commit": 1,
+      "git:update-ref": 1,
+      "git:rev-parse": 35,
+      "git:cat-file": 731,
+      "git:ls-tree": 36,
+      "git:show": 643,
+      "git:log": 9,
+      "call:release_admission": 3,
+      "call:_admission_proof": 4,
+      "call:_predecessor_subject": 2,
+      "python": 2,
+      "proc:make": 4,
+      "call:_unadmitted_in_predecessor": 2
+    },
+    "test_release_status.RealTree.test_named_admitted_base_resolves_to_v3_45_0": {
+      "git:cat-file": 857,
+      "git:rev-parse": 13,
+      "git:show": 837,
+      "git:ls-tree": 17,
+      "git:log": 6,
+      "call:release_admission": 2,
+      "call:_admission_proof": 5,
+      "call:_predecessor_subject": 2
+    }
+  },
+  "failure_ids": [],
+  "error_ids": []
+}
