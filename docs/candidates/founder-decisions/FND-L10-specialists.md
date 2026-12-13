@@ -111,6 +111,10 @@ activate it.
 Mechanical consequence of either answer: Cursor-Governance declares the version. That is a
 Cursor-Governance change, done under [FND-A132] or by the CG CTO. The candidate's `entrypoint`
 then becomes `{path, skill_name: l9-pr-audit, skill_version: <declared>}` before the apply.
+Answered: Cursor-Governance declared `version: "1.0.0"` in #2034 (main
+`541a04f4c9b0e8588c3da39c041bd344f2f02631`, M-ASN-CG-140). The candidate's `entrypoint` is now
+`{path: skills/l9-pr-audit/SKILL.md, skill_name: l9-pr-audit, skill_version: 1.0.0}`, and the
+`entrypoint` coordinate is no longer unresolved.
 
 **D3. Dispositions for the 33 `pr-audit@1` nodes that no domain carries**
 (`evidence/pr_audit_equivalence.json`): 27 `vocabulary`, 2 `lifecycle`, and one each in
@@ -122,6 +126,41 @@ then becomes `{path, skill_name: l9-pr-audit, skill_version: <declared>}` before
   `provenance` and `receipt`. It would then cite undefined terms.
 - **D3c = carried by a domain successor that selects them.** This is new domain selection, not
   new semantics. Each affected domain profile needs a successor and a release.
+
+Per the CTO's (a)3 answer, D3 is the CTO's owner disposition, not the operator's. The source is
+`.github`'s own evidence: `evidence/pr_audit_equivalence.json` at `0ad190c7`, on main since #363
+(`88fa4077`). Cursor-Governance has no `evidence/pr_audit_equivalence.json`.
+
+`SPECIALISTS.md` ("Dispositions of the 33 …") records one row per node. For all 33 the evidence
+decides `would_be_carried_by: []`, and for none does it decide between D3b and D3c, so all 33
+are listed for the CTO.
+
+**Resolution sweep (CTO answer, 03:05Z, 2026-12-12): 0 of 33 resolved; one residual decision,
+FND-D18-PRAUDIT-DISP.** Sources searched, all at `.github` main `88fa4077`:
+
+- `evidence/pr_audit_equivalence.json` (`0ad190c7`): every one of the 33 rows records
+  `proposed_disposition: unresolved` with a rationale that says removal changes what an audit
+  can cite. The evidence proposes no removal for any node.
+- `semantics/domain_consumer_bindings.yaml`: no admitted binding records a predecessor migration
+  disposition. Four admitted bindings carry the same unresolved coordinate
+  (`blocks: consumer_migration`): `gar@1` (:132), `strategic-planner@1` (:166), `cursor@1`
+  (:198) and `coding-agent@1` (:230).
+- `evidence/gar_dispositions.json`: class recommendations are proposals, not rulings, and its
+  `authority_model` recommendation is also `unresolved`.
+- The ledger (FND-D9, D15, D16, D17) and the master answers: none rules on predecessor migration
+  dispositions.
+
+FND-D18-PRAUDIT-DISP options (one choice for all 33, or per source class):
+
+| Option | Mechanical consequence |
+|---|---|
+| **A = `unresolved` (recommended)** | No semantics change. The binding admits as drafted in #389: the coordinate stays, RC-034 counts it in `migration_blocked` only (`scripts/validate-semantics.py:16898`), and neither admission nor `binding_activation` is blocked. The CG [FND-A132] rebind can activate; the predecessor `pr-audit@1` cannot be retired until a later decision. |
+| B = `removed` | A new binding revision in #389 records 33 `removed` dispositions and drops the coordinate. The audit stops receiving the 27 terms (including `authority`, `provenance`, `receipt`) and the six rule sets, and cites them undefined. Re-run closure; the subject digest changes. |
+| C = carried by domain successors | New domain selection: a successor of each affected domain profile that selects the nodes, each its own registration, closure and release, ahead of #389. Changes the admission order. |
+
+Recommendation A: it is the no-meaning-change option, it is the state the four admitted bindings
+already carry, and it unblocks the [FND-A132] apply. B and C stay available later as a
+successor of `pr-audit@1`.
 
 **D7. `contracts-conformance@1` vs `@2` across consumers.**
 
@@ -160,6 +199,39 @@ in three ways:
 Executing FND-D11-CC2 for any domain-consumer binding first needs a `contracts-conformance@2`
 domain registration. Its shape is the owner's choice, and it is not drafted (see
 `docs/candidates/specialist-bindings/CC2-SUCCESSORS.md` on #376).
+
+**Drafted for the auditor-chain subject (2026-12-12): candidate registrations, not registered.**
+#389 does not change `semantics/domain_consumer_bindings.yaml`. The four bindings below take
+effect only when the operator admits #389's subject. The proposed registration is
+`docs/candidates/specialist-bindings/records/pr-audit-registration.diff`. It adds no domain record,
+because ADR-043:177 already maps `@2` to `l9.domain/contracts-conformance@1`.
+
+Per the CTO's answer, the literal was not swapped. BINDING-001 and COMPOSE-002 now derive the
+version from each binding's declared reference (`DOMAIN_PROFILE_ID`) and resolve it against the
+registered profiles. That change is committed in `scripts/validate-semantics.py` with D47, D48, D49
+and a successor-selection witness, so the diff carries only the binding appends and their ids.
+
+Per CTO ruling 2, the diff covers all four candidate bindings: `pr-audit@1`,
+`coding-agent@2`, `claude-code@3` and `cursor@2` (sha256 `05c696cf…`). In a **scratch clone**
+(`41c4dff` plus the diff, on main `88fa4077`; not this PR's tree), RC-034 passes with 12 bindings,
+RC-034-NEG passes with 50 cases, and the closure tool reports the subject
+`[l9.source/domain-consumer-bindings@1]` as `REGISTERED` for that scratch tree, with digest
+`sha256:3d05172436f5c9ba586d42bfade89a27621f31aea9ece67fee07b8ef28c3dff3` and applied semantics
+tree `a1e4c6a801d4ecb5e63f7db3457365963eb69682`. That verdict shows the subject would close once
+applied; it registers nothing. The reproducible command is in `SPECIALISTS.md`, "Proposed
+registration". The only failure is SC-008, which clears when the release carrying this subject
+records the applied bytes.
+
+**The `auditor` org-policy role (M-ANS-FND-139 (d)): dropped from the `.github` subject;
+Cursor-Governance-owned (CTO answer, routed to the master for CG).** `ROLE_UNKNOWN:
+auditor` comes from Cursor-Governance, not from org policy. `ops/autonomy/org_policy_binding.py:26`
+declares `ROLES = ("session", "cto", "architect", "planner", "coding-agent")`, and its `roles` map
+lives in Cursor-Governance's local consumer binding
+`governance/authority-bindings/org-invariants.yaml` (`authority_class: local_consumer_binding`).
+`policies/ORG_INVARIANTS.yaml` in `.github` has no roles section, and it is not a semantics
+source class, so no admission subject can carry a role. Adding `auditor` is a Cursor-Governance
+change: an `auditor` entry in that binding's `roles` map and in `ROLES`. It belongs to the
+[FND-A132] apply or to the CG CTO, and it is not in this PR.
 
 ## 3. G8: the four authoritative-state fixture profiles (FND-L5 task 2, supersedes #344)
 

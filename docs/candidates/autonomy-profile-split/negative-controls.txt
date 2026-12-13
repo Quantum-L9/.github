@@ -1,0 +1,11 @@
+revision=19c62cb90814bedc855763bd264c4b9578c736e8
+tc@2: leaf_nodes=210 selected_records=58 per_class={'authority_model': 5, 'contracts': 5, 'invariants': 23, 'strategic_cognition_model': 17, 'vocabulary': 8}
+tc@3: leaf_nodes=195 selected_records=54 per_class={'authority_model': 5, 'contracts': 5, 'invariants': 20, 'strategic_cognition_model': 17, 'vocabulary': 7}
+autonomy@1: leaf_nodes=15 selected_records=4 per_class={'invariants': 3, 'vocabulary': 1}
+union leaf_nodes=210 (tc@2 210); missing=[] extra=[]
+PASS tc@3 selects no L9-AUTONOMY id
+PASS autonomy@1 selects all three L9-AUTONOMY ids
+PASS autonomy@1 selects $.terms.bounded_autonomy
+PASS tc@3 does not select $.terms.bounded_autonomy
+PASS tc@3 and autonomy@1 are disjoint
+PASS tc@3 union autonomy@1 equals tc@2 exactly

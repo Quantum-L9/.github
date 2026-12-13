@@ -1,0 +1,52 @@
+document_kind: source_field_grammar_candidate
+artifact_id: l9.candidate.schema-synthesis/technical-coordination-v3/grammar/invariants@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+source_class: invariants
+source_ref: l9.source/invariants@1
+source_path: semantics/invariants.yaml
+source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+source_digest: sha256:a2d454c13e0eada529490f2c1584f79e4d90da4a30155b2ee35cc28e388274e4
+applies_to_selectors:
+- $.invariants[?(@.id=="L9-INTEGRATION-001")]
+- $.invariants[?(@.id=="L9-AUTH-001")]
+- $.invariants[?(@.id=="L9-AUTH-002")]
+- $.invariants[?(@.id=="L9-CAPABILITY-001")]
+- $.invariants[?(@.id=="L9-HARD-001")]
+- $.invariants[?(@.id=="L9-MONOTONIC-001")]
+- $.invariants[?(@.id=="L9-OWNER-001")]
+- $.invariants[?(@.id=="L9-ASSURANCE-001")]
+- $.invariants[?(@.id=="L9-UNKNOWN-001")]
+- $.invariants[?(@.id=="L9-COORD-001")]
+- $.invariants[?(@.id=="L9-PROV-001")]
+- $.invariants[?(@.id=="L9-STRATEGY-001")]
+- $.invariants[?(@.id=="L9-SIGNAL-004")]
+- $.invariants[?(@.id=="L9-PROJECTION-001")]
+- $.invariants[?(@.id=="L9-SEM-001")]
+- $.invariants[?(@.id=="L9-SCOPE-001")]
+- $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+- $.invariants[?(@.id=="L9-EVIDENCE-001")]
+- $.invariants[?(@.id=="L9-REVISION-001")]
+- $.invariants[?(@.id=="L9-DERIVED-001")]
+grammar:
+  type: object
+  additional_properties: true
+  fields:
+    invariants:
+      type: array
+      items:
+        type: object
+        additional_properties: true
+        fields:
+          id:
+            type: string
+          statement:
+            type: string
+          scope:
+            type: string
+          owner:
+            type: string
+          severity:
+            type: string

@@ -1,0 +1,104 @@
+document_kind: source_field_grammar_bindings_candidate
+artifact_id: l9.candidate.schema-synthesis/technical-coordination-v3/bindings@1
+owner: Quantum-L9/.github code owners (candidate; owner review pending)
+approval_status: candidate
+canonical: false
+admission: not_granted
+bindings:
+- source_class: vocabulary
+  source_ref: l9.source/vocabulary@1
+  source_path: semantics/vocabulary.yaml
+  source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+  source_digest: sha256:4c9ffb3e8bf6abeef16ee72e37ea9cfe997c28b66ede118c95d9e8c6693f28c9
+  grammar_ref: l9.candidate.schema-synthesis/technical-coordination-v3/grammar/vocabulary@1
+  grammar_path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/vocabulary.yaml
+  grammar_revision: bbd98a9d68d40d72d0cc6103f56c5385a00cf1cd
+  grammar_digest: sha256:a51f0a6740e0e63afb70e4a7b9070c06c00a460ae6cb24e7ed1282d32f47d5da
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.terms.technical_coordination_role
+  - $.terms.integration_responsibility
+  - $.terms.decision_resolution_class
+  - $.terms.material_decision_escalation
+  - $.terms.plan_keeper
+  - $.terms.signal_consumption
+  - $.terms.bounded_replanning
+  approval_status: candidate
+- source_class: invariants
+  source_ref: l9.source/invariants@1
+  source_path: semantics/invariants.yaml
+  source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+  source_digest: sha256:a2d454c13e0eada529490f2c1584f79e4d90da4a30155b2ee35cc28e388274e4
+  grammar_ref: l9.candidate.schema-synthesis/technical-coordination-v3/grammar/invariants@1
+  grammar_path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/invariants.yaml
+  grammar_revision: bbd98a9d68d40d72d0cc6103f56c5385a00cf1cd
+  grammar_digest: sha256:d3eea42b46615b80a7501adb2a8180447dac985e11cf54fa7f7778d862a6271c
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.invariants[?(@.id=="L9-INTEGRATION-001")]
+  - $.invariants[?(@.id=="L9-AUTH-001")]
+  - $.invariants[?(@.id=="L9-AUTH-002")]
+  - $.invariants[?(@.id=="L9-CAPABILITY-001")]
+  - $.invariants[?(@.id=="L9-HARD-001")]
+  - $.invariants[?(@.id=="L9-MONOTONIC-001")]
+  - $.invariants[?(@.id=="L9-OWNER-001")]
+  - $.invariants[?(@.id=="L9-ASSURANCE-001")]
+  - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+  - $.invariants[?(@.id=="L9-COORD-001")]
+  - $.invariants[?(@.id=="L9-PROV-001")]
+  - $.invariants[?(@.id=="L9-STRATEGY-001")]
+  - $.invariants[?(@.id=="L9-SIGNAL-004")]
+  - $.invariants[?(@.id=="L9-PROJECTION-001")]
+  - $.invariants[?(@.id=="L9-SEM-001")]
+  - $.invariants[?(@.id=="L9-SCOPE-001")]
+  - $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+  - $.invariants[?(@.id=="L9-EVIDENCE-001")]
+  - $.invariants[?(@.id=="L9-REVISION-001")]
+  - $.invariants[?(@.id=="L9-DERIVED-001")]
+  approval_status: candidate
+- source_class: contracts
+  source_ref: l9.source/contracts@1
+  source_path: semantics/contracts.yaml
+  source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+  source_digest: sha256:6c3b72233ff41e9919bb186d2f1bd3efdabdb81cabd638956452b623bec8c700
+  grammar_ref: l9.candidate.schema-synthesis/technical-coordination-v3/grammar/contracts@1
+  grammar_path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/contracts.yaml
+  grammar_revision: bbd98a9d68d40d72d0cc6103f56c5385a00cf1cd
+  grammar_digest: sha256:cf76f0e051329b35006e0cd76c853bfbc16bd981d34e77810988c6d22756fe08
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.contracts[?(@.id=="l9.contract/authority-boundary@1")]
+  - $.contracts[?(@.id=="l9.contract/semantic-ownership@1")]
+  - $.contracts[?(@.id=="l9.contract/assurance-and-verification@1")]
+  - $.contracts[?(@.id=="l9.contract/provenance-and-coordinate@1")]
+  - $.contracts[?(@.id=="l9.contract/projection@1")]
+  approval_status: candidate
+- source_class: authority_model
+  source_ref: l9.source/authority-model@1
+  source_path: semantics/authority_model.yaml
+  source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+  source_digest: sha256:9303ee5910f3db2b10abe71bdcb5e360128ee77e7e4bd3ebe9e05dba77018620
+  grammar_ref: l9.candidate.schema-synthesis/technical-coordination-v3/grammar/authority-model@1
+  grammar_path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/authority_model.yaml
+  grammar_revision: bbd98a9d68d40d72d0cc6103f56c5385a00cf1cd
+  grammar_digest: sha256:0c2d49ff2419391b0eb37de566ea456a6ef3531c29761c5124347d74bc2be1d0
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.agent_authority
+  - $.escalation_rules
+  approval_status: candidate
+- source_class: strategic_cognition_model
+  source_ref: l9.source/strategic-cognition-model@1
+  source_path: semantics/strategic_cognition_model.yaml
+  source_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+  source_digest: sha256:af540e9607915878b66cb7632fd3ca63f57f80707b1c605fc21536d06ec81a7d
+  grammar_ref: l9.candidate.schema-synthesis/technical-coordination-v3/grammar/strategic-cognition-model@1
+  grammar_path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/strategic_cognition_model.yaml
+  grammar_revision: bbd98a9d68d40d72d0cc6103f56c5385a00cf1cd
+  grammar_digest: sha256:1a61e82c7171b6444c993e3633718927ec849fcaa74b1d2c2aa21e08acfacab3
+  grammar_owner: Quantum-L9/.github code owners (candidate; owner review pending)
+  applies_to_selectors:
+  - $.global_rules
+  - $.roles.plan_keeper
+  - $.authority_separation
+  approval_status: candidate

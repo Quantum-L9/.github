@@ -1,0 +1,27 @@
+authority_repository: Quantum-L9/.github
+authority_revision: 6a127ead4a1c4e15f7df55a8755b5bf72a616e38
+projection_profile: l9.projection/technical-coordination@3
+composition_profile: l9.compose/technical-coordination@3
+written:
+- source_class: vocabulary
+  path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/vocabulary.yaml
+  digest: sha256:a51f0a6740e0e63afb70e4a7b9070c06c00a460ae6cb24e7ed1282d32f47d5da
+  normative_overlay: []
+- source_class: invariants
+  path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/invariants.yaml
+  digest: sha256:d3eea42b46615b80a7501adb2a8180447dac985e11cf54fa7f7778d862a6271c
+  normative_overlay: []
+- source_class: contracts
+  path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/contracts.yaml
+  digest: sha256:cf76f0e051329b35006e0cd76c853bfbc16bd981d34e77810988c6d22756fe08
+  normative_overlay: []
+- source_class: authority_model
+  path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/authority_model.yaml
+  digest: sha256:0c2d49ff2419391b0eb37de566ea456a6ef3531c29761c5124347d74bc2be1d0
+  normative_overlay: []
+- source_class: strategic_cognition_model
+  path: docs/candidates/schema-grammar-technical-coordination-v3/grammars/strategic_cognition_model.yaml
+  digest: sha256:1a61e82c7171b6444c993e3633718927ec849fcaa74b1d2c2aa21e08acfacab3
+  normative_overlay: []
+inexpressible: []
+pack_dir: docs/candidates/schema-grammar-technical-coordination-v3

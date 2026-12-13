@@ -1,0 +1,15 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base 8dfbd788cd76d92ee2861ddd891815f8237baaea",
+  "vocabulary_terms": [
+    "product_authored_source"
+  ],
+  "canonical_sources": [
+    "l9.source/artifact-model@1",
+    "l9.source/domain-consumer-bindings@1",
+    "l9.source/ir-catalog@1"
+  ],
+  "schemas": [
+    "fixture_ir_v2.schema.yaml"
+  ]
+}
