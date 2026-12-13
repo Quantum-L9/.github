@@ -710,6 +710,32 @@ class EnvelopeGitHub(RestGitHub):
         return record
 
 
+def _envelope_raw(checkout: Path, path: str, ref: str | None) -> bytes | None:
+    """The envelope bytes at *ref*, or from the working tree when *ref* is None."""
+    if ref is None:
+        target = Path(checkout) / path
+        if not target.is_file():
+            return None
+        return target.read_bytes()
+    listed = _run(
+        ["git", "-C", str(checkout), "ls-tree", "--name-only", ref, "--", path],
+        capture_output=True,
+        text=True,
+    )
+    if listed.returncode != 0:
+        raise EvidenceUnavailable(
+            GIT_OBJECTS_UNREADABLE, f"{ref}: {listed.stderr.strip()}"
+        )
+    if not listed.stdout.strip():
+        return None
+    shown = _run(
+        ["git", "-C", str(checkout), "show", f"{ref}:{path}"], capture_output=True
+    )
+    if shown.returncode != 0:
+        raise EvidenceUnavailable(GIT_OBJECTS_UNREADABLE, f"{ref}:{path} is unreadable")
+    return shown.stdout
+
+
 def evidence_envelope(
     checkout: Path, version: str, ref: str | None
 ) -> dict[str, Any] | None:
@@ -717,33 +743,17 @@ def evidence_envelope(
 
     A present envelope that is unreadable, malformed, bound to another release or whose body
     digests do not match raises EvidenceUnavailable (EVIDENCE_MALFORMED): typed UNRESOLVED.
+
+    Predecessor evaluation reads an admitted release at origin/main. The captured envelope
+    for that release is committed on the candidate before it is on main, so an absent
+    envelope at *ref* is read from this checkout when the file is present there.
     """
     path = f"{EVIDENCE_DIR}/{version}.json"
-    if ref is None:
-        target = Path(checkout) / path
-        if not target.is_file():
-            return None
-        raw = target.read_bytes()
-    else:
-        listed = _run(
-            ["git", "-C", str(checkout), "ls-tree", "--name-only", ref, "--", path],
-            capture_output=True,
-            text=True,
-        )
-        if listed.returncode != 0:
-            raise EvidenceUnavailable(
-                GIT_OBJECTS_UNREADABLE, f"{ref}: {listed.stderr.strip()}"
-            )
-        if not listed.stdout.strip():
-            return None
-        shown = _run(
-            ["git", "-C", str(checkout), "show", f"{ref}:{path}"], capture_output=True
-        )
-        if shown.returncode != 0:
-            raise EvidenceUnavailable(
-                GIT_OBJECTS_UNREADABLE, f"{ref}:{path} is unreadable"
-            )
-        raw = shown.stdout
+    raw = _envelope_raw(Path(checkout), path, ref)
+    if raw is None and ref is not None:
+        raw = _envelope_raw(Path(checkout), path, None)
+    if raw is None:
+        return None
 
     def malformed(why: str) -> EvidenceUnavailable:
         return EvidenceUnavailable(EVIDENCE_MALFORMED, f"{path}: {why}")
