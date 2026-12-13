@@ -109,6 +109,9 @@ GITHUB_ACTIONS_APP_ID = 15368
 # evidence consumer (check_admission_closure.ci_verification + ci_suite_obligations), never
 # by its conclusion alone.
 CORE_CHECK = "Analyze (central Core)"
+# F06: the recorded admission evidence of one released successor (CTO ruling, #407).
+EVIDENCE_SCHEMA_V2 = "l9.projection-admission-ci-evidence/v2"
+EVIDENCE_DIR = f"{RELEASES}/admission-evidence"
 _PAGE = 100
 
 
@@ -625,6 +628,160 @@ class RestGitHub:
         )
 
 
+class RecordingGitHub(RestGitHub):
+    """The live reader for one *target* release, keeping every body it reads (F06 capture).
+
+    Only the target's own evaluation is recorded: a predecessor evaluated on the way is read
+    by ``plain``, so each envelope holds one release's evidence.
+    """
+
+    def __init__(self, target: str, checkout: Path | None = None) -> None:
+        super().__init__(checkout=checkout)
+        self.target = target
+        self.plain = RestGitHub(checkout=checkout)
+        self.records: dict[str, bytes] = {}
+
+    def _fetch(self, path: str) -> bytes:
+        body = super()._fetch(path)
+        self.records[path] = body
+        return body
+
+    def envelope(self, verdict: Verdict, captured_at: str) -> dict[str, Any]:
+        ref = verdict.authority_ref if isinstance(verdict.authority_ref, dict) else {}
+        return {
+            "schema": EVIDENCE_SCHEMA_V2,
+            "version": self.target,
+            "captured_at": captured_at,
+            "authority_comment_id": ref.get("id"),
+            "merge_commit_sha": verdict.merge_commit,
+            "records": {
+                path: {
+                    "sha256": hashlib.sha256(body).hexdigest(),
+                    "body_base64": base64.b64encode(body).decode(),
+                }
+                for path, body in sorted(self.records.items())
+            },
+        }
+
+
+class EnvelopeGitHub(RestGitHub):
+    """Offline replay of one release's v2 envelope: the live checks over recorded bodies.
+
+    A body the envelope does not hold is unavailable, never fetched. The owner comment and the
+    admission pull request it serves must be the ones the envelope binds.
+    """
+
+    def __init__(self, envelope: dict[str, Any], checkout: Path | None = None) -> None:
+        super().__init__(checkout=checkout)
+        self.envelope = envelope
+        self.bodies = {
+            path: base64.b64decode(record["body_base64"])
+            for path, record in envelope["records"].items()
+        }
+
+    def _fetch(self, path: str) -> bytes:
+        if path not in self.bodies:
+            raise EvidenceUnavailable(
+                EVIDENCE_UNAVAILABLE,
+                f"{self.envelope['version']} admission evidence holds no record of {path}",
+            )
+        return self.bodies[path]
+
+    def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None:
+        bound = self.envelope["authority_comment_id"]
+        if comment_id != bound:
+            raise EvidenceUnavailable(
+                EVIDENCE_MALFORMED,
+                f"{self.envelope['version']} admission evidence binds comment {bound}, "
+                f"the packet names {comment_id}",
+            )
+        return super().comment(comment_id)
+
+    def pull(self, number: int) -> dict[str, Any] | None:
+        record = super().pull(number)
+        bound = self.envelope["merge_commit_sha"]
+        if (record or {}).get("merge_commit_sha") != bound:
+            raise EvidenceUnavailable(
+                EVIDENCE_MALFORMED,
+                f"{self.envelope['version']} admission evidence binds merge {bound}, "
+                f"its pull request #{number} record names "
+                f"{(record or {}).get('merge_commit_sha')}",
+            )
+        return record
+
+
+def evidence_envelope(
+    checkout: Path, version: str, ref: str | None
+) -> dict[str, Any] | None:
+    """The v2 admission evidence of *version* at *ref*, checked; None when there is none.
+
+    A present envelope that is unreadable, malformed, bound to another release or whose body
+    digests do not match raises EvidenceUnavailable (EVIDENCE_MALFORMED): typed UNRESOLVED.
+    """
+    path = f"{EVIDENCE_DIR}/{version}.json"
+    if ref is None:
+        target = Path(checkout) / path
+        if not target.is_file():
+            return None
+        raw = target.read_bytes()
+    else:
+        listed = _run(
+            ["git", "-C", str(checkout), "ls-tree", "--name-only", ref, "--", path],
+            capture_output=True,
+            text=True,
+        )
+        if listed.returncode != 0:
+            raise EvidenceUnavailable(
+                GIT_OBJECTS_UNREADABLE, f"{ref}: {listed.stderr.strip()}"
+            )
+        if not listed.stdout.strip():
+            return None
+        shown = _run(
+            ["git", "-C", str(checkout), "show", f"{ref}:{path}"], capture_output=True
+        )
+        if shown.returncode != 0:
+            raise EvidenceUnavailable(
+                GIT_OBJECTS_UNREADABLE, f"{ref}:{path} is unreadable"
+            )
+        raw = shown.stdout
+
+    def malformed(why: str) -> EvidenceUnavailable:
+        return EvidenceUnavailable(EVIDENCE_MALFORMED, f"{path}: {why}")
+
+    try:
+        doc = json.loads(raw)
+    except ValueError as exc:
+        raise malformed(f"not JSON ({exc})") from exc
+    if not isinstance(doc, dict) or doc.get("schema") != EVIDENCE_SCHEMA_V2:
+        raise malformed(f"not a {EVIDENCE_SCHEMA_V2} object")
+    if doc.get("version") != version:
+        raise malformed(f"records {doc.get('version')!r}, not {version}")
+    if not isinstance(doc.get("captured_at"), str):
+        raise malformed("no capture time")
+    comment = doc.get("authority_comment_id")
+    if isinstance(comment, bool) or not isinstance(comment, int):
+        raise malformed("authority_comment_id is not an integer")
+    if not isinstance(doc.get("merge_commit_sha"), str) or not _SHA.match(
+        doc["merge_commit_sha"]
+    ):
+        raise malformed("merge_commit_sha is not a commit sha")
+    records = doc.get("records")
+    if not isinstance(records, dict) or not records:
+        raise malformed("no records")
+    for name, record in records.items():
+        if not isinstance(record, dict) or not isinstance(
+            record.get("body_base64"), str
+        ):
+            raise malformed(f"record {name} is malformed")
+        try:
+            body = base64.b64decode(record["body_base64"], validate=True)
+        except ValueError as exc:
+            raise malformed(f"record {name} is not base64") from exc
+        if hashlib.sha256(body).hexdigest() != record.get("sha256"):
+            raise malformed(f"record {name} does not match its sha256")
+    return doc
+
+
 def _instant(stamp: str) -> datetime:
     return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
@@ -1118,6 +1275,9 @@ def evaluate_release(
     working-copy read (``ref`` None) is never reused.
     """
     STATS["evaluations"] += 1
+    # F06: a replay or recording reader serves one release; the memo and every other release
+    # go through the reader the entry point gave.
+    github = getattr(github, "_l9_live", github)
     memo: dict[tuple[Any, ...], Verdict] | None = None
     key: tuple[Any, ...] | None = None
     if github is not None and ref is not None:
@@ -1143,9 +1303,16 @@ def evaluate_release(
             else:
                 key = None
     progress(f"{version}: evaluating at {ref or 'the working copy'}")
-    verdict = _evaluate_release(
-        checkout, version, github=github, main_ref=main_ref, ref=ref
-    )
+    try:
+        reader = release_reader(checkout, version, github, ref)
+    except EvidenceUnavailable as exc:
+        verdict = Verdict(
+            UNRESOLVED, [f"admission evidence: {exc}"], False, None, failure=exc.failure
+        )
+    else:
+        verdict = _evaluate_release(
+            checkout, version, github=reader, main_ref=main_ref, ref=ref
+        )
     progress(
         f"{version}: {verdict.status}"
         + (f" ({verdict.failure})" if verdict.failure else "")
@@ -1153,6 +1320,31 @@ def evaluate_release(
     if memo is not None and key is not None:
         memo[key] = verdict
     return verdict
+
+
+def release_reader(
+    checkout: Path, version: str, github: GitHub | None, ref: str | None
+) -> GitHub | None:
+    """The reader one release is verified through (F06).
+
+    A successor whose v2 admission evidence is in the tree at *ref* is verified offline from
+    it; any other release uses *github*, the entry point's reader. A capture records only its
+    target release. Each returned reader carries ``_l9_live``, the entry point's reader, so
+    every other release, and the verdict memo, stay on it.
+    """
+    if not is_successor(version):
+        return github
+    if isinstance(github, RecordingGitHub):
+        if github.target == version:
+            return github
+        github.plain.__dict__["_l9_live"] = github
+        return github.plain
+    envelope = evidence_envelope(Path(checkout), version, ref)
+    if envelope is None:
+        return github
+    reader = EnvelopeGitHub(envelope, checkout=Path(checkout))
+    reader.__dict__["_l9_live"] = github
+    return reader
 
 
 def _evaluate_release(
