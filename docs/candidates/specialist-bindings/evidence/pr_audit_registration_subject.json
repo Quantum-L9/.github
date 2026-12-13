@@ -1,0 +1,7 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base 88fa40776dc926e569d3832ec33c527a7ee3c988",
+  "canonical_sources": [
+    "l9.source/domain-consumer-bindings@1"
+  ]
+}
