@@ -14,7 +14,8 @@ It does not admit the policy, and it does not add a signing key.
 | Payload SHA-256 | `fdb3a6d45af46f237470671b57873557301f1261679d67c352cda5a81661b59c` |
 | Assertion-registry SHA-256 | `c9fe11f8886ba5851e6497131f8984d4628008d780bfa2f77529ec759566aa93` |
 | Schema SHA-256 | `ba69d5712d893dce7b43229e88a2656465949c3bbbb01ab6a45f12e0f6ca5832` |
-| Release-schema SHA-256 | `35bc73b7020e81d4cb1aee101d48e39748f270896d43d00a2fefd4065decbd2a` |
+| Release-schema SHA-256 | `6256b1f82710c0b48220a18b4f1346b263576dfb51c7991dcdda6be7d8b11094` |
+| Release-schema SHA-256 at source commit | `35bc73b7020e81d4cb1aee101d48e39748f270896d43d00a2fefd4065decbd2a` |
 | Candidate blob | `20592d67ad9d7cfbf1105b40e73f66c8a4b7b4ef` |
 | Pull request 269 merge | `e4619ffb494723f25c72c7d878798383b9e86883` |
 
