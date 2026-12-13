@@ -14,10 +14,9 @@ import base64
 import hashlib
 import importlib
 import json
-import unittest
 from pathlib import Path
 from typing import Any
-from unittest import mock
+from unittest import TestCase, mock
 
 from .test_admission_runtime import (
     REPO,
@@ -276,7 +275,7 @@ class EnvelopeVerdict(_Case):
         self.assertEqual(verdict.failure, rt.EVIDENCE_MALFORMED)
 
 
-class RealEvidence(unittest.TestCase):
+class RealEvidence(TestCase):
     """The captured evidence of the released successors verifies offline, GitHub unreadable."""
 
     def test_released_successors_admit_offline(self) -> None:
