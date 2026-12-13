@@ -4,7 +4,7 @@
 
 ## Decision form
 
-This record is narrative. It is not acceptance grammar. The executable decision is the AdmissionDecisionPacket (`semantics/packet_catalog.yaml#packets.admission_decision`: `candidate_ref`, `candidate_digest`, `decision`, `authority_ref`), operator architecture decision 1 for lane FND-L7 (`docs/campaigns/foundation-12-10/lanes/FND-L7.md`). The packet prepared for this release is `docs/candidates/founder-decisions/v3.57.0-admission-decision.json`. Its `decision` and `authority_ref` are empty because they are the owner's. No wording in this file changes whether v3.57.0 is admitted.
+This record is narrative. It is not acceptance grammar. The executable decision is the AdmissionDecisionPacket (`semantics/packet_catalog.yaml#packets.admission_decision`: `candidate_ref`, `candidate_digest`, `decision`, `authority_ref`), operator architecture decision 1 for lane FND-L7 (`docs/campaigns/foundation-12-10/lanes/FND-L7.md`). The packet for this release is `docs/semantic-foundation/v3.57.0/admission-decision.json`. Its `decision` and `authority_ref` are the owner's: the owner's ADMIT-SUBJECT comment 7651909924 on Quantum-L9/.github#391 (cryptoxdog, 2026-12-12T12:52:09Z). No wording in this file changes whether v3.57.0 is admitted.
 
 ## Context
 

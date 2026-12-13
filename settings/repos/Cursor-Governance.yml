@@ -1,15 +1,18 @@
 # GitHub settings as code for Quantum-L9/Cursor-Governance (settings/README.md).
-# Populated from live state at 2026-11-20T16:59:00Z; re-observed 2026-12-11T20:08:37Z
+# Populated from live state at 2026-11-20T16:59:00Z; re-observed 2026-12-11T20:08:37Z and
+# 2026-12-12T01:58:35Z (read-only l9_settings plan at l9-ci-core 39f4fd5: every declared setting
+# read, live equal except main-protection deletion + merge_queue, which stay declared)
 # (foundation-12-10 FND-L8, docs/campaigns/foundation-12-10/lanes/FND-L8.md).
 # UNKNOWN = unreadable or undecided, never applied.
 # Decisions, not observations: visibility public (operator, 2026-12-11 ~19:02Z);
 # merge.allow_auto_merge UNKNOWN (no governed source); main-protection merge_queue
 # (Cursor-Governance ops/config/merge-queue.json, CANONICAL_LAW §6.2.17, operator M10;
-# parameters = the pre-apply live values of settings-apply run 48732281055).
+# parameters = the pre-apply live values of settings-apply run 48732281055); main-protection
+# deletion kept although live removed it at 2026-12-12T01:06:26Z (safety rule, CTO M-ASN-FND-174).
 schema: l9.github-settings.repo/v1
 repository: Cursor-Governance
 observed:
-  at: '2026-12-11T20:08:37Z'
+  at: '2026-12-12T01:58:35Z'
   method: GitHub REST, repository-scoped endpoints, read through the agent proxy
   unreadable:
   - actions/permissions
