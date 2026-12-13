@@ -451,7 +451,9 @@ class Tree:
             return []
         listed = tuple(
             sorted(
-                git_out(self.repo, "ls-tree", "--name-only", f"{self.ref}:{rel}").split()
+                git_out(
+                    self.repo, "ls-tree", "--name-only", f"{self.ref}:{rel}"
+                ).split()
             )
         )
         _COMMITTED_LIST_STORE[key] = listed

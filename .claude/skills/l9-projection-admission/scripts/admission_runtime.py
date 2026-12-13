@@ -1413,9 +1413,7 @@ def legacy_evidence(
     return evidence
 
 
-def _legacy_evidence(
-    repo: Path, version: str, *, reader: str, main_ref: str
-) -> bytes:
+def _legacy_evidence(repo: Path, version: str, *, reader: str, main_ref: str) -> bytes:
     """Run the pinned legacy reader for one version."""
     with tempfile.TemporaryDirectory() as tmp:
         for path in LEGACY_READER_PIN["files"]:

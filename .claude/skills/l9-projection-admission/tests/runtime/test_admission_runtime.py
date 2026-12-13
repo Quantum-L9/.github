@@ -2356,9 +2356,9 @@ def _git_show_calls(counter: list[int]):
 
     def wrapped(*args: Any, **kwargs: Any) -> Any:
         cmd = args[0] if args else kwargs.get("args")
-        if isinstance(cmd, (list, tuple)) and len(cmd) > 3 and cmd[3] == "show":
-            counter[0] += 1
-        elif isinstance(cmd, (list, tuple)) and len(cmd) > 1 and cmd[1] == "show":
+        if isinstance(cmd, (list, tuple)) and (
+            (len(cmd) > 3 and cmd[3] == "show") or (len(cmd) > 1 and cmd[1] == "show")
+        ):
             counter[0] += 1
         return real(*args, **kwargs)
 
@@ -2480,7 +2480,9 @@ class InvocationLocalReuse(_Case):
         rt = runtime()
         subject = _subject()
         checkout = _release(
-            self.root, subject, packets=[_packet(subject, candidate_digest="sha256:" + "0" * 64)]
+            self.root,
+            subject,
+            packets=[_packet(subject, candidate_digest="sha256:" + "0" * 64)],
         )
         github = _github(rt, subject)
         wrong = rt.evaluate_release(
@@ -2521,8 +2523,12 @@ class InvocationLocalReuse(_Case):
         subject = _subject()
         checkout = _release(self.root, subject, packets=[_packet(subject)])
         committed = cac.Tree(checkout, "HEAD")
-        self.assertIsNone(committed.read("docs/semantic-foundation/missing-packet.json"))
-        self.assertIsNone(committed.read("docs/semantic-foundation/missing-packet.json"))
+        self.assertIsNone(
+            committed.read("docs/semantic-foundation/missing-packet.json")
+        )
+        self.assertIsNone(
+            committed.read("docs/semantic-foundation/missing-packet.json")
+        )
         self.assertEqual(committed.listdir("docs/semantic-foundation/no-such-dir"), [])
 
     def test_committed_listdir_reuse_does_not_hide_a_working_copy_change(self) -> None:
@@ -2548,7 +2554,6 @@ class InvocationLocalReuse(_Case):
     def test_committed_blob_reuse_does_not_hide_a_working_copy_change(self) -> None:
         import check_admission_closure as cac
 
-        rt = runtime()
         subject = _subject()
         checkout = _release(self.root, subject, packets=[_packet(subject)])
         committed = cac.Tree(checkout, "HEAD")
