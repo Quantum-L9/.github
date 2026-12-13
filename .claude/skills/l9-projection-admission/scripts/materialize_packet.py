@@ -116,9 +116,27 @@ def materialize(
                 "id": comment_id,
             },
         }
-        _, admission_commit, _ = rt.admitted_predecessor(
+        predecessor = rt.admitted_predecessor(
             checkout, version, github=github, main_ref=main_ref
         )
+        _, admission_commit, _ = predecessor
+        subject = rt.derive_subject(
+            checkout,
+            version,
+            commit,
+            github=github,
+            main_ref=main_ref,
+            predecessor=predecessor,
+        )
+        if subject.refusal is not None:
+            return refused(subject.refusal, rt.ADMISSION_REFUSED)
+        if subject.digest != digest:
+            return refused(
+                f"the approved digest {digest} is not the complete admission subject "
+                f"{subject.digest} of {commit} derived from the admitted predecessor "
+                f"{subject.predecessor}: the approval does not cover this subject",
+                rt.SUBJECT_MISMATCH,
+            )
         fields = rt.packet_fields(checkout, admission_commit)
         missing = [f for f in fields if f not in values]
         if missing:
