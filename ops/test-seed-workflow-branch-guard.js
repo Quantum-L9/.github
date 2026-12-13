@@ -187,6 +187,13 @@ function makeGithub(
 				},
 			},
 			repos: {
+				listTeams: async (args) => {
+					calls.push({ name: "repos.listTeams", args });
+					const r = repoFor(args.repo);
+					return {
+						data: r.teams || [{ slug: "platform", permission: "push" }],
+					};
+				},
 				// Every seed path is missing on the consumer, so the whole class
 				// payload is selected. Only a declared class marker is served.
 				getContent: async (args) => {
@@ -207,6 +214,22 @@ function makeGithub(
 						...(r.marker !== undefined ? { [MARKER_PATH]: r.marker } : {}),
 						...(args.ref === "base-sha" ? r.atBase || {} : {}),
 					};
+					if (args.path !== "" && !(args.path in files)) {
+						const prefix = `${args.path}/`;
+						const kids = Object.keys(files).filter((p) => p.startsWith(prefix));
+						if (kids.length) {
+							const top = new Map();
+							for (const p of kids) {
+								const rest = p.slice(prefix.length);
+								const [head, ...tail] = rest.split("/");
+								if (top.get(head) !== "dir")
+									top.set(head, tail.length ? "dir" : "file");
+							}
+							return {
+								data: [...top].map(([name, type]) => ({ name, type })),
+							};
+						}
+					}
 					if (args.path in files) {
 						return {
 							data: {
@@ -978,8 +1001,8 @@ async function managedRestoreScenarios(run, label) {
 			.args.content;
 		assert.strictEqual(
 			Buffer.from(ownBlob, "base64").toString("utf8"),
-			ORG_CODEOWNERS,
-			`${label}: replacement is the org CODEOWNERS`,
+			`${ORG_CODEOWNERS.replace(/\n*$/, "\n")}* @old-owner\n`,
+			`${label}: replacement keeps the repository-specific CODEOWNERS line`,
 		);
 		assert.match(
 			r.calls.find((c) => c.name === "git.createCommit").args.message,

@@ -374,6 +374,55 @@ process.chdir(root);
 		"ok: self-config — .github/dependabot.yml is this repository's own render; the seed payload carries the render",
 	);
 
+	const nestedPinned = shapeFromRoot({
+		names: ["requirements-ci.txt", ".pre-commit-config.yaml"],
+		nestedPackages: [
+			{
+				directory: "constellation-gate",
+				hashPinned: true,
+				requirements: [],
+				pep621: true,
+			},
+		],
+	});
+	const nestedPinnedYml = renderDependabot({ fs, shape: nestedPinned });
+	assert.match(nestedPinnedYml, /package-ecosystem: pip/);
+	assert.match(nestedPinnedYml, /directory: "\/"/);
+	assert.doesNotMatch(nestedPinnedYml, /directory: "\/constellation-gate"/);
+	const nestedOpen = shapeFromRoot({
+		names: ["requirements-ci.txt"],
+		nestedPackages: [
+			{
+				directory: "constellation-gate",
+				hashPinned: false,
+				requirements: [],
+				pep621: true,
+			},
+		],
+	});
+	const nestedOpenYml = renderDependabot({ fs, shape: nestedOpen });
+	assert.match(nestedOpenYml, /directory: "\/constellation-gate"/);
+	const nestedOnly = shapeFromRoot({
+		names: [],
+		nestedPackages: [
+			{
+				directory: "constellation-gate",
+				hashPinned: false,
+				requirements: [],
+				pep621: true,
+			},
+		],
+	});
+	const nestedOnlyYml = renderDependabot({ fs, shape: nestedOnly });
+	assert.match(nestedOnlyYml, /directory: "\/constellation-gate"/);
+	assert.doesNotMatch(
+		nestedOnlyYml.split("directory: \"/constellation-gate\"")[0],
+		/package-ecosystem: pip[\s\S]*directory: "\/"/,
+	);
+	console.log(
+		"ok: nested Python package is not pointed at / merely because the root has requirements, and hash-pinned nested locks omit automatic pip updates",
+	);
+
 	console.log("\nall dependabot render scenarios passed");
 })()
 	.catch((e) => {

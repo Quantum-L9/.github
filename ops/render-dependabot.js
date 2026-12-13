@@ -29,8 +29,10 @@ const MAJOR_IGNORE = Object.freeze([
 	'        update-types: ["version-update:semver-major"]',
 ]);
 
-// Root files that decide the rendered ecosystems. Only the root `/` is in
-// scope: nested manifests are neither probed nor rendered.
+// Root files that decide the rendered ecosystems. Nested Python packages are
+// probed one directory down. A nested package with hash-pinned locks is not
+// given automatic pip updates, and is not pointed at `/` merely because the
+// root has requirements*.txt.
 const UV_LOCK = "uv.lock";
 const PYPROJECT = "pyproject.toml";
 const PRE_COMMIT_CONFIG = ".pre-commit-config.yaml";
@@ -64,7 +66,7 @@ function readRequired(fs, path) {
  * @param {string|null} [o.pyprojectText]  required when names lists pyproject.toml
  * @returns {{uvLock: boolean, requirements: string[], pep621: boolean, preCommit: boolean, npm: boolean}}
  */
-function shapeFromRoot({ names, pyprojectText = null } = {}) {
+function shapeFromRoot({ names, pyprojectText = null, nestedPackages = [] } = {}) {
 	if (!Array.isArray(names) || names.some((n) => typeof n !== "string")) {
 		throw new TypeError(
 			"shapeFromRoot requires names: string[] (the repository root file names)",
@@ -76,6 +78,29 @@ function shapeFromRoot({ names, pyprojectText = null } = {}) {
 			`${PYPROJECT} is listed at the root but its text was not read`,
 		);
 	}
+	const nested = Array.isArray(nestedPackages)
+		? nestedPackages
+				.filter(
+					(pkg) =>
+						pkg &&
+						typeof pkg.directory === "string" &&
+						pkg.directory.length > 0 &&
+						pkg.directory !== "/",
+				)
+				.map((pkg) =>
+					Object.freeze({
+						directory: pkg.directory.replace(/^\/+|\/+$/g, ""),
+						hashPinned: pkg.hashPinned === true,
+						requirements: Object.freeze(
+							Array.isArray(pkg.requirements)
+								? pkg.requirements.filter((n) => typeof n === "string")
+								: [],
+						),
+						pep621: pkg.pep621 === true,
+					}),
+				)
+				.sort((a, b) => byCodeUnit(a.directory, b.directory))
+		: [];
 	return Object.freeze({
 		uvLock: names.includes(UV_LOCK),
 		requirements: Object.freeze(
@@ -89,6 +114,7 @@ function shapeFromRoot({ names, pyprojectText = null } = {}) {
 		// is the manifest it reads. Without this a restore would delete the npm
 		// entry of every Node repository (ADR 0019).
 		npm: names.includes(PACKAGE_JSON),
+		nestedPackages: Object.freeze(nested),
 	});
 }
 
@@ -101,7 +127,7 @@ function shapeFromRoot({ names, pyprojectText = null } = {}) {
  * @param {(path: string) => Promise<string|null>} o.readText
  *   a root file's text; null only when the file is absent (404)
  */
-async function probeRepoShape({ listRoot, readText }) {
+async function probeRepoShape({ listRoot, readText, listDir } = {}) {
 	const entries = await listRoot();
 	if (!Array.isArray(entries)) {
 		throw new Error("repository root listing is not a directory listing");
@@ -116,7 +142,47 @@ async function probeRepoShape({ listRoot, readText }) {
 			);
 		}
 	}
-	return shapeFromRoot({ names, pyprojectText });
+	const nestedPackages = [];
+	if (typeof listDir === "function") {
+		for (const entry of entries.filter((e) => e?.type === "dir")) {
+			if (!entry.name || entry.name.startsWith(".")) continue;
+			let childEntries;
+			try {
+				childEntries = await listDir(entry.name);
+			} catch (err) {
+				if (err && err.status === 404) continue;
+				throw err;
+			}
+			if (!Array.isArray(childEntries)) continue;
+			const childNames = childEntries
+				.filter((e) => e?.type === "file")
+				.map((e) => e.name);
+			const requirements = childNames
+				.filter((n) => REQUIREMENTS_RE.test(n))
+				.sort(byCodeUnit);
+			let childPyproject = null;
+			if (childNames.includes(PYPROJECT)) {
+				childPyproject = await readText(`${entry.name}/${PYPROJECT}`);
+			}
+			const pep621 =
+				childNames.includes(PYPROJECT) &&
+				typeof childPyproject === "string" &&
+				PEP621_RE.test(childPyproject);
+			if (!requirements.length && !pep621 && !childNames.includes(PYPROJECT)) {
+				continue;
+			}
+			const hashPinned = childNames.some(
+				(n) => /\.lock$/.test(n) || n === UV_LOCK,
+			);
+			nestedPackages.push({
+				directory: entry.name,
+				hashPinned,
+				requirements,
+				pep621: pep621 || childNames.includes(PYPROJECT),
+			});
+		}
+	}
+	return shapeFromRoot({ names, pyprojectText, nestedPackages });
 }
 
 function assertShape(shape) {
@@ -137,6 +203,9 @@ function assertShape(shape) {
 		shape.requirements.some((n) => typeof n !== "string")
 	) {
 		throw new TypeError("repository shape.requirements must be a string[]");
+	}
+	if (shape.nestedPackages !== undefined && !Array.isArray(shape.nestedPackages)) {
+		throw new TypeError("repository shape.nestedPackages must be an array");
 	}
 }
 
@@ -230,6 +299,20 @@ function renderDependabot({ fs, shape } = {}) {
 	} else if (shape.requirements.length || shape.pep621) {
 		lines.push(...fragment(fs, "pip", owned.pip || []));
 	}
+	const nested = Array.isArray(shape.nestedPackages) ? shape.nestedPackages : [];
+	if (!shape.uvLock) {
+		for (const pkg of nested) {
+			if (pkg.hashPinned) continue;
+			if (!(pkg.requirements.length || pkg.pep621)) continue;
+			lines.push(
+				...fragment(fs, "pip", owned.pip || []).map((line) =>
+					line === '    directory: "/"'
+						? `    directory: "/${pkg.directory}"`
+						: line,
+				),
+			);
+		}
+	}
 	if (shape.npm) lines.push(...fragment(fs, "npm", owned.npm || []));
 	if (shape.preCommit)
 		lines.push(...fragment(fs, "pre-commit", owned["pre-commit"] || []));
@@ -242,6 +325,15 @@ function renderedEcosystems(shape) {
 	const out = ["github-actions"];
 	if (shape.uvLock) out.push("uv");
 	else if (shape.requirements.length || shape.pep621) out.push("pip");
+	const nested = Array.isArray(shape.nestedPackages) ? shape.nestedPackages : [];
+	if (
+		!shape.uvLock &&
+		nested.some(
+			(pkg) => !pkg.hashPinned && (pkg.requirements.length || pkg.pep621),
+		)
+	) {
+		out.push("pip");
+	}
 	if (shape.npm) out.push("npm");
 	if (shape.preCommit) out.push("pre-commit");
 	return out;
@@ -256,7 +348,43 @@ function shapeOfDirectory({ fs, path, dir }) {
 	const pyprojectText = names.includes(PYPROJECT)
 		? fs.readFileSync(path.join(dir, PYPROJECT), "utf8")
 		: null;
-	return shapeFromRoot({ names, pyprojectText });
+	const nestedPackages = [];
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+		const child = path.join(dir, entry.name);
+		let childNames = [];
+		try {
+			childNames = fs
+				.readdirSync(child, { withFileTypes: true })
+				.filter((d) => d.isFile())
+				.map((d) => d.name);
+		} catch {
+			continue;
+		}
+		const childPyproject = childNames.includes(PYPROJECT)
+			? fs.readFileSync(path.join(child, PYPROJECT), "utf8")
+			: null;
+		const requirements = childNames
+			.filter((n) => REQUIREMENTS_RE.test(n))
+			.sort(byCodeUnit);
+		const pep621 =
+			childNames.includes(PYPROJECT) &&
+			typeof childPyproject === "string" &&
+			PEP621_RE.test(childPyproject);
+		if (!requirements.length && !pep621 && !childNames.includes(PYPROJECT)) {
+			continue;
+		}
+		const hashPinned = childNames.some(
+			(n) => /\.lock$/.test(n) || n === UV_LOCK,
+		);
+		nestedPackages.push({
+			directory: entry.name,
+			hashPinned,
+			requirements,
+			pep621: pep621 || childNames.includes(PYPROJECT),
+		});
+	}
+	return shapeFromRoot({ names, pyprojectText, nestedPackages });
 }
 
 /**
