@@ -1,0 +1,613 @@
+﻿2026-12-13T15:15:03.6357487Z Current runner version: '2.338.2'
+2026-12-13T15:15:03.6376042Z ##[group]Runner Image Provisioner
+2026-12-13T15:15:03.6376653Z Hosted Compute Agent
+2026-12-13T15:15:03.6377050Z Version: 20261111.635
+2026-12-13T15:15:03.6377479Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-13T15:15:03.6377996Z Build Date: 2026-11-11T01:49:01Z
+2026-12-13T15:15:03.6378427Z Worker ID: {5cab44e8-1e71-4bbf-b12e-2cdfdf3f42e3}
+2026-12-13T15:15:03.6379108Z Region: centralus
+2026-12-13T15:15:03.6379455Z Cloud: Azure
+2026-12-13T15:15:03.6379780Z ##[endgroup]
+2026-12-13T15:15:03.6380651Z ##[group]Operating System
+2026-12-13T15:15:03.6381051Z Ubuntu
+2026-12-13T15:15:03.6381362Z 26.04.1
+2026-12-13T15:15:03.6381759Z LTS
+2026-12-13T15:15:03.6382071Z ##[endgroup]
+2026-12-13T15:15:03.6382468Z ##[group]Runner Image
+2026-12-13T15:15:03.6382826Z Image: ubuntu-26.04
+2026-12-13T15:15:03.6383160Z Version: 20261129.15.1
+2026-12-13T15:15:03.6383962Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-13T15:15:03.6384905Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-13T15:15:03.6385468Z ##[endgroup]
+2026-12-13T15:15:03.6386384Z ##[group]GITHUB_TOKEN Permissions
+2026-12-13T15:15:03.6387640Z Actions: read
+2026-12-13T15:15:03.6387974Z Checks: read
+2026-12-13T15:15:03.6388408Z Contents: read
+2026-12-13T15:15:03.6388929Z Issues: read
+2026-12-13T15:15:03.6389282Z Metadata: read
+2026-12-13T15:15:03.6389672Z PullRequests: read
+2026-12-13T15:15:03.6390003Z ##[endgroup]
+2026-12-13T15:15:03.6391441Z Secret source: Actions
+2026-12-13T15:15:03.6391973Z Cache mode: write
+2026-12-13T15:15:03.6392465Z Prepare workflow directory
+2026-12-13T15:15:03.6611420Z Prepare all required actions
+2026-12-13T15:15:03.6662405Z Getting action download info
+2026-12-13T15:15:04.0157576Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-13T15:15:04.0917452Z Download action repository 'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0' (SHA:6d4fd22b20465ccc0f7354476588e8df7c9ca0e0)
+2026-12-13T15:15:04.1513479Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-13T15:15:04.3040371Z Complete job name: released-successors
+2026-12-13T15:15:04.3651904Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-13T15:15:04.3652427Z with:
+2026-12-13T15:15:04.3652663Z   fetch-depth: 0
+2026-12-13T15:15:04.3652919Z   persist-credentials: false
+2026-12-13T15:15:04.3653213Z   repository: Quantum-L9/.github
+2026-12-13T15:15:04.3655421Z   token: ***
+2026-12-13T15:15:04.3655664Z   ssh-strict: true
+2026-12-13T15:15:04.3655976Z   ssh-user: git
+2026-12-13T15:15:04.3656332Z   clean: true
+2026-12-13T15:15:04.3656690Z   sparse-checkout-cone-mode: true
+2026-12-13T15:15:04.3657116Z   fetch-tags: false
+2026-12-13T15:15:04.3657469Z   show-progress: true
+2026-12-13T15:15:04.3657851Z   lfs: false
+2026-12-13T15:15:04.3658199Z   submodules: false
+2026-12-13T15:15:04.3658853Z   set-safe-directory: true
+2026-12-13T15:15:04.3659286Z   allow-unsafe-pr-checkout: false
+2026-12-13T15:15:04.3660006Z ##[endgroup]
+2026-12-13T15:15:04.6008205Z Syncing repository: Quantum-L9/.github
+2026-12-13T15:15:04.6009957Z ##[group]Getting Git version info
+2026-12-13T15:15:04.6010562Z Working directory is '/home/runner/work/.github/.github'
+2026-12-13T15:15:04.6011128Z [command]/usr/bin/git version
+2026-12-13T15:15:04.6011426Z git version 2.56.1
+2026-12-13T15:15:04.6022988Z ##[endgroup]
+2026-12-13T15:15:04.6030941Z Temporarily overriding HOME='/home/runner/work/_temp/1680fc8e-299a-4fa2-87ef-4d7a096b8c86' before making global git config changes
+2026-12-13T15:15:04.6032178Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-13T15:15:04.6034221Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/.github/.github
+2026-12-13T15:15:04.6088026Z Deleting the contents of '/home/runner/work/.github/.github'
+2026-12-13T15:15:04.6090035Z ##[group]Determining repository object format
+2026-12-13T15:15:04.6091024Z ##[endgroup]
+2026-12-13T15:15:04.6091461Z ##[group]Initializing the repository
+2026-12-13T15:15:04.6093562Z [command]/usr/bin/git init /home/runner/work/.github/.github
+2026-12-13T15:15:04.6201653Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-13T15:15:04.6206043Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-13T15:15:04.6207589Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-13T15:15:04.6209284Z hint: call:
+2026-12-13T15:15:04.6210155Z hint:
+2026-12-13T15:15:04.6211808Z hint: 	git config --global init.defaultBranch <name>
+2026-12-13T15:15:04.6212944Z hint:
+2026-12-13T15:15:04.6214837Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-13T15:15:04.6217891Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-13T15:15:04.6220228Z hint:
+2026-12-13T15:15:04.6221547Z hint: 	git branch -m <name>
+2026-12-13T15:15:04.6221926Z hint:
+2026-12-13T15:15:04.6222277Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-13T15:15:04.6233010Z Initialized empty Git repository in /home/runner/work/.github/.github/.git/
+2026-12-13T15:15:04.6238140Z [command]/usr/bin/git remote add origin https://github.com/Quantum-L9/.github
+2026-12-13T15:15:04.6301262Z ##[endgroup]
+2026-12-13T15:15:04.6301698Z ##[group]Disabling automatic garbage collection
+2026-12-13T15:15:04.6303285Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-13T15:15:04.6329711Z ##[endgroup]
+2026-12-13T15:15:04.6330212Z ##[group]Setting up auth
+2026-12-13T15:15:04.6330510Z Removing SSH command configuration
+2026-12-13T15:15:04.6334612Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-13T15:15:04.6360317Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-13T15:15:04.6719195Z Removing HTTP extra header
+2026-12-13T15:15:04.6724593Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-13T15:15:04.6759992Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-13T15:15:04.7005896Z Removing includeIf entries pointing to credentials config files
+2026-12-13T15:15:04.7010675Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-13T15:15:04.7039806Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-13T15:15:04.7259200Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-13T15:15:04.7291800Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/.github/.github/.git.path /home/runner/work/_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:04.7319282Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/.github/.github/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:04.7349258Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:04.7376136Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:04.7401273Z ##[endgroup]
+2026-12-13T15:15:04.7402176Z ##[group]Fetching the repository
+2026-12-13T15:15:04.7406848Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/* +6b270cd4b2fedff5f52a80803029c637d5939414:refs/remotes/pull/412/merge
+2026-12-13T15:15:05.9061590Z From https://github.com/Quantum-L9/.github
+2026-12-13T15:15:05.9069157Z  * [new branch]      agent/catalog-writer/req-sem-census      -> origin/agent/catalog-writer/req-sem-census
+2026-12-13T15:15:05.9070436Z  * [new branch]      agent/catalog-writer/scu-288-successor-spec -> origin/agent/catalog-writer/scu-288-successor-spec
+2026-12-13T15:15:05.9071914Z  * [new branch]      agent/catalog-writer/scu-admission-verifier-subject -> origin/agent/catalog-writer/scu-admission-verifier-subject
+2026-12-13T15:15:05.9073340Z  * [new branch]      agent/catalog-writer/scu-f-activate-305  -> origin/agent/catalog-writer/scu-f-activate-305
+2026-12-13T15:15:05.9074573Z  * [new branch]      agent/catalog-writer/scu-f-activate-306  -> origin/agent/catalog-writer/scu-f-activate-306
+2026-12-13T15:15:05.9076165Z  * [new branch]      agent/catalog-writer/scu-f-activate-307  -> origin/agent/catalog-writer/scu-f-activate-307
+2026-12-13T15:15:05.9077802Z  * [new branch]      agent/catalog-writer/scu-f-activate-f1   -> origin/agent/catalog-writer/scu-f-activate-f1
+2026-12-13T15:15:05.9079636Z  * [new branch]      agent/catalog-writer/scu-f-activate-f1c1 -> origin/agent/catalog-writer/scu-f-activate-f1c1
+2026-12-13T15:15:05.9081249Z  * [new branch]      agent/catalog-writer/scu-f-activate-f6   -> origin/agent/catalog-writer/scu-f-activate-f6
+2026-12-13T15:15:05.9082819Z  * [new branch]      agent/catalog-writer/scu-ia1-surface-status-v353 -> origin/agent/catalog-writer/scu-ia1-surface-status-v353
+2026-12-13T15:15:05.9084483Z  * [new branch]      agent/catalog-writer/scu-rg07-workflow-spec -> origin/agent/catalog-writer/scu-rg07-workflow-spec
+2026-12-13T15:15:05.9086066Z  * [new branch]      agent/catalog-writer/scu-rg09-result-domain -> origin/agent/catalog-writer/scu-rg09-result-domain
+2026-12-13T15:15:05.9087731Z  * [new branch]      agent/catalog-writer/scu-spv2-dispatch   -> origin/agent/catalog-writer/scu-spv2-dispatch
+2026-12-13T15:15:05.9089173Z  * [new branch]      agent/catalog-writer/scu-u01-product-ref -> origin/agent/catalog-writer/scu-u01-product-ref
+2026-12-13T15:15:05.9090515Z  * [new branch]      agent/catalog-writer/scu-v348-admission  -> origin/agent/catalog-writer/scu-v348-admission
+2026-12-13T15:15:05.9091493Z  * [new branch]      agent/catalog-writer/scu-v348-admission-1d -> origin/agent/catalog-writer/scu-v348-admission-1d
+2026-12-13T15:15:05.9092618Z  * [new branch]      agent/claude-code/L9-GLOBAL-SEMANTIC-INTEGRITY-001-recover -> origin/agent/claude-code/L9-GLOBAL-SEMANTIC-INTEGRITY-001-recover
+2026-12-13T15:15:05.9093868Z  * [new branch]      agent/claude-code/L9-GLOBAL-SEMANTIC-INTEGRITY-001-stack -> origin/agent/claude-code/L9-GLOBAL-SEMANTIC-INTEGRITY-001-stack
+2026-12-13T15:15:05.9095163Z  * [new branch]      agent/claude-code/L9-MEM-EXCEPTION-memory-productkind-v3-21 -> origin/agent/claude-code/L9-MEM-EXCEPTION-memory-productkind-v3-21
+2026-12-13T15:15:05.9096406Z  * [new branch]      agent/claude-code/architecture-intelligence-candidate -> origin/agent/claude-code/architecture-intelligence-candidate
+2026-12-13T15:15:05.9097550Z  * [new branch]      agent/claude-code/auditor-profile-01-l1-semantics -> origin/agent/claude-code/auditor-profile-01-l1-semantics
+2026-12-13T15:15:05.9099130Z  * [new branch]      agent/claude-code/canonical-integrity-plumbing -> origin/agent/claude-code/canonical-integrity-plumbing
+2026-12-13T15:15:05.9100570Z  * [new branch]      agent/claude-code/cg-toolchain-ssot-03-dotgithub -> origin/agent/claude-code/cg-toolchain-ssot-03-dotgithub
+2026-12-13T15:15:05.9101653Z  * [new branch]      agent/claude-code/coding-agent-execution-profile -> origin/agent/claude-code/coding-agent-execution-profile
+2026-12-13T15:15:05.9102650Z  * [new branch]      agent/claude-code/core-repo-execution-v2 -> origin/agent/claude-code/core-repo-execution-v2
+2026-12-13T15:15:05.9103713Z  * [new branch]      agent/claude-code/core-sdk-gate-semgrep  -> origin/agent/claude-code/core-sdk-gate-semgrep
+2026-12-13T15:15:05.9175208Z  * [new branch]      agent/claude-code/deps-lane-1-github     -> origin/agent/claude-code/deps-lane-1-github
+2026-12-13T15:15:05.9176956Z  * [new branch]      agent/claude-code/distribution-manual-only -> origin/agent/claude-code/distribution-manual-only
+2026-12-13T15:15:05.9178754Z  * [new branch]      agent/claude-code/fnd-l10-auditor-chain  -> origin/agent/claude-code/fnd-l10-auditor-chain
+2026-12-13T15:15:05.9180331Z  * [new branch]      agent/claude-code/fnd-l10-auditor-chain-stack -> origin/agent/claude-code/fnd-l10-auditor-chain-stack
+2026-12-13T15:15:05.9181738Z  * [new branch]      agent/claude-code/fnd-l10-rc034-derive   -> origin/agent/claude-code/fnd-l10-rc034-derive
+2026-12-13T15:15:05.9183096Z  * [new branch]      agent/claude-code/fnd-l10-v3571-approval -> origin/agent/claude-code/fnd-l10-v3571-approval
+2026-12-13T15:15:05.9184407Z  * [new branch]      agent/claude-code/fnd-l10-v3571-packet   -> origin/agent/claude-code/fnd-l10-v3571-packet
+2026-12-13T15:15:05.9185265Z  * [new branch]      agent/claude-code/fnd-l2e-gar-derivation -> origin/agent/claude-code/fnd-l2e-gar-derivation
+2026-12-13T15:15:05.9186110Z  * [new branch]      agent/claude-code/fnd-l4-f-m161          -> origin/agent/claude-code/fnd-l4-f-m161
+2026-12-13T15:15:05.9186981Z  * [new branch]      agent/claude-code/fnd-l4-t1-verifier-closure -> origin/agent/claude-code/fnd-l4-t1-verifier-closure
+2026-12-13T15:15:05.9187828Z  * [new branch]      agent/claude-code/fnd-l4-t2-gar2         -> origin/agent/claude-code/fnd-l4-t2-gar2
+2026-12-13T15:15:05.9188862Z  * [new branch]      agent/claude-code/fnd-l4-t3-specialist-bindings -> origin/agent/claude-code/fnd-l4-t3-specialist-bindings
+2026-12-13T15:15:05.9189948Z  * [new branch]      agent/claude-code/fnd-l4-t3-specialist-bindings-stack -> origin/agent/claude-code/fnd-l4-t3-specialist-bindings-stack
+2026-12-13T15:15:05.9191007Z  * [new branch]      agent/claude-code/fnd-l4-t4-gate-sdk     -> origin/agent/claude-code/fnd-l4-t4-gate-sdk
+2026-12-13T15:15:05.9192280Z  * [new branch]      agent/claude-code/fnd-l9-gar-planner     -> origin/agent/claude-code/fnd-l9-gar-planner
+2026-12-13T15:15:05.9193790Z  * [new branch]      agent/claude-code/fnd-m161-v3571         -> origin/agent/claude-code/fnd-m161-v3571
+2026-12-13T15:15:05.9194803Z  * [new branch]      agent/claude-code/foundation-artifact-header-semantics -> origin/agent/claude-code/foundation-artifact-header-semantics
+2026-12-13T15:15:05.9195939Z  * [new branch]      agent/claude-code/gar-dotgithub-surgical-cleanup -> origin/agent/claude-code/gar-dotgithub-surgical-cleanup
+2026-12-13T15:15:05.9196917Z  * [new branch]      agent/claude-code/gt-campaign-closeout   -> origin/agent/claude-code/gt-campaign-closeout
+2026-12-13T15:15:05.9197791Z  * [new branch]      agent/claude-code/gt-core-admission      -> origin/agent/claude-code/gt-core-admission
+2026-12-13T15:15:05.9198909Z  * [new branch]      agent/claude-code/gt-sv-contract-admission -> origin/agent/claude-code/gt-sv-contract-admission
+2026-12-13T15:15:05.9199837Z  * [new branch]      agent/claude-code/gt-sv-dependent-pack   -> origin/agent/claude-code/gt-sv-dependent-pack
+2026-12-13T15:15:05.9200784Z  * [new branch]      agent/claude-code/k2-profile-admission   -> origin/agent/claude-code/k2-profile-admission
+2026-12-13T15:15:05.9201690Z  * [new branch]      agent/claude-code/l3-central-core-analyze -> origin/agent/claude-code/l3-central-core-analyze
+2026-12-13T15:15:05.9202656Z  * [new branch]      agent/claude-code/l9-pub-1-projection-publisher -> origin/agent/claude-code/l9-pub-1-projection-publisher
+2026-12-13T15:15:05.9203557Z  * [new branch]      agent/claude-code/lane-p4                -> origin/agent/claude-code/lane-p4
+2026-12-13T15:15:05.9204448Z  * [new branch]      agent/claude-code/pr2-strategic-plan-model -> origin/agent/claude-code/pr2-strategic-plan-model
+2026-12-13T15:15:05.9205582Z  * [new branch]      agent/claude-code/private-pr-template    -> origin/agent/claude-code/private-pr-template
+2026-12-13T15:15:05.9206628Z  * [new branch]      agent/claude-code/projection-admission-skill -> origin/agent/claude-code/projection-admission-skill
+2026-12-13T15:15:05.9207789Z  * [new branch]      agent/claude-code/republish-163-identity-projection -> origin/agent/claude-code/republish-163-identity-projection
+2026-12-13T15:15:05.9209124Z  * [new branch]      agent/claude-code/seeder-managed-codeowners -> origin/agent/claude-code/seeder-managed-codeowners
+2026-12-13T15:15:05.9210162Z  * [new branch]      agent/claude-code/semantic-authoring-seed -> origin/agent/claude-code/semantic-authoring-seed
+2026-12-13T15:15:05.9211146Z  * [new branch]      agent/claude-code/settings-as-code       -> origin/agent/claude-code/settings-as-code
+2026-12-13T15:15:05.9212092Z  * [new branch]      agent/claude-code/stage-domain-closure   -> origin/agent/claude-code/stage-domain-closure
+2026-12-13T15:15:05.9213031Z  * [new branch]      agent/claude-code/sv-admission           -> origin/agent/claude-code/sv-admission
+2026-12-13T15:15:05.9213886Z  * [new branch]      agent/claude-code/sv-closeout            -> origin/agent/claude-code/sv-closeout
+2026-12-13T15:15:05.9214727Z  * [new branch]      agent/claude/opv2-upstream               -> origin/agent/claude/opv2-upstream
+2026-12-13T15:15:05.9215588Z  * [new branch]      agent/claude/pr-audit-projection         -> origin/agent/claude/pr-audit-projection
+2026-12-13T15:15:05.9216738Z  * [new branch]      agent/claude/semantic-foundation-v3.15.0-repository-class -> origin/agent/claude/semantic-foundation-v3.15.0-repository-class
+2026-12-13T15:15:05.9217889Z  * [new branch]      agent/claude/sf-admission-closeout       -> origin/agent/claude/sf-admission-closeout
+2026-12-13T15:15:05.9218837Z  * [new branch]      agent/cto/lane-a                         -> origin/agent/cto/lane-a
+2026-12-13T15:15:05.9219577Z  * [new branch]      agent/cto/lane-b                         -> origin/agent/cto/lane-b
+2026-12-13T15:15:05.9220268Z  * [new branch]      agent/cto/lane-f                         -> origin/agent/cto/lane-f
+2026-12-13T15:15:05.9221077Z  * [new branch]      agent/cursor/deny-ci-distribution        -> origin/agent/cursor/deny-ci-distribution
+2026-12-13T15:15:05.9222077Z  * [new branch]      agent/cursor/fnd-verify-latency          -> origin/agent/cursor/fnd-verify-latency
+2026-12-13T15:15:05.9222969Z  * [new branch]      agent/cursor/github-seeder-repair        -> origin/agent/cursor/github-seeder-repair
+2026-12-13T15:15:05.9223870Z  * [new branch]      agent/cursor/issue-6-templates           -> origin/agent/cursor/issue-6-templates
+2026-12-13T15:15:05.9224679Z  * [new branch]      agent/cursor/issue-92                    -> origin/agent/cursor/issue-92
+2026-12-13T15:15:05.9225567Z  * [new branch]      agent/cursor/restore-foundation-validate -> origin/agent/cursor/restore-foundation-validate
+2026-12-13T15:15:05.9226499Z  * [new branch]      agent/cursor/v3600-absorb-v3590          -> origin/agent/cursor/v3600-absorb-v3590
+2026-12-13T15:15:05.9227321Z  * [new branch]      agent/cursor/v3600-packet                -> origin/agent/cursor/v3600-packet
+2026-12-13T15:15:05.9228146Z  * [new branch]      agent/d19/app-token-environment          -> origin/agent/d19/app-token-environment
+2026-12-13T15:15:05.9229226Z  * [new branch]      agent/fnd-304/fixture-context-idempotency -> origin/agent/fnd-304/fixture-context-idempotency
+2026-12-13T15:15:05.9230188Z  * [new branch]      agent/fnd-348/v348-admission-on-main     -> origin/agent/fnd-348/v348-admission-on-main
+2026-12-13T15:15:05.9231092Z  * [new branch]      agent/fnd-adm/ci-compiler-checkout       -> origin/agent/fnd-adm/ci-compiler-checkout
+2026-12-13T15:15:05.9232056Z  * [new branch]      agent/fnd-adm/classify-compiler-artifacts -> origin/agent/fnd-adm/classify-compiler-artifacts
+2026-12-13T15:15:05.9233107Z  * [new branch]      agent/fnd-adm/discovery-approved-subject-base -> origin/agent/fnd-adm/discovery-approved-subject-base
+2026-12-13T15:15:05.9234200Z  * [new branch]      agent/fnd-adm/v3.55.0-admission-finalize -> origin/agent/fnd-adm/v3.55.0-admission-finalize
+2026-12-13T15:15:05.9235227Z  * [new branch]      agent/fnd-adm/v3.55.0-cumulative-admission-packet -> origin/agent/fnd-adm/v3.55.0-cumulative-admission-packet
+2026-12-13T15:15:05.9236359Z  * [new branch]      agent/fnd-adm/verifier-ledger-out-of-release-root -> origin/agent/fnd-adm/verifier-ledger-out-of-release-root
+2026-12-13T15:15:05.9237443Z  * [new branch]      agent/fnd-cr/composition-root-applicability -> origin/agent/fnd-cr/composition-root-applicability
+2026-12-13T15:15:05.9238457Z  * [new branch]      agent/fnd-d7/admission-closure-ci-evidence -> origin/agent/fnd-d7/admission-closure-ci-evidence
+2026-12-13T15:15:05.9239417Z  * [new branch]      agent/fnd-d7/cirun                       -> origin/agent/fnd-d7/cirun
+2026-12-13T15:15:05.9240189Z  * [new branch]      agent/fnd-fwd/f-337-2-one-standard       -> origin/agent/fnd-fwd/f-337-2-one-standard
+2026-12-13T15:15:05.9241047Z  * [new branch]      agent/fnd-fwd/forward-candidate          -> origin/agent/fnd-fwd/forward-candidate
+2026-12-13T15:15:05.9241909Z  * [new branch]      agent/fnd-g8/catalog-discovery           -> origin/agent/fnd-g8/catalog-discovery
+2026-12-13T15:15:05.9242782Z  * [new branch]      agent/fnd-g8/state-fixture-profiles      -> origin/agent/fnd-g8/state-fixture-profiles
+2026-12-13T15:15:05.9243612Z  * [new branch]      agent/fnd-l10/fnd-d11-cc2                -> origin/agent/fnd-l10/fnd-d11-cc2
+2026-12-13T15:15:05.9244381Z  * [new branch]      agent/fnd-l10/fnd-l10-packet             -> origin/agent/fnd-l10/fnd-l10-packet
+2026-12-13T15:15:05.9245118Z  * [new branch]      agent/fnd-l6/fnd-l6                      -> origin/agent/fnd-l6/fnd-l6
+2026-12-13T15:15:05.9245924Z  * [new branch]      agent/fnd-l6/fnd-l6-305-consumer-owned   -> origin/agent/fnd-l6/fnd-l6-305-consumer-owned
+2026-12-13T15:15:05.9246828Z  * [new branch]      agent/fnd-l6/fnd-l6-autonomy-profile     -> origin/agent/fnd-l6/fnd-l6-autonomy-profile
+2026-12-13T15:15:05.9247714Z  * [new branch]      agent/fnd-l6/fnd-l6-gar-planner          -> origin/agent/fnd-l6/fnd-l6-gar-planner
+2026-12-13T15:15:05.9248547Z  * [new branch]      agent/fnd-l6/fnd-l6-v3570-record         -> origin/agent/fnd-l6/fnd-l6-v3570-record
+2026-12-13T15:15:05.9249667Z  * [new branch]      agent/fnd-l6/fnd-l6-v3580-final-packet   -> origin/agent/fnd-l6/fnd-l6-v3580-final-packet
+2026-12-13T15:15:05.9250548Z  * [new branch]      agent/fnd-l6/fnd-l6-v3580-packet         -> origin/agent/fnd-l6/fnd-l6-v3580-packet
+2026-12-13T15:15:05.9251417Z  * [new branch]      agent/fnd-l6/fnd-l6-v3590-adr051-index   -> origin/agent/fnd-l6/fnd-l6-v3590-adr051-index
+2026-12-13T15:15:05.9252320Z  * [new branch]      agent/fnd-l6/fnd-l6-v3590-final-packet   -> origin/agent/fnd-l6/fnd-l6-v3590-final-packet
+2026-12-13T15:15:05.9253233Z  * [new branch]      agent/fnd-l6/fnd-l6-v3600-final-packet   -> origin/agent/fnd-l6/fnd-l6-v3600-final-packet
+2026-12-13T15:15:05.9254134Z  * [new branch]      agent/fnd-l7/admission-entrypoints       -> origin/agent/fnd-l7/admission-entrypoints
+2026-12-13T15:15:05.9254973Z  * [new branch]      agent/fnd-l7/admission-legacy            -> origin/agent/fnd-l7/admission-legacy
+2026-12-13T15:15:05.9255797Z  * [new branch]      agent/fnd-l7/admission-runtime           -> origin/agent/fnd-l7/admission-runtime
+2026-12-13T15:15:05.9256616Z  * [new branch]      agent/fnd-l7/admission-wiring            -> origin/agent/fnd-l7/admission-wiring
+2026-12-13T15:15:05.9257414Z  * [new branch]      agent/fnd-l7/runtime-repair              -> origin/agent/fnd-l7/runtime-repair
+2026-12-13T15:15:05.9258239Z  * [new branch]      agent/fnd-l7/runtime-repair-stack        -> origin/agent/fnd-l7/runtime-repair-stack
+2026-12-13T15:15:05.9259246Z  * [new branch]      agent/fnd-l7/v3570-final-approval        -> origin/agent/fnd-l7/v3570-final-approval
+2026-12-13T15:15:05.9260106Z  * [new branch]      agent/fnd-l8/census-dispositions         -> origin/agent/fnd-l8/census-dispositions
+2026-12-13T15:15:05.9261081Z  * [new branch]      agent/fnd-l8/cg-settings-declaration     -> origin/agent/fnd-l8/cg-settings-declaration
+2026-12-13T15:15:05.9261975Z  * [new branch]      agent/fnd-l8/cg-settings-reobserve       -> origin/agent/fnd-l8/cg-settings-reobserve
+2026-12-13T15:15:05.9262789Z  * [new branch]      agent/fnd-l8/cto-briefs                  -> origin/agent/fnd-l8/cto-briefs
+2026-12-13T15:15:05.9263591Z  * [new branch]      agent/fnd-ver/verifier-successor         -> origin/agent/fnd-ver/verifier-successor
+2026-12-13T15:15:05.9264458Z  * [new branch]      agent/l4/coderabbit-schema-vendor        -> origin/agent/l4/coderabbit-schema-vendor
+2026-12-13T15:15:05.9265286Z  * [new branch]      agent/manus/host-admission               -> origin/agent/manus/host-admission
+2026-12-13T15:15:05.9265996Z  * [new branch]      agent/r5/D2-v341                         -> origin/agent/r5/D2-v341
+2026-12-13T15:15:05.9266653Z  * [new branch]      agent/r5/F1-v340                         -> origin/agent/r5/F1-v340
+2026-12-13T15:15:05.9267405Z  * [new branch]      audit/d19-app-token-environment          -> origin/audit/d19-app-token-environment
+2026-12-13T15:15:05.9268237Z  * [new branch]      audit/d20-vulnerability-alerts           -> origin/audit/d20-vulnerability-alerts
+2026-12-13T15:15:05.9269104Z  * [new branch]      audit/pr285-5579279                      -> origin/audit/pr285-5579279
+2026-12-13T15:15:05.9269796Z  * [new branch]      audit/pr287-090a173                      -> origin/audit/pr287-090a173
+2026-12-13T15:15:05.9270527Z  * [new branch]      birth-registry/l9-state                  -> origin/birth-registry/l9-state
+2026-12-13T15:15:05.9271396Z  * [new branch]      campaign/dotgithub-governance-compiler-v1 -> origin/campaign/dotgithub-governance-compiler-v1
+2026-12-13T15:15:05.9272353Z  * [new branch]      campaign/l9-dot-github-ci-boundary-v1    -> origin/campaign/l9-dot-github-ci-boundary-v1
+2026-12-13T15:15:05.9273368Z  * [new branch]      campaign/l9-org-ci-pr-fast-consumer-verification -> origin/campaign/l9-org-ci-pr-fast-consumer-verification
+2026-12-13T15:15:05.9274327Z  * [new branch]      campaign/org-pr-template-v1              -> origin/campaign/org-pr-template-v1
+2026-12-13T15:15:05.9275523Z  * [new branch]      campaign/projection-candidates-authority-resolution-2026-11-07 -> origin/campaign/projection-candidates-authority-resolution-2026-11-07
+2026-12-13T15:15:05.9276760Z  * [new branch]      claude-code-mobile/exciting-archimedes-5tn8do -> origin/claude-code-mobile/exciting-archimedes-5tn8do
+2026-12-13T15:15:05.9277765Z  * [new branch]      claude-code-mobile/gallant-hawking-rqjti4 -> origin/claude-code-mobile/gallant-hawking-rqjti4
+2026-12-13T15:15:05.9278841Z  * [new branch]      claude-code-mobile/pensive-mccarthy-m5oeuu -> origin/claude-code-mobile/pensive-mccarthy-m5oeuu
+2026-12-13T15:15:05.9279766Z  * [new branch]      claude-code-web/jolly-edison-cvj9au      -> origin/claude-code-web/jolly-edison-cvj9au
+2026-12-13T15:15:05.9280653Z  * [new branch]      claude-mobile/adoring-goodall-8u0rlb     -> origin/claude-mobile/adoring-goodall-8u0rlb
+2026-12-13T15:15:05.9281617Z  * [new branch]      claude-mobile/adoring-goodall-8u0rlb-autonomy -> origin/claude-mobile/adoring-goodall-8u0rlb-autonomy
+2026-12-13T15:15:05.9282705Z  * [new branch]      claude-mobile/adoring-goodall-8u0rlb-coordination -> origin/claude-mobile/adoring-goodall-8u0rlb-coordination
+2026-12-13T15:15:05.9283726Z  * [new branch]      claude-mobile/determined-euler-hshebh    -> origin/claude-mobile/determined-euler-hshebh
+2026-12-13T15:15:05.9284611Z  * [new branch]      claude-mobile/elegant-curie-7qez2l       -> origin/claude-mobile/elegant-curie-7qez2l
+2026-12-13T15:15:05.9285476Z  * [new branch]      claude-mobile/elegant-ritchie-9irgug     -> origin/claude-mobile/elegant-ritchie-9irgug
+2026-12-13T15:15:05.9286337Z  * [new branch]      claude-mobile/great-mendel-ljxssp        -> origin/claude-mobile/great-mendel-ljxssp
+2026-12-13T15:15:05.9287165Z  * [new branch]      claude-mobile/kind-babbage-tr5ekt        -> origin/claude-mobile/kind-babbage-tr5ekt
+2026-12-13T15:15:05.9288205Z  * [new branch]      claude-mobile/kind-babbage-tr5ekt-admission -> origin/claude-mobile/kind-babbage-tr5ekt-admission
+2026-12-13T15:15:05.9289334Z  * [new branch]      claude-mobile/kind-babbage-tr5ekt-downstream -> origin/claude-mobile/kind-babbage-tr5ekt-downstream
+2026-12-13T15:15:05.9290284Z  * [new branch]      claude-mobile/peaceful-einstein-75tt9x   -> origin/claude-mobile/peaceful-einstein-75tt9x
+2026-12-13T15:15:05.9291160Z  * [new branch]      claude-mobile/peaceful-knuth-vx6c9d      -> origin/claude-mobile/peaceful-knuth-vx6c9d
+2026-12-13T15:15:05.9292017Z  * [new branch]      claude-mobile/relaxed-newton-tlo2ma      -> origin/claude-mobile/relaxed-newton-tlo2ma
+2026-12-13T15:15:05.9292852Z  * [new branch]      claude-mobile/serene-allen-1g2e2b        -> origin/claude-mobile/serene-allen-1g2e2b
+2026-12-13T15:15:05.9293694Z  * [new branch]      claude-mobile/sweet-allen-2xlsf5         -> origin/claude-mobile/sweet-allen-2xlsf5
+2026-12-13T15:15:05.9294559Z  * [new branch]      claude-mobile/tender-archimedes-gkbwxp   -> origin/claude-mobile/tender-archimedes-gkbwxp
+2026-12-13T15:15:05.9295432Z  * [new branch]      claude-mobile/upbeat-volta-5ylbke        -> origin/claude-mobile/upbeat-volta-5ylbke
+2026-12-13T15:15:05.9296275Z  * [new branch]      claude/affectionate-goodall-xf4jos       -> origin/claude/affectionate-goodall-xf4jos
+2026-12-13T15:15:05.9297092Z  * [new branch]      claude/app-token-environment             -> origin/claude/app-token-environment
+2026-12-13T15:15:05.9297949Z  * [new branch]      claude/central-core-analyze-budget-5pey7p -> origin/claude/central-core-analyze-budget-5pey7p
+2026-12-13T15:15:05.9299008Z  * [new branch]      claude/ci-failures-codex-audit-2x0eru    -> origin/claude/ci-failures-codex-audit-2x0eru
+2026-12-13T15:15:05.9299859Z  * [new branch]      claude/coderabbit-central-config         -> origin/claude/coderabbit-central-config
+2026-12-13T15:15:05.9300698Z  * [new branch]      claude/coderabbit-vendored-schema        -> origin/claude/coderabbit-vendored-schema
+2026-12-13T15:15:05.9301603Z  * [new branch]      claude/cursor-governance-pack-align-3z6uvp -> origin/claude/cursor-governance-pack-align-3z6uvp
+2026-12-13T15:15:05.9302444Z  * [new branch]      claude/deps-checkout-v7                  -> origin/claude/deps-checkout-v7
+2026-12-13T15:15:05.9303297Z  * [new branch]      claude/deps-github-script-v9             -> origin/claude/deps-github-script-v9
+2026-12-13T15:15:05.9304140Z  * [new branch]      claude/dev-pack-upgrade-strategy-s9ny4n  -> origin/claude/dev-pack-upgrade-strategy-s9ny4n
+2026-12-13T15:15:05.9305089Z  * [new branch]      claude/dev-pack-upgrade-strategy-s9ny4n-g1b -> origin/claude/dev-pack-upgrade-strategy-s9ny4n-g1b
+2026-12-13T15:15:05.9306045Z  * [new branch]      claude/dev-pack-upgrade-strategy-s9ny4n-g2 -> origin/claude/dev-pack-upgrade-strategy-s9ny4n-g2
+2026-12-13T15:15:05.9306991Z  * [new branch]      claude/dev-pack-upgrade-strategy-s9ny4n-g3 -> origin/claude/dev-pack-upgrade-strategy-s9ny4n-g3
+2026-12-13T15:15:05.9307943Z  * [new branch]      claude/dev-pack-upgrade-strategy-s9ny4n-g4 -> origin/claude/dev-pack-upgrade-strategy-s9ny4n-g4
+2026-12-13T15:15:05.9308998Z  * [new branch]      claude/dev-pack-upgrade-strategy-s9ny4n-g5 -> origin/claude/dev-pack-upgrade-strategy-s9ny4n-g5
+2026-12-13T15:15:05.9309954Z  * [new branch]      claude/dev-pack-upgrade-strategy-s9ny4n-prt -> origin/claude/dev-pack-upgrade-strategy-s9ny4n-prt
+2026-12-13T15:15:05.9310837Z  * [new branch]      claude/ecstatic-hawking-p0yrtg           -> origin/claude/ecstatic-hawking-p0yrtg
+2026-12-13T15:15:05.9311641Z  * [new branch]      claude/ecstatic-hawking-p0yrtg-f1        -> origin/claude/ecstatic-hawking-p0yrtg-f1
+2026-12-13T15:15:05.9312463Z  * [new branch]      claude/ecstatic-hawking-p0yrtg-f5        -> origin/claude/ecstatic-hawking-p0yrtg-f5
+2026-12-13T15:15:05.9313281Z  * [new branch]      claude/ecstatic-hawking-p0yrtg-f6        -> origin/claude/ecstatic-hawking-p0yrtg-f6
+2026-12-13T15:15:05.9314189Z  * [new branch]      claude/exciting-ramanujan-dlpey3         -> origin/claude/exciting-ramanujan-dlpey3
+2026-12-13T15:15:05.9315018Z  * [new branch]      claude/fnd-l5-admission-correction       -> origin/claude/fnd-l5-admission-correction
+2026-12-13T15:15:05.9315873Z  * [new branch]      claude/fnd-l5-admission-correction-v2    -> origin/claude/fnd-l5-admission-correction-v2
+2026-12-13T15:15:05.9316784Z  * [new branch]      claude/fnd-l5-closure-conformance-profiles -> origin/claude/fnd-l5-closure-conformance-profiles
+2026-12-13T15:15:05.9317677Z  * [new branch]      claude/fnd-l5-v3570-fixture-ir2-cnv17    -> origin/claude/fnd-l5-v3570-fixture-ir2-cnv17
+2026-12-13T15:15:05.9318517Z  * [new branch]      claude/focused-heisenberg-9duheu         -> origin/claude/focused-heisenberg-9duheu
+2026-12-13T15:15:05.9319437Z  * [new branch]      claude/github-org-config-q8l5lu          -> origin/claude/github-org-config-q8l5lu
+2026-12-13T15:15:05.9320256Z  * [new branch]      claude/governance-caller-pin-record      -> origin/claude/governance-caller-pin-record
+2026-12-13T15:15:05.9321072Z  * [new branch]      claude/issue-forms-contract              -> origin/claude/issue-forms-contract
+2026-12-13T15:15:05.9321938Z  * [new branch]      claude/l9-github-pr-remediation-merge-vbgph2 -> origin/claude/l9-github-pr-remediation-merge-vbgph2
+2026-12-13T15:15:05.9322913Z  * [new branch]      claude/l9-pr-audit-cursor-governance-2zn7ql -> origin/claude/l9-pr-audit-cursor-governance-2zn7ql
+2026-12-13T15:15:05.9323767Z  * [new branch]      claude/new-session-1qchyz                -> origin/claude/new-session-1qchyz
+2026-12-13T15:15:05.9324487Z  * [new branch]      claude/org-label-fanout                  -> origin/claude/org-label-fanout
+2026-12-13T15:15:05.9325251Z  * [new branch]      claude/pr-body-canonical-template        -> origin/claude/pr-body-canonical-template
+2026-12-13T15:15:05.9326141Z  * [new branch]      claude/pr-template-make-pr-friction-dn9ksw -> origin/claude/pr-template-make-pr-friction-dn9ksw
+2026-12-13T15:15:05.9327128Z  * [new branch]      claude/quantum-l9-github-pr-remediation-hamifo -> origin/claude/quantum-l9-github-pr-remediation-hamifo
+2026-12-13T15:15:05.9328144Z  * [new branch]      claude/quantum-l9-pr-remediation-merge-eugt64 -> origin/claude/quantum-l9-pr-remediation-merge-eugt64
+2026-12-13T15:15:05.9329246Z  * [new branch]      claude/quirky-lamport-k9f4lw             -> origin/claude/quirky-lamport-k9f4lw
+2026-12-13T15:15:05.9330085Z  * [new branch]      claude/repo-birth-orchestration-nfuw1t   -> origin/claude/repo-birth-orchestration-nfuw1t
+2026-12-13T15:15:05.9330968Z  * [new branch]      claude/repo-birth-semantic-fix-mqjmv3    -> origin/claude/repo-birth-semantic-fix-mqjmv3
+2026-12-13T15:15:05.9331861Z  * [new branch]      claude/report-publishing-clones-2mgapt   -> origin/claude/report-publishing-clones-2mgapt
+2026-12-13T15:15:05.9332741Z  * [new branch]      claude/retire-l9-original-repo-v3570     -> origin/claude/retire-l9-original-repo-v3570
+2026-12-13T15:15:05.9333523Z  * [new branch]      claude/seed-manual-only                  -> origin/claude/seed-manual-only
+2026-12-13T15:15:05.9334288Z  * [new branch]      claude/seed-pr-template-compose          -> origin/claude/seed-pr-template-compose
+2026-12-13T15:15:05.9335060Z  * [new branch]      claude/seed-reseed-unblock               -> origin/claude/seed-reseed-unblock
+2026-12-13T15:15:05.9335822Z  * [new branch]      claude/seeded-files-alignment            -> origin/claude/seeded-files-alignment
+2026-12-13T15:15:05.9336673Z  * [new branch]      claude/semantic-foundation-v3-18-0-qf29mr -> origin/claude/semantic-foundation-v3-18-0-qf29mr
+2026-12-13T15:15:05.9337559Z  * [new branch]      claude/slash-command-missing-iex9oa      -> origin/claude/slash-command-missing-iex9oa
+2026-12-13T15:15:05.9338369Z  * [new branch]      claude/wizardly-cannon-ph1gyr            -> origin/claude/wizardly-cannon-ph1gyr
+2026-12-13T15:15:05.9339252Z  * [new branch]      docs/campaigns-12-10-26                  -> origin/docs/campaigns-12-10-26
+2026-12-13T15:15:05.9340212Z  * [new branch]      docs/candidate-sv-signal-qualitative-admission -> origin/docs/candidate-sv-signal-qualitative-admission
+2026-12-13T15:15:05.9341119Z  * [new branch]      docs/candidates-game-theory-gt           -> origin/docs/candidates-game-theory-gt
+2026-12-13T15:15:05.9341940Z  * [new branch]      docs/candidates-strategic-value-sv1      -> origin/docs/candidates-strategic-value-sv1
+2026-12-13T15:15:05.9342706Z  * [new branch]      docs/roadmap-12-05-26                    -> origin/docs/roadmap-12-05-26
+2026-12-13T15:15:05.9343512Z  * [new branch]      docs/roadmap-domain-agnostic-realization -> origin/docs/roadmap-domain-agnostic-realization
+2026-12-13T15:15:05.9344410Z  * [new branch]      docs/semantic-identity-collision-spec    -> origin/docs/semantic-identity-collision-spec
+2026-12-13T15:15:05.9345191Z  * [new branch]      docs/x1-aud-handoff                      -> origin/docs/x1-aud-handoff
+2026-12-13T15:15:05.9346016Z  * [new branch]      evidence/projection-qualification-2026-11-07 -> origin/evidence/projection-qualification-2026-11-07
+2026-12-13T15:15:05.9346901Z  * [new branch]      feat/contract-product-release            -> origin/feat/contract-product-release
+2026-12-13T15:15:05.9347640Z  * [new branch]      feat/issue-templates                     -> origin/feat/issue-templates
+2026-12-13T15:15:05.9348486Z  * [new branch]      feat/mu-002-graphiti-zep-technology-admission -> origin/feat/mu-002-graphiti-zep-technology-admission
+2026-12-13T15:15:05.9349430Z  * [new branch]      feat/org-defaults                        -> origin/feat/org-defaults
+2026-12-13T15:15:05.9350075Z  * [new branch]      feat/pr-templates                        -> origin/feat/pr-templates
+2026-12-13T15:15:05.9350795Z  * [new branch]      feat/projection-source-classes           -> origin/feat/projection-source-classes
+2026-12-13T15:15:05.9351646Z  * [new branch]      feat/repository-operations-semantics-v1  -> origin/feat/repository-operations-semantics-v1
+2026-12-13T15:15:05.9352476Z  * [new branch]      feat/repository-semantics                -> origin/feat/repository-semantics
+2026-12-13T15:15:05.9353229Z  * [new branch]      feat/reusable-hygiene-actions            -> origin/feat/reusable-hygiene-actions
+2026-12-13T15:15:05.9353971Z  * [new branch]      feat/seed-branch-safety                  -> origin/feat/seed-branch-safety
+2026-12-13T15:15:05.9354864Z  * [new branch]      feat/seed-doc-functional-upgrades        -> origin/feat/seed-doc-functional-upgrades
+2026-12-13T15:15:05.9355609Z  * [new branch]      feat/seed-l9-ci-pack                     -> origin/feat/seed-l9-ci-pack
+2026-12-13T15:15:05.9356371Z  * [new branch]      feat/seed-typescript-biome-contract      -> origin/feat/seed-typescript-biome-contract
+2026-12-13T15:15:05.9357195Z  * [new branch]      feat/semantic-foundation-v3.2.0          -> origin/feat/semantic-foundation-v3.2.0
+2026-12-13T15:15:05.9357981Z  * [new branch]      feat/semantic-foundation-v3.5.0          -> origin/feat/semantic-foundation-v3.5.0
+2026-12-13T15:15:05.9359151Z  * [new branch]      feat/semantics-cursor-governance-identity-projection-v3.11.0 -> origin/feat/semantics-cursor-governance-identity-projection-v3.11.0
+2026-12-13T15:15:05.9360368Z  * [new branch]      feat/semantics-validation-completeness-v3.9.0 -> origin/feat/semantics-validation-completeness-v3.9.0
+2026-12-13T15:15:05.9361341Z  * [new branch]      feat/strategic-cognition-semantics-v3.8.0 -> origin/feat/strategic-cognition-semantics-v3.8.0
+2026-12-13T15:15:05.9362374Z  * [new branch]      feat/technical-coordination-semantic-admission-v3-37 -> origin/feat/technical-coordination-semantic-admission-v3-37
+2026-12-13T15:15:05.9363338Z  * [new branch]      fix/admission-contract-closure           -> origin/fix/admission-contract-closure
+2026-12-13T15:15:05.9364113Z  * [new branch]      fix/admission-status-parser              -> origin/fix/admission-status-parser
+2026-12-13T15:15:05.9364912Z  * [new branch]      fix/admission-status-parser-replay       -> origin/fix/admission-status-parser-replay
+2026-12-13T15:15:05.9365788Z  * [new branch]      fix/composer-cache-restore               -> origin/fix/composer-cache-restore
+2026-12-13T15:15:05.9366551Z  * [new branch]      fix/d20-vulnerability-alerts             -> origin/fix/d20-vulnerability-alerts
+2026-12-13T15:15:05.9367379Z  * [new branch]      fix/distribution-four-mode-realignment   -> origin/fix/distribution-four-mode-realignment
+2026-12-13T15:15:05.9368248Z  * [new branch]      fix/gov-taxonomy-preflight-report        -> origin/fix/gov-taxonomy-preflight-report
+2026-12-13T15:15:05.9369173Z  * [new branch]      fix/governance-pr-strict-env             -> origin/fix/governance-pr-strict-env
+2026-12-13T15:15:05.9369923Z  * [new branch]      fix/ignore-python-bytecode               -> origin/fix/ignore-python-bytecode
+2026-12-13T15:15:05.9370699Z  * [new branch]      fix/product-admission-authority          -> origin/fix/product-admission-authority
+2026-12-13T15:15:05.9371497Z  * [new branch]      fix/registration-pr-body-gates           -> origin/fix/registration-pr-body-gates
+2026-12-13T15:15:05.9372237Z  * [new branch]      fix/seed-ci-safe-pack                    -> origin/fix/seed-ci-safe-pack
+2026-12-13T15:15:05.9373003Z  * [new branch]      fix/seed-governance-pilot-hardening      -> origin/fix/seed-governance-pilot-hardening
+2026-12-13T15:15:05.9373803Z  * [new branch]      fix/seed-log-workflows-perm              -> origin/fix/seed-log-workflows-perm
+2026-12-13T15:15:05.9374512Z  * [new branch]      fix/seed-use-org-pat                     -> origin/fix/seed-use-org-pat
+2026-12-13T15:15:05.9375298Z  * [new branch]      fix/strategy-semantic-root-v3.16.0-openai -> origin/fix/strategy-semantic-root-v3.16.0-openai
+2026-12-13T15:15:05.9376190Z  * [new branch]      fix/strategy-semantic-root-v3.17.0-openai -> origin/fix/strategy-semantic-root-v3.17.0-openai
+2026-12-13T15:15:05.9377010Z  * [new branch]      flywheel/pr-body-read-token              -> origin/flywheel/pr-body-read-token
+2026-12-13T15:15:05.9377799Z  * [new branch]      fnd-l1/autonomy-successor-candidate      -> origin/fnd-l1/autonomy-successor-candidate
+2026-12-13T15:15:05.9378753Z  * [new branch]      fnd-l1b/admission-closure-merge-dates    -> origin/fnd-l1b/admission-closure-merge-dates
+2026-12-13T15:15:05.9379587Z  * [new branch]      fnd-l1c/fixture-ir-v2-candidate          -> origin/fnd-l1c/fixture-ir-v2-candidate
+2026-12-13T15:15:05.9380482Z  * [new branch]      fnd-l1d/autonomy-successors-apply        -> origin/fnd-l1d/autonomy-successors-apply
+2026-12-13T15:15:05.9381279Z  * [new branch]      fnd-l1e/v3.56.0-admission-finalize       -> origin/fnd-l1e/v3.56.0-admission-finalize
+2026-12-13T15:15:05.9382062Z  * [new branch]      integration/scu-2026-12-rehearsal        -> origin/integration/scu-2026-12-rehearsal
+2026-12-13T15:15:05.9382901Z  * [new branch]      lane/l3-secret-drift-seeder-dependabot   -> origin/lane/l3-secret-drift-seeder-dependabot
+2026-12-13T15:15:05.9383692Z  * [new branch]      lock/pack-install-caller                 -> origin/lock/pack-install-caller
+2026-12-13T15:15:05.9384307Z  * [new branch]      main                                     -> origin/main
+2026-12-13T15:15:05.9385006Z  * [new branch]      manus/enable-meta-topology-org-seeding   -> origin/manus/enable-meta-topology-org-seeding
+2026-12-13T15:15:05.9385670Z  * [new tag]         v1                                       -> v1
+2026-12-13T15:15:05.9386138Z  * [new tag]         v3.1.0                                   -> v3.1.0
+2026-12-13T15:15:05.9386660Z  * [new ref]         6b270cd4b2fedff5f52a80803029c637d5939414 -> pull/412/merge
+2026-12-13T15:15:05.9388144Z ##[endgroup]
+2026-12-13T15:15:05.9388559Z ##[group]Determining the checkout info
+2026-12-13T15:15:05.9389188Z ##[endgroup]
+2026-12-13T15:15:05.9389461Z [command]/usr/bin/git sparse-checkout disable
+2026-12-13T15:15:05.9390389Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-13T15:15:05.9391344Z ##[group]Checking out the ref
+2026-12-13T15:15:05.9391777Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/412/merge
+2026-12-13T15:15:06.0511975Z Note: switching to 'refs/remotes/pull/412/merge'.
+2026-12-13T15:15:06.0512473Z 
+2026-12-13T15:15:06.0512727Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-13T15:15:06.0513317Z changes and commit them, and you can discard any commits you make in this
+2026-12-13T15:15:06.0513953Z state without impacting any branches by switching back to a branch.
+2026-12-13T15:15:06.0514290Z 
+2026-12-13T15:15:06.0514514Z If you want to create a new branch to retain commits you create, you may
+2026-12-13T15:15:06.0515046Z do so (now or later) by using -c with the switch command. Example:
+2026-12-13T15:15:06.0515350Z 
+2026-12-13T15:15:06.0515479Z   git switch -c <new-branch-name>
+2026-12-13T15:15:06.0515686Z 
+2026-12-13T15:15:06.0515804Z Or undo this operation with:
+2026-12-13T15:15:06.0515994Z 
+2026-12-13T15:15:06.0516097Z   git switch -
+2026-12-13T15:15:06.0516239Z 
+2026-12-13T15:15:06.0516485Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-13T15:15:06.0516862Z 
+2026-12-13T15:15:06.0517280Z HEAD is now at 6b270cd Merge 53cd6c4fdc615ac693f4fb73c7b68e436b709141 into 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+2026-12-13T15:15:06.0535431Z ##[endgroup]
+2026-12-13T15:15:06.0580474Z [command]/usr/bin/git log -1 --format=%H
+2026-12-13T15:15:06.0603251Z 6b270cd4b2fedff5f52a80803029c637d5939414
+2026-12-13T15:15:06.0610808Z ##[group]Removing auth
+2026-12-13T15:15:06.0611256Z Removing SSH command configuration
+2026-12-13T15:15:06.0613433Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-13T15:15:06.0639938Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-13T15:15:06.0865634Z Removing HTTP extra header
+2026-12-13T15:15:06.0867939Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-13T15:15:06.0894845Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-13T15:15:06.1113035Z Removing includeIf entries pointing to credentials config files
+2026-12-13T15:15:06.1115193Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-13T15:15:06.1137192Z includeif.gitdir:/home/runner/work/.github/.github/.git.path
+2026-12-13T15:15:06.1137913Z includeif.gitdir:/home/runner/work/.github/.github/.git/worktrees/*.path
+2026-12-13T15:15:06.1138409Z includeif.gitdir:/github/workspace/.git.path
+2026-12-13T15:15:06.1138973Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-13T15:15:06.1145529Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/.github/.github/.git.path
+2026-12-13T15:15:06.1164837Z /home/runner/work/_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:06.1173307Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/.github/.github/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-893cafab\-069d\-43e3\-8d76\-51a8cbb99da0\.config
+2026-12-13T15:15:06.1210244Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/.github/.github/.git/worktrees/*.path
+2026-12-13T15:15:06.1236105Z /home/runner/work/_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:06.1243288Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/.github/.github/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-893cafab\-069d\-43e3\-8d76\-51a8cbb99da0\.config
+2026-12-13T15:15:06.1275492Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-13T15:15:06.1295696Z /github/runner_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:06.1301651Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-893cafab\-069d\-43e3\-8d76\-51a8cbb99da0\.config
+2026-12-13T15:15:06.1330902Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-13T15:15:06.1350574Z /github/runner_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config
+2026-12-13T15:15:06.1356389Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-893cafab\-069d\-43e3\-8d76\-51a8cbb99da0\.config
+2026-12-13T15:15:06.1386017Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-13T15:15:06.1606508Z Removing credentials config '/home/runner/work/_temp/git-credentials-893cafab-069d-43e3-8d76-51a8cbb99da0.config'
+2026-12-13T15:15:06.1613766Z ##[endgroup]
+2026-12-13T15:15:06.1884740Z ##[group]Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+2026-12-13T15:15:06.1885596Z with:
+2026-12-13T15:15:06.1886027Z   python-version: 3.12
+2026-12-13T15:15:06.1886514Z   check-latest: false
+2026-12-13T15:15:06.1891805Z   token: ***
+2026-12-13T15:15:06.1892478Z   mirror: https://raw.githubusercontent.com/actions/python-versions/main
+2026-12-13T15:15:06.1893311Z   update-environment: true
+2026-12-13T15:15:06.1893838Z   allow-prereleases: false
+2026-12-13T15:15:06.1894357Z   freethreaded: false
+2026-12-13T15:15:06.1894830Z ##[endgroup]
+2026-12-13T15:15:06.2687194Z ##[group]Installed versions
+2026-12-13T15:15:06.2766403Z Successfully set up CPython (3.12.16)
+2026-12-13T15:15:06.2767565Z ##[endgroup]
+2026-12-13T15:15:06.2898497Z ##[group]Run python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+2026-12-13T15:15:06.2900381Z [36;1mpython3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"[0m
+2026-12-13T15:15:06.2942837Z shell: /usr/bin/bash -e {0}
+2026-12-13T15:15:06.2943347Z env:
+2026-12-13T15:15:06.2943888Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:06.2944769Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-13T15:15:06.2945632Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:06.2946415Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:06.2947196Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:06.2947983Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-13T15:15:06.2948803Z ##[endgroup]
+2026-12-13T15:15:06.9294882Z Collecting pyyaml==6.0.2
+2026-12-13T15:15:06.9812159Z   Downloading PyYAML-6.0.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (2.1 kB)
+2026-12-13T15:15:07.0064739Z Collecting jsonschema==4.23.0
+2026-12-13T15:15:07.0160915Z   Downloading jsonschema-4.23.0-py3-none-any.whl.metadata (7.9 kB)
+2026-12-13T15:15:07.0394399Z Collecting attrs>=22.2.0 (from jsonschema==4.23.0)
+2026-12-13T15:15:07.0494283Z   Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+2026-12-13T15:15:07.0706095Z Collecting jsonschema-specifications>=2023.03.6 (from jsonschema==4.23.0)
+2026-12-13T15:15:07.0802530Z   Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+2026-12-13T15:15:07.1044751Z Collecting referencing>=0.28.4 (from jsonschema==4.23.0)
+2026-12-13T15:15:07.1140741Z   Downloading referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+2026-12-13T15:15:07.3270840Z Collecting rpds-py>=0.7.1 (from jsonschema==4.23.0)
+2026-12-13T15:15:07.3370409Z   Downloading rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.1 kB)
+2026-12-13T15:15:07.3621303Z Collecting typing-extensions>=4.4.0 (from referencing>=0.28.4->jsonschema==4.23.0)
+2026-12-13T15:15:07.3718014Z   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+2026-12-13T15:15:07.3845982Z Downloading PyYAML-6.0.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (767 kB)
+2026-12-13T15:15:07.4261209Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 767.5/767.5 kB 31.1 MB/s  0:00:00
+2026-12-13T15:15:07.4360027Z Downloading jsonschema-4.23.0-py3-none-any.whl (88 kB)
+2026-12-13T15:15:07.4476784Z Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+2026-12-13T15:15:07.4592126Z Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+2026-12-13T15:15:07.4704440Z Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+2026-12-13T15:15:07.4817399Z Downloading rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (371 kB)
+2026-12-13T15:15:07.4948329Z Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+2026-12-13T15:15:07.5487295Z Installing collected packages: typing-extensions, rpds-py, pyyaml, attrs, referencing, jsonschema-specifications, jsonschema
+2026-12-13T15:15:07.7108379Z 
+2026-12-13T15:15:07.7118404Z Successfully installed attrs-26.1.0 jsonschema-4.23.0 jsonschema-specifications-2025.9.1 pyyaml-6.0.2 referencing-0.37.0 rpds-py-2026.9.1 typing-extensions-4.16.0
+2026-12-13T15:15:07.7677603Z ##[group]Run python3 .claude/skills/l9-projection-admission/scripts/verify_released.py \
+2026-12-13T15:15:07.7678011Z [36;1mpython3 .claude/skills/l9-projection-admission/scripts/verify_released.py \[0m
+2026-12-13T15:15:07.7678306Z [36;1m  --checkout "$GITHUB_WORKSPACE" --main-ref origin/main \[0m
+2026-12-13T15:15:07.7678556Z [36;1m  --capture-missing "$RUNNER_TEMP/admission-evidence"[0m
+2026-12-13T15:15:07.7707547Z shell: /usr/bin/bash -e {0}
+2026-12-13T15:15:07.7707704Z env:
+2026-12-13T15:15:07.7707909Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:07.7708156Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-13T15:15:07.7708392Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:07.7708611Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:07.7708999Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:07.7709262Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-13T15:15:07.7710938Z   GH_TOKEN: ***
+2026-12-13T15:15:07.7711064Z ##[endgroup]
+2026-12-13T15:15:07.8340718Z admission +    0.0s v3.57.0: evaluating at origin/main
+2026-12-13T15:15:07.8669303Z admission +    0.0s v3.57.0: resolving the admitted predecessor
+2026-12-13T15:15:07.8709320Z admission +    0.0s v3.56.0: evaluating at origin/main
+2026-12-13T15:15:08.9490072Z admission +    1.1s v3.56.0: ADMITTED
+2026-12-13T15:15:08.9573270Z admission +    1.1s v3.57.0: reading the owner record and the admission merge
+2026-12-13T15:15:09.0453921Z admission +    1.2s v3.57.0: deriving the complete subject from v3.56.0
+2026-12-13T15:15:15.3514346Z admission +    7.5s v3.57.0: ADMITTED
+2026-12-13T15:15:15.3552155Z admission +    7.5s v3.57.1: evaluating at origin/main
+2026-12-13T15:15:15.3824183Z admission +    7.6s v3.57.1: resolving the admitted predecessor
+2026-12-13T15:15:15.3933294Z admission +    7.6s v3.57.1: reading the owner record and the admission merge
+2026-12-13T15:15:15.4459438Z admission +    7.6s v3.57.1: deriving the complete subject from v3.57.0
+2026-12-13T15:15:21.6082311Z admission +   13.8s v3.57.1: ADMITTED
+2026-12-13T15:15:21.6122745Z admission +   13.8s v3.58.0: evaluating at origin/main
+2026-12-13T15:15:21.6412524Z admission +   13.8s v3.58.0: resolving the admitted predecessor
+2026-12-13T15:15:21.6521352Z admission +   13.8s v3.58.0: reading the owner record and the admission merge
+2026-12-13T15:15:21.7007854Z admission +   13.9s v3.58.0: deriving the complete subject from v3.57.1
+2026-12-13T15:15:27.9978519Z admission +   20.2s v3.58.0: ADMITTED
+2026-12-13T15:15:28.0014112Z admission +   20.2s v3.59.0: evaluating at origin/main
+2026-12-13T15:15:28.0266549Z admission +   20.2s v3.59.0: resolving the admitted predecessor
+2026-12-13T15:15:28.0383437Z admission +   20.2s v3.59.0: reading the owner record and the admission merge
+2026-12-13T15:15:28.0884382Z admission +   20.3s v3.59.0: deriving the complete subject from v3.58.0
+2026-12-13T15:15:34.5624185Z admission +   26.7s v3.59.0: ADMITTED
+2026-12-13T15:15:34.5661000Z admission +   26.7s v3.60.0: evaluating at origin/main
+2026-12-13T15:15:34.5936115Z admission +   26.8s v3.60.0: resolving the admitted predecessor
+2026-12-13T15:15:34.6048822Z admission +   26.8s v3.60.0: reading the owner record and the admission merge
+2026-12-13T15:15:34.6564274Z admission +   26.8s v3.60.0: deriving the complete subject from v3.59.0
+2026-12-13T15:15:41.2330731Z admission +   33.4s v3.60.0: ADMITTED
+2026-12-13T15:15:41.2353957Z {
+2026-12-13T15:15:41.2354160Z   "captures": [],
+2026-12-13T15:15:41.2354396Z   "elapsed_s": 33.4,
+2026-12-13T15:15:41.2354607Z   "failed": [],
+2026-12-13T15:15:41.2354858Z   "main_commit": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+2026-12-13T15:15:41.2355168Z   "main_ref": "origin/main",
+2026-12-13T15:15:41.2355322Z   "releases": [
+2026-12-13T15:15:41.2355445Z     {
+2026-12-13T15:15:41.2355600Z       "failure": null,
+2026-12-13T15:15:41.2356210Z       "merge_commit": "f2e8d0a54562749d16c6aec70a062b09616b8951",
+2026-12-13T15:15:41.2356479Z       "packet": "docs/semantic-foundation/v3.57.0/admission-decision.json",
+2026-12-13T15:15:41.2356710Z       "reasons": [],
+2026-12-13T15:15:41.2356846Z       "status": "ADMITTED",
+2026-12-13T15:15:41.2357100Z       "subject_digest": "sha256:6ffc2344b5af2bf1bf4a49f346949b6b646f24e59a026ac15e9f38bbb95b9c90",
+2026-12-13T15:15:41.2357364Z       "version": "v3.57.0"
+2026-12-13T15:15:41.2357498Z     },
+2026-12-13T15:15:41.2357606Z     {
+2026-12-13T15:15:41.2357716Z       "failure": null,
+2026-12-13T15:15:41.2357887Z       "merge_commit": "3d8e88c66e2dfd4e4ce2187f7516ae9d238164e1",
+2026-12-13T15:15:41.2358144Z       "packet": "docs/semantic-foundation/v3.57.1/admission-decision.json",
+2026-12-13T15:15:41.2358356Z       "reasons": [],
+2026-12-13T15:15:41.2358495Z       "status": "ADMITTED",
+2026-12-13T15:15:41.2358916Z       "subject_digest": "sha256:8acd5418c16972fdfd606c0df83aacbcc0b61a6475baaf200c645e1618df228b",
+2026-12-13T15:15:41.2359181Z       "version": "v3.57.1"
+2026-12-13T15:15:41.2359319Z     },
+2026-12-13T15:15:41.2359427Z     {
+2026-12-13T15:15:41.2359540Z       "failure": null,
+2026-12-13T15:15:41.2359946Z       "merge_commit": "c40374846c35772be570371b50f52d6f4f61417b",
+2026-12-13T15:15:41.2360196Z       "packet": "docs/semantic-foundation/v3.58.0/admission-decision.json",
+2026-12-13T15:15:41.2360412Z       "reasons": [],
+2026-12-13T15:15:41.2360543Z       "status": "ADMITTED",
+2026-12-13T15:15:41.2360785Z       "subject_digest": "sha256:a82698a2d6005e81aeecde7d5350a854ef63207ecaab27f9f7a7e915aa2544ac",
+2026-12-13T15:15:41.2361043Z       "version": "v3.58.0"
+2026-12-13T15:15:41.2361175Z     },
+2026-12-13T15:15:41.2361281Z     {
+2026-12-13T15:15:41.2361388Z       "failure": null,
+2026-12-13T15:15:41.2361561Z       "merge_commit": "bf6016cbb0fec687c3c327c2ef1c1cdc77800c01",
+2026-12-13T15:15:41.2361816Z       "packet": "docs/semantic-foundation/v3.59.0/admission-decision.json",
+2026-12-13T15:15:41.2362030Z       "reasons": [],
+2026-12-13T15:15:41.2362173Z       "status": "ADMITTED",
+2026-12-13T15:15:41.2362417Z       "subject_digest": "sha256:32cd0bf16e4aab854ca43ad4876d8316c63e8f6fe74130e2d8adad56d7fb6759",
+2026-12-13T15:15:41.2362673Z       "version": "v3.59.0"
+2026-12-13T15:15:41.2362802Z     },
+2026-12-13T15:15:41.2362911Z     {
+2026-12-13T15:15:41.2363020Z       "failure": null,
+2026-12-13T15:15:41.2363189Z       "merge_commit": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+2026-12-13T15:15:41.2363437Z       "packet": "docs/semantic-foundation/v3.60.0/admission-decision.json",
+2026-12-13T15:15:41.2363648Z       "reasons": [],
+2026-12-13T15:15:41.2363777Z       "status": "ADMITTED",
+2026-12-13T15:15:41.2364022Z       "subject_digest": "sha256:cd99e22e79d733d2e71cc807cb280c631947e2ef34a4847b9d44ea413ee603e6",
+2026-12-13T15:15:41.2364274Z       "version": "v3.60.0"
+2026-12-13T15:15:41.2364400Z     }
+2026-12-13T15:15:41.2364523Z   ],
+2026-12-13T15:15:41.2364813Z   "schema": "l9.projection-admission-released/v1",
+2026-12-13T15:15:41.2364992Z   "stats": {
+2026-12-13T15:15:41.2365116Z     "evaluations": 10,
+2026-12-13T15:15:41.2365251Z     "gh": 0,
+2026-12-13T15:15:41.2365374Z     "git": 126,
+2026-12-13T15:15:41.2365492Z     "legacy": 1,
+2026-12-13T15:15:41.2365614Z     "reused": 4
+2026-12-13T15:15:41.2365732Z   },
+2026-12-13T15:15:41.2365851Z   "status": "pass",
+2026-12-13T15:15:41.2365977Z   "unresolved": []
+2026-12-13T15:15:41.2366096Z }
+2026-12-13T15:15:41.2581474Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-12-13T15:15:41.2581726Z with:
+2026-12-13T15:15:41.2581856Z   name: admission-evidence
+2026-12-13T15:15:41.2582029Z   path: /home/runner/work/_temp/admission-evidence/
+2026-12-13T15:15:41.2582225Z   if-no-files-found: ignore
+2026-12-13T15:15:41.2582371Z   retention-days: 7
+2026-12-13T15:15:41.2582499Z   compression-level: 6
+2026-12-13T15:15:41.2582632Z   overwrite: false
+2026-12-13T15:15:41.2582766Z   include-hidden-files: false
+2026-12-13T15:15:41.2582921Z   archive: true
+2026-12-13T15:15:41.2583042Z env:
+2026-12-13T15:15:41.2583202Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:41.2583455Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-13T15:15:41.2583703Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:41.2583924Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:41.2584196Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-13T15:15:41.2584422Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-13T15:15:41.2584614Z ##[endgroup]
+2026-12-13T15:15:41.3604893Z No files were found with the provided path: /home/runner/work/_temp/admission-evidence/. No artifacts will be uploaded.
+2026-12-13T15:15:41.3767626Z Post job cleanup.
+2026-12-13T15:15:41.4716032Z Post job cleanup.
+2026-12-13T15:15:41.5336712Z [command]/usr/bin/git version
+2026-12-13T15:15:41.5389487Z git version 2.56.1
+2026-12-13T15:15:41.5409252Z Temporarily overriding HOME='/home/runner/work/_temp/4d0876c9-3431-424b-a103-0f844fb27710' before making global git config changes
+2026-12-13T15:15:41.5409979Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-13T15:15:41.5413298Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/.github/.github
+2026-12-13T15:15:41.5446766Z Removing SSH command configuration
+2026-12-13T15:15:41.5451575Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-13T15:15:41.5486176Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-13T15:15:41.5742053Z Removing HTTP extra header
+2026-12-13T15:15:41.5747628Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-13T15:15:41.5781451Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-13T15:15:41.6023661Z Removing includeIf entries pointing to credentials config files
+2026-12-13T15:15:41.6030393Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-13T15:15:41.6064040Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-13T15:15:41.6452228Z Cleaning up orphan processes

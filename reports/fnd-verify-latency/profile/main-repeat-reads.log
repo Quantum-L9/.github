@@ -1,0 +1,517 @@
+status ADMITTED seconds 133.456
+by_op {'rev-parse': 45, 'ls-tree': 35, 'show': 2684, 'log': 5, 'legacy': 1, 'gh': 120, 'clone': 5, 'update-ref': 5, 'merge-tree': 5, 'cat-file': 2676}
+unique_by_op {'rev-parse': 41, 'ls-tree': 26, 'show': 838, 'log': 5, 'legacy': 1, 'gh': 65, 'clone': 5, 'update-ref': 5, 'merge-tree': 5, 'cat-file': 828}
+{
+  "git_show": {
+    "calls": 2684,
+    "unique": 838,
+    "repeated_keys": 715,
+    "extra_calls": 1846,
+    "top": [
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/invariants.yaml"
+        ]
+      },
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/vocabulary.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/contracts.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/technical_coordination_v3_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/autonomy_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "34616cf413b55f26e01ff5820be02e227b2bc0a5:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "69a6e02d06f52af998d3085255d1452977c91d76:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "f6de3edd45d1fb2c039ad092470d7107855b8a3c:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 6,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "34616cf413b55f26e01ff5820be02e227b2bc0a5:semantics/fixture_ir_v2.schema.yaml"
+        ]
+      },
+      {
+        "n": 6,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "f6de3edd45d1fb2c039ad092470d7107855b8a3c:semantics/implementation_ir_v2.schema.yaml"
+        ]
+      },
+      {
+        "n": 6,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/technical_coordination_v3_composition.schema.yaml"
+        ]
+      }
+    ]
+  },
+  "git_cat_file": {
+    "calls": 2676,
+    "unique": 828,
+    "repeated_keys": 717,
+    "extra_calls": 1848,
+    "top": [
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/invariants.yaml"
+        ]
+      },
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/vocabulary.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/contracts.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/technical_coordination_v3_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/autonomy_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "34616cf413b55f26e01ff5820be02e227b2bc0a5:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "69a6e02d06f52af998d3085255d1452977c91d76:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "f6de3edd45d1fb2c039ad092470d7107855b8a3c:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 6,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "34616cf413b55f26e01ff5820be02e227b2bc0a5:semantics/fixture_ir_v2.schema.yaml"
+        ]
+      },
+      {
+        "n": 6,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "f6de3edd45d1fb2c039ad092470d7107855b8a3c:semantics/implementation_ir_v2.schema.yaml"
+        ]
+      },
+      {
+        "n": 6,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/technical_coordination_v3_composition.schema.yaml"
+        ]
+      }
+    ]
+  },
+  "gh": {
+    "calls": 120,
+    "unique": 65,
+    "repeated_keys": 18,
+    "extra_calls": 55,
+    "top": [
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/collaborators/cryptoxdog/permission"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/pulls/391"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/rulesets?includes_parents=true&per_page=100"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/rulesets/21895545?includes_parents=true"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/rulesets/19300893?includes_parents=true"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/rulesets/29021788?includes_parents=true"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/rules/branches/main"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/pulls/396"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/pulls/394"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/pulls/395"
+        ]
+      },
+      {
+        "n": 5,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/.github/pulls/398"
+        ]
+      },
+      {
+        "n": 4,
+        "cmd": [
+          "api",
+          "--method",
+          "GET",
+          "--allow-escape-sequences",
+          "repos/Quantum-L9/l9-ci-core/contents/.github/workflows/org-ci.yml?ref=afbaa1aab457683d71fa75f3dd9543b7eafaebed"
+        ]
+      }
+    ]
+  },
+  "legacy": {
+    "calls": 1,
+    "unique": 1,
+    "repeated_keys": 0,
+    "extra_calls": 0,
+    "top": [
+      {
+        "n": 1,
+        "cmd": [
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py",
+          "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpmvltehlf",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+          "v3.56.0"
+        ]
+      }
+    ]
+  },
+  "git_all": {
+    "calls": 5460,
+    "unique": 1753,
+    "repeated_keys": 1442,
+    "extra_calls": 3707,
+    "top": [
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/invariants.yaml"
+        ]
+      },
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/invariants.yaml"
+        ]
+      },
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/vocabulary.yaml"
+        ]
+      },
+      {
+        "n": 11,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/vocabulary.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/contracts.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/contracts.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/technical_coordination_v3_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/technical_coordination_v3_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/autonomy_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 8,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "e36936ed5488c32dab6833bfb4d10de3c54e86ba:semantics/autonomy_projection.schema.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "cat-file",
+          "-e",
+          "34616cf413b55f26e01ff5820be02e227b2bc0a5:semantics/canonical_sources.yaml"
+        ]
+      },
+      {
+        "n": 7,
+        "cmd": [
+          "-C",
+          "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+          "show",
+          "34616cf413b55f26e01ff5820be02e227b2bc0a5:semantics/canonical_sources.yaml"
+        ]
+      }
+    ]
+  }
+}
