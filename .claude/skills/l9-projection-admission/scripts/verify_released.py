@@ -12,6 +12,13 @@ Exit status:
   a pending candidate: reported, never a failure);
 - 1 a successor carrying a packet is not ADMITTED, or one is REFUSED;
 - 3 a successor is UNRESOLVED: evidence could not be read; never treated as admitted.
+
+``--capture-missing DIR`` (F06, l9.projection-admission-ci-evidence/v2) also records, for
+each released successor that is ADMITTED and has no admission evidence in the checkout, every
+GitHub record the runtime read to verify it, verbatim, to ``DIR/<version>.json``. A capture
+is written only for an ADMITTED release, is evidence and never authority, and is replayed
+offline by ``admission_runtime.evaluate_release`` once committed under
+``docs/semantic-foundation/admission-evidence/``. It never changes the exit status.
 """
 
 from __future__ import annotations
@@ -20,6 +27,7 @@ import argparse
 import json
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -66,13 +74,69 @@ def evaluate(checkout: Path, main_ref: str, github: rt.GitHub | None) -> dict[st
     }
 
 
+def capture(checkout: Path, version: str, main_ref: str) -> tuple[int, dict[str, Any]]:
+    """One released successor's v2 admission evidence, read live; (0, envelope) if ADMITTED."""
+    if not rt.is_successor(version):
+        return 1, {"status": "REFUSED", "reason": f"{version} is not a packet release"}
+    recorder = rt.RecordingGitHub(version, checkout=checkout)
+    verdict = rt.evaluate_release(
+        checkout, version, github=recorder, main_ref=main_ref, ref=main_ref
+    )
+    if verdict.status != rt.ADMITTED:
+        return (3 if verdict.status == rt.UNRESOLVED else 1), {
+            "status": verdict.status,
+            "failure": verdict.failure,
+            "reasons": verdict.reasons,
+        }
+    captured = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return 0, recorder.envelope(verdict, captured)
+
+
+def capture_missing(
+    checkout: Path, main_ref: str, report: dict[str, Any], out: Path
+) -> list[dict[str, Any]]:
+    """Capture every ADMITTED released successor without evidence in *checkout* to *out*."""
+    results = []
+    for row in report["releases"]:
+        version = row["version"]
+        if row["status"] != rt.ADMITTED:
+            continue
+        if (checkout / rt.EVIDENCE_DIR / f"{version}.json").exists():
+            continue
+        code, doc = capture(checkout, version, main_ref)
+        if code == 0:
+            out.mkdir(parents=True, exist_ok=True)
+            target = out / f"{version}.json"
+            target.write_text(
+                json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            results.append(
+                {
+                    "version": version,
+                    "status": "CAPTURED",
+                    "path": str(target),
+                    "records": len(doc["records"]),
+                    "authority_comment_id": doc["authority_comment_id"],
+                    "merge_commit_sha": doc["merge_commit_sha"],
+                }
+            )
+        else:
+            results.append({"version": version, **doc})
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     parser.add_argument("--main-ref", default=rt.MAIN_REF)
+    parser.add_argument("--capture-missing", type=Path, default=None, metavar="DIR")
     args = parser.parse_args(argv)
     checkout = args.checkout.resolve()
     report = evaluate(checkout, args.main_ref, rt.default_github(checkout=checkout))
+    if args.capture_missing is not None:
+        report["captures"] = capture_missing(
+            checkout, args.main_ref, report, args.capture_missing
+        )
     print(json.dumps(report, indent=2, sort_keys=True))
     return {"pass": 0, "fail": 1, "unresolved": 3}[report["status"]]
 

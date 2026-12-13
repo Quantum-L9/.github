@@ -116,31 +116,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 .claude/skills/l9-projection-admission/scripts/verify_released.py \
-            --checkout "$GITHUB_WORKSPACE" --main-ref origin/main
+            --checkout "$GITHUB_WORKSPACE" --main-ref origin/main \
+            --capture-missing "$RUNNER_TEMP/admission-evidence"
 
-      # F06: record the admission evidence of each released successor that has none in the
-      # tree yet (l9.projection-admission-ci-evidence/v2), so it is verified offline once
-      # committed. The capture writes only for an ADMITTED release and is uploaded, never
-      # committed by CI.
-      - name: Capture missing admission evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          out="$RUNNER_TEMP/admission-evidence"
-          mkdir -p "$out"
-          for dir in $(git ls-tree -d --name-only origin/main docs/semantic-foundation/); do
-            version="${dir##*/}"
-            case "$version" in v[0-9]*) ;; *) continue ;; esac
-            git cat-file -e "origin/main:$dir/admission-decision.json" 2>/dev/null || continue
-            [ -f "docs/semantic-foundation/admission-evidence/$version.json" ] && continue
-            status=0
-            python3 .claude/skills/l9-projection-admission/scripts/capture_admission_evidence.py \
-              "$version" --checkout "$GITHUB_WORKSPACE" --main-ref origin/main \
-              --out "$out/$version.json" || status=$?
-            echo "capture $version exit $status"
-          done
-
+      # F06: --capture-missing above records the admission evidence of each ADMITTED
+      # released successor that has none in the tree yet
+      # (l9.projection-admission-ci-evidence/v2). It is uploaded, never committed by CI.
       - name: Upload captured admission evidence
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: admission-evidence
