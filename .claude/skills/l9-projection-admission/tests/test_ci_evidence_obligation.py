@@ -2553,3 +2553,6 @@ class RecordedCoreReceipts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from _invocation import load_tests  # noqa: F401  one invocation per test

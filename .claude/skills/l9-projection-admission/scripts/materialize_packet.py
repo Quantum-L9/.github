@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import admission_runtime as rt
+import check_admission_closure as cac
 
 _LINE = re.compile(
     r"^ADMIT-SUBJECT (?P<version>v\d+\.\d+\.\d+) (?P<tree>[0-9a-f]{40}) "
@@ -170,6 +171,7 @@ def materialize(
     return _result("MATERIALIZED", version, path=shown, packet=packet)
 
 
+@cac.reuse_invocation
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
