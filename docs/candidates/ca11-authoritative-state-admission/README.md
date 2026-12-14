@@ -1,0 +1,93 @@
+# CA11 admission packet: four authoritative-state fixture profiles
+
+Status: **packet, not admitted, not to be merged by an agent.**
+
+This pull request is the Foundation admission candidate that operator order CA11 asked for ("prepare the
+Foundation admission packet as a push-only PR to Quantum-L9/.github … do not merge"). It completes steps 4 and 5
+of the G8 plan (`docs/candidates/g8-consolidated-admission/README.md` §6) and stops before AUTHORIZE. No tool
+in this packet admits or signs anything. Admission is the owner's decision on the exact subject below
+(L9-ADMISSION-001), and the merge of this pull request carries it.
+
+## Subjects
+
+Owned by `Quantum-L9/l9-conformance` and read at `58215d23bd9f1fcfba8cdd0a445e8709d809b2aa` (main when STATE-06
+ran). Each digest is sha256 of the file bytes at that revision; `ops/admit-profiles.py` computed them and
+`sha256sum` on the checked-out files reproduced them independently.
+
+| Profile | Class | `distribution_path` at `58215d23` | Digest |
+| --- | --- | --- | --- |
+| `l9.fixture-profile/authoritative-state-core@1` | core | `l9_conformance/catalog/fixture-profile-authoritative-state-core-1.yaml` | `sha256:f7bb8d7cddee87379607610fe9d8e4f6958bbfa74cff6dc467f887254ec85737` |
+| `l9.fixture-profile/authoritative-state-capability@1` | capability | `l9_conformance/catalog/fixture-profile-authoritative-state-capability-1.yaml` | `sha256:e5cff395b237f408e91c70866ffb3b0db6a0678a56abf1fad56a07d1e9b11869` |
+| `l9.fixture-profile/authoritative-state-runtime@1` | runtime | `l9_conformance/catalog/fixture-profile-authoritative-state-runtime-1.yaml` | `sha256:cdd05004afb84e90adba8db76037655b2259902b1a8cb8b1f356edb43ce379b4` |
+| `l9.fixture-profile/authoritative-state-adapter@1` | adapter | `l9_conformance/catalog/fixture-profile-authoritative-state-adapter-1.yaml` | `sha256:43dbf28c328c40db9c87340ee4389005e5f8c9d4ee71bba3836c8d4e1a7bb31f` |
+
+Scope, from the compiler's birth requirements: `product_kind: node`, `archetype_ref:
+l9.node-archetype/authoritative-state@1`. All four bodies record `unresolved: []` at `58215d23`, which closes
+the eight Unknowns of the G8 pack §3.
+
+## Revisions
+
+| Input | Repository | Revision |
+| --- | --- | --- |
+| Foundation base (this branch) | `Quantum-L9/.github` | `56e0bb2570e32f45c9df3828348212e1e48f4dcd` (main) |
+| Admission tool | `Quantum-L9/.github` `ops/admit-profiles.py` | at the base above |
+| Profile catalog | `Quantum-L9/l9-conformance` | `58215d23bd9f1fcfba8cdd0a445e8709d809b2aa` |
+| Semantic compiler (`birth-closure`) | `Quantum-L9/l9-semantic-compiler-engine` | `d57b7f894edcb101d80bafeb78f0e52aa2b36c21` |
+| Newborn product | `Quantum-L9/l9-state` | `97c3df0e3b20dbfaf573b801496204bb7e52ccaa` |
+| Birth requirements | `evidence/birth-requirements.json` | sha256 `878ee4fdecfef227653e91b0170dbde9a427f5aca51ef592b7e33190fa5567b3` (equal to STATE-06's) |
+| Admitted base the subject is discovered against | `Quantum-L9/.github` | `a30491ef6619ab0b2d629d494e86c475b3e0ff59` (v3.60.0, ADMITTED) |
+
+## Admission checker output (re-run read-only)
+
+The inputs are the same as in `.github/workflows/profile-admission.yml`. `birth-closure --target-binding
+l9.binding/python-gate-node@1 --source-revision 97c3df0e…` ran on the State checkout with the pinned compiler and
+exited 0 (`closure_compiled`). The catalog checkout sat beside it in `$RUNNER_TEMP/admission/`.
+
+- `ops/admit-profiles.py check --catalog-revision 58215d23…` exited 0 with `status: admissible`, `gaps: []`
+  and `present: []`, and read `catalog_index: l9_conformance/catalog/INDEX.yaml`. The identity, catalog,
+  digest, shape, membership, specified and immutable checks hold for all four profiles.
+  Output: [`evidence/check-58215d23.json`](evidence/check-58215d23.json).
+- `ops/admit-profiles.py apply --catalog-revision 58215d23… --write-result` exited 0 with `status: proposed`
+  and `release: v3.60.1`. The semantic validator passed on the resulting tree. Output:
+  [`evidence/apply-58215d23.json`](evidence/apply-58215d23.json), which is identical to
+  [`evidence/admission-result.json`](evidence/admission-result.json).
+- Subject discovery (`.claude/skills/l9-projection-admission/scripts/discover_admission_subject.py --checkout .
+  --write-subject`) exited 0 with `status: pass`. It found base `a30491ef` (v3.60.0), admission subject
+  `source_classes: [conformance_profiles]`, revision `source_classes:conformance_profiles`, no required
+  dependency and no unclassified change. The declaration
+  ([`evidence/subject.json`](evidence/subject.json)) passes `--declared` with exit 0:
+  [`evidence/subject-declared-closure.json`](evidence/subject-declared-closure.json).
+
+## The precise change the operator would apply
+
+These files were produced by `apply` and are carried verbatim in this pull request:
+
+1. `semantics/projection_profiles.yaml`: four entries appended to
+   `source_classes.conformance_profiles.admitted_profiles` (the table above).
+2. `docs/semantic-foundation/v3.60.1/{MANIFEST.md,README.md,RELEASE_VALIDATION.md,HASHES.sha256}`: the successor
+   release record, status `ADDITIVE SUCCESSOR CANDIDATE`, cut by `apply` as patch+1 of v3.60.0.
+
+What remains is the operator's alone (l9-projection-admission stages 6-7):
+
+- **AUTHORIZE.** Create an owner-authored GitHub record carrying exactly `ADMIT-SUBJECT v3.60.1 <semantics tree>
+  sha256:<subject digest> verify=PASS`. The tree is the `semantics/` tree of this pull request's candidate
+  commit; the PR body states it for the published head.
+- **ADMIT.** Add the AdmissionDecisionPacket `docs/semantic-foundation/v3.60.1/admission-decision.json` that
+  cites that record, write the ADR in the ADR-025 shape, flip the status lines, regenerate hashes, and merge
+  through the operator's path. No agent writes the decision packet, the ADR or the status flip, and no agent
+  merges this pull request.
+
+## Not changed here (recorded, unchanged)
+
+- The admitted `l9.fixture-profile/core@1` keeps `distribution_path: catalog/fixture-profile-core-1.yaml`. That
+  path does not exist at packaged l9-conformance revisions (G8 pack §7, #347 Q6). Correcting it would redefine an
+  admitted entry, so it is a separate subject.
+- The downstream steps after admission are owned elsewhere: State `conformance.profile_refs` (l9-state #55,
+  held), the factory pins (l9-repo-template) and the compiler re-grade (G8 pack §6 step 7).
+- `#344`, the earlier registration attempt with refused digests, is superseded by this `apply` output (G8 pack
+  §5).
+
+## Authority
+
+This is evidence and a prepared candidate for an owner decision. It grants no admission, publication, merge or
+execution authority.
