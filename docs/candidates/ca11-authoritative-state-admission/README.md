@@ -58,6 +58,26 @@ exited 0 (`closure_compiled`). The catalog checkout sat beside it in `$RUNNER_TE
   ([`evidence/subject.json`](evidence/subject.json)) passes `--declared` with exit 0:
   [`evidence/subject-declared-closure.json`](evidence/subject-declared-closure.json).
 
+## Closure check at the candidate commit
+
+`check_admission_closure.py --checkout . --subject evidence/subject.json --require released`, run at candidate
+commit `e7594b03` (the packet's first commit), exited 2 with verdict `REGISTERED`. Output:
+[`evidence/closure-released-e7594b03.json`](evidence/closure-released-e7594b03.json).
+
+- Subject digest: `sha256:6ff49c594c7a57cadb4a9f60ae197bc1a385cf46b34731fa7a83e09eb2319cf5`.
+- Candidate `semantics/` tree: `b6ad9992cb48a79583a6cc87c0274ae03428a545`. The packet's documentation commits
+  leave it unchanged.
+- Admitted base `semantics/` tree: `2b26f847ee8bf613bb1b8cc54bbef710c1aa9a01` (v3.60.0).
+- Local validation: `pass`. v3.60.1 is `NOT_ADMITTED (missing_packet)`, as intended.
+- Unresolved obligation `ci_verification`: the full-suite CI evidence of this pull request's head, which only CI
+  supplies (`--ci-evidence`).
+- Release gap, **pre-existing and not caused by this packet**: "docs/semantic-foundation on main holds non-version
+  entries ['admission-evidence']". `docs/semantic-foundation/admission-evidence/` (v3.57.0–v3.60.0 JSON) is on
+  main at `56e0bb25`, so the gap reports the same thing on main and on HEAD. Resolving it means changing either
+  that directory or the closure check's release-directory rule. That is Foundation tooling outside this packet,
+  so it is not changed here. Until it is resolved, `--require released` cannot reach `RELEASED_CANDIDATE` for any
+  successor.
+
 ## The precise change the operator would apply
 
 These files were produced by `apply` and are carried verbatim in this pull request:
