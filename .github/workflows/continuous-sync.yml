@@ -113,7 +113,7 @@ jobs:
             const {
               SYNC_COMMIT_SUBJECT, assessSeedBranch, assessOpenPrOverlap, moveSeedBranch, isEmptyRepoError,
             } = require('./ops/seed-branch-safety.js');
-            const { buildSeedPayload, seedNeedsRepoShape, probeRepoShape, MANAGED_SEED_PATHS } = require('./ops/build-seed-payload.js');
+            const { buildSeedPayload, seedNeedsRepoShape, probeRepoShape, MANAGED_SEED_PATHS, applyManagedCodeowners, platformTeamResolves } = require('./ops/build-seed-payload.js');
             const {
               seedCommitMessage, syncNarrative, renderSeedPrBody,
             } = require('./ops/seed-pr-body.js');
@@ -250,6 +250,12 @@ jobs:
                         if (r.state === 'dir') throw new Error(`${p} is a directory`);
                         return r.state === 'present' ? r.text : null;
                       },
+                      listDir: async (dir) => {
+                        const r = await read(o, n, dir, baseSha);
+                        if (r.state === 'absent') return [];
+                        if (r.state !== 'dir') throw new Error(`${dir} is not a directory listing`);
+                        return r.entries;
+                      },
                     });
                   } catch (e) {
                     throw Object.assign(e, { phase: 'read' });
@@ -259,6 +265,23 @@ jobs:
                 const eligible = buildSeedPayload({
                   fs, profile, repository: `${o}/${n}`, repoShape,
                 });
+                let teamResolves = false;
+                try {
+                  const teams = await github.rest.repos.listTeams({ owner: o, repo: n, per_page: 100 });
+                  teamResolves = platformTeamResolves(teams.data);
+                } catch (e) {
+                  teamResolves = false;
+                }
+                const currentOwners = await read(o, n, '.github/CODEOWNERS', baseSha);
+                const unresolvedOwners = applyManagedCodeowners(
+                  eligible,
+                  currentOwners.state === 'present' ? currentOwners.text : null,
+                  { teamResolves },
+                );
+                if (unresolvedOwners.length) {
+                  notes.push(`UNRESOLVED_OWNER: ${unresolvedOwners.join(', ')}`);
+                  core.setFailed(`${n}: seeded owner does not resolve: ${unresolvedOwners.join(', ')}`);
+                }
 
                 // What this repository should carry: path -> {action, content, why, existed}.
                 const plan = [];

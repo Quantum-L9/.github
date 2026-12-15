@@ -122,6 +122,8 @@ jobs:
             const {
               buildSeedPayload,
               selectSeedWrites,
+              applyManagedCodeowners,
+              platformTeamResolves,
               classSeedPaths,
               MANAGED_SEED_PATHS,
               seedNeedsRepoShape,
@@ -205,6 +207,13 @@ jobs:
                 return entries;
               },
               readText: (p) => readFile(owner, repo, p, ref),
+              listDir: async (dir) => {
+                const res = await github.rest.repos.getContent({ owner, repo, path: dir, ref });
+                if (!Array.isArray(res.data)) {
+                  throw Object.assign(new Error(`${dir} is not a directory listing`), { status: 'NOT_A_DIR' });
+                }
+                return res.data;
+              },
             });
             const SOURCE_SHA = process.env.GITHUB_SHA || 'unknown';
             // An empty repository has nothing to seed onto (shared check).
@@ -293,7 +302,22 @@ jobs:
                   }
                   existingByPath[p] = managed.includes(p) ? text : true;
                 }
+                let teamResolves = false;
+                try {
+                  const teams = await github.rest.repos.listTeams({ owner: o, repo: n, per_page: 100 });
+                  teamResolves = platformTeamResolves(teams.data);
+                } catch (e) {
+                  teamResolves = false;
+                }
+                const existingOwners = typeof existingByPath['.github/CODEOWNERS'] === 'string'
+                  ? existingByPath['.github/CODEOWNERS']
+                  : null;
+                const unresolvedOwners = applyManagedCodeowners(payload, existingOwners, { teamResolves });
                 const { writes, replaced } = selectSeedWrites(payload, existingByPath, { managed });
+                if (unresolvedOwners.length) {
+                  failed.push(n);
+                  rows.push([n, profile.name, `UNRESOLVED_OWNER: ${unresolvedOwners.join(', ')}`]);
+                }
                 if (!writes.length) {
                   rows.push([n, profile.name, 'already seeded']);
                   continue;

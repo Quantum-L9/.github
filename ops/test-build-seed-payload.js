@@ -12,6 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const {
 	buildSeedPayload,
+	mergeManagedCodeowners,
 	classSeedPaths,
 	parseCategories,
 	selectSeedWrites,
@@ -456,6 +457,43 @@ try {
 			}),
 		/violates repo class non_constellation_python: \.github\/workflows\/governance\.yml/,
 	);
+
+	const orgOwners = fs.readFileSync("policies/CODEOWNERS", "utf8");
+	const gateOwners = [
+		"* @cryptoxdog",
+		"/.l9/baselines/ @cryptoxdog",
+		"/constellation-gate/pyproject.toml @cryptoxdog",
+		"/requirements-ci.txt @cryptoxdog",
+		"",
+	].join("\n");
+	const preserved = mergeManagedCodeowners(orgOwners, gateOwners, {
+		teamResolves: true,
+	});
+	for (const line of [
+		"* @cryptoxdog",
+		"/.l9/baselines/",
+		"/constellation-gate/pyproject.toml",
+		"/requirements-ci.txt",
+	]) {
+		assert.ok(
+			preserved.text.includes(line),
+			`managed CODEOWNERS replace must keep ${line}`,
+		);
+	}
+	assert.match(preserved.text, /\/\.github\//);
+	const omitted = mergeManagedCodeowners(orgOwners, gateOwners, {
+		teamResolves: false,
+	});
+	assert.doesNotMatch(
+		omitted.text
+			.split("\n")
+			.filter((line) => line.trim() && !line.trim().startsWith("#"))
+			.join("\n"),
+		/@Quantum-L9\/platform/,
+	);
+	assert.match(omitted.text, /@cryptoxdog/);
+	assert.deepStrictEqual(omitted.unresolvedOwners, ["@Quantum-L9/platform"]);
+	assert.ok(omitted.text.includes("* @cryptoxdog"));
 
 	console.log(
 		"ok: default payload materializes SECURITY.md, ownership, governance caller, issue + PR templates",

@@ -217,6 +217,101 @@ const MANAGED_OPT_OUT_MARKER =
  * Quantum-L9/l9-ci-core `.github/workflows/org-ci.yml`.
  * @returns {{ writes: string[], replaced: string[], kept: string[] }}
  */
+const PLATFORM_TEAM = "@Quantum-L9/platform";
+
+function codeownersRule(line) {
+	const trimmed = String(line || "").trim();
+	if (!trimmed || trimmed.startsWith("#")) return null;
+	const parts = trimmed.split(/\s+/);
+	return { path: parts[0], owners: parts.slice(1), line: trimmed };
+}
+
+function stripPlatformTeam(line) {
+	return String(line)
+		.replace(/\s*@Quantum-L9\/platform\b/g, "")
+		.replace(/[ \t]+$/g, "");
+}
+
+/**
+ * Keep org CODEOWNERS rows and append repository-specific owner lines whose
+ * path is not already covered by the org file. When `@Quantum-L9/platform`
+ * cannot resolve for the repository, omit that team and keep `@cryptoxdog`.
+ * A preserved line whose only owner is that unresolved team is dropped.
+ *
+ * @param {string} orgText
+ * @param {string|null|undefined} existingText
+ * @param {{ teamResolves?: boolean }} [options]
+ * @returns {{ text: string, unresolvedOwners: string[] }}
+ */
+function mergeManagedCodeowners(orgText, existingText, { teamResolves = false } = {}) {
+	const unresolvedOwners = [];
+	let org = String(orgText || "");
+	if (!teamResolves && org.includes(PLATFORM_TEAM)) {
+		unresolvedOwners.push(PLATFORM_TEAM);
+		org = org
+			.split("\n")
+			.map((line) => {
+				const rule = codeownersRule(line);
+				if (!rule || !line.includes(PLATFORM_TEAM)) return line;
+				return stripPlatformTeam(line);
+			})
+			.join("\n");
+	}
+	if (typeof existingText !== "string" || existingText.length === 0) {
+		return { text: org, unresolvedOwners };
+	}
+	const orgPaths = new Set();
+	for (const line of org.split("\n")) {
+		const rule = codeownersRule(line);
+		if (rule) orgPaths.add(rule.path);
+	}
+	const kept = [];
+	for (const line of existingText.split("\n")) {
+		const rule = codeownersRule(line);
+		if (!rule || orgPaths.has(rule.path)) continue;
+		let next = line.replace(/\s+$/g, "");
+		if (!teamResolves && next.includes(PLATFORM_TEAM)) {
+			unresolvedOwners.push(PLATFORM_TEAM);
+			next = stripPlatformTeam(next);
+			const remaining = codeownersRule(next);
+			if (!remaining || remaining.owners.length === 0) continue;
+		}
+		kept.push(next);
+	}
+	const text = kept.length
+		? `${org.replace(/\n*$/, "\n")}${kept.join("\n")}\n`
+		: org;
+	return { text, unresolvedOwners: [...new Set(unresolvedOwners)] };
+}
+
+/**
+ * Rewrite a seed payload's managed CODEOWNERS for this repository.
+ * @returns {string[]} unresolved owners that must fail the seeder check
+ */
+function applyManagedCodeowners(payload, existingText, options = {}) {
+	if (!payload || typeof payload[".github/CODEOWNERS"] !== "string") return [];
+	const merged = mergeManagedCodeowners(
+		payload[".github/CODEOWNERS"],
+		existingText,
+		options,
+	);
+	payload[".github/CODEOWNERS"] = merged.text;
+	return merged.unresolvedOwners;
+}
+
+/** True when the repository team list shows platform with write access. */
+function platformTeamResolves(teams) {
+	if (!Array.isArray(teams)) return false;
+	return teams.some((team) => {
+		const slug = String(team.slug || team.name || "").toLowerCase();
+		const permission = String(team.permission || "").toLowerCase();
+		return (
+			slug === "platform" &&
+			["push", "maintain", "admin"].includes(permission)
+		);
+	});
+}
+
 function selectSeedWrites(payload, existingByPath = {}, { managed = [] } = {}) {
 	const writes = [];
 	const replaced = [];
@@ -418,10 +513,25 @@ function planConsumerSeed({
 			? fs.readFileSync(target, "utf8")
 			: true;
 	}
+	const existingOwners =
+		typeof existingByPath[".github/CODEOWNERS"] === "string"
+			? existingByPath[".github/CODEOWNERS"]
+			: null;
+	const unresolvedOwners = applyManagedCodeowners(payload, existingOwners, {
+		teamResolves: false,
+	});
 	const { writes, kept, replaced } = selectSeedWrites(payload, existingByPath, {
 		managed,
 	});
-	return { profile, writes, kept, replaced, inherited, payload };
+	return {
+		profile,
+		writes,
+		kept,
+		replaced,
+		inherited,
+		payload,
+		unresolvedOwners,
+	};
 }
 
 /**
@@ -497,6 +607,11 @@ function main(argv) {
 	}
 	if (!plan.writes.length && !plan.kept.length)
 		console.log("  (nothing to materialize for this class)");
+	if (plan.unresolvedOwners && plan.unresolvedOwners.length) {
+		throw new Error(
+			`seeded owner does not resolve: ${plan.unresolvedOwners.join(", ")}`,
+		);
+	}
 }
 
 if (require.main === module) {
@@ -553,6 +668,9 @@ module.exports = {
 	shapeFromRoot,
 	probeRepoShape,
 	selectSeedWrites,
+	mergeManagedCodeowners,
+	applyManagedCodeowners,
+	platformTeamResolves,
 	MANAGED_SEED_PATHS,
 	MANAGED_OPT_OUT_MARKER,
 	applyRepoPlaceholders,

@@ -185,6 +185,12 @@ function makeGithub({
 			},
 			repos: {
 				listForOrg: () => {},
+				listTeams: async (args) => {
+					calls.push({ name: "repos.listTeams", args });
+					return {
+						data: [{ slug: "platform", permission: "push" }],
+					};
+				},
 				getContent: async (args) => {
 					calls.push({ name: "repos.getContent", args });
 					if (errors[args.path])
@@ -200,6 +206,22 @@ function makeGithub({
 						args.ref === "base-sha" ? { ...files, ...atBase } : files;
 					// A repository root always lists: what the fixture holds, by its top-level names.
 					if (args.path === "") return { data: rootEntries(visible) };
+					if (args.path !== "" && !(args.path in visible) && !(args.path in dirs)) {
+						const prefix = `${args.path}/`;
+						const kids = Object.keys(visible).filter((p) => p.startsWith(prefix));
+						if (kids.length) {
+							const top = new Map();
+							for (const p of kids) {
+								const rest = p.slice(prefix.length);
+								const [head, ...tail] = rest.split("/");
+								if (top.get(head) !== "dir")
+									top.set(head, tail.length ? "dir" : "file");
+							}
+							return {
+								data: [...top].map(([name, type]) => ({ name, type })),
+							};
+						}
+					}
 					if (args.path in visible)
 						return {
 							data: {
@@ -570,6 +592,7 @@ async function classScenarios() {
 /** The only calls a Preview may make: reads. Everything else writes. */
 const READS = new Set([
 	"repos.getContent",
+	"repos.listTeams",
 	"pulls.list",
 	"pulls.listFiles",
 	"git.getRef",
