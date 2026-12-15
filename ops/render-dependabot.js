@@ -66,7 +66,11 @@ function readRequired(fs, path) {
  * @param {string|null} [o.pyprojectText]  required when names lists pyproject.toml
  * @returns {{uvLock: boolean, requirements: string[], pep621: boolean, preCommit: boolean, npm: boolean}}
  */
-function shapeFromRoot({ names, pyprojectText = null, nestedPackages = [] } = {}) {
+function shapeFromRoot({
+	names,
+	pyprojectText = null,
+	nestedPackages = [],
+} = {}) {
 	if (!Array.isArray(names) || names.some((n) => typeof n !== "string")) {
 		throw new TypeError(
 			"shapeFromRoot requires names: string[] (the repository root file names)",
@@ -204,7 +208,10 @@ function assertShape(shape) {
 	) {
 		throw new TypeError("repository shape.requirements must be a string[]");
 	}
-	if (shape.nestedPackages !== undefined && !Array.isArray(shape.nestedPackages)) {
+	if (
+		shape.nestedPackages !== undefined &&
+		!Array.isArray(shape.nestedPackages)
+	) {
 		throw new TypeError("repository shape.nestedPackages must be an array");
 	}
 }
@@ -299,7 +306,9 @@ function renderDependabot({ fs, shape } = {}) {
 	} else if (shape.requirements.length || shape.pep621) {
 		lines.push(...fragment(fs, "pip", owned.pip || []));
 	}
-	const nested = Array.isArray(shape.nestedPackages) ? shape.nestedPackages : [];
+	const nested = Array.isArray(shape.nestedPackages)
+		? shape.nestedPackages
+		: [];
 	if (!shape.uvLock) {
 		for (const pkg of nested) {
 			if (pkg.hashPinned) continue;
@@ -325,7 +334,9 @@ function renderedEcosystems(shape) {
 	const out = ["github-actions"];
 	if (shape.uvLock) out.push("uv");
 	else if (shape.requirements.length || shape.pep621) out.push("pip");
-	const nested = Array.isArray(shape.nestedPackages) ? shape.nestedPackages : [];
+	const nested = Array.isArray(shape.nestedPackages)
+		? shape.nestedPackages
+		: [];
 	if (
 		!shape.uvLock &&
 		nested.some(
@@ -339,6 +350,29 @@ function renderedEcosystems(shape) {
 	return out;
 }
 
+/**
+ * Top-level directory names declared as external checkouts in
+ * `.l9/external-checkout.json` (one object, or an array of them, each with a
+ * repository-relative `path`). An unreadable or malformed file declares none.
+ */
+function externalCheckoutPaths({ fs, path, dir }) {
+	const found = new Set();
+	const file = path.join(dir, ".l9", "external-checkout.json");
+	if (!fs.existsSync(file)) return found;
+	let declared;
+	try {
+		declared = JSON.parse(fs.readFileSync(file, "utf8"));
+	} catch {
+		return found;
+	}
+	for (const item of Array.isArray(declared) ? declared : [declared]) {
+		const rel = item && typeof item.path === "string" ? item.path : "";
+		const top = rel.replace(/^\.?\/+/, "").split("/")[0];
+		if (top) found.add(top);
+	}
+	return found;
+}
+
 /** Shape of a local checkout: its root files, plus pyproject.toml when present. */
 function shapeOfDirectory({ fs, path, dir }) {
 	const names = fs
@@ -348,10 +382,19 @@ function shapeOfDirectory({ fs, path, dir }) {
 	const pyprojectText = names.includes(PYPROJECT)
 		? fs.readFileSync(path.join(dir, PYPROJECT), "utf8")
 		: null;
+	// Only this repository's own directories are packages. A checkout of another
+	// repository placed in the tree (a declared external checkout such as the
+	// semantic compiler CI fetches, or any directory that is its own git
+	// checkout) is not part of this repository: the API-backed probe never sees
+	// it, so counting it here would make the local render disagree with the
+	// seeded one.
+	const external = externalCheckoutPaths({ fs, path, dir });
 	const nestedPackages = [];
 	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
 		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+		if (external.has(entry.name)) continue;
 		const child = path.join(dir, entry.name);
+		if (fs.existsSync(path.join(child, ".git"))) continue;
 		let childNames = [];
 		try {
 			childNames = fs

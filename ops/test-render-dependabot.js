@@ -416,11 +416,41 @@ process.chdir(root);
 	const nestedOnlyYml = renderDependabot({ fs, shape: nestedOnly });
 	assert.match(nestedOnlyYml, /directory: "\/constellation-gate"/);
 	assert.doesNotMatch(
-		nestedOnlyYml.split("directory: \"/constellation-gate\"")[0],
+		nestedOnlyYml.split('directory: "/constellation-gate"')[0],
 		/package-ecosystem: pip[\s\S]*directory: "\/"/,
 	);
 	console.log(
 		"ok: nested Python package is not pointed at / merely because the root has requirements, and hash-pinned nested locks omit automatic pip updates",
+	);
+
+	// A checkout of another repository in the tree is not a nested package of
+	// this one: neither a declared external checkout (CI fetches the semantic
+	// compiler into l9-semantic-compiler-engine/) nor any directory that is its
+	// own git checkout. Only the repository's own directories count.
+	const os = require("node:os");
+	const tree = fs.mkdtempSync(path.join(os.tmpdir(), "render-external-"));
+	try {
+		fs.mkdirSync(path.join(tree, ".l9"));
+		fs.writeFileSync(
+			path.join(tree, ".l9", "external-checkout.json"),
+			JSON.stringify({ repository: "Quantum-L9/other", path: "external-repo" }),
+		);
+		for (const dir of ["external-repo", "cloned", "own-package"]) {
+			fs.mkdirSync(path.join(tree, dir));
+			fs.writeFileSync(path.join(tree, dir, "requirements.txt"), "requests\n");
+		}
+		fs.mkdirSync(path.join(tree, "cloned", ".git"));
+		const treeShape = shapeOfDirectory({ fs, path, dir: tree });
+		assert.deepStrictEqual(
+			treeShape.nestedPackages.map((pkg) => pkg.directory),
+			["own-package"],
+			"external and nested git checkouts must not be rendered as this repository's packages",
+		);
+	} finally {
+		fs.rmSync(tree, { recursive: true, force: true });
+	}
+	console.log(
+		"ok: declared external checkouts and nested git checkouts are not this repository's packages",
 	);
 
 	console.log("\nall dependabot render scenarios passed");
