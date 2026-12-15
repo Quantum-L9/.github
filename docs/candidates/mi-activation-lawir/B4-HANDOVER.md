@@ -10,8 +10,9 @@ is relayed; until then this branch exists only locally.
 | Repository | `Quantum-L9/.github` |
 | Branch | `agent/mi-lane-b/mi-activation-lawir` |
 | Base | `origin/main` @ `56e0bb2570e32f45c9df3828348212e1e48f4dcd` (v3.60.0 admitted, `semantics/` unchanged since) |
-| Subject trees (git tree ids, stable across later doc-only commits) | `docs/candidates/mi-activation-lawir/semantics` `a6dc821e3bd7d7eb0f50e29956f9268beeeebbe3`; `…/scripts` `9ba2f30de46461beeeddda2e77ee645f6384bf5e`; `…/fixtures` `42138a1087866035134221d7ec9ae378b93d5197` |
-| Head commit | the commit that adds this file; reported with its sha in the lane's CTO-STATUS (a file cannot carry its own commit id) |
+| Subject trees (git tree ids, stable across later doc-only commits) | `docs/candidates/mi-activation-lawir/semantics` `a6dc821e3bd7d7eb0f50e29956f9268beeeebbe3`; `…/scripts` `cb4978fb4076b51f6bc2cb728942ace2b0b76f7d`; `…/fixtures` `42138a1087866035134221d7ec9ae378b93d5197` |
+| Formatting | The publish gate reformatted `scripts/law_ir.py` (commit `c39c6b9`). The result is byte-identical to `ruff format` of the authored file at `d57fdeb`, whose `scripts` tree was `9ba2f30d`; there is no logic change and the suite still passes 73/73. |
+| Head commit | the latest commit on PR #418; reported with its sha in the lane's CTO-STATUS (a file cannot carry its own commit id) |
 | Specimen digests | `state_fence_001` `sha256:b3f8c94e313cb6038a5fb0a66c52fb8b90bea3009320f40b4208bea97b72335c`; `l9_revision_001` `sha256:a6435d703f487703d649b721063baa90439746cec3a6d3d6a97b512be3eeac30` |
 | Owner sources bound | l9-state `54d9eead304c1ed0d69ae85538a73cb2625e5589`: `invariants.yaml` STATE-FENCE-001 `sha256:656b0f90…43f5`; `contracts/STATE_OPERATION_SEMANTICS.yaml` `claims` `sha256:9a559d66…fcabb`, `guards` `sha256:e9bead05…ee72`. `.github` `56e0bb25`: `semantics/invariants.yaml` L9-REVISION-001 `sha256:fffd0d71…f303` |
 
@@ -20,7 +21,7 @@ is relayed; until then this branch exists only locally.
 | File | Lines | Deliverable |
 | --- | --- | --- |
 | `semantics/law_ir.schema.yaml` | 465 | B1 schema `l9.schema/law-ir@1` |
-| `scripts/law_ir.py` | 635 | B1 candidate validator |
+| `scripts/law_ir.py` | 889 (after formatting) | B1 candidate validator |
 | `fixtures/positive/state_fence_001.law_ir.yaml` | 339 | B1 specimen (i) |
 | `fixtures/positive/l9_revision_001.law_ir.yaml` | 135 | B1 specimen (ii) |
 | `fixtures/negative/state_fence_001.negatives.yaml` | 263 | 61 falsifying cases |
