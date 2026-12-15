@@ -60,7 +60,9 @@ R_QUERY = "every_query_names_a_declared_kind_existing_subjects_and_its_kind_spec
 R_BOUNDED_K = "bounded_reachability_declares_an_explicit_integer_k_of_at_least_1"
 R_REFINE = "refinement_names_distinct_concrete_and_abstract_transitions"
 R_OBLIG = "every_law_obligation_is_realized_by_existing_model_elements_or_names_an_unresolved_entry"
-R_UNRES = "every_unresolved_entry_names_a_declared_reason_and_an_obligation_or_source_locator"
+R_UNRES = (
+    "every_unresolved_entry_names_a_declared_reason_and_an_obligation_or_source_locator"
+)
 R_PROV = "provenance_names_the_ir_transition_from_the_catalog_and_its_operations"
 
 BUILTIN_SORTS = {"bool", "int"}
@@ -131,12 +133,18 @@ def _norm_branch(branch: dict) -> dict:
     if "guard" in b:
         b["guard"] = normalize_expr(b["guard"])
     b["updates"] = sorted(
-        [{**u, "value": normalize_expr(u.get("value"))} for u in b.get("updates") or []],
+        [
+            {**u, "value": normalize_expr(u.get("value"))}
+            for u in b.get("updates") or []
+        ],
         key=lambda u: str(u.get("target")),
     )
     b["frame"] = sorted(str(x) for x in b.get("frame") or [])
     b["observations"] = sorted(
-        [{**o, "value": normalize_expr(o.get("value"))} for o in b.get("observations") or []],
+        [
+            {**o, "value": normalize_expr(o.get("value"))}
+            for o in b.get("observations") or []
+        ],
         key=lambda o: str(o.get("order")),
     )
     return b
@@ -149,7 +157,12 @@ def normalize(doc: dict) -> dict:
     d.pop("law_ir_digest", None)
     for key in ("sorts", "variables", "invariants", "queries", "unresolved"):
         if isinstance(d.get(key), list):
-            d[key] = sorted(d[key], key=lambda e: str(e.get("id", e.get("name", ""))) if isinstance(e, dict) else "")
+            d[key] = sorted(
+                d[key],
+                key=lambda e: (
+                    str(e.get("id", e.get("name", ""))) if isinstance(e, dict) else ""
+                ),
+            )
     if isinstance(d.get("initial"), dict):
         d["initial"] = normalize_expr(d["initial"])
     for inv in d.get("invariants") or []:
@@ -158,11 +171,16 @@ def normalize(doc: dict) -> dict:
     for t in d.get("transitions") or []:
         if not isinstance(t, dict):
             continue
-        t["branches"] = [_norm_branch(b) for b in t.get("branches") or [] if isinstance(b, dict)]
+        t["branches"] = [
+            _norm_branch(b) for b in t.get("branches") or [] if isinstance(b, dict)
+        ]
         if isinstance(t.get("otherwise"), dict):
             t["otherwise"] = _norm_branch(t["otherwise"])
     if isinstance(d.get("transitions"), list):
-        d["transitions"] = sorted(d["transitions"], key=lambda t: str(t.get("id", "")) if isinstance(t, dict) else "")
+        d["transitions"] = sorted(
+            d["transitions"],
+            key=lambda t: str(t.get("id", "")) if isinstance(t, dict) else "",
+        )
     return d
 
 
@@ -174,9 +192,20 @@ def law_ir_digest(doc: dict) -> str:
 class Ctx:
     """Which variables an expression may read, and whether state reads carry at."""
 
-    def __init__(self, name: str, step: bool, allow_post: bool, allow_input: bool, allow_obs: bool):
+    def __init__(
+        self,
+        name: str,
+        step: bool,
+        allow_post: bool,
+        allow_input: bool,
+        allow_obs: bool,
+    ):
         self.name, self.step = name, step
-        self.allow_post, self.allow_input, self.allow_obs = allow_post, allow_input, allow_obs
+        self.allow_post, self.allow_input, self.allow_obs = (
+            allow_post,
+            allow_input,
+            allow_obs,
+        )
 
 
 def _const_fold(node: Any) -> Any:
@@ -199,7 +228,11 @@ def _const_fold(node: Any) -> Any:
         return False if all(v is False for v in vals) else None
     if any(v is None for v in vals):
         # x == x and x != x fold even over variables
-        if op in ("eq", "ne") and len(vals) == 2 and _canon(node["args"][0]) == _canon(node["args"][1]):
+        if (
+            op in ("eq", "ne")
+            and len(vals) == 2
+            and _canon(node["args"][0]) == _canon(node["args"][1])
+        ):
             return op == "eq"
         return None
     try:
@@ -229,7 +262,9 @@ def _const_fold(node: Any) -> Any:
     return None
 
 
-def check_expr(node: Any, ctx: Ctx, env: dict, loc: str, out: list[Violation]) -> str | None:
+def check_expr(
+    node: Any, ctx: Ctx, env: dict, loc: str, out: list[Violation]
+) -> str | None:
     """Type-check one expression node; return its sort or None after a violation."""
     variables, sorts = env["variables"], env["sorts"]
     if not isinstance(node, dict):
@@ -250,8 +285,18 @@ def check_expr(node: Any, ctx: Ctx, env: dict, loc: str, out: list[Violation]) -
         return None
     if kind == "sym":
         sort = node.get("sort")
-        if sort not in sorts or sorts[sort].get("kind") != "enum" or node["sym"] not in (sorts[sort].get("values") or []):
-            out.append((R_SYM, loc, f"sym {node.get('sym')!r} is not a value of enum sort {sort!r}"))
+        if (
+            sort not in sorts
+            or sorts[sort].get("kind") != "enum"
+            or node["sym"] not in (sorts[sort].get("values") or [])
+        ):
+            out.append(
+                (
+                    R_SYM,
+                    loc,
+                    f"sym {node.get('sym')!r} is not a value of enum sort {sort!r}",
+                )
+            )
             return None
         return sort
     if kind == "var":
@@ -264,10 +309,22 @@ def check_expr(node: Any, ctx: Ctx, env: dict, loc: str, out: list[Violation]) -
         at = node.get("at")
         if role == "state":
             if ctx.step and at not in ("pre", "post"):
-                out.append((R_CONTEXT, loc, f"state variable {name!r} needs at: pre|post in {ctx.name}"))
+                out.append(
+                    (
+                        R_CONTEXT,
+                        loc,
+                        f"state variable {name!r} needs at: pre|post in {ctx.name}",
+                    )
+                )
                 return None
             if not ctx.step and at is not None:
-                out.append((R_CONTEXT, loc, f"state variable {name!r} carries at in single-state {ctx.name}"))
+                out.append(
+                    (
+                        R_CONTEXT,
+                        loc,
+                        f"state variable {name!r} carries at in single-state {ctx.name}",
+                    )
+                )
                 return None
             if at == "post" and not ctx.allow_post:
                 out.append((R_READS, loc, f"{ctx.name} reads post-state {name!r}"))
@@ -318,13 +375,21 @@ def check_expr(node: Any, ctx: Ctx, env: dict, loc: str, out: list[Violation]) -
     return OPS[op]["result"]
 
 
-def _expect_bool(node: Any, ctx: Ctx, env: dict, loc: str, out: list[Violation]) -> None:
+def _expect_bool(
+    node: Any, ctx: Ctx, env: dict, loc: str, out: list[Violation]
+) -> None:
     sort = check_expr(node, ctx, env, loc, out)
     if sort is not None and sort != "bool":
         out.append((R_BOOL, loc, f"{ctx.name} has sort {sort}, not bool"))
         return
     if sort == "bool" and _const_fold(node) is not None:
-        out.append((R_VACUOUS, loc, f"{ctx.name} normalizes to the constant {_const_fold(node)}"))
+        out.append(
+            (
+                R_VACUOUS,
+                loc,
+                f"{ctx.name} normalizes to the constant {_const_fold(node)}",
+            )
+        )
 
 
 # --- document rules -----------------------------------------------------------
@@ -333,16 +398,30 @@ def _unique(items: Any, key: str, scope: str, out: list[Violation]) -> dict:
     for i, item in enumerate(items or []):
         ident = item.get(key) if isinstance(item, dict) else None
         if not isinstance(ident, str) or not ID_RE.match(ident) or ident in seen:
-            out.append((R_NAMES, f"$.{scope}[{i}]", f"missing, malformed or duplicate {key} {ident!r}"))
+            out.append(
+                (
+                    R_NAMES,
+                    f"$.{scope}[{i}]",
+                    f"missing, malformed or duplicate {key} {ident!r}",
+                )
+            )
             continue
         seen[ident] = item
     return seen
 
 
-def _check_branch(branch: dict, loc: str, env: dict, out: list[Violation], guarded: bool) -> None:
+def _check_branch(
+    branch: dict, loc: str, env: dict, out: list[Violation], guarded: bool
+) -> None:
     variables = env["variables"]
     if guarded:
-        _expect_bool(branch.get("guard"), Ctx("guard", True, False, True, False), env, f"{loc}.guard", out)
+        _expect_bool(
+            branch.get("guard"),
+            Ctx("guard", True, False, True, False),
+            env,
+            f"{loc}.guard",
+            out,
+        )
     elif "guard" in branch:
         out.append((R_TRANS, loc, "otherwise carries a guard"))
     state_vars = {n for n, v in variables.items() if v.get("role") == "state"}
@@ -351,38 +430,88 @@ def _check_branch(branch: dict, loc: str, env: dict, out: list[Violation], guard
     for j, upd in enumerate(branch.get("updates") or []):
         target = upd.get("target")
         if target not in state_vars:
-            out.append((R_TRANS, f"{loc}.updates[{j}]", f"update target {target!r} is not a state variable"))
+            out.append(
+                (
+                    R_TRANS,
+                    f"{loc}.updates[{j}]",
+                    f"update target {target!r} is not a state variable",
+                )
+            )
             continue
         assigned.append(target)
-        sort = check_expr(upd.get("value"), Ctx("update", True, False, True, False), env, f"{loc}.updates[{j}].value", out)
+        sort = check_expr(
+            upd.get("value"),
+            Ctx("update", True, False, True, False),
+            env,
+            f"{loc}.updates[{j}].value",
+            out,
+        )
         if sort is not None and sort != variables[target].get("sort"):
-            out.append((R_TYPE, f"{loc}.updates[{j}]", f"update of {target!r} has sort {sort}"))
+            out.append(
+                (R_TYPE, f"{loc}.updates[{j}]", f"update of {target!r} has sort {sort}")
+            )
     for name in branch.get("frame") or []:
         if name not in state_vars:
             out.append((R_TRANS, f"{loc}.frame", f"frame names non-state {name!r}"))
             continue
         assigned.append(name)
     if sorted(assigned) != sorted(state_vars):
-        out.append((R_TRANS, loc, f"state variables not assigned exactly once: assigned {sorted(assigned)}"))
+        out.append(
+            (
+                R_TRANS,
+                loc,
+                f"state variables not assigned exactly once: assigned {sorted(assigned)}",
+            )
+        )
     observed: list[str] = []
     orders: list[Any] = []
     for j, obs in enumerate(branch.get("observations") or []):
         target = obs.get("target")
         orders.append(obs.get("order"))
         if target not in obs_vars:
-            out.append((R_OBS, f"{loc}.observations[{j}]", f"observation target {target!r} is not an observation variable"))
+            out.append(
+                (
+                    R_OBS,
+                    f"{loc}.observations[{j}]",
+                    f"observation target {target!r} is not an observation variable",
+                )
+            )
             continue
         observed.append(target)
-        sort = check_expr(obs.get("value"), Ctx("observation", True, False, True, False), env, f"{loc}.observations[{j}].value", out)
+        sort = check_expr(
+            obs.get("value"),
+            Ctx("observation", True, False, True, False),
+            env,
+            f"{loc}.observations[{j}].value",
+            out,
+        )
         if sort is not None and sort != variables[target].get("sort"):
-            out.append((R_TYPE, f"{loc}.observations[{j}]", f"observation {target!r} has sort {sort}"))
-    int_orders = sorted(o for o in orders if isinstance(o, int) and not isinstance(o, bool))
-    if sorted(observed) != sorted(obs_vars) or int_orders != list(range(1, len(orders) + 1)):
-        out.append((R_OBS, loc, f"observations {observed} orders {orders} do not cover {sorted(obs_vars)} as 1..n"))
+            out.append(
+                (
+                    R_TYPE,
+                    f"{loc}.observations[{j}]",
+                    f"observation {target!r} has sort {sort}",
+                )
+            )
+    int_orders = sorted(
+        o for o in orders if isinstance(o, int) and not isinstance(o, bool)
+    )
+    if sorted(observed) != sorted(obs_vars) or int_orders != list(
+        range(1, len(orders) + 1)
+    ):
+        out.append(
+            (
+                R_OBS,
+                loc,
+                f"observations {observed} orders {orders} do not cover {sorted(obs_vars)} as 1..n",
+            )
+        )
 
 
 def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
-    descriptor = {k: schema[k] for k in ("type", "required", "properties") if k in schema}
+    descriptor = {
+        k: schema[k] for k in ("type", "required", "properties") if k in schema
+    }
     shape = [(STRUCTURAL, "$", m) for m in schema_violations(doc, descriptor)]
     if shape:
         return shape
@@ -398,72 +527,158 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
         and src.get("artifact")
         and src.get("locator")
     ):
-        out.append((R_SOURCE, "$.law.source", "owner, artifact, locator, 40-hex revision or semantic digest missing"))
+        out.append(
+            (
+                R_SOURCE,
+                "$.law.source",
+                "owner, artifact, locator, 40-hex revision or semantic digest missing",
+            )
+        )
     for i, sup in enumerate(law.get("supporting") or []):
-        if not (REV_RE.match(str(sup.get("revision", ""))) and str(sup.get("digest", "")).startswith("sha256:")):
-            out.append((R_SOURCE, f"$.law.supporting[{i}]", "supporting source lacks revision or digest"))
+        if not (
+            REV_RE.match(str(sup.get("revision", "")))
+            and str(sup.get("digest", "")).startswith("sha256:")
+        ):
+            out.append(
+                (
+                    R_SOURCE,
+                    f"$.law.supporting[{i}]",
+                    "supporting source lacks revision or digest",
+                )
+            )
     prov = doc["provenance"]
-    if prov.get("ir_transition") != {"from": "l9.contract-ir/v1", "to": "l9.law-ir/v1"} or sorted(
-        prov.get("operations") or []
-    ) != ["derivation", "formalization"]:
-        out.append((R_PROV, "$.provenance", "ir_transition/operations do not match ir_catalog contract-ir -> law-ir"))
+    if prov.get("ir_transition") != {
+        "from": "l9.contract-ir/v1",
+        "to": "l9.law-ir/v1",
+    } or sorted(prov.get("operations") or []) != ["derivation", "formalization"]:
+        out.append(
+            (
+                R_PROV,
+                "$.provenance",
+                "ir_transition/operations do not match ir_catalog contract-ir -> law-ir",
+            )
+        )
 
     # declarations
     sorts: dict[str, dict] = {"bool": {"kind": "bool"}, "int": {"kind": "int"}}
     for sid, s in _unique(doc.get("sorts"), "id", "sorts", out).items():
         values = s.get("values") or []
-        if sid in BUILTIN_SORTS or s.get("kind") != "enum" or not values or len(set(values)) != len(values):
-            out.append((R_SORT, f"$.sorts[{sid}]", "enum sort needs a non-builtin id and unique values"))
+        if (
+            sid in BUILTIN_SORTS
+            or s.get("kind") != "enum"
+            or not values
+            or len(set(values)) != len(values)
+        ):
+            out.append(
+                (
+                    R_SORT,
+                    f"$.sorts[{sid}]",
+                    "enum sort needs a non-builtin id and unique values",
+                )
+            )
         sorts[sid] = s
     variables = _unique(doc.get("variables"), "name", "variables", out)
     for name, v in variables.items():
         if v.get("sort") not in sorts:
-            out.append((R_SORT, f"$.variables[{name}]", f"unknown sort {v.get('sort')!r}"))
+            out.append(
+                (R_SORT, f"$.variables[{name}]", f"unknown sort {v.get('sort')!r}")
+            )
             continue
         bounds = v.get("bounds")
         if v["sort"] == "int":
             lo, hi = (bounds or {}).get("min"), (bounds or {}).get("max")
-            if not all(isinstance(x, int) and not isinstance(x, bool) for x in (lo, hi)) or lo > hi:
-                out.append((R_BOUNDS, f"$.variables[{name}]", "int variable needs integer bounds min <= max"))
+            if (
+                not all(
+                    isinstance(x, int) and not isinstance(x, bool) for x in (lo, hi)
+                )
+                or lo > hi
+            ):
+                out.append(
+                    (
+                        R_BOUNDS,
+                        f"$.variables[{name}]",
+                        "int variable needs integer bounds min <= max",
+                    )
+                )
         elif bounds is not None:
-            out.append((R_BOUNDS, f"$.variables[{name}]", "non-int variable declares bounds"))
+            out.append(
+                (R_BOUNDS, f"$.variables[{name}]", "non-int variable declares bounds")
+            )
     env = {"variables": variables, "sorts": sorts}
 
     # initial and invariants
-    _expect_bool(doc["initial"], Ctx("initial", False, False, False, False), env, "$.initial", out)
+    _expect_bool(
+        doc["initial"],
+        Ctx("initial", False, False, False, False),
+        env,
+        "$.initial",
+        out,
+    )
     invariants = _unique(doc.get("invariants"), "id", "invariants", out)
     for iid, inv in invariants.items():
         step = inv.get("kind") == "step"
-        _expect_bool(inv.get("expr"), Ctx(f"{inv.get('kind')} invariant", step, step, step, step), env, f"$.invariants[{iid}]", out)
+        _expect_bool(
+            inv.get("expr"),
+            Ctx(f"{inv.get('kind')} invariant", step, step, step, step),
+            env,
+            f"$.invariants[{iid}]",
+            out,
+        )
 
     # transitions
     transitions = _unique(doc.get("transitions"), "id", "transitions", out)
     for tid, t in transitions.items():
         branches = _unique(t.get("branches"), "id", f"transitions[{tid}].branches", out)
         if not branches or not isinstance(t.get("otherwise"), dict):
-            out.append((R_TRANS, f"$.transitions[{tid}]", "transition needs at least one branch and an otherwise"))
+            out.append(
+                (
+                    R_TRANS,
+                    f"$.transitions[{tid}]",
+                    "transition needs at least one branch and an otherwise",
+                )
+            )
             continue
         seen_guards: set[str] = set()
         for bid, b in branches.items():
-            _check_branch(b, f"$.transitions[{tid}].branches[{bid}]", env, out, guarded=True)
+            _check_branch(
+                b, f"$.transitions[{tid}].branches[{bid}]", env, out, guarded=True
+            )
             g = _canon(normalize_expr(b.get("guard")))
             if g in seen_guards:
-                out.append((R_VACUOUS, f"$.transitions[{tid}].branches[{bid}]", "guard repeats an earlier branch guard"))
+                out.append(
+                    (
+                        R_VACUOUS,
+                        f"$.transitions[{tid}].branches[{bid}]",
+                        "guard repeats an earlier branch guard",
+                    )
+                )
             seen_guards.add(g)
-        _check_branch(t["otherwise"], f"$.transitions[{tid}].otherwise", env, out, guarded=False)
+        _check_branch(
+            t["otherwise"], f"$.transitions[{tid}].otherwise", env, out, guarded=False
+        )
 
     # queries
     queries = _unique(doc.get("queries"), "id", "queries", out)
     for qid, q in queries.items():
         loc = f"$.queries[{qid}]"
         kind = q.get("kind")
-        if kind not in QUERY_KINDS or any(k in q for k in ("sat_means", "unsat_means", "meaning")):
-            out.append((R_QUERY, loc, f"undeclared kind {kind!r} or instance-authored meaning"))
+        if kind not in QUERY_KINDS or any(
+            k in q for k in ("sat_means", "unsat_means", "meaning")
+        ):
+            out.append(
+                (R_QUERY, loc, f"undeclared kind {kind!r} or instance-authored meaning")
+            )
             continue
         if kind == "refinement":
             c, a = q.get("concrete"), q.get("abstract")
             if c not in transitions or a not in transitions or c == a:
-                out.append((R_REFINE, loc, "refinement needs distinct declared concrete and abstract transitions"))
+                out.append(
+                    (
+                        R_REFINE,
+                        loc,
+                        "refinement needs distinct declared concrete and abstract transitions",
+                    )
+                )
             continue
         if kind != "initial_invariant" and q.get("transition") not in transitions:
             out.append((R_QUERY, loc, f"unknown transition {q.get('transition')!r}"))
@@ -476,18 +691,30 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
                 out.append((R_QUERY, loc, f"unknown invariant {ref!r}"))
         if any(invariants[r].get("kind") != "state" for r in assume if r in invariants):
             out.append((R_QUERY, loc, "assume names a step invariant"))
-        if kind == "initial_invariant" and any(invariants[r].get("kind") != "state" for r in targets if r in invariants):
+        if kind == "initial_invariant" and any(
+            invariants[r].get("kind") != "state" for r in targets if r in invariants
+        ):
             out.append((R_QUERY, loc, "initial_invariant targets a step invariant"))
         if kind == "bounded_reachability":
             k = q.get("k")
             if not (isinstance(k, int) and not isinstance(k, bool) and k >= 1):
-                out.append((R_BOUNDED_K, loc, f"k {k!r} is not an explicit integer >= 1"))
+                out.append(
+                    (R_BOUNDED_K, loc, f"k {k!r} is not an explicit integer >= 1")
+                )
 
     # unresolved and obligations
     unresolved = _unique(doc.get("unresolved"), "id", "unresolved", out)
     for uid, u in unresolved.items():
-        if u.get("reason") not in UNRESOLVED_REASONS or not (u.get("locator") or u.get("obligation")):
-            out.append((R_UNRES, f"$.unresolved[{uid}]", "undeclared reason or no locator/obligation"))
+        if u.get("reason") not in UNRESOLVED_REASONS or not (
+            u.get("locator") or u.get("obligation")
+        ):
+            out.append(
+                (
+                    R_UNRES,
+                    f"$.unresolved[{uid}]",
+                    "undeclared reason or no locator/obligation",
+                )
+            )
     elements = (
         {f"invariant:{i}" for i in invariants}
         | {f"transition:{t}" for t in transitions}
@@ -505,7 +732,13 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
     for i, ob in enumerate(law.get("obligations") or []):
         refs = ob.get("realized_by") or []
         if not refs or any(r not in elements for r in refs):
-            out.append((R_OBLIG, f"$.law.obligations[{i}]", f"unrealized or dangling refs {refs}"))
+            out.append(
+                (
+                    R_OBLIG,
+                    f"$.law.obligations[{i}]",
+                    f"unrealized or dangling refs {refs}",
+                )
+            )
 
     if doc.get("law_ir_digest") != law_ir_digest(doc):
         out.append((R_DIGEST, "$.law_ir_digest", f"expected {law_ir_digest(doc)}"))
@@ -544,10 +777,19 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
         doc = _load(path)
         positives[path.name.removesuffix(".law_ir.yaml")] = doc
         found = law_ir_violations(doc, schema)
-        (failures if found else passes).append(f"positive {path.name}" + (f" {found}" if found else ""))
+        (failures if found else passes).append(
+            f"positive {path.name}" + (f" {found}" if found else "")
+        )
         # the normalized digest is independent of declaration order
         shuffled = json.loads(json.dumps(doc))
-        for key in ("variables", "sorts", "invariants", "queries", "unresolved", "transitions"):
+        for key in (
+            "variables",
+            "sorts",
+            "invariants",
+            "queries",
+            "unresolved",
+            "transitions",
+        ):
             if isinstance(shuffled.get(key), list):
                 shuffled[key] = list(reversed(shuffled[key]))
         same = law_ir_digest(shuffled) == doc.get("law_ir_digest")
@@ -572,9 +814,13 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
             ids.add(spec.get("id"))
             rule = spec["violates"]
             if rule not in declared:
-                failures.append(f"negative {name}: violates names undeclared rule {rule}")
+                failures.append(
+                    f"negative {name}: violates names undeclared rule {rule}"
+                )
                 continue
-            doc = _apply(positives[spec.get("document", group.get("document"))], spec["mutation"])
+            doc = _apply(
+                positives[spec.get("document", group.get("document"))], spec["mutation"]
+            )
             if spec.get("redigest", True) and isinstance(doc, dict):
                 doc["law_ir_digest"] = law_ir_digest(doc)
             found = law_ir_violations(doc, schema)
@@ -582,19 +828,25 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
             if rule in rules:
                 passes.append(f"negative {name} rejected under {rule}")
             else:
-                failures.append(f"negative {name}: expected {rule}, got {sorted(rules) or 'no violation'}")
+                failures.append(
+                    f"negative {name}: expected {rule}, got {sorted(rules) or 'no violation'}"
+                )
     covered = {
         spec["violates"]
         for path in sorted((fixtures / "negative").glob("*.yaml"))
         for spec in (_load(path).get("cases") or [_load(path)])
     }
     uncovered = sorted(declared - {STRUCTURAL} - covered)
-    (failures if uncovered else passes).append(f"every semantic rule has a negative case (uncovered {uncovered})")
+    (failures if uncovered else passes).append(
+        f"every semantic rule has a negative case (uncovered {uncovered})"
+    )
     return passes, failures
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("suite")
     s.add_argument("--fixtures", type=Path, required=True)
@@ -613,7 +865,9 @@ def main(argv: list[str]) -> int:
         print(law_ir_digest(_load(args.path)))
         return 0
     if args.cmd == "record-digest":
-        records = [x for x in _load(args.path)[args.list_key] if x.get("id") == args.record_id]
+        records = [
+            x for x in _load(args.path)[args.list_key] if x.get("id") == args.record_id
+        ]
         if len(records) != 1:
             print(f"UNKNOWN: {len(records)} records with id {args.record_id}")
             return 1
