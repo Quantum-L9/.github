@@ -37,8 +37,8 @@ Run: `python3 docs/candidates/mi-activation-lawir/scripts/law_ir.py suite --fixt
    `interim_law_input.statement` says "l9.law-ir/v1 has no structural schema"). No admitted instance, shape or
    consumer of a shape exists, so no prior meaning can be broken; the schema satisfies the declared purpose
    (machine-readable, normalized, deterministic, comparable, derivable). Under L9-REVISION-001 a successor is needed
-   only when admitted meaning changes; here none exists. The Founder may still prefer a successor id; that is not
-   presumed.
+   only when admitted meaning changes; here none exists. The Founder confirmed this on 2026-12-15 (MC-A-MI-D2 = 1:
+   minimal LawIR completing the declared `l9.law-ir/v1`; see "Founder answers" below).
 2. **The repository's own schema dialect.** `l9.schema-definition/v1`, interpreted by
    [`scripts/fixture_conformance_ir.py:230-287`](../../../scripts/fixture_conformance_ir.py), reused unchanged. That
    interpreter has no `integer` type (observed: `_type_ok` accepts only string, semantic_ref, semantic_digest, any,
@@ -171,5 +171,15 @@ solver-native name, non-literal `scale`).
 
 ## Not done, by design
 
-No `semantics/` file, admission record or held PR (#411–#416) is touched. No solver is added. No push or PR before
-the Founder's D3-B grant is relayed. D1 is not chosen.
+No `semantics/` file, admission record or held PR (#411–#416) is touched. No solver is added. Nothing is admitted,
+released or merged.
+
+## Founder answers (recorded 2026-12-15, relayed as MC-A352)
+
+| Item | Answer | Effect on this pack |
+| --- | --- | --- |
+| MC-A-MI-D1 | 1 — local pinned provider (`LocalSATBinding`, z3-solver pinned and hashed, `validation_binding_only`) | `B3-D1-VARIANTS.md` variant (a) is the selected text; (b) kept as record |
+| MC-A-MI-D2 | 1 — minimal LawIR (QF Bool + LIA), completing the declared `l9.law-ir/v1` | Design decision 1 is confirmed by the Founder; no successor id |
+| MC-A-MI-D3B.2 | 1 — candidate push granted: DO-NOT-MERGE draft PR, no merge, queue, auto-merge or admission | PR #418 retitled with the `DO-NOT-MERGE` prefix and converted to draft |
+
+A merge still needs an independent auditor PASS at the exact head and a separate, explicit Founder approval.

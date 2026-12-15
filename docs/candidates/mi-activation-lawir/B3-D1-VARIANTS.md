@@ -1,10 +1,21 @@
-# B3 — the two answers to Founder decision D1, prepared, not chosen
+# B3 — the two answers to Founder decision D1
 
 **Candidate. Not admitted. Nothing here is applied to `semantics/`.** Base `Quantum-L9/.github@56e0bb2570e32f45c9df3828348212e1e48f4dcd`.
 
-**D1 (open):** may a compiler-local pinned provider realize `logic-sat/v1`, or is it Gate / Reasoning-Plane only?
+**D1:** may a compiler-local pinned provider realize `logic-sat/v1`, or is it Gate / Reasoning-Plane only?
 
-This lane prepares both answers. It does not choose one.
+**Founder answer (recorded, not this lane's choice):** MC-A-MI-D1 = 1, variant (a) — a local pinned provider
+(`LocalSATBinding`, z3-solver pinned and hashed, `validation_binding_only`). Typed by the Founder in the master
+session, recorded in the master's ledger, and relayed to this lane as MC-A352 on 2026-12-15.
+
+Consequences for this pack:
+
+- Variant (a) below is the text carried into the admission subject. Its `version: UNRESOLVED` stays: the Founder
+  fixed the provider and that it is pinned and hashed, not a version. The exact version and artifact digest are set
+  by the compiler's lock under `pin_rule`, and every capability stays `unknown` (so the binding is
+  `incompatible_until_resolved`) until it is cited and qualified. Nothing here asserts a vendor fact.
+- Variant (b) is kept unchanged below as the record of the alternative the Founder did not select.
+- Admission is still a separate decision; this answer selects text, it does not admit it.
 
 ## What the base revision says (observed)
 

@@ -91,13 +91,19 @@ Observed: `git diff --name-only 56e0bb25..HEAD` lists no path outside this direc
 Not run: `make test` (the starter suite, `ops/validate-starters.sh`) — unrelated to `semantics/` and refused in a chat
 turn by the governance execution gate for full suites; CI runs it.
 
+## Founder decisions answered (2026-12-15, relayed as MC-A352; none taken by this lane)
+
+| Decision | Answer |
+| --- | --- |
+| D1: local pinned provider vs Gate-only | MC-A-MI-D1 = 1: local pinned provider — `B3-D1-VARIANTS.md` variant (a) |
+| D2: LawIR shape; completing `l9.law-ir/v1` vs a successor id | MC-A-MI-D2 = 1: minimal LawIR (QF Bool + LIA) completing the declared id |
+| D3-B: Foundation-candidate publication grant | MC-A-MI-D3B.2 = 1: DO-NOT-MERGE draft PR only (#418) |
+
 ## Open decisions handed back (none taken here)
 
 | Decision | Owner | Where prepared |
 | --- | --- | --- |
-| D1: local pinned provider vs Gate-only | Founder | `B3-D1-VARIANTS.md` |
-| D3-B: Foundation-candidate publication grant | Founder, relayed by master | publication held |
-| Completing `l9.law-ir/v1` vs a successor id | Founder / Foundation owner | `LANE-B.md` decision 1 (recommends completing) |
+| Admission of the candidate | Founder, after auditor PASS | this packet |
 | `law_provenance` meaning | Foundation owner | `LANE-B.md` naming table |
 | Registering IR schemas in `canonical_sources.yaml` | Foundation owner | `F8-CANONICAL-SOURCES.md` |
 | Fixture-IR law-IR follow-up successor id (`@2` is taken) | Foundation owner | `LANE-B.md` finding 1 |
