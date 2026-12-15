@@ -495,6 +495,60 @@ try {
 	assert.deepStrictEqual(omitted.unresolvedOwners, ["@Quantum-L9/platform"]);
 	assert.ok(omitted.text.includes("* @cryptoxdog"));
 
+	// CODEOWNERS is last-match-wins: a preserved repository line must never take
+	// an org-protected path from the org owners.
+	const effectiveOwners = (text, file) => {
+		let owners = null;
+		for (const raw of text.split("\n")) {
+			const line = raw.trim();
+			if (!line || line.startsWith("#")) continue;
+			const [pattern, ...rest] = line.split(/\s+/);
+			const anchored = pattern.startsWith("/");
+			const body = pattern.replace(/^\//, "");
+			let matches;
+			if (pattern === "*") matches = true;
+			else if (body.endsWith("/*")) {
+				const dir = body.slice(0, -1);
+				matches = file.startsWith(dir) && !file.slice(dir.length).includes("/");
+			} else if (body.endsWith("/")) matches = file.startsWith(body);
+			else if (body.startsWith("*.")) matches = file.endsWith(body.slice(1));
+			else
+				matches = anchored
+					? file === body
+					: file === body || file.endsWith(`/${body}`);
+			if (matches) owners = rest;
+		}
+		return owners;
+	};
+	for (const repoLine of [
+		"* @repo-team",
+		"*.yml @repo-team",
+		"/.github/* @repo-team",
+	]) {
+		const merged = mergeManagedCodeowners(orgOwners, `${repoLine}\n`, {
+			teamResolves: true,
+		});
+		assert.deepStrictEqual(
+			effectiveOwners(merged.text, ".github/workflows/ci.yml"),
+			["@Quantum-L9/platform", "@cryptoxdog"],
+			`repository line "${repoLine}" must not take .github/workflows/ci.yml from the org owners`,
+		);
+		assert.ok(
+			merged.text.includes(repoLine),
+			`repository line "${repoLine}" is preserved`,
+		);
+	}
+	assert.deepStrictEqual(
+		effectiveOwners(
+			mergeManagedCodeowners(orgOwners, "* @repo-team\n", {
+				teamResolves: true,
+			}).text,
+			"src/app.py",
+		),
+		["@repo-team"],
+		"a repository line still owns paths the org rows do not name",
+	);
+
 	console.log(
 		"ok: default payload materializes SECURITY.md, ownership, governance caller, issue + PR templates",
 	);

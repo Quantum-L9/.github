@@ -1001,8 +1001,8 @@ async function managedRestoreScenarios(run, label) {
 			.args.content;
 		assert.strictEqual(
 			Buffer.from(ownBlob, "base64").toString("utf8"),
-			`${ORG_CODEOWNERS.replace(/\n*$/, "\n")}* @old-owner\n`,
-			`${label}: replacement keeps the repository-specific CODEOWNERS line`,
+			`* @old-owner\n${ORG_CODEOWNERS.replace(/^\n+/, "")}`,
+			`${label}: replacement keeps the repository-specific CODEOWNERS line, before the org rows (last match wins)`,
 		);
 		assert.match(
 			r.calls.find((c) => c.name === "git.createCommit").args.message,

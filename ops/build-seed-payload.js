@@ -233,8 +233,9 @@ function stripPlatformTeam(line) {
 }
 
 /**
- * Keep org CODEOWNERS rows and append repository-specific owner lines whose
- * path is not already covered by the org file. When `@Quantum-L9/platform`
+ * Keep org CODEOWNERS rows and preserve repository-specific owner lines whose
+ * path is not already an org row, placed before the org rows so the org rows
+ * win every path they match (last match wins). When `@Quantum-L9/platform`
  * cannot resolve for the repository, omit that team and keep `@cryptoxdog`.
  * A preserved line whose only owner is that unresolved team is dropped.
  *
@@ -243,7 +244,11 @@ function stripPlatformTeam(line) {
  * @param {{ teamResolves?: boolean }} [options]
  * @returns {{ text: string, unresolvedOwners: string[] }}
  */
-function mergeManagedCodeowners(orgText, existingText, { teamResolves = false } = {}) {
+function mergeManagedCodeowners(
+	orgText,
+	existingText,
+	{ teamResolves = false } = {},
+) {
 	const unresolvedOwners = [];
 	let org = String(orgText || "");
 	if (!teamResolves && org.includes(PLATFORM_TEAM)) {
@@ -278,8 +283,13 @@ function mergeManagedCodeowners(orgText, existingText, { teamResolves = false } 
 		}
 		kept.push(next);
 	}
+	// CODEOWNERS is last-match-wins: repository lines go BEFORE the org rows, so
+	// an org-protected path (/.github/, /.github/workflows/, CODEOWNERS, ...)
+	// keeps its org owners even when a repository line such as `* @team` or
+	// `/.github/* @team` also matches it. Repository lines still own every path
+	// the org rows do not name.
 	const text = kept.length
-		? `${org.replace(/\n*$/, "\n")}${kept.join("\n")}\n`
+		? `${kept.join("\n")}\n${org.replace(/^\n+/, "")}`
 		: org;
 	return { text, unresolvedOwners: [...new Set(unresolvedOwners)] };
 }
@@ -306,8 +316,7 @@ function platformTeamResolves(teams) {
 		const slug = String(team.slug || team.name || "").toLowerCase();
 		const permission = String(team.permission || "").toLowerCase();
 		return (
-			slug === "platform" &&
-			["push", "maintain", "admin"].includes(permission)
+			slug === "platform" && ["push", "maintain", "admin"].includes(permission)
 		);
 	});
 }
@@ -456,6 +465,7 @@ function planConsumerSeed({
 	consumerRoot,
 	repository = "",
 	categories = null,
+	teamResolves = undefined,
 }) {
 	if (!fs || !path) throw new Error("planConsumerSeed requires fs and path");
 	const classes = loadRepoClasses(fs);
@@ -498,7 +508,9 @@ function planConsumerSeed({
 
 	// Managed paths are compared by text (replaced when they differ from the org
 	// version), exactly as in the seeders; `.l9/no-sync` keeps them missing-only.
-	const optedOut = fs.existsSync(path.join(consumerRoot, MANAGED_OPT_OUT_MARKER));
+	const optedOut = fs.existsSync(
+		path.join(consumerRoot, MANAGED_OPT_OUT_MARKER),
+	);
 	const managed = optedOut
 		? []
 		: MANAGED_SEED_PATHS.filter((p) => p in payload);
@@ -513,13 +525,19 @@ function planConsumerSeed({
 			? fs.readFileSync(target, "utf8")
 			: true;
 	}
+	// The repository-line merge needs to know whether `@Quantum-L9/platform`
+	// resolves for the repository, which only the API-backed seeders can ask.
+	// Without that answer (the manual shell path) the managed file is the org
+	// version unchanged, as before the merge existed; guessing "unresolved"
+	// would strip the team and fail every seed.
 	const existingOwners =
 		typeof existingByPath[".github/CODEOWNERS"] === "string"
 			? existingByPath[".github/CODEOWNERS"]
 			: null;
-	const unresolvedOwners = applyManagedCodeowners(payload, existingOwners, {
-		teamResolves: false,
-	});
+	const unresolvedOwners =
+		typeof teamResolves === "boolean"
+			? applyManagedCodeowners(payload, existingOwners, { teamResolves })
+			: [];
 	const { writes, kept, replaced } = selectSeedWrites(payload, existingByPath, {
 		managed,
 	});
