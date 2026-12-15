@@ -1,0 +1,102 @@
+# B4 — handover packet (MI-ACTIVATION Lane B)
+
+**CANDIDATE — DO NOT MERGE. Not admitted.** Publication is held until the Founder's Foundation-candidate grant (D3-B)
+is relayed; until then this branch exists only locally.
+
+## Candidate subject
+
+| Coordinate | Value |
+| --- | --- |
+| Repository | `Quantum-L9/.github` |
+| Branch | `agent/mi-lane-b/mi-activation-lawir` |
+| Base | `origin/main` @ `56e0bb2570e32f45c9df3828348212e1e48f4dcd` (v3.60.0 admitted, `semantics/` unchanged since) |
+| Subject trees (git tree ids, stable across later doc-only commits) | `docs/candidates/mi-activation-lawir/semantics` `a6dc821e3bd7d7eb0f50e29956f9268beeeebbe3`; `…/scripts` `9ba2f30de46461beeeddda2e77ee645f6384bf5e`; `…/fixtures` `42138a1087866035134221d7ec9ae378b93d5197` |
+| Head commit | the commit that adds this file; reported with its sha in the lane's CTO-STATUS (a file cannot carry its own commit id) |
+| Specimen digests | `state_fence_001` `sha256:b3f8c94e313cb6038a5fb0a66c52fb8b90bea3009320f40b4208bea97b72335c`; `l9_revision_001` `sha256:a6435d703f487703d649b721063baa90439746cec3a6d3d6a97b512be3eeac30` |
+| Owner sources bound | l9-state `54d9eead304c1ed0d69ae85538a73cb2625e5589`: `invariants.yaml` STATE-FENCE-001 `sha256:656b0f90…43f5`; `contracts/STATE_OPERATION_SEMANTICS.yaml` `claims` `sha256:9a559d66…fcabb`, `guards` `sha256:e9bead05…ee72`. `.github` `56e0bb25`: `semantics/invariants.yaml` L9-REVISION-001 `sha256:fffd0d71…f303` |
+
+## Files (all new, all under `docs/candidates/mi-activation-lawir/`; zero files changed elsewhere)
+
+| File | Lines | Deliverable |
+| --- | --- | --- |
+| `semantics/law_ir.schema.yaml` | 465 | B1 schema `l9.schema/law-ir@1` |
+| `scripts/law_ir.py` | 635 | B1 candidate validator |
+| `fixtures/positive/state_fence_001.law_ir.yaml` | 339 | B1 specimen (i) |
+| `fixtures/positive/l9_revision_001.law_ir.yaml` | 135 | B1 specimen (ii) |
+| `fixtures/negative/state_fence_001.negatives.yaml` | 263 | 61 falsifying cases |
+| `fixtures/negative/l9_revision_001.negatives.yaml` | 29 | 6 falsifying cases |
+| `LANE-B.md` | — | spec, design decisions, obligation map, findings |
+| `B3-D1-VARIANTS.md` | — | B3, both D1 answers |
+| `F8-CANONICAL-SOURCES.md` | — | F8 census |
+| `B4-HANDOVER.md` | — | this packet |
+
+Observed: `git diff --name-only 56e0bb25..HEAD` lists no path outside this directory.
+
+## Source registration and schema closure
+
+- **This candidate registers nothing.** No `semantics/` file, `canonical_sources.yaml` entry or manifest line changes.
+- **On admission (owner's choice, inferred from precedent):** move the schema to `semantics/law_ir.schema.yaml`, set
+  `canonical: true` and drop its `candidate` block — the compiler refuses a non-canonical artifact
+  (`l9-semantic-compiler-engine` `engine/registry.py:794-800`) — and list it under
+  `generic_compiler_manifest.yaml` `requires.artifact_schemas`, as every admitted IR schema is (F8). That move is a
+  material change to the subject (L9-ADMISSION-001); the decision binds the moved bytes.
+- **Closure (observed):** every `governed_by` contract resolves (`contracts.yaml:182, 214, 292, 361, 495`);
+  `const: l9.law-ir/v1` is the declared id (`ir_catalog.yaml:29`); `compilation_profile_ref`
+  `l9.compilation/product-build@1` exists (`compilation_profiles.yaml:27`); the solver it names, `logic-sat/v1`,
+  exists (`solver_catalog.yaml:37`).
+- **Enforcement gap (inferred):** `scripts/validate-semantics.py` has no RC for the law IR; the candidate suite runs
+  only by hand. Admission would need an RC (as RC-035 does for the fixture IR) to run `law_ir.py suite`.
+
+## Projection impact
+
+- **B1 as a candidate: none (observed).** No projection profile selects `docs/candidates/`; `make validate` reports
+  every pinned projection unchanged (RC-028, RC-030, RC-032, RC-034, RC-037, RC-038 PASS).
+- **B1 on admission:** none on any projection's selected *content* (inferred: no profile selects
+  `artifact_schemas`); the compiler loads the new schema eagerly once listed (`registry.py:628-631`).
+- **B3 (a) on admission:** `l9.projection/semantic-compiler-core@1` selects `vocabulary $.stage_rules`
+  (`projection_profiles.yaml:249`), so editing `reasoning_plane_rule` changes that projection's digest; adding a
+  binding changes every projection selecting `binding_catalog` `bindings`. Pins must be recomputed. The boolean
+  `semantic_compiler_remains_independent_of_reasoning_plane: true` carried by the strategic and
+  technical-coordination projections keeps its value under (a) (inferred).
+- **B3 (b):** no `semantics/` change, no projection impact.
+
+## Version policy and compatibility
+
+- **Proposed:** the next free minor Foundation release after v3.60.0. Not v3.60.1, which is the held CA11 candidate
+  in #416; the number is the master's and Founder's to assign.
+- **Compatibility (inferred):** additive. `l9.law-ir/v1` gains its first structural schema; no admitted instance,
+  shape or consumer exists, so nothing admitted becomes invalid. `fixture-ir@1/@2`, `conformance-ir@1`, Stage 8's
+  `law_index` interim substitution and every binding stay byte-identical. B3 (a) adds a binding that is
+  `incompatible_until_resolved` and so selects nothing until its capabilities are cited and qualified.
+
+## Historical replay
+
+- Observed: with this branch checked out, the projection-admission tests re-derive and admit every recorded release
+  through v3.60.0 (the v3.60.0 step evaluated at branch commit `13a30b48` and reported ADMITTED). Result line:
+  `Ran 760 tests in 1316.353s` / `OK (skipped=1)`, plus the skipped class run alone with its prerequisite
+  supplied: `Ran 3 tests in 74.576s` / `OK` (details in the validators table below).
+- Inferred: because no byte under `semantics/` or `docs/semantic-foundation/` changes, every admitted release
+  replays identically; the candidate cannot alter a prior decision (L9-REVISION-001).
+
+## Repository validators run on the branch (observed)
+
+| Command | Result |
+| --- | --- |
+| `make validate` (SHA-pin audit + `scripts/validate-semantics.py`) | exit 0; 82 PASS lines, 0 FAIL; "Checked 71 uses … All references pinned"; `SC-009 validation was observational: 1267 candidate files under semantics/ and docs/ are byte-identical before and after`; `PASS semantic-foundation closure` |
+| `python -m unittest discover -s .claude/skills/l9-projection-admission/tests` (CI-only in `Repo.mk:89-94`; run after a bounded deepen of the clone to full history, 1276 commits) | exit 0, `Ran 760 tests in 1316.353s`, `OK (skipped=1)`. The skip is `test_check_admission_closure.RealRepository`, whose `_real_prerequisites` (line 1396) needs an l9-semantic-compiler-engine checkout. Rerun alone with `L9_SEMANTIC_COMPILER_SRC` set to engine `1e332de5`: `Ran 3 tests in 74.576s`, `OK`. No test skipped across the two runs. A first attempt under a 900 s wrapper timeout produced no summary and is not counted. |
+| `python3 docs/candidates/mi-activation-lawir/scripts/law_ir.py suite …` | `73 passed, 0 failed` |
+
+Not run: `make test` (the starter suite, `ops/validate-starters.sh`) — unrelated to `semantics/` and refused in a chat
+turn by the governance execution gate for full suites; CI runs it.
+
+## Open decisions handed back (none taken here)
+
+| Decision | Owner | Where prepared |
+| --- | --- | --- |
+| D1: local pinned provider vs Gate-only | Founder | `B3-D1-VARIANTS.md` |
+| D3-B: Foundation-candidate publication grant | Founder, relayed by master | publication held |
+| Completing `l9.law-ir/v1` vs a successor id | Founder / Foundation owner | `LANE-B.md` decision 1 (recommends completing) |
+| `law_provenance` meaning | Foundation owner | `LANE-B.md` naming table |
+| Registering IR schemas in `canonical_sources.yaml` | Foundation owner | `F8-CANONICAL-SOURCES.md` |
+| Fixture-IR law-IR follow-up successor id (`@2` is taken) | Foundation owner | `LANE-B.md` finding 1 |
+| Owner review of both formalizations (State owner for STATE-FENCE-001) | l9-state owner; Foundation owner | specimens are `candidate_formalization` |
