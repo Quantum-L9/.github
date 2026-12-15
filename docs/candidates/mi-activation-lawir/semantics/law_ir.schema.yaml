@@ -1,0 +1,465 @@
+schema: l9.schema-definition/v1
+canonical: false
+candidate:
+  status: candidate_not_registered_not_admitted
+  campaign: MI-ACTIVATION
+  lane: B1
+  base: Quantum-L9/.github@56e0bb2570e32f45c9df3828348212e1e48f4dcd
+  on_admission: Admission moves this file to semantics/law_ir.schema.yaml, sets canonical true, removes this
+    candidate block, and registers it the way the admitted IR schemas are registered (generic_compiler_manifest.yaml
+    requires.artifact_schemas). That move is a material change to the subject; the decision binds the moved file.
+authority:
+  owner: Quantum-L9/.github
+  authority_class: canonical
+  scope: l9_global_law_ir_schema
+artifact_id: l9.schema/law-ir@1
+canonical_source:
+  format: yaml
+  artifact: law_ir.schema.yaml
+governed_by:
+  contracts:
+  - l9.contract/validation-and-correctness@1
+  - l9.contract/provenance-and-coordinate@1
+  - l9.contract/unknown-and-degradation@1
+  - l9.contract/derived-artifact@1
+  - l9.contract/evidence-and-receipt@1
+purpose: Structural contract of l9.law-ir/v1 (ir_catalog.yaml, semantic_class law_ir), the semantic_law_ir artifact
+  that compilation Stage 7 (laws) of l9.compilation/product-build@1 produces and validates with logic-sat/v1, and
+  that Stage 8 (fixtures) consumes. It fixes a solver-neutral, quantifier-free Boolean and bounded linear integer
+  model of one owner-authored law. It adds no law, names no solver or solver syntax, and grants no authority. A law
+  IR is a formalization of its source law and never outranks it; where they differ the source governs and the
+  difference is a defect of the law IR.
+naming:
+  semantic_law_ir: The vocabulary term (vocabulary.yaml terms.semantic_law_ir) and the Stage 7 product name. Its
+    definition is the ir_catalog purpose of l9.law-ir/v1 word for word, so the term names an artifact of IR
+    l9.law-ir/v1 with semantic_class law_ir. This schema adds no IR id.
+  law_ir: The semantic_class of l9.law-ir/v1; solver_catalog.yaml logic-sat/v1 handles law_ir.
+  law_provenance: Not a term, an IR or a stage product at the base revision. Candidate reading, offered for the
+    owner's decision and not presumed by this schema - the provenance and law members of the same l9.law-ir/v1
+    document, so the Stage 7 product supplies both Stage 8 inputs. B1 does not edit compilation_profiles.yaml.
+fragment:
+  name: qf_lia_bounded
+  statement: Quantifier-free formulas over Booleans, declared finite enumerations, and integers with declared
+    finite bounds, using only linear integer terms. Anything the source law states outside this fragment
+    (quantification over unbounded collections, multiplication of two variables, division, modulo, time, identity,
+    strings, digests) is listed in unresolved with a reason and is never encoded approximately.
+  sorts:
+    bool: built-in Boolean.
+    int: built-in integer; every int variable declares bounds {min, max} with integer min <= max.
+    enum: a declared sort with a non-empty list of unique symbolic values; values compare only with eq and ne.
+expression_grammar:
+  node: An expression is exactly one mapping of one of four kinds.
+  const: '{const: <boolean or integer>}'
+  sym: '{sym: <value>, sort: <declared enum sort id>}'
+  var: '{var: <variable name>} for input and observation variables and for state variables in single-state
+    contexts; {var: <name>, at: pre|post} for state variables in step contexts.'
+  op: '{op: <operator>, args: [<node>...]}; scale also carries k: <integer literal>.'
+operators:
+  and: {args: '2+ bool', result: bool}
+  or: {args: '2+ bool', result: bool}
+  not: {args: [bool], result: bool}
+  implies: {args: [bool, bool], result: bool}
+  iff: {args: [bool, bool], result: bool}
+  eq: {args: two operands of one sort, result: bool}
+  ne: {args: two operands of one sort, result: bool}
+  lt: {args: [int, int], result: bool}
+  le: {args: [int, int], result: bool}
+  gt: {args: [int, int], result: bool}
+  ge: {args: [int, int], result: bool}
+  add: {args: '2+ int', result: int}
+  sub: {args: [int, int], result: int}
+  neg: {args: [int], result: int}
+  scale: {args: [int], k: integer literal, result: int}
+  ite: {args: [bool, T, T], result: T}
+  not_in_fragment: Every other operator name (mul, div, mod, pow, forall, exists, select, store, and any
+    solver-native name) is refused. A source obligation that needs one goes to unresolved.
+contexts:
+  initial: Single state; reads state variables without at; reads no input or observation.
+  state_invariant: Single state; as initial. Holds of every state the model admits.
+  step_invariant: One step; reads state variables at pre and at post, input variables and observation variables.
+  guard: Reads state at pre and input only.
+  update_value: Reads state at pre and input only; assigns the post value of its target.
+  observation_value: Reads state at pre and input only; assigns the value of an observation variable for the step.
+transition_semantics:
+  step: A transition T relates (pre, input, post, observations). Its branches are ordered. Branch i applies iff its
+    guard holds and no earlier branch guard holds; otherwise applies iff no branch guard holds. Exactly one of
+    them applies to every (pre, input).
+  updates_and_frame: In the applied branch, every state variable is either updated (post = value) or framed
+    (post = pre); exactly once each. Updates are simultaneous and read only pre and input.
+  observations: In the applied branch, every observation variable takes its value for the step. The order field
+    states the reported order of results and reasons (1 to n); it is recorded, not evaluated.
+  bounds: Every state variable at pre and at post, and every input variable, lies within its declared bounds or
+    enum. A step whose updates would leave the bounds is not a step of the bounded model; this is an abstraction
+    limit of the model, recorded in unresolved by the law IR that relies on it.
+query_kinds:
+  consistency:
+    parameters: [transition, assume]
+    encoding: Bounds AND Assume(pre) AND T(pre, input, post, obs).
+    sat_means: The transition admits at least one step from a state satisfying the assumed state invariants; the
+      model is not vacuous.
+    unsat_means: The model admits no step; it is vacuous and the law is unresolved, never satisfied.
+  initial_invariant:
+    parameters: [invariants (state only)]
+    encoding: Bounds AND Initial AND NOT (conjunction of the target state invariants).
+    sat_means: An initial state violates a target invariant; the model is a counterexample witness.
+    unsat_means: Every initial state within bounds satisfies every target invariant.
+  inductive_preservation:
+    parameters: [transition, invariants, assume (state only)]
+    encoding: Bounds AND Assume(pre) AND T(pre, input, post, obs) AND NOT (conjunction of the targets), where a
+      state target is read at post and a step target over the step. A state target is also assumed at pre.
+    sat_means: A step from an assumed state breaks a target. For a step target this is a violating step from an
+      assumed state; for a state target it is a counterexample to induction, which alone does not prove a
+      reachable violation.
+    unsat_means: Every step from a state satisfying the assumptions preserves every target within bounds.
+  bounded_reachability:
+    parameters: [transition, invariants, k (explicit integer >= 1)]
+    encoding: Initial(s0) AND for i in 0..k-1 T(s_i, input_i, s_(i+1), obs_i) AND Bounds on every s_i and input_i
+      AND (some state target fails at some s_i, i <= k, or some step target fails at some step i < k).
+    sat_means: A violation is reachable from an initial state within k steps; the model is a witness trace.
+    unsat_means: No violation is reachable within k steps within bounds. It says nothing about traces longer
+      than k.
+  refinement:
+    parameters: [concrete, abstract, assume (state only)]
+    encoding: Bounds AND Assume(pre) AND C(pre, input, post, obs) AND NOT A(pre, input, post, obs), over the one
+      shared declaration of variables.
+    sat_means: The concrete transition admits a step, observations included, that the abstract transition does
+      not; concrete does not refine abstract.
+    unsat_means: Every concrete step is an abstract step; concrete refines abstract in that one direction only.
+  instance_rule: A query names its kind and parameters only. Its SAT and UNSAT meanings are the ones above; an
+    instance never states its own.
+result_mapping:
+  receipt_family: l9.receipt/validation@1 (receipt_catalog.yaml receipts.validation). candidate_ref and
+    candidate_digest are the law IR and its law_ir_digest; validator_or_solver_ref is logic-sat/v1 and its
+    provider binding; validation_profile_or_ruleset_digest binds this schema; applicable_constraint_refs are the
+    query ids; evidence carries the raw SAT, UNSAT or unknown answer and any model or trace.
+  verdicts: For initial_invariant, inductive_preservation, bounded_reachability and refinement, UNSAT is PASS and
+    SAT is FAIL with the model as evidence. For consistency, SAT is PASS and UNSAT is FAIL (vacuous model). An
+    unknown answer, timeout or resource limit is UNKNOWN, never PASS. A law IR this schema rejects is INVALID and
+    is not sent to a solver. The result domain is error_taxonomy.yaml result_domains.validation; its UNSAT value
+    is not used as a verdict here because its meaning depends on the query kind.
+normalization:
+  rule: law_ir_digest is the semantic digest (canonical JSON, sorted keys, no whitespace, UTF-8, sha256) of the
+    normal form of the document without law_ir_digest. The normal form sorts sorts, variables, invariants,
+    transitions, queries and unresolved by id or name; within each branch it sorts updates by target, frame by
+    name and observations by order; it flattens nested and and or and sorts the operands of and, or, add, eq,
+    ne and iff by their canonical JSON. Branch order is semantic and is kept.
+  consequence: Two law IRs with the same normal form have the same digest whatever their declaration order.
+type: object
+required:
+- schema
+- law
+- authority
+- sorts
+- variables
+- initial
+- invariants
+- transitions
+- queries
+- unresolved
+- provenance
+- law_ir_digest
+properties:
+  schema:
+    const: l9.law-ir/v1
+  law:
+    type: object
+    required:
+    - ref
+    - owner
+    - statement
+    - source
+    - obligations
+    properties:
+      ref:
+        type: semantic_ref
+      owner:
+        type: semantic_ref
+      statement:
+        type: string
+      source:
+        type: object
+        required:
+        - artifact
+        - locator
+        - revision
+        - digest
+        properties:
+          artifact:
+            type: semantic_ref
+          locator:
+            type: semantic_ref
+          revision:
+            type: semantic_ref
+          digest:
+            type: semantic_digest
+      supporting:
+        type: array
+        items:
+          type: object
+          required:
+          - artifact
+          - locator
+          - revision
+          - digest
+          properties:
+            artifact:
+              type: semantic_ref
+            locator:
+              type: semantic_ref
+            revision:
+              type: semantic_ref
+            digest:
+              type: semantic_digest
+      obligations:
+        type: array
+        min_items: 1
+        items:
+          type: object
+          required:
+          - id
+          - text
+          - realized_by
+          properties:
+            id:
+              type: string
+            text:
+              type: string
+            realized_by:
+              type: array
+              min_items: 1
+              items:
+                type: semantic_ref
+  authority:
+    type: object
+    required:
+    - authority_revision
+    - compilation_profile_ref
+    - stage
+    properties:
+      authority_revision:
+        type: semantic_ref
+      compilation_profile_ref:
+        const: l9.compilation/product-build@1
+      stage:
+        const: laws
+  sorts:
+    type: array
+    items:
+      type: object
+      required:
+      - id
+      - kind
+      - values
+      properties:
+        id:
+          type: string
+        kind:
+          enum:
+          - enum
+        values:
+          type: array
+          min_items: 1
+          items:
+            type: string
+  variables:
+    type: array
+    min_items: 1
+    items:
+      type: object
+      required:
+      - name
+      - sort
+      - role
+      properties:
+        name:
+          type: string
+        sort:
+          type: string
+        role:
+          enum:
+          - state
+          - input
+          - observation
+        bounds:
+          type: object
+          required:
+          - min
+          - max
+          properties:
+            min:
+              type: any
+            max:
+              type: any
+  initial:
+    type: object
+  invariants:
+    type: array
+    min_items: 1
+    items:
+      type: object
+      required:
+      - id
+      - kind
+      - expr
+      properties:
+        id:
+          type: string
+        kind:
+          enum:
+          - state
+          - step
+        expr:
+          type: object
+  transitions:
+    type: array
+    min_items: 1
+    items:
+      type: object
+      required:
+      - id
+      - branches
+      - otherwise
+      properties:
+        id:
+          type: string
+        branches:
+          type: array
+          min_items: 1
+          items:
+            type: object
+            required:
+            - id
+            - guard
+            - updates
+            - frame
+            - observations
+            properties:
+              id:
+                type: string
+              guard:
+                type: object
+              updates:
+                type: array
+              frame:
+                type: array
+              observations:
+                type: array
+        otherwise:
+          type: object
+          required:
+          - updates
+          - frame
+          - observations
+          properties:
+            updates:
+              type: array
+            frame:
+              type: array
+            observations:
+              type: array
+  queries:
+    type: array
+    min_items: 1
+    items:
+      type: object
+      required:
+      - id
+      - kind
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+  unresolved:
+    type: array
+    items:
+      type: object
+      required:
+      - id
+      - reason
+      - statement
+      properties:
+        id:
+          type: string
+        reason:
+          type: string
+        statement:
+          type: string
+  provenance:
+    type: object
+    required:
+    - ir_transition
+    - operations
+    - authoring
+    properties:
+      ir_transition:
+        type: object
+        required:
+        - from
+        - to
+        properties:
+          from:
+            type: semantic_ref
+          to:
+            type: semantic_ref
+      operations:
+        type: array
+        min_items: 1
+        items:
+          type: string
+      authoring:
+        enum:
+        - stage_derived
+        - candidate_formalization
+      compiler:
+        type: object
+        required:
+        - compiler_version
+        properties:
+          compiler_version:
+            type: semantic_ref
+  law_ir_digest:
+    type: semantic_digest
+semantic_rules:
+- law_ir_digest_is_the_semantic_digest_of_the_normalized_document_without_law_ir_digest
+- law_source_names_owner_artifact_locator_full_revision_and_semantic_digest
+- sort_variable_invariant_transition_branch_query_and_unresolved_ids_are_unique_within_their_scope
+- every_variable_names_a_builtin_or_declared_sort_and_every_enum_sort_declares_at_least_one_unique_value
+- every_int_variable_declares_integer_bounds_min_le_max_and_no_bool_or_enum_variable_declares_bounds
+- every_expression_node_is_exactly_one_of_const_sym_var_or_op
+- every_var_node_names_a_declared_variable
+- every_sym_node_names_a_declared_enum_sort_and_one_of_its_values
+- every_operator_is_a_qf_lia_operator_and_anything_outside_the_fragment_is_listed_in_unresolved_never_encoded
+- every_operator_receives_operands_of_its_declared_sorts_and_arity
+- scale_takes_an_integer_literal_coefficient_so_every_term_is_linear
+- state_variables_carry_at_pre_or_post_only_in_step_contexts_and_input_and_observation_variables_never_carry_at
+- guards_updates_and_observation_values_read_only_pre_state_and_input_and_invariants_read_only_their_declared_context
+- initial_invariants_and_guards_are_boolean
+- every_branch_and_otherwise_assigns_every_state_variable_exactly_once_by_update_or_frame_and_updates_target_only_state_variables
+- every_branch_and_otherwise_observes_every_observation_variable_exactly_once_with_orders_1_to_n
+- no_initial_invariant_or_guard_normalizes_to_a_constant_and_no_branch_guard_repeats_an_earlier_guard_of_its_transition
+- every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+- bounded_reachability_declares_an_explicit_integer_k_of_at_least_1
+- refinement_names_distinct_concrete_and_abstract_transitions
+- every_law_obligation_is_realized_by_existing_model_elements_or_names_an_unresolved_entry
+- every_unresolved_entry_names_a_declared_reason_and_an_obligation_or_source_locator
+- provenance_names_the_ir_transition_from_the_catalog_and_its_operations
+solver_obligations:
+- law_source_digest_equals_the_semantic_digest_of_the_owner_record_at_its_revision
+- a_guard_that_is_unsatisfiable_within_bounds_is_vacuous_and_is_reported_by_a_consistency_query_not_by_this_schema
+- every_query_result_is_recorded_as_a_validation_receipt_and_unknown_is_never_pass
+unresolved_reasons:
+- outside_fragment
+- unbounded_domain
+- external_time_authority
+- identity_semantics
+- other_owner_law
+- not_modelled_in_this_revision
+enforcement:
+  structural: This schema, through the l9.schema-definition/v1 interpreter of scripts/fixture_conformance_ir.py,
+    reused unchanged. That interpreter has no integer type; integer fields are typed any here and their
+    integrality is a semantic rule.
+  semantic_rules: The candidate reference validator docs/candidates/mi-activation-lawir/scripts/law_ir.py checks
+    every rule above that is decidable from the document alone, over the positive and negative fixtures in this
+    pack. It decides no query. The solver_obligations need the owner source or a solver and belong to the provider
+    bound for logic-sat/v1; no provider is bound at the base revision.
