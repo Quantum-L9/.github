@@ -113,11 +113,15 @@ query_kinds:
     unsat_means: Every step from a state satisfying the assumptions preserves every target within bounds.
   bounded_reachability:
     parameters: [transition, invariants, k (explicit integer >= 1)]
-    encoding: Initial(s0) AND for i in 0..k-1 T(s_i, input_i, s_(i+1), obs_i) AND Bounds on every s_i and input_i
-      AND (some state target fails at some s_i, i <= k, or some step target fails at some step i < k).
-    sat_means: A violation is reachable from an initial state within k steps; the model is a witness trace.
-    unsat_means: No violation is reachable within k steps within bounds. It says nothing about traces longer
-      than k.
+    encoding: 'The disjunction over every prefix length j in 0..k of: Initial(s0) AND for i in 0..j-1
+      T(s_i, input_i, s_(i+1), obs_i) AND Bounds on s_0..s_j and input_0..input_(j-1) AND (some state target fails
+      at s_j, or j >= 1 and some step target fails at step j-1). Each length is its own disjunct, so a trace that
+      reaches a violation and then cannot be extended (a dead end: every successor leaves the bounds) is still
+      found; a trace is never required to have exactly k steps.'
+    sat_means: A violation is reachable from an initial state within at most k steps; the model is a witness
+      trace of the length that reaches it.
+    unsat_means: No violation is reachable by any trace of at most k steps within bounds. It says nothing about
+      traces longer than k.
   refinement:
     parameters: [concrete, abstract, assume (state only)]
     encoding: Bounds AND Assume(pre) AND C(pre, input, post, obs) AND NOT A(pre, input, post, obs), over the one
@@ -340,10 +344,35 @@ properties:
                 type: object
               updates:
                 type: array
+                items:
+                  type: object
+                  required:
+                  - target
+                  - value
+                  properties:
+                    target:
+                      type: string
+                    value:
+                      type: object
               frame:
                 type: array
+                items:
+                  type: string
               observations:
                 type: array
+                items:
+                  type: object
+                  required:
+                  - order
+                  - target
+                  - value
+                  properties:
+                    order:
+                      type: any
+                    target:
+                      type: string
+                    value:
+                      type: object
         otherwise:
           type: object
           required:
@@ -353,10 +382,35 @@ properties:
           properties:
             updates:
               type: array
+              items:
+                type: object
+                required:
+                - target
+                - value
+                properties:
+                  target:
+                    type: string
+                  value:
+                    type: object
             frame:
               type: array
+              items:
+                type: string
             observations:
               type: array
+              items:
+                type: object
+                required:
+                - order
+                - target
+                - value
+                properties:
+                  order:
+                    type: any
+                  target:
+                    type: string
+                  value:
+                    type: object
   queries:
     type: array
     min_items: 1
@@ -370,6 +424,14 @@ properties:
           type: string
         kind:
           type: string
+        invariants:
+          type: array
+          items:
+            type: string
+        assume:
+          type: array
+          items:
+            type: string
   unresolved:
     type: array
     items:

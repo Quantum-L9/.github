@@ -227,6 +227,34 @@ cases:
   violates: refinement_names_distinct_concrete_and_abstract_transitions
   mutation:
   - {op: set, path: [queries, 7, abstract], value: fence.weakened}
+- id: refinement_assumes_unknown_invariant
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 7, assume], value: [missing]}
+- id: refinement_assumes_step_invariant
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 7, assume], value: [fence_never_decreases]}
+- id: refinement_with_target_invariants
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 7, invariants], value: [fence_never_decreases]}
+- id: query_invariants_not_a_list
+  violates: structural
+  mutation:
+  - {op: set, path: [queries, 3, invariants], value: stale_claim_never_authorizes_mutation}
+- id: null_update_entry
+  violates: structural
+  mutation:
+  - {op: set, path: [transitions, 0, branches, 7, updates], value: [null]}
+- id: null_observation_entry
+  violates: structural
+  mutation:
+  - {op: set, path: [transitions, 0, branches, 7, observations, 0], value: null}
+- id: frame_entry_not_a_name
+  violates: structural
+  mutation:
+  - {op: append, path: [transitions, 0, otherwise, frame], value: {name: revision}}
 # --- identity, provenance, obligations, digest -------------------------------------------------------
 - id: missing_provenance
   violates: structural

@@ -132,21 +132,24 @@ def _norm_branch(branch: dict) -> dict:
     b = dict(branch)
     if "guard" in b:
         b["guard"] = normalize_expr(b["guard"])
-    b["updates"] = sorted(
-        [
-            {**u, "value": normalize_expr(u.get("value"))}
-            for u in b.get("updates") or []
-        ],
-        key=lambda u: str(u.get("target")),
-    )
-    b["frame"] = sorted(str(x) for x in b.get("frame") or [])
-    b["observations"] = sorted(
-        [
-            {**o, "value": normalize_expr(o.get("value"))}
-            for o in b.get("observations") or []
-        ],
-        key=lambda o: str(o.get("order")),
-    )
+    # Entries are normalized only when they are mappings; a malformed entry is kept
+    # as it is (the shape check rejects it) so normalization never raises.
+    # Sorting by canonical JSON is deterministic for any entry; updates and
+    # observations keep their target and order fields, so nothing is lost.
+    for key in ("updates", "observations"):
+        entries = b.get(key)
+        if isinstance(entries, list):
+            b[key] = sorted(
+                (
+                    {**e, "value": normalize_expr(e.get("value"))}
+                    if isinstance(e, dict)
+                    else e
+                    for e in entries
+                ),
+                key=_canon,
+            )
+    if isinstance(b.get("frame"), list):
+        b["frame"] = sorted(b["frame"], key=_canon)
     return b
 
 
@@ -410,6 +413,17 @@ def _unique(items: Any, key: str, scope: str, out: list[Violation]) -> dict:
     return seen
 
 
+def _is_name(value: Any) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _names(value: Any) -> list[str] | None:
+    """A list of non-empty strings, or None when it is anything else."""
+    if isinstance(value, list) and all(_is_name(v) for v in value):
+        return list(value)
+    return None
+
+
 def _check_branch(
     branch: dict, loc: str, env: dict, out: list[Violation], guarded: bool
 ) -> None:
@@ -428,8 +442,8 @@ def _check_branch(
     obs_vars = {n for n, v in variables.items() if v.get("role") == "observation"}
     assigned: list[str] = []
     for j, upd in enumerate(branch.get("updates") or []):
-        target = upd.get("target")
-        if target not in state_vars:
+        target = upd.get("target") if isinstance(upd, dict) else None
+        if not _is_name(target) or target not in state_vars:
             out.append(
                 (
                     R_TRANS,
@@ -451,7 +465,7 @@ def _check_branch(
                 (R_TYPE, f"{loc}.updates[{j}]", f"update of {target!r} has sort {sort}")
             )
     for name in branch.get("frame") or []:
-        if name not in state_vars:
+        if not _is_name(name) or name not in state_vars:
             out.append((R_TRANS, f"{loc}.frame", f"frame names non-state {name!r}"))
             continue
         assigned.append(name)
@@ -466,9 +480,11 @@ def _check_branch(
     observed: list[str] = []
     orders: list[Any] = []
     for j, obs in enumerate(branch.get("observations") or []):
+        if not isinstance(obs, dict):
+            obs = {}
         target = obs.get("target")
         orders.append(obs.get("order"))
-        if target not in obs_vars:
+        if not _is_name(target) or target not in obs_vars:
             out.append(
                 (
                     R_OBS,
@@ -669,9 +685,28 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
                 (R_QUERY, loc, f"undeclared kind {kind!r} or instance-authored meaning")
             )
             continue
+        targets = _names(q.get("invariants", []))
+        assume = _names(q.get("assume", []))
+        if targets is None or assume is None:
+            out.append(
+                (R_QUERY, loc, "invariants and assume must be lists of invariant ids")
+            )
+            continue
+        # assumptions are checked for every kind, refinement included
+        for ref in targets + assume:
+            if ref not in invariants:
+                out.append((R_QUERY, loc, f"unknown invariant {ref!r}"))
+        if any(invariants[r].get("kind") != "state" for r in assume if r in invariants):
+            out.append((R_QUERY, loc, "assume names a step invariant"))
         if kind == "refinement":
             c, a = q.get("concrete"), q.get("abstract")
-            if c not in transitions or a not in transitions or c == a:
+            if (
+                not _is_name(c)
+                or not _is_name(a)
+                or c not in transitions
+                or a not in transitions
+                or c == a
+            ):
                 out.append(
                     (
                         R_REFINE,
@@ -679,18 +714,16 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
                         "refinement needs distinct declared concrete and abstract transitions",
                     )
                 )
+            if targets:
+                out.append((R_QUERY, loc, "refinement takes no target invariants"))
             continue
-        if kind != "initial_invariant" and q.get("transition") not in transitions:
-            out.append((R_QUERY, loc, f"unknown transition {q.get('transition')!r}"))
-        targets = q.get("invariants") or []
-        assume = q.get("assume") or []
+        transition = q.get("transition")
+        if kind != "initial_invariant" and (
+            not _is_name(transition) or transition not in transitions
+        ):
+            out.append((R_QUERY, loc, f"unknown transition {transition!r}"))
         if kind != "consistency" and not targets:
             out.append((R_QUERY, loc, "query names no target invariant"))
-        for ref in list(targets) + list(assume):
-            if ref not in invariants:
-                out.append((R_QUERY, loc, f"unknown invariant {ref!r}"))
-        if any(invariants[r].get("kind") != "state" for r in assume if r in invariants):
-            out.append((R_QUERY, loc, "assume names a step invariant"))
         if kind == "initial_invariant" and any(
             invariants[r].get("kind") != "state" for r in targets if r in invariants
         ):
