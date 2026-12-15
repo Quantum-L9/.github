@@ -560,20 +560,36 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
         f"rule-catalog parity (schema-only {missing}, code-only {extra})"
     )
     for path in sorted((fixtures / "negative").glob("*.yaml")):
-        spec = _load(path)
-        rule = spec["violates"]
-        if rule not in declared:
-            failures.append(f"negative {path.name}: violates names undeclared rule {rule}")
-            continue
-        doc = _apply(positives[spec["document"]], spec["mutation"])
-        if spec.get("redigest", True) and isinstance(doc, dict):
-            doc["law_ir_digest"] = law_ir_digest(doc)
-        found = law_ir_violations(doc, schema)
-        rules = {f[0] for f in found}
-        if rule in rules:
-            passes.append(f"negative {path.name} rejected under {rule}")
-        else:
-            failures.append(f"negative {path.name}: expected {rule}, got {sorted(rules) or 'no violation'}")
+        group = _load(path)
+        # a file is one case, or {document, cases: [{id, violates, mutation, redigest?}]}
+        cases = group.get("cases", [group])
+        ids: set[str] = set()
+        for spec in cases:
+            name = f"{path.name}#{spec.get('id', '')}"
+            if spec.get("id") in ids:
+                failures.append(f"negative {name}: duplicate case id")
+                continue
+            ids.add(spec.get("id"))
+            rule = spec["violates"]
+            if rule not in declared:
+                failures.append(f"negative {name}: violates names undeclared rule {rule}")
+                continue
+            doc = _apply(positives[spec.get("document", group.get("document"))], spec["mutation"])
+            if spec.get("redigest", True) and isinstance(doc, dict):
+                doc["law_ir_digest"] = law_ir_digest(doc)
+            found = law_ir_violations(doc, schema)
+            rules = {f[0] for f in found}
+            if rule in rules:
+                passes.append(f"negative {name} rejected under {rule}")
+            else:
+                failures.append(f"negative {name}: expected {rule}, got {sorted(rules) or 'no violation'}")
+    covered = {
+        spec["violates"]
+        for path in sorted((fixtures / "negative").glob("*.yaml"))
+        for spec in (_load(path).get("cases") or [_load(path)])
+    }
+    uncovered = sorted(declared - {STRUCTURAL} - covered)
+    (failures if uncovered else passes).append(f"every semantic rule has a negative case (uncovered {uncovered})")
     return passes, failures
 
 
