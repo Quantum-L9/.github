@@ -2,6 +2,23 @@
 
 Status: **packet, not admitted, not to be merged by an agent.**
 
+> **MERGE HOLD.** The four `admitted_profiles` entries are already in `semantics/projection_profiles.yaml` on this
+> branch, and every required check is green, so nothing mechanical stops a merge. `verify_released.py` treats
+> v3.60.1 `NOT_ADMITTED (missing_packet)` as a pending candidate (exit 0), and GitHub requires no approval. The
+> entries cannot be moved off this branch: that would change the subject. **Do not merge this pull request
+> until both of these are on it:**
+>
+> 1. the owner-authored GitHub record (a comment on this pull request) carrying exactly
+>    `ADMIT-SUBJECT v3.60.1 b6ad9992cb48a79583a6cc87c0274ae03428a545 sha256:6ff49c594c7a57cadb4a9f60ae197bc1a385cf46b34731fa7a83e09eb2319cf5 verify=PASS`;
+> 2. the decision commit: `docs/semantic-foundation/v3.60.1/admission-decision.json` citing that record, the
+>    ADR, the status flip and the regenerated hashes, with the `semantics/` tree still `b6ad9992`.
+>
+> `verify=PASS` is earned only when `check_admission_closure.py --require released` reaches
+> `RELEASED_CANDIDATE` on the head being admitted. It does not today: the verdict is `REGISTERED`, held there only
+> by the pre-existing release-sequence gap (see "Closure check with CI evidence" below). Until that rerun shows
+> `RELEASED_CANDIDATE`, the owner line above cannot truthfully be written. Merging without both items puts
+> unadmitted entries into the ledger that the factory ACTIVATE reads, with no decision record (L9-ADMISSION-001).
+
 This pull request is the Foundation admission candidate that operator order CA11 asked for ("prepare the
 Foundation admission packet as a push-only PR to Quantum-L9/.github … do not merge"). It completes steps 4 and 5
 of the G8 plan (`docs/candidates/g8-consolidated-admission/README.md` §6) and stops before AUTHORIZE. No tool
@@ -69,14 +86,53 @@ commit `e7594b03` (the packet's first commit), exited 2 with verdict `REGISTERED
   leave it unchanged.
 - Admitted base `semantics/` tree: `2b26f847ee8bf613bb1b8cc54bbef710c1aa9a01` (v3.60.0).
 - Local validation: `pass`. v3.60.1 is `NOT_ADMITTED (missing_packet)`, as intended.
-- Unresolved obligation `ci_verification`: the full-suite CI evidence of this pull request's head, which only CI
-  supplies (`--ci-evidence`).
+- Unresolved obligations `ci_verification` and `ci_suite:l9-projection-admission`: no `--ci-evidence` was
+  supplied at `e7594b03`. Both are satisfied by the rerun below.
 - Release gap, **pre-existing and not caused by this packet**: "docs/semantic-foundation on main holds non-version
   entries ['admission-evidence']". `docs/semantic-foundation/admission-evidence/` (v3.57.0–v3.60.0 JSON) is on
   main at `56e0bb25`, so the gap reports the same thing on main and on HEAD. Resolving it means changing either
   that directory or the closure check's release-directory rule. That is Foundation tooling outside this packet,
   so it is not changed here. Until it is resolved, `--require released` cannot reach `RELEASED_CANDIDATE` for any
   successor.
+
+## Closure check with CI evidence (head `7939e359`)
+
+The same command, with `--ci-evidence`, was rerun at head `7939e35929248b4401c2b8e96dd2aaac58c00ec5` against
+`origin/main` `56e0bb2570e32f45c9df3828348212e1e48f4dcd` (main had not moved):
+
+```
+check_admission_closure.py --checkout . --subject evidence/subject.json --require released \
+  --main-ref origin/main --ci-evidence <envelope for run 49379396281 attempt 1>
+```
+
+It exited 1 with verdict **`REGISTERED`** and `unresolved_obligations: []`. The full output is not committed:
+it binds head `7939e359`, which the commit adding this section supersedes; the facts it established are below.
+
+- `ci_verification`: **satisfied**. Run `49379396281` attempt 1 (`pull_request`, Core `org-ci.yml` at
+  `CORE_SHA` `4c40e4094c4545775efb8f29db2c07f249f7d73a`, blob `abbcf3e3…`, on l9-ci-core main), job
+  `Analyze (central Core)` `151973623050`, tested merge `14957ee720be35866331d4fe804567d4ba4a9af5` with parents
+  `[56e0bb25, 7939e359]` and tree `378b9f1f…`.
+- `ci_suite:l9-projection-admission`: **satisfied** by Core receipt artifact `16806510655`
+  (`l9-core-analyze-receipt-49379396281-1-org-semgrep`, `l9.core-analyze-receipt/v4`, completeness `unscoped`,
+  297 expected = 297 collected, passed; archive sha256 `48de4efc…`, equal to the artifact's `digest`).
+- Local validation (`validate-semantics.py`, `make check`): pass. Registration: pass. Release inventory: pass
+  (195 hashed, 139 semantic files).
+- Subject digest `sha256:6ff49c594c7a57cadb4a9f60ae197bc1a385cf46b34731fa7a83e09eb2319cf5`, unchanged.
+- **Still failing: the release sequence (F-416-3).** `release.gaps` is exactly
+  `docs/semantic-foundation on main holds non-version entries ['admission-evidence']` and the same on HEAD
+  (`check_admission_closure.py` `release_sequence`, the `VERSION_DIR` rule at lines 1785-1788). This is the only
+  gate between this packet and `RELEASED_CANDIDATE`. It is pre-existing on main and is not changed in this pull
+  request.
+
+The `--ci-evidence` envelope (`l9.projection-admission-ci-evidence/v1`, sha256 `a018a5b2…`, about 2.2 MB)
+grouped GitHub REST bodies verbatim: the run attempt, its jobs, the Analyze job log, l9-ci-core `org-ci.yml`
+at `CORE_SHA` and `compare/CORE_SHA...main`, the tested merge commit, and the receipt artifact record with its
+zip. It is not committed: it binds head `7939e359`, and the commit that adds this section moves the head, so
+on the new head it would read as another revision. Every record it held is named above and can be fetched again
+from run `49379396281`.
+
+The owner's `verify=PASS` needs this rerun on the exact head being admitted, with that head's own Core run and
+envelope.
 
 ## The precise change the operator would apply
 
@@ -106,6 +162,23 @@ What remains is the operator's alone (l9-projection-admission stages 6-7):
   held), the factory pins (l9-repo-template) and the compiler re-grade (G8 pack §6 step 7).
 - `#344`, the earlier registration attempt with refused digests, is superseded by this `apply` output (G8 pack
   §5).
+
+## Follow-ups (not blocking this packet; documentation only)
+
+- **Compiler binds only `candidate_not_admitted` (F-416-4).** `l9-semantic-compiler-engine`
+  `src/l9_semantic_compiler/product/compiler.py:1808` sets `_PROFILE_AUTHORITY_STATUS = "candidate_not_admitted"`
+  and `:1871` accepts only that status. Recording these profiles as admitted downstream needs an engine change.
+- **l9-conformance status flip after ADMIT (F-416-4).** At `58215d23` the four bodies carry `status: candidate`,
+  `lifecycle_stage: candidate`, `publication.admitted: false`, and `INDEX.yaml` marks them candidate.
+  `admit-profiles.py` does not check these fields. The owner flips them after ADMIT; any byte change there gives
+  new digests, so it is a later subject, not an edit to this one.
+- **Selector/key mismatch, pre-existing (F-416-6).** The Foundation stage selectors read `$.published_profiles`
+  (`semantics/projection_profiles.yaml:722-726, 914, 1118, 1157`), but the class carries only `admitted_profiles`
+  (`:109`), so no projection observes the new entries. Path roots also differ: admitted `core@1` uses
+  `catalog/fixture-profile-core-1.yaml` (`:113`), the new entries use `l9_conformance/catalog/…`. Both belong to
+  a separate Foundation subject.
+- **Release-sequence gate (F-416-3).** Exempt `admission-evidence/` in `release_sequence` or move that store, in
+  Foundation tooling, then rerun the closure check here.
 
 ## Authority
 
