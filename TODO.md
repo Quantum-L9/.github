@@ -50,6 +50,6 @@ Check:
 
 The candidate is `docs/candidates/L9_Operator_Alignment_v2_Admission_v2.0.0/`.
 
-- Finalize the Cursor-Governance host revision once the `/meta-planner` mode PR merges, then re-seal.
-- Owner: decide the exact `subject_digest` and record the decision in the candidate README.
-- On approval, adopt the overlay into `strategy/` in its own PR. Activation stays separate: producer, consumer, grants and opt-in.
+- Finalize the Cursor-Governance host revision once the `/meta-planner` mode PR merges, then re-seal. Until then the subject is not decidable.
+- Owner: decide the exact re-sealed `subject_digest` and record the decision in the candidate README.
+- On approval, copy the overlay's files into `strategy/` in its own PR. This adds `strategy/operator_source_contract_v2.yaml` (`@2`) beside the admitted `strategy/operator_source_contract.yaml` (`@1`), which stays byte-for-byte unchanged; `@2` never replaces the `@1` path. Activation stays separate: producer, consumer, grants and opt-in.

@@ -4,7 +4,7 @@
   "foundation": {
     "repository": "Quantum-L9/.github",
     "main": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
-    "v1_files_copied_to": "support/evidence/v1/strategy/",
+    "v1_files_copied_to": "support/evidence/v1/strategy/ (all 8 strategy/ files, including the admitted operator_source_contract.yaml @1)",
     "v1_subject_digest": "sha256:4db9854e950737ebefa337323152d1f7776482e137aee3c0204698cdfb1951bc"
   },
   "candidate_pack": {
@@ -12,7 +12,7 @@
     "pull_request": 45,
     "head": "56087cdcad729b63410a11963b596da39e84294d",
     "path": "strategy/candidates/L9_Operator_Alignment_v2_candidate",
-    "own_sha256sums_verified": "16/16 OK",
+    "own_sha256sums_verified": "14/16 OK in support/evidence/pack/; the 2 withheld_private_material files below are not copied",
     "copied_to": "support/evidence/pack/",
     "withheld_private_material": {
       "sources/conversation.jsonl": "7a1a9cb884f11d85549ae86fcb0349bedef2696bd3cc7d7701bafa9a543d9d79",

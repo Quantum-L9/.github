@@ -3,17 +3,19 @@
 **Passed locally** (`support/tools/validate_v2.py`, output in `local_admission_validation.json`):
 
 - Six subject files sealed by `OPERATOR_RELEASE_MANIFEST.json`, with the `subject_digest` method v1 uses.
+- The admitted `l9.compiler/operator-source@1` contract preserved byte-exact (v1 evidence copy, manifest `retained_predecessor_contract`, and live `strategy/` when checked out in this repository); `@2` sits at `strategy/operator_source_contract_v2.yaml` and never at the `@1` path.
 - Doctrine byte-identical to the admitted v1 Doctrine.
-- Every v1 Intent `content` entry and `relationship_to_strategy` preserved.
+- Every v1 Intent section marked `retain_exact_predecessor_meaning` preserved, including `/authority`, every `content` entry and `relationship_to_strategy`.
 - No v1 selector or coding-agent obligation dropped.
-- All privileged selectors allowlisted and resolvable.
+- All privileged selectors allowlisted and resolvable, and every allowlist entry itself a plain, resolvable pointer (no empty, `.` or `..` segment; never Why or unadopted values).
+- Every declared non-grant flag present and literally true: `view_rules` (including `no_view_grants_permissions`), profile `semantic_authority` (including `read_or_projection_is_not_authorization`), and the `runtime_boundary` and `visibility` booleans.
 - Why selected into no view.
 - `coding_agent` restricted to delegated obligations, with source quotations and digests verified.
 - Every activation-contract guard true.
 - The source contract is proposed, operator-scoped and never globally registered.
 - `ADMISSION.md` v1 text preserved byte-for-byte.
 - Previews re-render byte-identical.
-- Eight negative controls fail closed.
+- Fifteen negative controls fail closed, including a flipped or dropped `no_view_grants_permissions`, a flipped `read_or_projection_is_not_authorization`, and relative (`/../../why_rationale_reference`, `/content/../…`) or unresolvable allowlist entries.
 
 Mutation probes confirm that the validator fails on each of the following:
 - a Why selector;
@@ -40,6 +42,6 @@ Mutation probes confirm that the validator fails on each of the following:
 - The pack declined to migrate that view in its CTO-first scope, and this candidate does not either. The `coding_agent` binding stays `BLOCKED_PRIVACY`.
 
 **Private material:**
-- The pack's `sources/conversation.jsonl` and `capture.yaml` are not copied here.
+- The pack's `sources/conversation.jsonl` and `capture.yaml` are not copied here, so `support/evidence/pack/SHA256SUMS` verifies 14 of its 16 entries from this copy; the other 2 are these withheld files.
 - They stay in private `Quantum-L9/l9-wip` #45, referenced by sha256 in `support/evidence/source-revision-map.json`.
 - Repository visibility is not role-scoped access.
