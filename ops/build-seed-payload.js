@@ -175,11 +175,15 @@ function applyRepoPlaceholders(text, repository) {
 }
 
 /**
- * Managed seed files: kept equal to the org version on every seed, so a drifted
- * or older copy is replaced rather than left as it is. Every other seed file is
- * missing-only. `.github/CODEOWNERS` is the org's `policies/CODEOWNERS` and is
- * seeded whether or not the repository also carries a root `CODEOWNERS` (GitHub
- * reads `.github/CODEOWNERS` first, so the org file is the one that applies).
+ * Managed seed files: kept equal to the managed version on every seed, so a
+ * drifted or older copy is replaced rather than left as it is. Every other seed
+ * file is missing-only. `.github/CODEOWNERS` is the org's `policies/CODEOWNERS`
+ * rows with the repository's own lines kept ahead of them, so the org rows win
+ * every path they name (last match wins; decideManagedCodeowners, ADR 0019
+ * revision 2026-12-16). It is seeded whether or not the repository also
+ * carries a root `CODEOWNERS` (GitHub reads `.github/CODEOWNERS` first, so the
+ * managed file is the one that applies), and not at all when the platform-team
+ * lookup fails.
  * `.github/dependabot.yml` is rendered per repository root, ADR
  * docs/adr/0019-dependabot-managed-rendered.md. A repository opts out of the
  * restore with `.l9/no-sync`.
@@ -227,7 +231,9 @@ function namesPlatformTeam(line) {
 // and any other owner that merely starts with the team name.
 const PLATFORM_TOKEN_RE = /\s+@Quantum-L9\/platform(?=\s|$)/gi;
 function stripPlatformTeam(line) {
-	return String(line).replace(PLATFORM_TOKEN_RE, "").replace(/[ \t]+$/g, "");
+	return String(line)
+		.replace(PLATFORM_TOKEN_RE, "")
+		.replace(/[ \t]+$/g, "");
 }
 
 /**
@@ -750,7 +756,10 @@ function teamLookupFromTsv(fs, { teamsTsv = "", teamsUnavailable = "" } = {}) {
 	try {
 		text = fs.readFileSync(teamsTsv, "utf8");
 	} catch (err) {
-		return { state: "unknown", error: `team listing unreadable: ${err.message}` };
+		return {
+			state: "unknown",
+			error: `team listing unreadable: ${err.message}`,
+		};
 	}
 	const teams = text
 		.split("\n")

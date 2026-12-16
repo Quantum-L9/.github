@@ -27,9 +27,12 @@ name: Seed org templates into consumers
 # (MANAGED_SEED_PATHS in ops/build-seed-payload.js: .github/CODEOWNERS and the
 # rendered .github/dependabot.yml) whose text differs from the current org
 # version. Every other existing file is left as it is. `.github/CODEOWNERS` is
-# seeded whether or not the repository carries a root CODEOWNERS: GitHub reads
-# `.github/CODEOWNERS` first, so the org file is the one that applies. A
-# repository opts out of managed replacement with `.l9/no-sync`.
+# the org rows with the repository's own lines kept ahead of them (ADR 0019,
+# revision 2026-12-16), and is seeded whether or not the repository carries a
+# root CODEOWNERS: GitHub reads `.github/CODEOWNERS` first, so the managed file
+# is the one that applies. A failed platform-team lookup writes no CODEOWNERS
+# and fails that repository. A repository opts out of managed replacement with
+# `.l9/no-sync`.
 #
 # Targets: every active Quantum-L9 repository, plus `extra_targets` in
 # policies/repo-classes.yml (repositories outside the org, seeded with the same

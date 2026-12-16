@@ -1086,7 +1086,10 @@ async function managedRestoreScenarios(run, label) {
 				),
 				`${label}: listTeams ${status} is not a named failure row`,
 			);
-			assert.ok(r.failures.length > 0, `${label}: listTeams ${status} did not fail the run`);
+			assert.ok(
+				r.failures.length > 0,
+				`${label}: listTeams ${status} did not fail the run`,
+			);
 		}
 
 		// A complete listing without the team is a genuine negative: the team is
@@ -1107,12 +1110,16 @@ async function managedRestoreScenarios(run, label) {
 			r.calls.filter((c) => c.name === "git.createBlob")[idx].args.content,
 			"base64",
 		).toString("utf8");
-		const rules = text.split("\n").filter((l) => l.trim() && !l.startsWith("#"));
+		const rules = text
+			.split("\n")
+			.filter((l) => l.trim() && !l.startsWith("#"));
 		assert.ok(!rules.some((l) => /@Quantum-L9\/platform(\s|$)/.test(l)));
 		assert.ok(rules.includes("* @old-owner"));
 		assert.ok(rules.some((l) => /^\/\.github\/\s+@cryptoxdog$/.test(l)));
 		assert.ok(
-			r.rows.some((row) => /UNRESOLVED_OWNER: @Quantum-L9\/platform/.test(row[2])),
+			r.rows.some((row) =>
+				/UNRESOLVED_OWNER: @Quantum-L9\/platform/.test(row[2]),
+			),
 		);
 		assert.ok(r.failures.length > 0);
 	}

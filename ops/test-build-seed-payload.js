@@ -575,7 +575,9 @@ try {
 		"/z/ @Quantum-L9/platform",
 		"",
 	].join("\n");
-	const merged = mergeManagedCodeowners(org, repoLines, { teamResolves: false });
+	const merged = mergeManagedCodeowners(org, repoLines, {
+		teamResolves: false,
+	});
 	const lines = merged.text.split("\n");
 	assert.ok(
 		lines.includes("/x/ @Quantum-L9/platform-admins @bob"),
@@ -644,7 +646,10 @@ try {
 	// Pages are followed: the team on page 2 resolves; a full last page is not
 	// taken as the end of the listing.
 	const pages = [
-		Array.from({ length: 100 }, (_, i) => ({ slug: `t${i}`, permission: "push" })),
+		Array.from({ length: 100 }, (_, i) => ({
+			slug: `t${i}`,
+			permission: "push",
+		})),
 		[{ slug: "platform", permission: "maintain" }],
 	];
 	const seen = [];
@@ -676,7 +681,10 @@ try {
 	]) {
 		const payload = { ".github/CODEOWNERS": org, "SECURITY.md": "x\n" };
 		const decided = decideManagedCodeowners(payload, "* @repo\n", teamLookup);
-		assert.ok(!(".github/CODEOWNERS" in payload), "no managed CODEOWNERS write");
+		assert.ok(
+			!(".github/CODEOWNERS" in payload),
+			"no managed CODEOWNERS write",
+		);
 		assert.deepStrictEqual(decided.unresolvedOwners, []);
 		assert.match(
 			decided.lookupFailure,

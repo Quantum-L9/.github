@@ -1,6 +1,10 @@
-# Managed by Quantum-L9/.github — do not edit here.
+# Managed by Quantum-L9/.github — do not edit the rows below here.
 # Edit policies/CODEOWNERS in the .github repo; changes are re-seeded by PR.
 # CODEOWNERS is not inheritable, so this file is physically copied per repo.
+# Repository-specific lines are kept: a reseed places them ABOVE this block,
+# and a line naming one of the paths below is replaced by the org row. Last
+# match wins, so the rows below own every path they name (ADR 0019, revision
+# 2026-12-16).
 #
 # Path-scoped only. Do not seed `* @Quantum-L9/platform` — that makes every
 # file a required review and the whole rule goes inert if the team slug

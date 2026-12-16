@@ -62,10 +62,12 @@ the class and path named. Every entrypoint is missing-only for unmanaged
 files; the shell path reports each existing file as kept and a second run is
 byte-identical. Every entrypoint also replaces the managed seed files
 (`MANAGED_SEED_PATHS`) when they differ from the current org version, in the
-same advisory PR: `.github/CODEOWNERS` (the exact `policies/CODEOWNERS`
-bytes, seeded into every class and whether or not the repository has a root
-`CODEOWNERS`; GitHub reads `.github/CODEOWNERS` first, so the org file is the
-one that applies) and `.github/dependabot.yml` (rendered for the repository
+same advisory PR: `.github/CODEOWNERS` (the `policies/CODEOWNERS` rows with
+the repository's own lines kept ahead of them, so the org rows win every path
+they name; seeded into every class and whether or not the repository has a root
+`CODEOWNERS`; GitHub reads `.github/CODEOWNERS` first, so the managed file is
+the one that applies; not written, and the repository failed, when the
+platform-team lookup fails — ADR 0019, revision 2026-12-16) and `.github/dependabot.yml` (rendered for the repository
 root, ADR `docs/adr/0019-dependabot-managed-rendered.md`). `.l9/no-sync` keeps
 them missing-only.
 
@@ -104,7 +106,8 @@ merging and carries the payload the run would propose again, the repository is
 reported `DECLINED` and skipped until the payload changes.
 
 `continuous-sync.yml` (Manual Update) restores the managed files on demand,
-without adding anything else. Manual Update restores `.github/CODEOWNERS` to the exact org bytes, and
+without adding anything else. Manual Update restores `.github/CODEOWNERS` to the org rows with the
+repository's own lines kept ahead of them, and
 `.github/dependabot.yml` to the render for the repository's root shape, when
 they drift. It skips a repository with `.l9/no-sync`, and acts only where the
 repository's class materializes the file: it resolves the class first and

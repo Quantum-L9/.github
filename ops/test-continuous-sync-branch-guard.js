@@ -192,7 +192,11 @@ function makeGithub({
 				listTeams: async (args) => {
 					calls.push({ name: "repos.listTeams", args });
 					if (teamsError)
-						throw errorWith(new Error(`HTTP ${teamsError}`), "status", teamsError);
+						throw errorWith(
+							new Error(`HTTP ${teamsError}`),
+							"status",
+							teamsError,
+						);
 					return { data: teams };
 				},
 				getContent: async (args) => {
@@ -210,9 +214,15 @@ function makeGithub({
 						args.ref === "base-sha" ? { ...files, ...atBase } : files;
 					// A repository root always lists: what the fixture holds, by its top-level names.
 					if (args.path === "") return { data: rootEntries(visible) };
-					if (args.path !== "" && !(args.path in visible) && !(args.path in dirs)) {
+					if (
+						args.path !== "" &&
+						!(args.path in visible) &&
+						!(args.path in dirs)
+					) {
 						const prefix = `${args.path}/`;
-						const kids = Object.keys(visible).filter((p) => p.startsWith(prefix));
+						const kids = Object.keys(visible).filter((p) =>
+							p.startsWith(prefix),
+						);
 						if (kids.length) {
 							const top = new Map();
 							for (const p of kids) {
@@ -1379,7 +1389,9 @@ async function codeownersTeamScenarios() {
 		);
 		assert.match(
 			r.detail,
-			new RegExp(`TEAM_LOOKUP_FAILED: @Quantum-L9/platform lookup failed \\(${status} `),
+			new RegExp(
+				`TEAM_LOOKUP_FAILED: @Quantum-L9/platform lookup failed \\(${status} `,
+			),
 		);
 		assert.ok(
 			r.failures.some((f) => /lookup failed/.test(f)),

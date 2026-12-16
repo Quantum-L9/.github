@@ -17,9 +17,12 @@
 # and a path is eligible only when the class-filtered seed payload
 # (ops/build-seed-payload.js) carries it. A malformed marker plans nothing.
 # Managed (overwrite, not missing-only — docs/DISTRIBUTION.md):
-#   .github/CODEOWNERS, .github/dependabot.yml   exact bytes, where the class
-#     materializes them. Every class materializes CODEOWNERS, and a root
-#     CODEOWNERS does not stop it (GitHub reads .github/CODEOWNERS first);
+#   .github/CODEOWNERS, .github/dependabot.yml   the managed bytes, where the
+#     class materializes them. CODEOWNERS is the org rows with the repository's
+#     own lines kept ahead of them (ADR 0019, revision 2026-12-16); a failed
+#     platform-team lookup plans no CODEOWNERS and fails the run. Every class
+#     materializes CODEOWNERS, and a root CODEOWNERS does not stop it (GitHub
+#     reads .github/CODEOWNERS first);
 #     self_governed does not receive dependabot.yml.
 #     dependabot.yml is RENDERED per repository root by
 #     ops/render-dependabot.js (ADR docs/adr/0019-dependabot-managed-rendered.md):

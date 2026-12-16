@@ -22,8 +22,10 @@
 # reviewable PR on this repository. See the job's comment.
 #
 # Managed seed files (MANAGED_SEED_PATHS in ops/build-seed-payload.js):
-# `.github/CODEOWNERS` (the org policies/CODEOWNERS, seeded into every class,
-# whether or not a root CODEOWNERS exists) and `.github/dependabot.yml`
+# `.github/CODEOWNERS` (the org policies/CODEOWNERS rows with the repository's
+# own lines kept ahead of them, ADR 0019 revision 2026-12-16; seeded into every
+# class, whether or not a root CODEOWNERS exists, and not at all when the
+# platform-team lookup fails) and `.github/dependabot.yml`
 # (rendered per repository root, ADR docs/adr/0019-dependabot-managed-rendered.md).
 # A sweep adds each when missing AND replaces it when it differs from the org
 # version, through the same advisory PR. A repository opts out of the
