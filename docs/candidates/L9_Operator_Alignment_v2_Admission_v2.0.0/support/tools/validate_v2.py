@@ -29,8 +29,26 @@ SUBJECT = {
     "strategy/alignment/operator_alignment.profile.yaml",
     "strategy/alignment/agent_views.yaml",
     "strategy/alignment/consumer_bindings.yaml",
-    "strategy/operator_source_contract.yaml",
+    "strategy/operator_source_contract_v2.yaml",
 }
+# Admitted predecessor contract: its path and bytes never change (L9-REVISION-001). The @2
+# successor lives at its own path beside it. The digest is the bytes of main's
+# strategy/operator_source_contract.yaml as admitted by Quantum-L9/.github#263 (8bf6c75).
+V1_CONTRACT_REL = "strategy/operator_source_contract.yaml"
+V1_CONTRACT_ID = "l9.compiler/operator-source@1"
+V1_CONTRACT_SHA256 = "72a772cb94d16f97d612d831f801a8dfd6abddd5e97b07be7a449844a93a33b7"
+V1_EVIDENCE = {
+    "ADMISSION.md",
+    "OPERATOR_DOCTRINE.yaml",
+    "OPERATOR_RELEASE_MANIFEST.json",
+    "operator_strategic_intent.yaml",
+    "operator_source_contract.yaml",
+    "alignment/operator_alignment.profile.yaml",
+    "alignment/agent_views.yaml",
+    "alignment/consumer_bindings.yaml",
+}
+# The live repository root, when the candidate is checked out inside Quantum-L9/.github.
+LIVE = CANDIDATE.parents[2]
 errors = []
 neg = {}
 
@@ -53,6 +71,8 @@ def pointer(obj, path):
         raise ValueError("invalid pointer")
     v = obj
     for key in path[1:].split("/"):
+        if key in ("", ".", ".."):
+            raise ValueError("relative or empty pointer segment")
         key = key.replace("~1", "/").replace("~0", "~")
         if not isinstance(v, dict) or key not in v:
             raise ValueError("unresolved selector")
@@ -70,6 +90,61 @@ def guarded_select(allowed, source, paths):
             raise ValueError("unadopted values")
         if p.startswith("/why") or "why_rationale" in p:
             raise ValueError("why selected")
+
+
+def allowlist_resolves(allowed, sources):
+    """Every allowlisted selector is a plain pointer that resolves and is never Why or unadopted."""
+    for source, paths in allowed.items():
+        if source not in sources:
+            raise ValueError("allowlist names an unknown source")
+        guarded_select(allowed, source, paths)
+        for p in paths:
+            pointer(sources[source], p)
+
+
+def no_authority(profile, views, bindings):
+    """Every declared non-grant flag must stay literally true; none may be dropped."""
+    required = {
+        "view_rules": (
+            views["view_rules"],
+            (
+                "no_view_grants_permissions",
+                "source_receipt_is_not_view_receipt",
+                "actual_grant_and_applicable_assignment_required",
+                "why_default_denied",
+            ),
+        ),
+        "semantic_authority": (
+            profile["semantic_authority"],
+            (
+                "read_or_projection_is_not_authorization",
+                "no_universal_operator_values",
+                "no_new_global_domain",
+                "source_instance_is_not_a_global_projection_profile",
+            ),
+        ),
+        "runtime_boundary": (
+            profile["runtime_boundary"],
+            (
+                "no_host_mode_or_projection_grants_permission",
+                "deny_consumer_activation_until_source_authority_and_access_are_verified",
+            ),
+        ),
+        "visibility": (
+            profile["visibility"],
+            ("projections_never_confer_credential_read_access",),
+        ),
+    }
+    for section, (block, keys) in required.items():
+        for key in keys:
+            if block.get(key) is not True:
+                raise ValueError("non-grant flag weakened: " + section + "." + key)
+        for key, val in block.items():
+            if isinstance(val, bool) and val is not True:
+                raise ValueError("non-grant flag weakened: " + section + "." + key)
+    for name, val in bindings["activation_contract"].items():
+        if val is not True:
+            raise ValueError("activation contract guard weakened: " + name)
 
 
 def reject(name, call):
@@ -96,7 +171,7 @@ I = read(S / "operator_strategic_intent.yaml")
 P = read(S / "alignment/operator_alignment.profile.yaml")
 V = read(S / "alignment/agent_views.yaml")
 B = read(S / "alignment/consumer_bindings.yaml")
-C = read(S / "operator_source_contract.yaml")
+C = read(S / "operator_source_contract_v2.yaml")
 M = json.loads((S / "OPERATOR_RELEASE_MANIFEST.json").read_text(encoding="utf-8"))
 M1 = json.loads((V1 / "OPERATOR_RELEASE_MANIFEST.json").read_text(encoding="utf-8"))
 
@@ -155,6 +230,16 @@ check(
 i1 = yaml.safe_load(i1_bytes)
 for key, value in i1["content"].items():
     check(I["content"].get(key) == value, "v1 intent content not preserved: " + key)
+check(I["authority"] == i1["authority"], "v1 intent authority not preserved")
+for carry in I["intent_graph"]["predecessor_carry_forward"]:
+    if carry["disposition"] == "retain_exact_predecessor_meaning":
+        try:
+            check(
+                pointer(I, carry["pointer"]) == pointer(i1, carry["pointer"]),
+                "v1 intent " + carry["pointer"] + " not preserved",
+            )
+        except ValueError as ex:
+            errors.append("carry-forward " + carry["pointer"] + " " + str(ex))
 check(
     I["relationship_to_strategy"] == i1["relationship_to_strategy"],
     "relationship_to_strategy drift",
@@ -247,14 +332,51 @@ for obj in CA["delegated_obligations"]:
         )
     except (TypeError, KeyError, ValueError) as ex:
         errors.append("coding obligation " + obj["id"] + " " + str(ex))
-for name, val in B["activation_contract"].items():
-    check(val is True, "activation contract guard weakened: " + name)
+try:
+    no_authority(P, V, B)
+except (ValueError, KeyError, TypeError) as ex:
+    errors.append(str(ex))
+try:
+    allowlist_resolves(allow, {"doctrine": D, "intent": I})
+except (ValueError, KeyError, TypeError) as ex:
+    errors.append("invalid allowlist " + str(ex))
 
 # --- source contract --------------------------------------------------------------------
 check(
     C["artifact_id"] == "l9.compiler/operator-source@2"
     and C["successor_of"] == "l9.compiler/operator-source@1",
     "source contract identity",
+)
+# --- admitted @1 contract preserved; @2 never occupies its path ---------------------------
+check(
+    {str(p.relative_to(V1)) for p in V1.rglob("*") if p.is_file()} == V1_EVIDENCE,
+    "v1 evidence set incomplete or changed",
+)
+v1_contract = (V1 / "operator_source_contract.yaml").read_bytes()
+check(
+    h(v1_contract) == V1_CONTRACT_SHA256
+    and yaml.safe_load(v1_contract)["artifact_id"] == V1_CONTRACT_ID,
+    "v1 operator-source@1 contract evidence changed",
+)
+if (LIVE / V1_CONTRACT_REL).is_file():
+    check(
+        (LIVE / V1_CONTRACT_REL).read_bytes() == v1_contract,
+        "live operator-source@1 contract not preserved byte-exact",
+    )
+check(
+    not (REPO / V1_CONTRACT_REL).exists() and V1_CONTRACT_REL not in SUBJECT,
+    "operator-source@2 occupies the admitted @1 path",
+)
+check(C["successor_of"] == V1_CONTRACT_ID, "source contract succession")
+check(
+    M.get("retained_predecessor_contract")
+    == {
+        "path": V1_CONTRACT_REL,
+        "artifact_id": V1_CONTRACT_ID,
+        "sha256": V1_CONTRACT_SHA256,
+        "disposition": "unchanged_outside_subject_successor_added_beside_never_in_place",
+    },
+    "manifest does not bind the unchanged operator-source@1 contract",
 )
 check(
     C["registry_boundary"]["registration_in_global_registry"] == "forbidden",
@@ -342,6 +464,68 @@ reject(
     ),
 )
 reject("missing-selector", lambda: pointer(D, "/foundational_ideology/missing"))
+reject("relative-pointer", lambda: pointer(I, "/../../why_rationale_reference"))
+
+
+def mutant(obj, path, value):
+    m = copy.deepcopy(obj)
+    target = m
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    return m
+
+
+reject(
+    "view-grants-permissions",
+    lambda: no_authority(
+        P, mutant(V, ["view_rules", "no_view_grants_permissions"], False), B
+    ),
+)
+reject(
+    "projection-is-authorization",
+    lambda: no_authority(
+        mutant(
+            P, ["semantic_authority", "read_or_projection_is_not_authorization"], False
+        ),
+        V,
+        B,
+    ),
+)
+reject(
+    "non-grant-flag-dropped",
+    lambda: no_authority(
+        P,
+        {
+            **V,
+            "view_rules": {
+                k: True for k in V["view_rules"] if k != "no_view_grants_permissions"
+            },
+        },
+        B,
+    ),
+)
+reject(
+    "allowlist-relative-why",
+    lambda: allowlist_resolves(
+        {**allow, "intent": allow["intent"] + ["/../../why_rationale_reference"]},
+        {"doctrine": D, "intent": I},
+    ),
+)
+reject(
+    "allowlist-relative-segment",
+    lambda: allowlist_resolves(
+        {**allow, "intent": allow["intent"] + ["/content/../content/enduring_purpose"]},
+        {"doctrine": D, "intent": I},
+    ),
+)
+reject(
+    "allowlist-unresolvable",
+    lambda: allowlist_resolves(
+        {**allow, "intent": allow["intent"] + ["/content/not_a_section"]},
+        {"doctrine": D, "intent": I},
+    ),
+)
 reject("invalid-pointer", lambda: pointer(D, "//foundational_ideology"))
 reject(
     "missing-graph-node", lambda: pointer(I, "/intent_graph/nodes/founder.not_a_node")

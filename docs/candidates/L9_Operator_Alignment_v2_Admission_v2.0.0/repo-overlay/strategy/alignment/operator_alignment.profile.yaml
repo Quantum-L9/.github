@@ -21,7 +21,7 @@ source_instances:
     ref: qap/l9-operator-strategic-intent
     revision: 2.0.0
     path: strategy/operator_strategic_intent.yaml
-    sha256: 1b40e26ceff5c6d22eccf59f939f57bb0bf979e2426ee8f1aff04156ed0c9ff3
+    sha256: 6d95328158923457b86368032e8749c1d100f44cdd542ce8ddb442046dcd7638
     authority_state: candidate_exact_owner_adoption_pending
     must_reference_doctrine_ref: qap/operator-doctrine
     must_reference_doctrine_revision: 1.0.0

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Seal (or with --check, verify) the v2 candidate's OPERATOR_RELEASE_MANIFEST.json.
 
-The manifest is the immutable submission identity: per-file sha256 of the six subject files and
+The manifest is the immutable submission identity: per-file sha256 of the six subject files (the @2 source
+contract at its own path, beside the unchanged admitted @1 contract) and
 a subject_digest computed exactly as v1 computes it (sha256 of the canonical JSON of the manifest
 without its subject_digest). Sealing records identity only; it admits nothing.
 """
@@ -32,8 +33,11 @@ SUBJECT_FILES = (
     "strategy/alignment/operator_alignment.profile.yaml",
     "strategy/alignment/agent_views.yaml",
     "strategy/alignment/consumer_bindings.yaml",
-    "strategy/operator_source_contract.yaml",
+    "strategy/operator_source_contract_v2.yaml",
 )
+# The admitted @1 contract keeps its path and bytes; the @2 successor is added beside it.
+V1_CONTRACT_REL = "strategy/operator_source_contract.yaml"
+V1_CONTRACT = V1_MANIFEST.parent / "operator_source_contract.yaml"
 
 
 def sha256(data):
@@ -94,9 +98,17 @@ def build():
             "consumer_bindings": doc("strategy/alignment/consumer_bindings.yaml")[
                 "revision"
             ],
-            "operator_source_contract": doc("strategy/operator_source_contract.yaml")[
+            "operator_source_contract": doc(
+                "strategy/operator_source_contract_v2.yaml"
+            )["artifact_id"],
+        },
+        "retained_predecessor_contract": {
+            "path": V1_CONTRACT_REL,
+            "artifact_id": yaml.safe_load(V1_CONTRACT.read_text(encoding="utf-8"))[
                 "artifact_id"
             ],
+            "sha256": sha256(V1_CONTRACT.read_bytes()),
+            "disposition": "unchanged_outside_subject_successor_added_beside_never_in_place",
         },
         "why_rationale_reference": {
             k: intent["why_rationale_reference"][k]

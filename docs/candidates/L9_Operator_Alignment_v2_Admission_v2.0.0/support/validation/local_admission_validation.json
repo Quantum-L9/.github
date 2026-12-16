@@ -9,6 +9,13 @@
     "duplicate-selection": "PASS",
     "why-selection": "PASS",
     "missing-selector": "PASS",
+    "relative-pointer": "PASS",
+    "view-grants-permissions": "PASS",
+    "projection-is-authorization": "PASS",
+    "non-grant-flag-dropped": "PASS",
+    "allowlist-relative-why": "PASS",
+    "allowlist-relative-segment": "PASS",
+    "allowlist-unresolvable": "PASS",
     "invalid-pointer": "PASS",
     "missing-graph-node": "PASS"
   },
@@ -24,6 +31,6 @@
   "global_semantics_admission": "NOT_REQUESTED",
   "live_derived_operator_projection": "NOT_PERFORMED",
   "host_acl_and_access_isolation": "NOT_VERIFIED",
-  "admission_subject_digest": "sha256:51aae7b637d4ff07dca27c6162e64dcd620645316d464683db00e961eec51e36",
+  "admission_subject_digest": "sha256:182ba8ba31e56056bb57b382744c1e867d511fd57355690048807079ef123666",
   "predecessor_subject_digest": "sha256:4db9854e950737ebefa337323152d1f7776482e137aee3c0204698cdfb1951bc"
 }

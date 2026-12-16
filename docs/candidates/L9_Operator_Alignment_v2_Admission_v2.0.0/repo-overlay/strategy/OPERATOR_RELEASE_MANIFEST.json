@@ -23,11 +23,11 @@
   },
   "files": {
     "strategy/OPERATOR_DOCTRINE.yaml": "2b454ee209764461030b39bb766a9adc94b92f4c3b10bb3a6b6188cb44b31f11",
-    "strategy/operator_strategic_intent.yaml": "1b40e26ceff5c6d22eccf59f939f57bb0bf979e2426ee8f1aff04156ed0c9ff3",
-    "strategy/alignment/operator_alignment.profile.yaml": "60e04473a2eac63d5cc3d533963206bb303639b97c14bae088832967f762b70d",
-    "strategy/alignment/agent_views.yaml": "d4aa310f47e5926f93babfd970161463b6abfcdcc09301ffebcbbe5fa3e69396",
+    "strategy/operator_strategic_intent.yaml": "6d95328158923457b86368032e8749c1d100f44cdd542ce8ddb442046dcd7638",
+    "strategy/alignment/operator_alignment.profile.yaml": "344012781c7c29c476696900c83cfc7e93078fa9d57f4fa68d49cb487d2ff8e7",
+    "strategy/alignment/agent_views.yaml": "fb062f259eeaae0d68de53744cd58cade2ab7ddcfb3ce0ab2e0921378f2b27d3",
     "strategy/alignment/consumer_bindings.yaml": "23c64a3ad463d0de7949bb14649560a90b712615f610bde9a5b71b9955a17d91",
-    "strategy/operator_source_contract.yaml": "ed9886701d8142cf0631fd7d1aad592f0a7b967bec8f0ce95f22abe296b8ec68"
+    "strategy/operator_source_contract_v2.yaml": "ed9886701d8142cf0631fd7d1aad592f0a7b967bec8f0ce95f22abe296b8ec68"
   },
   "source_revisions": {
     "doctrine": "1.0.0",
@@ -36,6 +36,12 @@
     "views": "2.0.0",
     "consumer_bindings": "2.0.0",
     "operator_source_contract": "l9.compiler/operator-source@2"
+  },
+  "retained_predecessor_contract": {
+    "path": "strategy/operator_source_contract.yaml",
+    "artifact_id": "l9.compiler/operator-source@1",
+    "sha256": "72a772cb94d16f97d612d831f801a8dfd6abddd5e97b07be7a449844a93a33b7",
+    "disposition": "unchanged_outside_subject_successor_added_beside_never_in_place"
   },
   "why_rationale_reference": {
     "repository": "Quantum-L9/l9-wip",
@@ -51,5 +57,5 @@
     "sovereignty_and_independence",
     "durable_value_creation"
   ],
-  "subject_digest": "sha256:51aae7b637d4ff07dca27c6162e64dcd620645316d464683db00e961eec51e36"
+  "subject_digest": "sha256:182ba8ba31e56056bb57b382744c1e867d511fd57355690048807079ef123666"
 }
