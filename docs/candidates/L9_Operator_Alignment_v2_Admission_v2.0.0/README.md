@@ -51,7 +51,8 @@ and registers nothing in `semantics/`.
 
 ## Before the decision (finalize)
 
-The Cursor-Governance mode PR (stacked on #2154) is not merged yet. When it merges:
+The Cursor-Governance mode PR, Quantum-L9/Cursor-Governance#2157 (stacked on #2154), is not
+merged yet. When it merges:
 1. Set `consumer_bindings.authority_snapshot.host_main_sha` and
    `agent_views.meta_planner.host_mode_basis.revision` to its merge commit, and drop
    `revision_state`.

@@ -23,7 +23,7 @@
     "repository": "Quantum-L9/Cursor-Governance",
     "main": "6067eef5147649605b66a5136b0318c84c37e1d2",
     "meta_planner_mode_commit": "8a11a1227f214c1f7b6c1c34ee7c46d30051dbac",
-    "meta_planner_mode_state": "unmerged; stacked on Cursor-Governance #2154 (strategic-metacognition@2 binding)",
+    "meta_planner_mode_state": "unmerged; Cursor-Governance #2157, stacked on #2154 (strategic-metacognition@2 binding)",
     "decision_record": "docs/decisions/ADR-0058-meta-planner-mode-and-mode-generic-operator-view.md (Cursor-Governance #2155)",
     "meta_planner_mode_live_check": "ACTIVE; 5 of 5 projections ADMITTED_AND_CURRENT against .github 56e0bb25 (admitted head a30491ef, v3.60.0)"
   },
