@@ -7,9 +7,14 @@ This organization uses a governed CI constellation. All CI pipelines are owned b
 CI workflows at all — canonical CI is `Quantum-L9/l9-ci-core/.github/workflows/org-ci.yml`,
 enforced by an organization required-workflow ruleset.
 
-Organization policy (`policies/ORG_INVARIANTS.yaml`) and organization semantics
-are the authority. `CANONICAL_LAW.md` in `Quantum-L9/Cursor-Governance` is local
-operating law. `rules/*.mdc` are local operating rules.
+`policies/ORG_INVARIANTS.yaml` is the canonical location of organization policy.
+Its current revision, 4.1.0, is a candidate: it is not owner-admitted, and its
+release is BLOCKED (`policies/ORG_INVARIANTS.yaml` header;
+`policies/OWNER_ADMISSION_PACKET.md` governs admission). Do not treat it as
+admitted policy until `policies/verify_release.py` verifies it. Organization
+semantics remain authoritative over local operating law.
+`CANONICAL_LAW.md` in `Quantum-L9/Cursor-Governance` is not the organization
+policy source; it is local operating law. `rules/*.mdc` are local operating rules.
 
 ## Language & Tooling
 
