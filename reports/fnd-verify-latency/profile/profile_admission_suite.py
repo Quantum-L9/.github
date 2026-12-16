@@ -49,50 +49,49 @@ def classify(args: object) -> str:
     return "proc:other"
 
 
-_orig_run = subprocess.run
 _orig_popen = subprocess.Popen
-_orig_check_output = subprocess.check_output
-
-
-def _wrap_run(*args, **kwargs):
-    cmd = args[0] if args else kwargs.get("args")
-    kind = classify(cmd)
-    t0 = time.perf_counter()
-    try:
-        return _orig_run(*args, **kwargs)
-    finally:
-        COUNTS[kind] += 1
-        TIMES[kind] += time.perf_counter() - t0
 
 
 class _WrappedPopen(_orig_popen):
+    """Record each child process exactly once.
+
+    ``subprocess.run`` and ``subprocess.check_output`` both create a ``Popen``
+    (``check_output`` through ``run``), and one ``run`` can call ``wait`` more
+    than once (``communicate`` and the context-manager exit). Counting in the
+    ``run``/``check_output`` wrappers and on every ``wait`` therefore counted
+    one subprocess several times. Only the ``Popen`` layer counts now, and only
+    the first time the process is observed to have exited.
+    """
+
     def __init__(self, args, *a, **k):
         self._kind = classify(args)
         self._t0 = time.perf_counter()
+        self._recorded = False
         super().__init__(args, *a, **k)
+
+    def _record(self) -> None:
+        if self._recorded or self.returncode is None:
+            return
+        self._recorded = True
+        COUNTS[self._kind] += 1
+        TIMES[self._kind] += time.perf_counter() - self._t0
 
     def wait(self, timeout=None):
         try:
             return super().wait(timeout=timeout)
         finally:
-            COUNTS[self._kind] += 1
-            TIMES[self._kind] += time.perf_counter() - self._t0
+            self._record()
+
+    def poll(self):
+        try:
+            return super().poll()
+        finally:
+            self._record()
 
 
-def _wrap_check_output(*args, **kwargs):
-    cmd = args[0] if args else kwargs.get("args")
-    kind = classify(cmd)
-    t0 = time.perf_counter()
-    try:
-        return _orig_check_output(*args, **kwargs)
-    finally:
-        COUNTS[kind] += 1
-        TIMES[kind] += time.perf_counter() - t0
-
-
-subprocess.run = _wrap_run  # type: ignore[assignment]
+# subprocess.run and subprocess.check_output resolve Popen from the module
+# namespace, so replacing it here is enough to see every child they start.
 subprocess.Popen = _WrappedPopen  # type: ignore[misc,assignment]
-subprocess.check_output = _wrap_check_output  # type: ignore[assignment]
 
 
 def _wrap_fn(mod, name: str) -> None:
