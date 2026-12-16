@@ -2727,6 +2727,107 @@ class CommittedReadAvailability(_Case):
         self.assertIsNot(again.reasons, admitted.reasons)
 
 
+class CommittedReadGlobAbsence(unittest.TestCase):
+    """An absent committed path holding a glob character is absent, not empty (PR 412).
+
+    Without a revision terminator, git show retries an unresolvable ``<commit>:<rel>``
+    whose rel holds ``*``, ``?`` or ``[`` as a pathspec and exits 0 with no output. The
+    committed read must still report such a path as absent (None), must not store it as
+    empty bytes, and SC-008 must still refuse a HASHES entry naming it; a genuinely
+    empty committed file still reads as b"".
+    """
+
+    GLOBS = ("docs/ghost*.md", "docs/ghost?.md", "docs/[g]host.md")
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.repo = Path(holder.name) / "repo"
+        self.repo.mkdir()
+
+    def _commit_files(self, files: dict[str, bytes]) -> None:
+        _git(self.repo, "init", "--quiet")
+        for rel, data in files.items():
+            target = self.repo / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        _commit(self.repo, "fixture")
+
+    def test_absent_glob_path_reads_as_absent_and_is_not_stored_as_empty(
+        self,
+    ) -> None:
+        import check_admission_closure as cac
+
+        self._commit_files({"docs/empty.md": b"", "docs/kept.md": b"kept\n"})
+        committed = cac.Tree(self.repo, "HEAD")
+        for rel in self.GLOBS:
+            with self.subTest(rel=rel):
+                self.assertIsNone(committed.read(rel))
+                with cac.reuse_scope():
+                    self.assertIsNone(committed.read(rel))
+                    self.assertIsNone(committed.read(rel))  # the stored absence
+        # A genuinely empty committed file is still empty bytes, not absent.
+        self.assertEqual(committed.read("docs/empty.md"), b"")
+        with cac.reuse_scope():
+            self.assertEqual(committed.read("docs/empty.md"), b"")
+            self.assertEqual(committed.read("docs/empty.md"), b"")
+        self.assertEqual(committed.read("docs/kept.md"), b"kept\n")
+
+    def test_release_inventory_refuses_a_dangling_glob_hash_entry(self) -> None:
+        import check_admission_closure as cac
+
+        def sha(data: bytes) -> str:
+            return hashlib.sha256(data).hexdigest()
+
+        version = "v9.9.9"
+        base = f"{cac.RELEASES}/{version}"
+        manifest = (
+            b"contains **1** canonical semantic YAML files\n"
+            b"`semantics/a.yaml`\n"
+            b"contains **1** accepted ADRs\n"
+        )
+        files = {
+            "semantics/a.yaml": b"a: 1\n",
+            "docs/adr/ADR-001-x.md": b"# ADR\n",
+            "docs/adr/README.md": b"# index\n",
+            f"{base}/MANIFEST.md": manifest,
+        }
+        for glob in self.GLOBS:
+            with self.subTest(entry=glob):
+                lines = [
+                    f"{sha(files['semantics/a.yaml'])}  ./semantics/a.yaml",
+                    f"{sha(files['docs/adr/ADR-001-x.md'])}  ./docs/adr/ADR-001-x.md",
+                    f"{sha(files['docs/adr/README.md'])}  ./docs/adr/README.md",
+                    f"{sha(manifest)}  ./MANIFEST.md",
+                    f"{sha(b'')}  ./{glob}",
+                ]
+                hashes = ("\n".join(lines) + "\n").encode()
+                (self.repo / base).mkdir(parents=True, exist_ok=True)
+                self._commit_files({**files, f"{base}/HASHES.sha256": hashes})
+                dangling = (
+                    f"{version}: HASHES.sha256 hashes ./{glob}, which does not exist"
+                )
+                for label, tree in (
+                    ("committed", cac.Tree(self.repo, "HEAD")),
+                    ("worktree", cac.Tree(self.repo)),
+                ):
+                    verdict = cac.release_inventory(tree, version)
+                    self.assertEqual(verdict["status"], "fail", (label, verdict))
+                    self.assertIn(dangling, verdict["gaps"], (label, verdict))
+                with cac.reuse_scope():
+                    verdict = cac.release_inventory(
+                        cac.Tree(self.repo, "HEAD"), version
+                    )
+                self.assertEqual(verdict["status"], "fail", verdict)
+                self.assertIn(dangling, verdict["gaps"], verdict)
+                # The complete inventory without the dangling entry passes, so the
+                # refusal above is the glob entry and nothing else.
+                clean = ("\n".join(lines[:-1]) + "\n").encode()
+                self._commit_files({**files, f"{base}/HASHES.sha256": clean})
+                passed = cac.release_inventory(cac.Tree(self.repo, "HEAD"), version)
+                self.assertEqual(passed["status"], "pass", passed)
+
+
 class LegacyEvidenceBinding(unittest.TestCase):
     """Legacy evidence runs at exactly the commit that keys its reuse (PR 412)."""
 
