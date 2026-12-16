@@ -35,11 +35,13 @@ The change reuses that identical work at the admission owner. As of
   earlier this reuse was process-wide.
 - committed reads try `git show` first. Absence is decided by the commit's
   own tree (`ls-tree`); an entry whose object cannot be read is UNRESOLVED and
-  is not stored. Known defect F-pr412-1: for an absent path that contains a
-  glob character (`*`, `?`, `[`), `git show` exits 0 with no output, so the
-  committed read returns empty bytes instead of absence. A fix is pending on
-  the #412 branch. Until it lands, this record does not claim that every
-  missing committed path is treated as absent.
+  is not stored. Defect F-pr412-1 (fixed on the #412 branch in `06b54e9`):
+  for an absent path that contains a glob character (`*`, `?`, `[`),
+  `git show <commit>:<rel>` without `--` exited 0 with no output, so the
+  committed read returned empty bytes instead of absence. The read now ends
+  with `--`, and `CommittedReadGlobAbsence` in `test_admission_runtime.py`
+  pins it. The timings in this record were taken before that fix; it adds no
+  extra git call.
 - identical committed evaluations reuse an ADMITTED or NOT_ADMITTED verdict
   on the same reader, keyed with the evidence fingerprint
 - one live GitHub reader is reused per checkout
@@ -132,8 +134,8 @@ for the hosted sample.
   `151179805249`), far above the 300s target and the 180s aim. The 715s job
   wall and 634.569s suite from `53cd6c4` are superseded and were also above
   both targets.
-- F-pr412-1 (absent glob-character path read as empty bytes) is open on the
-  #412 branch; see "What was done".
+- F-pr412-1 (absent glob-character path read as empty bytes) is fixed on the
+  #412 branch (`06b54e9`); see "What was done".
 - The standalone `admission-suite` job is skipped on a default-base pull
   request, because that suite already runs inside Analyze. A hosted
   standalone after-measurement for this head is therefore still unavailable
