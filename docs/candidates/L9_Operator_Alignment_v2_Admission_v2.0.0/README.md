@@ -1,0 +1,85 @@
+# Operator Alignment v2.0.0 | Operator-scoped admission candidate
+
+**Decision status: CANDIDATE, ready for the owner's exact-subject decision.** This package
+**does not self-admit**. It changes no live `strategy/` file, activates no view, mode or grant,
+and registers nothing in `semantics/`.
+
+## Subject
+
+| | |
+|---|---|
+| `subject_digest` | `sha256:51aae7b637d4ff07dca27c6162e64dcd620645316d464683db00e961eec51e36` (`repo-overlay/strategy/OPERATOR_RELEASE_MANIFEST.json`) |
+| Subject files | `OPERATOR_DOCTRINE.yaml` (unchanged v1 bytes), `operator_strategic_intent.yaml` 2.0.0, `alignment/operator_alignment.profile.yaml` 2.0.0, `alignment/agent_views.yaml` 2.0.0, `alignment/consumer_bindings.yaml` 2.0.0, `operator_source_contract.yaml` (proposed `l9.compiler/operator-source@2`) |
+| Predecessor | v1.0.0, `subject_digest` `sha256:4db9854e…51bc` (`strategy/OPERATOR_RELEASE_MANIFEST.json` on main) |
+| Candidate source | `Quantum-L9/l9-wip` #45 @`56087cdc`, `strategy/candidates/L9_Operator_Alignment_v2_candidate/` (16/16 of its own checksums verified) |
+| Founder direction | 2026-12-15, Cursor-Governance session_013kCcgNrGzvoMvaKPqXJoLQ: make this candidate a formal candidate ready for admission to `Quantum-L9/.github`. Preparation is not approval. |
+
+## What changes on adoption
+
+- **Intent 2.0.0.** The single proposed Intent source. It keeps every v1 Intent `content` entry
+  and `relationship_to_strategy` unchanged; the validator re-proves this against the byte-exact
+  v1 copies. It also incorporates the 36-node / 48-edge Founder Intent graph.
+- **Profile, views and bindings @2.** These are reconciled to the declared Cursor-Governance mode
+  contracts. Two revisions were made here, relative to the pack:
+  - `agent_views.meta_planner`: `global_profiles` gains
+    `l9.projection/strategic-planning-context@2`, and the view gains a `host_mode_basis`.
+    It now equals the `/meta-planner` mode selection (Cursor-Governance ADR-0058).
+  - `consumer_bindings.meta_planner`: `mode: /meta-planner`,
+    `repo_entrypoint: Quantum-L9/Cursor-Governance:commands/meta-planner.md`,
+    `status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND`.
+- **`operator_source_contract.yaml`.** A proposal to extend the existing operator-source producer
+  to adopted Intent and role-view verification. It is not implemented, and v1 receipts keep
+  their meaning.
+- **`ADMISSION.md`.** The v1 text is unchanged. A v2 section is appended with status PENDING.
+
+## Non-effects
+
+- Adoption grants no agent access, Plan mutation, Strategic Authority, execution or financial
+  authority, and no global semantic admission.
+- No view becomes live on adoption. Activation stays behind:
+  - exact source adoption;
+  - a qualified producer;
+  - a verified consumer;
+  - actual grants;
+  - explicit opt-in;
+  - reviewed behavior.
+
+  A missing input blocks only the affected consumer.
+- The private Founder Why is referenced by revision and hash only and selected into no view.
+  Proposed Doctrine values stay unadopted.
+- `coding_agent` stays `BLOCKED_PRIVACY`.
+
+## Before the decision (finalize)
+
+The Cursor-Governance mode PR (stacked on #2154) is not merged yet. When it merges:
+1. Set `consumer_bindings.authority_snapshot.host_main_sha` and
+   `agent_views.meta_planner.host_mode_basis.revision` to its merge commit, and drop
+   `revision_state`.
+2. Run `support/tools/render_alignment_v2.py`, then `seal_release_manifest_v2.py`, then
+   `validate_v2.py`.
+3. Update the `subject_digest` above.
+
+The owner decides the digest that results, not the one above.
+
+## Owner decision
+
+> *Empty until the owner records it: the verbatim decision, the exact `subject_digest` it
+> approves, the date and the session.*
+
+## Verify
+
+```bash
+python3 support/tools/render_alignment_v2.py --check
+python3 support/tools/seal_release_manifest_v2.py --check
+python3 support/tools/validate_v2.py   # PASS_LOCAL_ADMISSION_CANDIDATE, exit 0
+```
+
+Scope and open gates: `support/validation/LIMITATIONS.md`. Acceptance scenarios:
+`support/tests/acceptance_scenarios_v2.yaml`. These are 18 v2 cases; the 8 producer and 4
+consumer negatives are the fixtures for the operator-source v2 producer and the
+Cursor-Governance consumer. The 55 v1 cases carry forward. Evidence:
+`support/evidence/` (pack copy, byte-exact v1 sources, source-revision map). Review annex,
+outside the subject: `support/evidence/pack/review/foundation-ii-placement.yaml`.
+
+This is operator-scoped content, not `semantics/` law. The in-repo `l9-projection-admission`
+lane does not apply unless a separate global semantic change is proposed.

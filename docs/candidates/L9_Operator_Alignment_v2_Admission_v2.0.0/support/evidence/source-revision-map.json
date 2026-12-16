@@ -1,0 +1,36 @@
+{
+  "schema": "operator-v2-source-revision-map",
+  "observed_at": "2026-12-16",
+  "foundation": {
+    "repository": "Quantum-L9/.github",
+    "main": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+    "v1_files_copied_to": "support/evidence/v1/strategy/",
+    "v1_subject_digest": "sha256:4db9854e950737ebefa337323152d1f7776482e137aee3c0204698cdfb1951bc"
+  },
+  "candidate_pack": {
+    "repository": "Quantum-L9/l9-wip",
+    "pull_request": 45,
+    "head": "56087cdcad729b63410a11963b596da39e84294d",
+    "path": "strategy/candidates/L9_Operator_Alignment_v2_candidate",
+    "own_sha256sums_verified": "16/16 OK",
+    "copied_to": "support/evidence/pack/",
+    "withheld_private_material": {
+      "sources/conversation.jsonl": "7a1a9cb884f11d85549ae86fcb0349bedef2696bd3cc7d7701bafa9a543d9d79",
+      "capture.yaml": "002ad7b215362fc1ca46b11893de470ae6db811c1fc8824fd098b71f1d542626"
+    }
+  },
+  "host": {
+    "repository": "Quantum-L9/Cursor-Governance",
+    "main": "6067eef5147649605b66a5136b0318c84c37e1d2",
+    "meta_planner_mode_commit": "8a11a1227f214c1f7b6c1c34ee7c46d30051dbac",
+    "meta_planner_mode_state": "unmerged; stacked on Cursor-Governance #2154 (strategic-metacognition@2 binding)",
+    "decision_record": "docs/decisions/ADR-0058-meta-planner-mode-and-mode-generic-operator-view.md (Cursor-Governance #2155)",
+    "meta_planner_mode_live_check": "ACTIVE; 5 of 5 projections ADMITTED_AND_CURRENT against .github 56e0bb25 (admitted head a30491ef, v3.60.0)"
+  },
+  "role_projection": {
+    "ref": "l9.projection/strategic-metacognition@2",
+    "admitted_in": "Semantic Foundation v3.35.0, ADR-032, Quantum-L9/.github#232 (1f034a9e)",
+    "profile_digest": "sha256:d70fdbf1fc7bd00deccb2e8534ded4606749616d57466e595874883144acc708",
+    "composition_digest": "sha256:cd46f3cae3c87dfd5f3d15072c957268de3fa6ecc324dc61000da7ccd653e09f"
+  }
+}

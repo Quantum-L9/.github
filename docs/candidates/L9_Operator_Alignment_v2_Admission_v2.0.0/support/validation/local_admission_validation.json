@@ -1,0 +1,29 @@
+{
+  "schema": "operator-v2-local-admission-validation",
+  "status": "PASS_LOCAL_ADMISSION_CANDIDATE",
+  "errors": [],
+  "negative_controls": {
+    "unadopted-value": "PASS",
+    "broad-core-values": "PASS",
+    "not-allowlisted": "PASS",
+    "duplicate-selection": "PASS",
+    "why-selection": "PASS",
+    "missing-selector": "PASS",
+    "invalid-pointer": "PASS",
+    "missing-graph-node": "PASS"
+  },
+  "subject_files_verified": 6,
+  "role_views": 5,
+  "predecessor_semantic_preservation": "PASS",
+  "behavioral_scenarios_specified": 18,
+  "producer_negative_controls_specified": 8,
+  "consumer_negative_controls_specified": 4,
+  "behavioral_scenarios_executed": 0,
+  "owner_exact_subject_decision": "NOT_RECORDED",
+  "operator_adoption_into_github": "NOT_PERFORMED",
+  "global_semantics_admission": "NOT_REQUESTED",
+  "live_derived_operator_projection": "NOT_PERFORMED",
+  "host_acl_and_access_isolation": "NOT_VERIFIED",
+  "admission_subject_digest": "sha256:51aae7b637d4ff07dca27c6162e64dcd620645316d464683db00e961eec51e36",
+  "predecessor_subject_digest": "sha256:4db9854e950737ebefa337323152d1f7776482e137aee3c0204698cdfb1951bc"
+}

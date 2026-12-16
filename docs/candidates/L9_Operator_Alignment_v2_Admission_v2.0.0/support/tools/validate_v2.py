@@ -1,0 +1,413 @@
+#!/usr/bin/env python3
+"""Read-only, local Operator Alignment v2 admission-candidate verifier.
+
+Successor of the v1 candidate's validate_v1.py. Not a global semantic authority check, not an
+admission and not a runtime qualification: it proves the package is internally consistent,
+sealed, predecessor-preserving and fail-closed on its negative controls. Exit 0 only when every
+check passes; the JSON report names every failure.
+"""
+
+import copy
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+CANDIDATE = Path(__file__).resolve().parents[2]
+REPO = CANDIDATE / "repo-overlay"
+S = REPO / "strategy"
+SUP = CANDIDATE / "support"
+V1 = SUP / "evidence" / "v1" / "strategy"
+TOOLS = SUP / "tools"
+ROLES = {"planner", "meta_planner", "cto", "architect", "coding_agent"}
+SUBJECT = {
+    "strategy/OPERATOR_DOCTRINE.yaml",
+    "strategy/operator_strategic_intent.yaml",
+    "strategy/alignment/operator_alignment.profile.yaml",
+    "strategy/alignment/agent_views.yaml",
+    "strategy/alignment/consumer_bindings.yaml",
+    "strategy/operator_source_contract.yaml",
+}
+errors = []
+neg = {}
+
+
+def check(ok, why):
+    if not ok:
+        errors.append(why)
+
+
+def h(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read(path):
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def pointer(obj, path):
+    if not isinstance(path, str) or not path.startswith("/") or "//" in path:
+        raise ValueError("invalid pointer")
+    v = obj
+    for key in path[1:].split("/"):
+        key = key.replace("~1", "/").replace("~0", "~")
+        if not isinstance(v, dict) or key not in v:
+            raise ValueError("unresolved selector")
+        v = v[key]
+    return v
+
+
+def guarded_select(allowed, source, paths):
+    if len(paths) != len(set(paths)):
+        raise ValueError("duplicate selector")
+    if not set(paths).issubset(set(allowed[source])):
+        raise ValueError("not allowlisted")
+    for p in paths:
+        if p == "/core_values" or p.startswith("/additional_core_value_candidates"):
+            raise ValueError("unadopted values")
+        if p.startswith("/why") or "why_rationale" in p:
+            raise ValueError("why selected")
+
+
+def reject(name, call):
+    try:
+        call()
+    except (ValueError, KeyError, TypeError):
+        neg[name] = "PASS"
+    else:
+        neg[name] = "FAIL"
+        errors.append("negative " + name)
+
+
+def run(tool, *args):
+    return subprocess.run(
+        [sys.executable, str(TOOLS / tool), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+D = read(S / "OPERATOR_DOCTRINE.yaml")
+I = read(S / "operator_strategic_intent.yaml")
+P = read(S / "alignment/operator_alignment.profile.yaml")
+V = read(S / "alignment/agent_views.yaml")
+B = read(S / "alignment/consumer_bindings.yaml")
+C = read(S / "operator_source_contract.yaml")
+M = json.loads((S / "OPERATOR_RELEASE_MANIFEST.json").read_text(encoding="utf-8"))
+M1 = json.loads((V1 / "OPERATOR_RELEASE_MANIFEST.json").read_text(encoding="utf-8"))
+
+# --- revisions and identities -------------------------------------------------------------
+check(D["revision"] == "1.0.0", "doctrine revision must stay 1.0.0")
+check(I["revision"] == "2.0.0", "intent revision 2.0.0")
+check(
+    P["pack_revision"] == "2.0.0"
+    and V["version"] == "2.0.0"
+    and B["revision"] == "2.0.0",
+    "v2 pack revisions",
+)
+check(
+    P["profile_ref"] == "qap.operator-alignment/profile@2"
+    and V["profile_ref"] == P["profile_ref"],
+    "profile ref",
+)
+check(P["successor_of"] == "qap.operator-alignment/profile@1", "profile succession")
+check(
+    "authority_class" not in D and "authority_class" not in I,
+    "operator content manufactured global class",
+)
+check(
+    I["doctrine_binding"]["doctrine_ref"] == D["doctrine_ref"]
+    and I["doctrine_binding"]["doctrine_revision"] == D["revision"],
+    "intent doctrine pin",
+)
+check(
+    I["approval"]["effective_as_repository_source_only_after_authorized_adoption"]
+    is True,
+    "intent adoption boundary",
+)
+check(
+    I["approval"]["does_not_admit_global_l9_semantics"] is True,
+    "intent global admission overclaim",
+)
+check(I["status"] == "PROPOSED_SUCCESSOR_NOT_ADOPTED", "intent status overclaim")
+
+# --- predecessor preservation (independent of the pack's own claims) -------------------------
+check(
+    (S / "OPERATOR_DOCTRINE.yaml").read_bytes()
+    == (V1 / "OPERATOR_DOCTRINE.yaml").read_bytes(),
+    "doctrine bytes changed from v1",
+)
+check(
+    h((V1 / "OPERATOR_DOCTRINE.yaml").read_bytes())
+    == M1["files"]["strategy/OPERATOR_DOCTRINE.yaml"],
+    "v1 evidence doctrine is not the admitted v1 doctrine",
+)
+i1_bytes = (V1 / "operator_strategic_intent.yaml").read_bytes()
+check(
+    h(i1_bytes) == M1["files"]["strategy/operator_strategic_intent.yaml"]
+    and I["predecessor"]["sha256"] == h(i1_bytes),
+    "intent predecessor pin",
+)
+i1 = yaml.safe_load(i1_bytes)
+for key, value in i1["content"].items():
+    check(I["content"].get(key) == value, "v1 intent content not preserved: " + key)
+check(
+    I["relationship_to_strategy"] == i1["relationship_to_strategy"],
+    "relationship_to_strategy drift",
+)
+V1V = read(V1 / "alignment/agent_views.yaml")
+for role, old in V1V["views"].items():
+    new = V["views"][role]
+    for key in ("doctrine_paths", "intent_paths"):
+        check(set(old[key]) <= set(new[key]), f"v1 {key} dropped for {role}")
+old_ids = {o["id"] for o in V1V["views"]["coding_agent"]["delegated_obligations"]}
+new_ids = {o["id"] for o in V["views"]["coding_agent"]["delegated_obligations"]}
+check(old_ids <= new_ids, "v1 coding-agent obligations dropped")
+
+# --- views and bindings -------------------------------------------------------------------
+check(
+    set(V["views"]) == ROLES and set(B["bindings"]) == ROLES, "five views and bindings"
+)
+allow = P["selection_policy"]["privileged_selector_allowlist"]
+for role, view in V["views"].items():
+    check(view["view_ref"] == B["bindings"][role]["view_ref"], "binding ref " + role)
+    check(view["view_ref"].endswith("@2"), "view ref version " + role)
+    check(view["privileged"] is (role != "coding_agent"), "privilege " + role)
+    check(view.get("why_paths") == [], "why selected for " + role)
+    if role != "coding_agent":
+        for source, key in (("doctrine", "doctrine_paths"), ("intent", "intent_paths")):
+            try:
+                guarded_select(allow, source, view[key])
+                for ptr in view[key]:
+                    pointer(D if source == "doctrine" else I, ptr)
+            except ValueError as ex:
+                errors.append("invalid selector " + role + " " + str(ex))
+MP = V["views"]["meta_planner"]
+MB = B["bindings"]["meta_planner"]
+check(
+    MP["consumer_role"] == "strategic_plan_metacognitive_reasoner",
+    "meta_planner consumer role",
+)
+check(
+    {
+        "l9.projection/strategic-metacognition@2",
+        "l9.projection/strategic-planning-context@2",
+        "l9.projection/strategic-value@1",
+        "l9.projection/governance@1",
+        "l9.projection/evidence-provenance@1",
+    }
+    == set(MP["global_profiles"]),
+    "meta_planner profiles do not match the Cursor-Governance mode selection",
+)
+check(
+    MP["host_mode_basis"]["path"] == "governance/meta-planner-mode/MODE.yaml",
+    "meta_planner host basis",
+)
+check(
+    MB["mode"] == "/meta-planner"
+    and MB["repo_entrypoint"] == "Quantum-L9/Cursor-Governance:commands/meta-planner.md"
+    and MB["status"] == "EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND",
+    "meta_planner binding",
+)
+check(
+    set(MP["cannot"])
+    >= {
+        "mutate_the_strategic_plan",
+        "supersede_plan_keeper",
+        "grant_strategic_authority",
+        "silently_revise_doctrine_or_intent",
+    },
+    "meta_planner boundaries",
+)
+CA = V["views"]["coding_agent"]
+check(
+    CA["doctrine_paths"] == []
+    and CA["intent_paths"] == []
+    and B["bindings"]["coding_agent"]["scope"] == "delegated_task_contract_only"
+    and B["bindings"]["coding_agent"]["status"] == "BLOCKED_PRIVACY",
+    "coding scope",
+)
+for obj in CA["delegated_obligations"]:
+    try:
+        value = pointer(D if obj["source"] == "doctrine" else I, obj["pointer"])
+        check(
+            isinstance(value, str)
+            and obj["evidence_quote"] in value
+            and h(value.encode()) == obj["source_value_sha256"],
+            "coding source quotation " + obj["id"],
+        )
+        check(
+            obj["summary_review_state"]
+            == "candidate_requires_operator_review_before_delegation",
+            "coding task summary prematurely activated",
+        )
+    except (TypeError, KeyError, ValueError) as ex:
+        errors.append("coding obligation " + obj["id"] + " " + str(ex))
+for name, val in B["activation_contract"].items():
+    check(val is True, "activation contract guard weakened: " + name)
+
+# --- source contract --------------------------------------------------------------------
+check(
+    C["artifact_id"] == "l9.compiler/operator-source@2"
+    and C["successor_of"] == "l9.compiler/operator-source@1",
+    "source contract identity",
+)
+check(
+    C["registry_boundary"]["registration_in_global_registry"] == "forbidden",
+    "global registration allowed",
+)
+check(
+    C["status"] == "PROPOSED_OPERATOR_SCOPED_SUCCESSOR_NOT_IMPLEMENTED",
+    "source contract status overclaim",
+)
+check(
+    C["not_global_semantic_law"] is True and C["canonical"] is False,
+    "source contract law overclaim",
+)
+
+# --- manifest and overlay inventory -----------------------------------------------------
+check(set(M["files"]) == SUBJECT, "manifest inventory")
+on_disk = {str(p.relative_to(REPO)) for p in REPO.rglob("*") if p.is_file()}
+check(
+    on_disk
+    == SUBJECT | {"strategy/ADMISSION.md", "strategy/OPERATOR_RELEASE_MANIFEST.json"},
+    "repo overlay contains unexpected files",
+)
+for path, sig in M["files"].items():
+    check(h((REPO / path).read_bytes()) == sig, "subject digest " + path)
+body = copy.deepcopy(M)
+body.pop("subject_digest", None)
+check(
+    M["subject_digest"]
+    == "sha256:"
+    + h(
+        json.dumps(
+            body, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode()
+    ),
+    "subject digest",
+)
+check(
+    M["predecessor"]["subject_digest"] == M1["subject_digest"],
+    "predecessor subject digest",
+)
+check(M["runtime_activation"] == "NOT_PERFORMED", "runtime activation overclaim")
+check(M["why_selected_into_any_view"] is False, "why selection overclaim")
+check(
+    M["unadopted_doctrine_values"] == M1["unadopted_doctrine_values"],
+    "unadopted values changed",
+)
+for name, spec in P["source_instances"].items():
+    check(spec["sha256"] == M["files"][spec["path"]], "profile source pin " + name)
+check(
+    V["source_integrity"]["intent_sha256"]
+    == M["files"]["strategy/operator_strategic_intent.yaml"],
+    "view source integrity pin",
+)
+admission = (S / "ADMISSION.md").read_bytes()
+v1_admission = (V1 / "ADMISSION.md").read_bytes()
+check(
+    admission.startswith(v1_admission.rstrip(b"\n")),
+    "ADMISSION.md v1 text not preserved byte-for-byte",
+)
+check(
+    b"## Operator Alignment v2.0.0" in admission
+    and b"**Decision status:** PENDING" in admission,
+    "ADMISSION.md v2 section missing or overclaims",
+)
+
+# --- negative controls ------------------------------------------------------------------
+reject(
+    "unadopted-value",
+    lambda: guarded_select(allow, "doctrine", ["/additional_core_value_candidates"]),
+)
+reject("broad-core-values", lambda: guarded_select(allow, "doctrine", ["/core_values"]))
+reject(
+    "not-allowlisted", lambda: guarded_select(allow, "intent", ["/content/not-allowed"])
+)
+reject(
+    "duplicate-selection",
+    lambda: guarded_select(allow, "doctrine", ["/boundaries", "/boundaries"]),
+)
+reject(
+    "why-selection",
+    lambda: guarded_select(
+        allow | {"intent": allow["intent"] + ["/why_rationale_reference"]},
+        "intent",
+        ["/why_rationale_reference"],
+    ),
+)
+reject("missing-selector", lambda: pointer(D, "/foundational_ideology/missing"))
+reject("invalid-pointer", lambda: pointer(D, "//foundational_ideology"))
+reject(
+    "missing-graph-node", lambda: pointer(I, "/intent_graph/nodes/founder.not_a_node")
+)
+
+# --- previews, scenarios, generated bytes ---------------------------------------------------
+for role in ROLES:
+    z = json.loads(
+        (SUP / "previews" / f"{role}.preview.json").read_text(encoding="utf-8")
+    )
+    check(
+        z["can_activate"] is False
+        and z["runtime_receipt"] is None
+        and z["why_selected"] is False,
+        "preview activation overclaim " + role,
+    )
+    check(z["view_ref"] == V["views"][role]["view_ref"], "preview role ref " + role)
+    if role == "coding_agent":
+        check("selected_operator_sections" not in z, "coding agent raw source leak")
+        check(
+            "source_sha256" not in z and "source_revision_refs" not in z,
+            "coding agent source pointer leak",
+        )
+        check(
+            all(set(ob) == {"id", "summary"} for ob in z["delegated_obligations"]),
+            "coding agent source leaf leak",
+        )
+    else:
+        check(
+            "selected_operator_sections" in z,
+            "missing privileged source sections " + role,
+        )
+scenarios = read(SUP / "tests/acceptance_scenarios_v2.yaml")["cases"]
+ids = [x["id"] for x in scenarios]
+check(len(ids) == len(set(ids)) and len(ids) == 18, "v2 behavioral scenario inventory")
+producer_negatives = [x for x in scenarios if x.get("negative_control") == "producer"]
+consumer_negatives = [x for x in scenarios if x.get("negative_control") == "consumer"]
+render = run("render_alignment_v2.py", "--check")
+check(render.returncode == 0, "generated preview bytes differ " + render.stderr.strip())
+seal = run("seal_release_manifest_v2.py", "--check")
+check(seal.returncode == 0, "release manifest not sealed " + seal.stderr.strip())
+
+report = {
+    "schema": "operator-v2-local-admission-validation",
+    "status": "PASS_LOCAL_ADMISSION_CANDIDATE" if not errors else "FAIL",
+    "errors": errors,
+    "negative_controls": neg,
+    "subject_files_verified": len(SUBJECT),
+    "role_views": len(ROLES),
+    "predecessor_semantic_preservation": "PASS"
+    if not any(
+        "drift" in x or "preserved" in x or "dropped" in x or "changed" in x
+        for x in errors
+    )
+    else "FAIL",
+    "behavioral_scenarios_specified": len(ids),
+    "producer_negative_controls_specified": len(producer_negatives),
+    "consumer_negative_controls_specified": len(consumer_negatives),
+    "behavioral_scenarios_executed": 0,
+    "owner_exact_subject_decision": "NOT_RECORDED",
+    "operator_adoption_into_github": "NOT_PERFORMED",
+    "global_semantics_admission": "NOT_REQUESTED",
+    "live_derived_operator_projection": "NOT_PERFORMED",
+    "host_acl_and_access_isolation": "NOT_VERIFIED",
+    "admission_subject_digest": M["subject_digest"],
+    "predecessor_subject_digest": M1["subject_digest"],
+}
+print(json.dumps(report, indent=2))
+sys.exit(0 if not errors else 1)
