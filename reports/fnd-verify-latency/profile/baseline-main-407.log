@@ -43,7 +43,7 @@ admission +   39.9s v9.0.0: NOT_ADMITTED (subject_mismatch)
 .admission +   40.0s v3.57.0: evaluating at 6827616ff4f241b32c4a9329cbb465d47be3a0f8
 admission +   40.1s v3.57.0: resolving the admitted predecessor
 admission +   40.1s v3.56.0: evaluating at origin/main
-admission +   47.3s slow operation 7.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp6g4h8f4i /private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp2stl_xff/tmpfif9fbwa/clone origin/main v3.56.0
+admission +   47.3s slow operation 7.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp6g4h8f4i <local-tmp>/tmp2stl_xff/tmpfif9fbwa/clone origin/main v3.56.0
 admission +   47.3s v3.56.0: ADMITTED
 admission +   47.3s v3.57.0: reading the owner record and the admission merge
 admission +   47.4s v3.57.0: deriving the complete subject from v3.56.0
@@ -51,18 +51,18 @@ admission +   61.3s v3.57.0: NOT_ADMITTED (subject_mismatch)
 admission +   61.4s v3.57.0: evaluating at f3bf1386adaf1dc0b07fa1f3153ebcb06e5c001f
 admission +   61.4s v3.57.0: resolving the admitted predecessor
 admission +   61.5s v3.56.0: evaluating at origin/main
-admission +   68.6s slow operation 7.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpqhajxyvh /private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp2stl_xff/tmpen4dyz71/clone origin/main v3.56.0
+admission +   68.6s slow operation 7.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpqhajxyvh <local-tmp>/tmp2stl_xff/tmpen4dyz71/clone origin/main v3.56.0
 admission +   68.6s v3.56.0: ADMITTED
 admission +   68.7s v3.57.0: reading the owner record and the admission merge
 admission +   68.7s v3.57.0: deriving the complete subject from v3.56.0
 admission +   82.7s v3.57.0: NOT_ADMITTED (subject_mismatch)
 .admission +   82.7s v3.56.0: evaluating at origin/main
-admission +   89.9s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpv6a7qfw9 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +   89.9s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpv6a7qfw9 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
 admission +   89.9s v3.56.0: ADMITTED
 .admission +  101.2s v3.57.0: evaluating at 1484c5bdb15c3827b506893e5ba92b05fd3ccbd6
 admission +  101.2s v3.57.0: resolving the admitted predecessor
 admission +  101.3s v3.56.0: evaluating at origin/main
-admission +  108.5s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp8btjigsm /private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpd0vuecry/tmploq9inc8/clone origin/main v3.56.0
+admission +  108.5s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp8btjigsm <local-tmp>/tmpd0vuecry/tmploq9inc8/clone origin/main v3.56.0
 admission +  108.5s v3.56.0: ADMITTED
 admission +  108.5s v3.57.0: reading the owner record and the admission merge
 admission +  108.6s v3.57.0: deriving the complete subject from v3.56.0
@@ -70,7 +70,7 @@ admission +  122.7s v3.57.0: NOT_ADMITTED (subject_mismatch)
 .admission +  122.8s v3.57.0: evaluating at 0984c4950cf1967ff58c66a68412dd8dd91579db
 admission +  122.8s v3.57.0: resolving the admitted predecessor
 admission +  122.9s v3.56.0: evaluating at origin/main
-admission +  130.1s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpi7oiq347 /private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmphbqo3w8c/tmp2f7u60us/clone origin/main v3.56.0
+admission +  130.1s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpi7oiq347 <local-tmp>/tmphbqo3w8c/tmp2f7u60us/clone origin/main v3.56.0
 admission +  130.1s v3.56.0: ADMITTED
 admission +  130.1s v3.57.0: reading the owner record and the admission merge
 admission +  130.2s v3.57.0: deriving the complete subject from v3.56.0
@@ -78,7 +78,7 @@ admission +  144.3s v3.57.0: ADMITTED
 .admission +  144.5s v3.57.0: evaluating at 0984c4950cf1967ff58c66a68412dd8dd91579db
 admission +  144.5s v3.57.0: resolving the admitted predecessor
 admission +  144.5s v3.56.0: evaluating at origin/main
-admission +  151.8s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp8qqge7kg /private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp20yeyqf6/tmphejlo485/clone origin/main v3.56.0
+admission +  151.8s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp8qqge7kg <local-tmp>/tmp20yeyqf6/tmphejlo485/clone origin/main v3.56.0
 admission +  151.8s v3.56.0: ADMITTED
 admission +  151.9s v3.57.0: reading the owner record and the admission merge
 admission +  151.9s v3.57.0: deriving the complete subject from v3.56.0
@@ -390,9 +390,9 @@ admission +  279.7s v3.46.0: evaluating at the working copy
 admission +  284.3s v3.46.0: ADMITTED
 admission +  289.1s v3.47.0: evaluating at the working copy
 admission +  293.9s v3.47.0: ADMITTED
-admission +  299.0s slow operation 5.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpg1x225jp /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.48.0
+admission +  299.0s slow operation 5.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpg1x225jp <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.48.0
 admission +  299.0s v3.48.0: evaluating at the working copy
-admission +  304.1s slow operation 5.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpcmp7c5qs /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.48.0
+admission +  304.1s slow operation 5.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpcmp7c5qs <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.48.0
 admission +  304.1s v3.48.0: ADMITTED
 admission +  304.2s v3.49.0: evaluating at the working copy
 admission +  304.4s v3.49.0: NOT_ADMITTED (refused_admission)
@@ -408,9 +408,9 @@ admission +  305.8s v3.54.0: evaluating at the working copy
 admission +  306.0s v3.54.0: NOT_ADMITTED (refused_admission)
 admission +  310.9s v3.55.0: evaluating at the working copy
 admission +  315.9s v3.55.0: ADMITTED
-admission +  323.2s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpritslgf9 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +  323.2s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpritslgf9 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
 admission +  323.2s v3.56.0: evaluating at the working copy
-admission +  330.5s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp56esxq7x /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +  330.5s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp56esxq7x <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
 admission +  330.5s v3.56.0: ADMITTED
 .admission +  330.6s v9.0.0: evaluating at the working copy
 admission +  330.6s v9.0.0: resolving the admitted predecessor
@@ -418,7 +418,7 @@ admission +  330.7s v9.0.0: reading the owner record and the admission merge
 admission +  330.7s v9.0.0: deriving the complete subject from fixture-predecessor
 admission +  330.7s v9.0.0: ADMITTED
 .admission +  338.0s v3.56.0: evaluating at the working copy
-admission +  345.3s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpo3yk2ygs /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +  345.3s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpo3yk2ygs <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
 admission +  345.3s v3.56.0: ADMITTED
 ..admission +  345.5s v9.0.0: evaluating at the working copy
 admission +  345.5s v9.0.0: resolving the admitted predecessor
@@ -452,7 +452,7 @@ admission +  348.3s v9.0.0: UNRESOLVED (evidence_malformed)
 .admission +  348.4s v3.57.0: evaluating at HEAD
 admission +  348.4s v3.57.0: resolving the admitted predecessor
 admission +  348.5s v3.56.0: evaluating at HEAD
-admission +  355.7s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp0vcql235 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  355.7s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp0vcql235 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
 admission +  355.7s v3.56.0: ADMITTED
 admission +  355.8s v3.57.0: reading the owner record and the admission merge
 admission +  356.0s v3.57.0: deriving the complete subject from v3.56.0
@@ -462,7 +462,7 @@ admission +  370.3s v3.57.1: resolving the admitted predecessor
 admission +  370.3s v3.57.0: evaluating at HEAD
 admission +  370.4s v3.57.0: resolving the admitted predecessor
 admission +  370.4s v3.56.0: evaluating at HEAD
-admission +  377.7s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpahp6ul0k /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  377.7s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpahp6ul0k <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
 admission +  377.7s v3.56.0: ADMITTED
 admission +  377.7s v3.57.0: reading the owner record and the admission merge
 admission +  377.9s v3.57.0: deriving the complete subject from v3.56.0
@@ -477,7 +477,7 @@ admission +  406.9s v3.57.1: resolving the admitted predecessor
 admission +  407.0s v3.57.0: evaluating at HEAD
 admission +  407.1s v3.57.0: resolving the admitted predecessor
 admission +  407.1s v3.56.0: evaluating at HEAD
-admission +  414.4s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpl7j5pt17 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  414.4s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpl7j5pt17 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
 admission +  414.4s v3.56.0: ADMITTED
 admission +  414.4s v3.57.0: reading the owner record and the admission merge
 admission +  414.6s v3.57.0: deriving the complete subject from v3.56.0
@@ -497,7 +497,7 @@ admission +  458.4s v3.57.1: resolving the admitted predecessor
 admission +  458.4s v3.57.0: evaluating at HEAD
 admission +  458.5s v3.57.0: resolving the admitted predecessor
 admission +  458.5s v3.56.0: evaluating at HEAD
-admission +  465.9s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp1gfscywf /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  465.9s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp1gfscywf <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
 admission +  465.9s v3.56.0: ADMITTED
 admission +  465.9s v3.57.0: reading the owner record and the admission merge
 admission +  466.1s v3.57.0: deriving the complete subject from v3.56.0
@@ -522,7 +522,7 @@ admission +  525.7s v3.57.1: resolving the admitted predecessor
 admission +  525.8s v3.57.0: evaluating at HEAD
 admission +  525.9s v3.57.0: resolving the admitted predecessor
 admission +  525.9s v3.56.0: evaluating at HEAD
-admission +  533.1s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp7gk2mpse /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  533.1s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp7gk2mpse <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
 admission +  533.1s v3.56.0: ADMITTED
 admission +  533.2s v3.57.0: reading the owner record and the admission merge
 admission +  533.4s v3.57.0: deriving the complete subject from v3.56.0
@@ -560,7 +560,7 @@ admission +  609.2s v9.0.0: UNRESOLVED (evidence_unavailable)
 ..............................................................................................................................admission + 1089.9s v3.57.0: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
 admission + 1089.9s v3.57.0: resolving the admitted predecessor
 admission + 1090.0s v3.56.0: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
-admission + 1097.3s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py /var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpsuic9odm /Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main 56e0bb2570e32f45c9df3828348212e1e48f4dcd v3.56.0
+admission + 1097.3s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpsuic9odm <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main 56e0bb2570e32f45c9df3828348212e1e48f4dcd v3.56.0
 admission + 1097.3s v3.56.0: ADMITTED
 admission + 1097.3s v3.57.0: reading the owner record and the admission merge
 admission + 1097.5s v3.57.0: deriving the complete subject from v3.56.0
@@ -1769,7 +1769,7 @@ admission + 1173.1s v3.60.0: ADMITTED
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "the checkout has no Makefile; its gates cannot run"}
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "scripts/validate-semantics.py is missing from the checkout"}
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "compiler projection-coordinates output is not YAML: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 11:\n    not yaml: [unbalanced\n              ^\nexpected ',' or ']', but got '<stream end>'\n  in \"<unicode string>\", line 2, column 1:\n    \n    ^"}
-{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "/private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpl74avi0y/nonexistent-engine is not an l9-semantic-compiler-engine checkout"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "<local-tmp>/tmpl74avi0y/nonexistent-engine is not an l9-semantic-compiler-engine checkout"}
 {
   "admission": {
     "admission_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",

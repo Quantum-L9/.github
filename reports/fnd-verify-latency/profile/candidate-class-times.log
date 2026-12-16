@@ -1197,7 +1197,7 @@
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "the checkout has no Makefile; its gates cannot run"}
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "scripts/validate-semantics.py is missing from the checkout"}
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "compiler projection-coordinates output is not YAML: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 11:\n    not yaml: [unbalanced\n              ^\nexpected ',' or ']', but got '<stream end>'\n  in \"<unicode string>\", line 2, column 1:\n    \n    ^"}
-{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "/private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp90_ja31p/nonexistent-engine is not an l9-semantic-compiler-engine checkout"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "<local-tmp>/tmp90_ja31p/nonexistent-engine is not an l9-semantic-compiler-engine checkout"}
 {
   "admission": {
     "admission_commit": "3d770d553c1ae08baa11d5f2cc35297a33d508ac",

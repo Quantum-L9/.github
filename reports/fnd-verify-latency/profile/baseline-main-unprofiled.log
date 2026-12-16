@@ -1538,7 +1538,7 @@ test_editing_an_admitted_release_at_head_fails_the_sequence (test_check_admissio
 test_failing_make_target_stops_at_registered (test_check_admission_closure.QualificationGates.test_failing_make_target_stops_at_registered) ... ok
 test_release_missing_required_inventory_stops_at_registered (test_check_admission_closure.QualificationGates.test_release_missing_required_inventory_stops_at_registered) ... ok
 test_two_new_releases_fail_the_sequence (test_check_admission_closure.QualificationGates.test_two_new_releases_fail_the_sequence) ... ok
-setUpClass (test_check_admission_closure.RealRepository) ... skipped 'no l9-semantic-compiler-engine checkout at /Users/ib-mac/.l9/gov-worktrees/l9-semantic-compiler-engine'
+setUpClass (test_check_admission_closure.RealRepository) ... skipped 'no l9-semantic-compiler-engine checkout at <local>/.l9/gov-worktrees/l9-semantic-compiler-engine'
 test_contract_referencing_an_undefined_invariant_is_incomplete (test_check_admission_closure.RegistrationHardening.test_contract_referencing_an_undefined_invariant_is_incomplete) ... ok
 test_existing_admitted_profile_changed_in_place_is_a_version_integrity_failure (test_check_admission_closure.RegistrationHardening.test_existing_admitted_profile_changed_in_place_is_a_version_integrity_failure) ... ok
 test_invariant_duplicating_governing_law_is_incomplete (test_check_admission_closure.RegistrationHardening.test_invariant_duplicating_governing_law_is_incomplete) ... ok
@@ -1661,7 +1661,7 @@ test_cli_exits_unresolved_when_the_suite_was_not_executed (test_ci_evidence_obli
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "the checkout has no Makefile; its gates cannot run"}
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "scripts/validate-semantics.py is missing from the checkout"}
 {"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "compiler projection-coordinates output is not YAML: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 11:\n    not yaml: [unbalanced\n              ^\nexpected ',' or ']', but got '<stream end>'\n  in \"<unicode string>\", line 2, column 1:\n    \n    ^"}
-{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "/private/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpb52k6m43/nonexistent-engine is not an l9-semantic-compiler-engine checkout"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "<local-tmp>/tmpb52k6m43/nonexistent-engine is not an l9-semantic-compiler-engine checkout"}
 {
   "admission": {
     "admission_commit": "3ae53743bfd0b1721880e878ddc80f7db52ed573",

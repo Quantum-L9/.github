@@ -1,5 +1,5 @@
 {
-  "root": "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency",
+  "root": "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency",
   "start": ".claude/skills/l9-projection-admission/tests",
   "wall_seconds": 1214.484,
   "tests_run": 725,
@@ -89,83 +89,83 @@
   "evaluate_release_repeat_extra_calls": 42,
   "evaluate_release_top_repeats": [
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp88t60b7_|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      "<local-tmp>/tmp88t60b7_|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
       8
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp_z92xzok|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      "<local-tmp>/tmp_z92xzok|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
       8
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmprn4ytona|v9.0.0|01e4e4f04f308a1f179e287b224f6fce4df95357|01e4e4f04f308a1f179e287b224f6fce4df95357",
+      "<local-tmp>/tmprn4ytona|v9.0.0|01e4e4f04f308a1f179e287b224f6fce4df95357|01e4e4f04f308a1f179e287b224f6fce4df95357",
       6
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.56.0|origin/main|origin/main",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.56.0|origin/main|origin/main",
       3
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmptaoao73r|v9.0.0|None|HEAD",
+      "<local-tmp>/tmptaoao73r|v9.0.0|None|HEAD",
       3
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp53u0pdb2|v9.0.0|None|HEAD",
+      "<local-tmp>/tmp53u0pdb2|v9.0.0|None|HEAD",
       3
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       3
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.1|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.1|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       3
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.58.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.58.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       3
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.59.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.59.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       3
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmptba3vixe/tmpa6tvjaw_/clone|v3.57.0|None|0984c4950cf1967ff58c66a68412dd8dd91579db",
+      "<local-tmp>/tmptba3vixe/tmpa6tvjaw_/clone|v3.57.0|None|0984c4950cf1967ff58c66a68412dd8dd91579db",
       2
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpmqa429gq|v9.0.0|None|HEAD",
+      "<local-tmp>/tmpmqa429gq|v9.0.0|None|HEAD",
       2
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpkhlta0hz|v9.0.0|None|None",
+      "<local-tmp>/tmpkhlta0hz|v9.0.0|None|None",
       2
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpknq48_mg|v9.0.0|None|HEAD",
+      "<local-tmp>/tmpknq48_mg|v9.0.0|None|HEAD",
       2
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.56.0|None|None",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.56.0|None|None",
       2
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.60.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.60.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       2
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.0|origin/main|origin/main",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.0|origin/main|origin/main",
       2
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.1|origin/main|origin/main",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.1|origin/main|origin/main",
       2
     ],
     [
-      "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.58.0|origin/main|origin/main",
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.58.0|origin/main|origin/main",
       2
     ],
     [
-      "/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp_n5vh82o|v9.0.0|None|HEAD",
+      "<local-tmp>/tmp_n5vh82o|v9.0.0|None|HEAD",
       1
     ]
   ],

@@ -1,5 +1,5 @@
 {
-  "root": "/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
+  "root": "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main",
   "wall_seconds": 5411.972,
   "tests_run": 716,
   "failures": 0,
@@ -93,103 +93,103 @@
   "evaluate_release_repeat_extra_calls": 26,
   "evaluate_release_top_repeats": [
     [
-      "4399490032|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpgm306j7k|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      "4399490032|<local-tmp>/tmpgm306j7k|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
       8
     ],
     [
-      "4399490368|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp0e5l9e2n|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      "4399490368|<local-tmp>/tmp0e5l9e2n|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
       8
     ],
     [
-      "4399490656|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpg01kwk6f|v9.0.0|01e4e4f04f308a1f179e287b224f6fce4df95357|01e4e4f04f308a1f179e287b224f6fce4df95357",
+      "4399490656|<local-tmp>/tmpg01kwk6f|v9.0.0|01e4e4f04f308a1f179e287b224f6fce4df95357|01e4e4f04f308a1f179e287b224f6fce4df95357",
       6
     ],
     [
-      "4398728736|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp1zc71m3x/tmp9qjhmxfr/clone|v3.56.0|origin/main|origin/main",
+      "4398728736|<local-tmp>/tmp1zc71m3x/tmp9qjhmxfr/clone|v3.56.0|origin/main|origin/main",
       2
     ],
     [
-      "4398728736|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp1zc71m3x/tmp9qjhmxfr/clone|v3.57.0|None|0984c4950cf1967ff58c66a68412dd8dd91579db",
+      "4398728736|<local-tmp>/tmp1zc71m3x/tmp9qjhmxfr/clone|v3.57.0|None|0984c4950cf1967ff58c66a68412dd8dd91579db",
       2
     ],
     [
-      "4311244032|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.56.0|None|None",
+      "4311244032|<local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.56.0|None|None",
       2
     ],
     [
-      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.56.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "4385628016|<local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.56.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       2
     ],
     [
-      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.57.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "4385628016|<local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.57.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       2
     ],
     [
-      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.57.1|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "4385628016|<local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.57.1|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       2
     ],
     [
-      "4385628016|/Users/ib-mac/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.58.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      "4385628016|<local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main|v3.58.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
       2
     ],
     [
-      "4385629456|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpo0kll_h5|v9.0.0|None|HEAD",
+      "4385629456|<local-tmp>/tmpo0kll_h5|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4385629312|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpsy10kppb|v9.0.0|HEAD|HEAD",
+      "4385629312|<local-tmp>/tmpsy10kppb|v9.0.0|HEAD|HEAD",
       1
     ],
     [
-      "4389271360|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpom8j763m|v9.0.0|None|HEAD",
+      "4389271360|<local-tmp>/tmpom8j763m|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4398590976|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp3ldd25_t|v9.0.0|None|HEAD",
+      "4398590976|<local-tmp>/tmp3ldd25_t|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4398590592|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpw8c_ktv4|v9.0.0|None|HEAD",
+      "4398590592|<local-tmp>/tmpw8c_ktv4|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4389271552|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpkpuu6c6z|v9.0.0|None|HEAD",
+      "4389271552|<local-tmp>/tmpkpuu6c6z|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4396284672|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmplnmdbsky|v9.0.0|None|HEAD",
+      "4396284672|<local-tmp>/tmplnmdbsky|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4401199008|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpleiaigsa|v9.0.0|None|HEAD",
+      "4401199008|<local-tmp>/tmpleiaigsa|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4401199584|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp_g1vjf5f|v9.0.0|None|HEAD",
+      "4401199584|<local-tmp>/tmp_g1vjf5f|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4401398656|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmp6bp3p4or|v9.0.0|HEAD|HEAD",
+      "4401398656|<local-tmp>/tmp6bp3p4or|v9.0.0|HEAD|HEAD",
       1
     ],
     [
-      "4401400192|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpiodxzvzm|v9.0.0|None|HEAD",
+      "4401400192|<local-tmp>/tmpiodxzvzm|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4381096320|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpfwhh2lgr|v9.0.0|None|HEAD",
+      "4381096320|<local-tmp>/tmpfwhh2lgr|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4399489888|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpzyzwyv07|v9.0.0|None|HEAD",
+      "4399489888|<local-tmp>/tmpzyzwyv07|v9.0.0|None|HEAD",
       1
     ],
     [
-      "4381096320|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpciucrphh/tmpidt76pzu/clone|v3.56.0|origin/main|origin/main",
+      "4381096320|<local-tmp>/tmpciucrphh/tmpidt76pzu/clone|v3.56.0|origin/main|origin/main",
       1
     ],
     [
-      "4381096320|/var/folders/3m/0j6pb5k50k79kt8zpbwryf3c0000gn/T/tmpciucrphh/tmpidt76pzu/clone|v3.57.0|None|6827616ff4f241b32c4a9329cbb465d47be3a0f8",
+      "4381096320|<local-tmp>/tmpciucrphh/tmpidt76pzu/clone|v3.57.0|None|6827616ff4f241b32c4a9329cbb465d47be3a0f8",
       1
     ]
   ],
