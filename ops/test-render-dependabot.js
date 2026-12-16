@@ -453,6 +453,111 @@ process.chdir(root);
 		"ok: declared external checkouts and nested git checkouts are not this repository's packages",
 	);
 
+	// F-411-4: a nested directory name is a quoted YAML scalar, never raw
+	// text. A `"` cannot close the scalar and a quote+newline cannot inject a
+	// mapping entry; a name with no safe printable form fails the render.
+	{
+		// Parsed by PyYAML (as ops/test-render-coderabbit.js does): python3 from
+		// PATH, isolated (-I), no network.
+		const yamlLoad = (text) => {
+			const res = require("node:child_process").spawnSync(
+				"python3",
+				[
+					"-I",
+					"-c",
+					"import sys, json, yaml; json.dump(yaml.safe_load(sys.stdin.read()), sys.stdout)",
+				],
+				{ encoding: "utf8", input: text },
+			); // NOSONAR S4036: runner PATH by design
+			assert.strictEqual(
+				res.status,
+				0,
+				`python3 yaml parse failed: ${res.stderr}`,
+			);
+			return JSON.parse(res.stdout);
+		};
+		const nestedAt = (directory) =>
+			shapeFromRoot({
+				names: [],
+				nestedPackages: [
+					{ directory, hashPinned: false, requirements: ["requirements.txt"] },
+				],
+			});
+		for (const directory of ['we"ird', "back\\slash", "sp ace: #x", "it's"]) {
+			const out = renderDependabot({ fs, shape: nestedAt(directory) });
+			const doc = yamlLoad(out);
+			const pip = doc.updates.filter((u) => u["package-ecosystem"] === "pip");
+			assert.deepStrictEqual(
+				pip.map((u) => u.directory),
+				[`/${directory}`],
+				`hostile directory ${JSON.stringify(directory)} must round-trip as one pip entry`,
+			);
+		}
+		for (const directory of [
+			'x"\n  - package-ecosystem: npm\n    directory: "/',
+			"line\nbreak",
+			"tab\there",
+			"sep\u2028arator",
+		]) {
+			assert.throws(
+				() => nestedAt(directory),
+				/cannot be rendered safely/,
+				`directory ${JSON.stringify(directory)} must fail closed`,
+			);
+		}
+	}
+	console.log(
+		"ok: nested directory names are emitted as quoted YAML scalars; a name with control characters fails closed",
+	);
+
+	// A nested pyproject.toml without a PEP 621 [project] table (tool config
+	// only) is not a package, exactly as at the root; one with [project] is.
+	{
+		const tree = fs.mkdtempSync(
+			path.join(require("node:os").tmpdir(), "render-nested-pep621-"),
+		);
+		try {
+			fs.mkdirSync(path.join(tree, "tools-only"));
+			fs.writeFileSync(
+				path.join(tree, "tools-only", "pyproject.toml"),
+				"[tool.ruff]\nline-length = 100\n",
+			);
+			fs.mkdirSync(path.join(tree, "real-pkg"));
+			fs.writeFileSync(
+				path.join(tree, "real-pkg", "pyproject.toml"),
+				'[project]\nname = "real"\n',
+			);
+			const local = shapeOfDirectory({ fs, path, dir: tree });
+			assert.deepStrictEqual(
+				local.nestedPackages.map((p) => p.directory),
+				["real-pkg"],
+				"a tool-config-only nested pyproject.toml is not a pip package",
+			);
+			const files = {
+				"tools-only/pyproject.toml": "[tool.ruff]\nline-length = 100\n",
+				"real-pkg/pyproject.toml": '[project]\nname = "real"\n',
+			};
+			const remote = await probeRepoShape({
+				listRoot: async () => [
+					{ name: "tools-only", type: "dir" },
+					{ name: "real-pkg", type: "dir" },
+				],
+				listDir: async () => [{ name: "pyproject.toml", type: "file" }],
+				readText: async (p) => (p in files ? files[p] : null),
+			});
+			assert.deepStrictEqual(
+				remote.nestedPackages.map((p) => p.directory),
+				["real-pkg"],
+				"the API probe applies the same PEP 621 rule",
+			);
+		} finally {
+			fs.rmSync(tree, { recursive: true, force: true });
+		}
+	}
+	console.log(
+		"ok: a nested pyproject.toml without [project] is not rendered as a pip package (local and API probes agree)",
+	);
+
 	console.log("\nall dependabot render scenarios passed");
 })()
 	.catch((e) => {
