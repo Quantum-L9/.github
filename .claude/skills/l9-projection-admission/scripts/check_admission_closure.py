@@ -1782,8 +1782,15 @@ def release_sequence(head: Tree, main: Tree) -> dict[str, Any]:
             continue
         if _release_files(main, version) != _release_files(head, version):
             gaps.append(f"release {version} is immutable on main but differs at HEAD")
+    # The admission runtime keeps captured evidence beside the releases
+    # (runtime.EVIDENCE_DIR); that one directory is not a release entry.
+    evidence_entry = runtime.EVIDENCE_DIR.rsplit("/", 1)[-1]
     for tree, where in ((main, "main"), (head, "HEAD")):
-        odd = [n for n in tree.listdir(RELEASES) if not VERSION_DIR.match(n)]
+        odd = [
+            n
+            for n in tree.listdir(RELEASES)
+            if not VERSION_DIR.match(n) and n != evidence_entry
+        ]
         if odd:
             gaps.append(f"{RELEASES} on {where} holds non-version entries {odd}")
     new = [v for v in at_head if v not in on_main]

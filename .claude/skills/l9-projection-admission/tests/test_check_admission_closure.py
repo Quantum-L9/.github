@@ -1782,6 +1782,13 @@ class PlausibleHardening(_Fixture):
         report = self.verdict()
         self.assertIn("non-version entries", "\n".join(report["release"]["gaps"]))
 
+    def test_admission_evidence_directory_is_not_a_release_entry(self):
+        self.repo.write(
+            "docs/semantic-foundation/admission-evidence/v1.0.0.json", "{}\n"
+        )
+        report = self.verdict()
+        self.assertNotIn("non-version entries", "\n".join(report["release"]["gaps"]))
+
     def test_untracked_file_in_the_compiler_is_not_an_exact_revision(self):
         engine = fake_compiler(self.tmp, "pass")
         (engine / "src" / "json.py").write_text("raise SystemExit('shadowed')\n")
