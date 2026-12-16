@@ -16,6 +16,7 @@ does not supply.
 Usage:
   law_ir.py suite  --fixtures <dir> --schema <law_ir.schema.yaml>
   law_ir.py digest <law-ir.yaml>                    # print the normalized digest
+  law_ir.py ceiling <law-ir.yaml> --schema <schema> # law-level result ceiling (never a verdict)
   law_ir.py record-digest <yaml> <list-key> <id>    # semantic digest of one owner record
   law_ir.py mapping-digest <yaml> <key>             # semantic digest of one top-level mapping
 """
@@ -41,7 +42,7 @@ Violation = tuple[str, str, str]
 # --- rule strings (law_ir.schema.yaml#semantic_rules) -------------------------
 R_DIGEST = "law_ir_digest_is_the_semantic_digest_of_the_normalized_document_without_law_ir_digest"
 R_SOURCE = "law_source_names_owner_artifact_locator_full_revision_and_semantic_digest"
-R_NAMES = "sort_variable_invariant_transition_branch_query_and_unresolved_ids_are_unique_within_their_scope"
+R_NAMES = "sort_variable_invariant_transition_branch_query_obligation_and_unresolved_ids_are_unique_within_their_scope"
 R_SORT = "every_variable_names_a_builtin_or_declared_sort_and_every_enum_sort_declares_at_least_one_unique_value"
 R_BOUNDS = "every_int_variable_declares_integer_bounds_min_le_max_and_no_bool_or_enum_variable_declares_bounds"
 R_NODE = "every_expression_node_is_exactly_one_of_const_sym_var_or_op"
@@ -60,10 +61,16 @@ R_QUERY = "every_query_names_a_declared_kind_existing_subjects_and_its_kind_spec
 R_BOUNDED_K = "bounded_reachability_declares_an_explicit_integer_k_of_at_least_1"
 R_REFINE = "refinement_names_distinct_concrete_and_abstract_transitions"
 R_OBLIG = "every_law_obligation_is_realized_by_existing_model_elements_or_names_an_unresolved_entry"
-R_UNRES = (
-    "every_unresolved_entry_names_a_declared_reason_and_an_obligation_or_source_locator"
-)
+R_UNRES = "every_unresolved_entry_names_a_declared_reason_and_a_declared_obligation_or_a_source_locator"
 R_PROV = "provenance_names_the_ir_transition_from_the_catalog_and_its_operations"
+R_KEYS = "every_mapping_carries_only_the_fields_this_schema_declares_for_it"
+R_ESCAPE = "a_law_ir_with_an_int_state_update_that_can_leave_its_bounds_records_an_unbounded_domain_unresolved_entry"
+R_DEPTH = "the_document_nests_at_most_max_depth_levels"
+
+MAX_DEPTH = 256
+# law_ir_digest of a document deeper than MAX_DEPTH: never a semantic digest, so the
+# digest rule can never hold for it and the document is reported INVALID, not crashed on.
+DEPTH_UNAVAILABLE = "unavailable:document_exceeds_max_depth"
 
 BUILTIN_SORTS = {"bool", "int"}
 OPS: dict[str, dict[str, Any]] = {
@@ -91,6 +98,25 @@ QUERY_KINDS = {
     "inductive_preservation",
     "bounded_reachability",
     "refinement",
+}
+# The parameters each query kind takes (law_ir.schema.yaml#query_kinds). A query
+# carries exactly id, kind and a subset of these; anything else (a verdict, a
+# result, a meaning, a parameter of another kind) is rejected.
+QUERY_PARAMS: dict[str, set[str]] = {
+    "consistency": {"transition", "assume"},
+    "initial_invariant": {"invariants"},
+    "inductive_preservation": {"transition", "invariants", "assume"},
+    "bounded_reachability": {"transition", "invariants", "k"},
+    "refinement": {"concrete", "abstract", "assume"},
+}
+# Query kinds whose UNSAT can be PASS (law_ir.schema.yaml#result_mapping); a
+# bounded_reachability UNSAT is never PASS and a consistency query proves no law.
+PROVING_KINDS = {"initial_invariant", "inductive_preservation", "refinement"}
+NODE_KEYS = {
+    "const": {"const"},
+    "sym": {"sym", "sort"},
+    "var": {"var", "at"},
+    "op": {"op", "args"},
 }
 UNRESOLVED_REASONS = {
     "outside_fragment",
@@ -187,7 +213,27 @@ def normalize(doc: dict) -> dict:
     return d
 
 
+def document_depth(value: Any) -> int:
+    """Nesting depth of mappings and lists, computed without recursion."""
+    deepest, stack = 0, [(value, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, dict):
+            children = list(node.values())
+        elif isinstance(node, list):
+            children = node
+        else:
+            continue
+        deepest = max(deepest, depth + 1)
+        if deepest > MAX_DEPTH:
+            return deepest
+        stack.extend((c, depth + 1) for c in children)
+    return deepest
+
+
 def law_ir_digest(doc: dict) -> str:
+    if document_depth(doc) > MAX_DEPTH:
+        return DEPTH_UNAVAILABLE
     return semantic_digest(normalize(doc))
 
 
@@ -278,6 +324,16 @@ def check_expr(
         out.append((R_NODE, loc, f"node has {kinds or 'no'} kind keys"))
         return None
     kind = kinds[0]
+    allowed = NODE_KEYS[kind] | ({"k"} if node.get("op") == "scale" else set())
+    if set(node) - allowed:
+        out.append(
+            (
+                R_NODE,
+                loc,
+                f"{kind} node carries undeclared keys {sorted(set(node) - allowed)}",
+            )
+        )
+        return None
     if kind == "const":
         v = node["const"]
         if isinstance(v, bool):
@@ -524,7 +580,58 @@ def _check_branch(
         )
 
 
+def _closed_keys(value: Any, descriptor: Any, path: str, out: list[Violation]) -> None:
+    """Reject keys an object descriptor does not declare. The reused interpreter is
+    open-world, so closure is a semantic rule checked here. Expression objects
+    (descriptors without properties) are closed per node kind by check_expr."""
+    if not isinstance(descriptor, dict):
+        return
+    if isinstance(value, dict) and "properties" in descriptor:
+        props = descriptor.get("properties") or {}
+        for key in value:
+            if key not in props:
+                out.append((R_KEYS, path, f"undeclared field {key!r}"))
+        for key, child in props.items():
+            if key in value:
+                _closed_keys(value[key], child, f"{path}.{key}", out)
+    elif isinstance(value, list) and isinstance(descriptor.get("items"), dict):
+        for i, item in enumerate(value):
+            _closed_keys(item, descriptor["items"], f"{path}[{i}]", out)
+
+
+def _bounds_safe(node: Any, lo: int, hi: int, variables: dict) -> bool:
+    """True when an update value provably stays within [lo, hi] by its syntax alone:
+    an integer constant within the bounds, a read of an int variable whose declared
+    bounds lie within them, or an ite whose two values are both bounds-safe.
+    Everything else (add, sub, neg, scale, ...) may leave the bounds."""
+    if not isinstance(node, dict):
+        return False
+    if "const" in node:
+        v = node["const"]
+        return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
+    if "var" in node:
+        b = (variables.get(node["var"]) or {}).get("bounds") or {}
+        vlo, vhi = b.get("min"), b.get("max")
+        return (
+            isinstance(vlo, int)
+            and isinstance(vhi, int)
+            and not isinstance(vlo, bool)
+            and not isinstance(vhi, bool)
+            and lo <= vlo
+            and vhi <= hi
+        )
+    if (
+        node.get("op") == "ite"
+        and isinstance(node.get("args"), list)
+        and len(node["args"]) == 3
+    ):
+        return all(_bounds_safe(a, lo, hi, variables) for a in node["args"][1:])
+    return False
+
+
 def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
+    if document_depth(doc) > MAX_DEPTH:
+        return [(R_DEPTH, "$", f"document nests deeper than {MAX_DEPTH} levels")]
     descriptor = {
         k: schema[k] for k in ("type", "required", "properties") if k in schema
     }
@@ -532,6 +639,7 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
     if shape:
         return shape
     out: list[Violation] = []
+    _closed_keys(doc, descriptor, "$", out)
 
     # identity, source, provenance
     law = doc["law"]
@@ -678,11 +786,13 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
     for qid, q in queries.items():
         loc = f"$.queries[{qid}]"
         kind = q.get("kind")
-        if kind not in QUERY_KINDS or any(
-            k in q for k in ("sat_means", "unsat_means", "meaning")
-        ):
+        if kind not in QUERY_KINDS or set(q) - ({"id", "kind"} | QUERY_PARAMS[kind]):
             out.append(
-                (R_QUERY, loc, f"undeclared kind {kind!r} or instance-authored meaning")
+                (
+                    R_QUERY,
+                    loc,
+                    f"undeclared kind {kind!r} or fields beyond its parameters",
+                )
             )
             continue
         targets = _names(q.get("invariants", []))
@@ -736,6 +846,7 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
                 )
 
     # unresolved and obligations
+    obligation_ids = _unique(law.get("obligations"), "id", "law.obligations", out)
     unresolved = _unique(doc.get("unresolved"), "id", "unresolved", out)
     for uid, u in unresolved.items():
         if u.get("reason") not in UNRESOLVED_REASONS or not (
@@ -746,6 +857,14 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
                     R_UNRES,
                     f"$.unresolved[{uid}]",
                     "undeclared reason or no locator/obligation",
+                )
+            )
+        if "obligation" in u and u.get("obligation") not in obligation_ids:
+            out.append(
+                (
+                    R_UNRES,
+                    f"$.unresolved[{uid}]",
+                    f"names undeclared obligation {u.get('obligation')!r}",
                 )
             )
     elements = (
@@ -773,9 +892,71 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
                 )
             )
 
+    # bounds escape: a step whose update leaves the bounds is excluded from the
+    # bounded model, so a law IR that can take one must record the abstraction
+    escaping: set[str] = set()
+    for t in transitions.values():
+        arms = [b for b in t.get("branches") or [] if isinstance(b, dict)]
+        if isinstance(t.get("otherwise"), dict):
+            arms.append(t["otherwise"])
+        for arm in arms:
+            for upd in arm.get("updates") or []:
+                target = upd.get("target") if isinstance(upd, dict) else None
+                var = variables.get(target) if isinstance(target, str) else None
+                if not var or var.get("sort") != "int" or var.get("role") != "state":
+                    continue
+                b = var.get("bounds") or {}
+                lo, hi = b.get("min"), b.get("max")
+                if not (isinstance(lo, int) and isinstance(hi, int)):
+                    continue
+                if not _bounds_safe(upd.get("value"), lo, hi, variables):
+                    escaping.add(target)
+    if escaping and not any(
+        u.get("reason") == "unbounded_domain" for u in unresolved.values()
+    ):
+        out.append(
+            (
+                R_ESCAPE,
+                "$.unresolved",
+                f"updates of {sorted(escaping)} can leave their bounds and no unbounded_domain entry records it",
+            )
+        )
+
     if doc.get("law_ir_digest") != law_ir_digest(doc):
         out.append((R_DIGEST, "$.law_ir_digest", f"expected {law_ir_digest(doc)}"))
     return out
+
+
+# --- law-level ceiling --------------------------------------------------------
+def verdict_ceiling(doc: Any, schema: dict) -> tuple[str, list[str]]:
+    """The highest law-level result law_ir.schema.yaml#result_mapping still allows
+    for this document, decided from the document alone. It is not a verdict: no
+    query is decided here. INVALID - the document is rejected. UNKNOWN - no solver
+    answer can make the law PASS (reasons listed). UNCAPPED - the document itself
+    does not exclude PASS; whether the law passes is for the bound provider."""
+    found = law_ir_violations(doc, schema)
+    if found:
+        return "INVALID", sorted({f[0] for f in found})
+    reasons: list[str] = []
+    unresolved = doc.get("unresolved") or []
+    if any(u.get("reason") == "unbounded_domain" for u in unresolved):
+        reasons.append(
+            "unbounded_domain_recorded: every UNSAT is UNKNOWN within declared bounds"
+        )
+    if unresolved:
+        reasons.append(
+            f"unresolved_entries_present: {sorted(u['id'] for u in unresolved)}"
+        )
+    kinds = {q["id"]: q["kind"] for q in doc.get("queries") or []}
+    for ob in doc["law"]["obligations"]:
+        proving = [
+            r
+            for r in ob["realized_by"]
+            if r.startswith("query:") and kinds.get(r[len("query:") :]) in PROVING_KINDS
+        ]
+        if not proving:
+            reasons.append(f"obligation_without_proving_query: {ob['id']}")
+    return ("UNKNOWN" if reasons else "UNCAPPED"), reasons
 
 
 # --- suite --------------------------------------------------------------------
@@ -796,6 +977,12 @@ def _apply(base: Any, mutations: list[dict]) -> Any:
             del node[last]
         elif m["op"] == "append":
             node[last].append(m["value"])
+        elif m["op"] == "wrap":
+            # nest the node `times` levels deep in {op: <with>, args: [...]}
+            value = node[last]
+            for _ in range(m["times"]):
+                value = {"op": m["with"], "args": [value]}
+            node[last] = value
         else:
             raise ValueError(f"unknown mutation op {m['op']}")
     return doc
@@ -873,6 +1060,31 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
     (failures if uncovered else passes).append(
         f"every semantic rule has a negative case (uncovered {uncovered})"
     )
+    # law-level ceilings: which documents can never reach a law-level PASS
+    seen_ceilings: set[str] = set()
+    for path in sorted((fixtures / "ceiling").glob("*.yaml")):
+        group = _load(path)
+        for spec in group.get("cases") or []:
+            name = f"{path.name}#{spec.get('id', '')}"
+            doc = _apply(
+                positives[spec.get("document", group.get("document"))],
+                spec.get("mutation") or [],
+            )
+            doc["law_ir_digest"] = law_ir_digest(doc)
+            got, reasons = verdict_ceiling(doc, schema)
+            seen_ceilings.add(got)
+            want_reason = spec.get("reason")
+            ok = got == spec["expect"] and (
+                want_reason is None or any(r.startswith(want_reason) for r in reasons)
+            )
+            (passes if ok else failures).append(
+                f"ceiling {name} expect {spec['expect']}"
+                + ("" if ok else f": got {got} {reasons}")
+            )
+    missing_ceilings = sorted({"INVALID", "UNKNOWN", "UNCAPPED"} - seen_ceilings)
+    (failures if missing_ceilings else passes).append(
+        f"every ceiling value has a case (missing {missing_ceilings})"
+    )
     return passes, failures
 
 
@@ -890,12 +1102,21 @@ def main(argv: list[str]) -> int:
     r.add_argument("path", type=Path)
     r.add_argument("list_key")
     r.add_argument("record_id")
+    c = sub.add_parser("ceiling")
+    c.add_argument("path", type=Path)
+    c.add_argument("--schema", type=Path, required=True)
     m = sub.add_parser("mapping-digest")
     m.add_argument("path", type=Path)
     m.add_argument("key")
     args = parser.parse_args(argv)
     if args.cmd == "digest":
         print(law_ir_digest(_load(args.path)))
+        return 0
+    if args.cmd == "ceiling":
+        got, reasons = verdict_ceiling(_load(args.path), _load(args.schema))
+        print(got)
+        for r in reasons:
+            print(" ", r)
         return 0
     if args.cmd == "record-digest":
         records = [

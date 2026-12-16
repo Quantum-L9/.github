@@ -34,7 +34,7 @@ cases:
   mutation:
   - {op: set, path: [transitions, 0, branches, 4, guard], value: {op: not, args: [{var: principal_is_owner}]}}
 - id: duplicate_variable_name
-  violates: sort_variable_invariant_transition_branch_query_and_unresolved_ids_are_unique_within_their_scope
+  violates: sort_variable_invariant_transition_branch_query_obligation_and_unresolved_ids_are_unique_within_their_scope
   mutation:
   - {op: set, path: [variables, 1, name], value: highest_fence}
 - id: int_variable_without_bounds
@@ -174,7 +174,7 @@ cases:
   mutation:
   - {op: set, path: [transitions, 0, branches, 8, observations, 1, target], value: revision}
 - id: duplicate_branch_id
-  violates: sort_variable_invariant_transition_branch_query_and_unresolved_ids_are_unique_within_their_scope
+  violates: sort_variable_invariant_transition_branch_query_obligation_and_unresolved_ids_are_unique_within_their_scope
   mutation:
   - {op: set, path: [transitions, 0, branches, 8, id], value: a_write}
 # --- vacuity -----------------------------------------------------------------------------------------
@@ -281,7 +281,7 @@ cases:
   mutation:
   - {op: set, path: [law, obligations, 0, realized_by], value: [invariant:fence_is_monotonic]}
 - id: unresolved_with_undeclared_reason
-  violates: every_unresolved_entry_names_a_declared_reason_and_an_obligation_or_source_locator
+  violates: every_unresolved_entry_names_a_declared_reason_and_a_declared_obligation_or_a_source_locator
   mutation:
   - {op: set, path: [unresolved, 0, reason], value: too_hard}
 - id: stale_digest
@@ -289,3 +289,84 @@ cases:
   redigest: false
   mutation:
   - {op: set, path: [transitions, 1, branches, 3, guard], value: {op: ge, args: [{var: presented_fence}, {var: highest_fence, at: pre}]}}
+# --- closed key sets: an instance never carries its own verdict, meaning or admission (F-418-3) ----------
+- id: query_carries_verdict
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 0, verdict], value: PASS}
+- id: query_carries_result_and_proof
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 3, result], value: UNSAT}
+  - {op: set, path: [queries, 3, proven], value: true}
+- id: preservation_with_stray_k
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 3, k], value: 3}
+- id: initial_invariant_with_transition
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 2, transition], value: fence.intended}
+- id: top_level_admission_claim
+  violates: every_mapping_carries_only_the_fields_this_schema_declares_for_it
+  mutation:
+  - {op: set, path: [admitted], value: true}
+- id: top_level_verdict
+  violates: every_mapping_carries_only_the_fields_this_schema_declares_for_it
+  mutation:
+  - {op: set, path: [verdict], value: PASS}
+- id: top_level_canonical_claim
+  violates: every_mapping_carries_only_the_fields_this_schema_declares_for_it
+  mutation:
+  - {op: set, path: [canonical], value: true}
+- id: law_carries_status
+  violates: every_mapping_carries_only_the_fields_this_schema_declares_for_it
+  mutation:
+  - {op: set, path: [law, status], value: admitted}
+- id: unresolved_carries_verdict
+  violates: every_mapping_carries_only_the_fields_this_schema_declares_for_it
+  mutation:
+  - {op: set, path: [unresolved, 0, verdict], value: PASS}
+- id: expression_node_extra_key
+  violates: every_expression_node_is_exactly_one_of_const_sym_var_or_op
+  mutation:
+  - {op: set, path: [invariants, 0, expr, proven], value: true}
+- id: coefficient_on_non_scale_operator
+  violates: every_expression_node_is_exactly_one_of_const_sym_var_or_op
+  mutation:
+  - {op: set, path: [invariants, 0, expr, k], value: 2}
+# --- discriminating cases for checks no earlier case isolated (F-418-4) -------------------------------
+- id: unresolved_without_locator_or_obligation
+  violates: every_unresolved_entry_names_a_declared_reason_and_a_declared_obligation_or_a_source_locator
+  mutation:
+  - {op: delete, path: [unresolved, 0, locator]}
+  - {op: delete, path: [unresolved, 0, obligation]}
+- id: unresolved_names_undeclared_obligation
+  violates: every_unresolved_entry_names_a_declared_reason_and_a_declared_obligation_or_a_source_locator
+  mutation:
+  - {op: set, path: [unresolved, 0, obligation], value: o9_no_such_obligation}
+- id: duplicate_obligation_id
+  violates: sort_variable_invariant_transition_branch_query_obligation_and_unresolved_ids_are_unique_within_their_scope
+  mutation:
+  - {op: set, path: [law, obligations, 1, id], value: o1_fence_monotonic}
+- id: malformed_invariant_id
+  violates: sort_variable_invariant_transition_branch_query_obligation_and_unresolved_ids_are_unique_within_their_scope
+  mutation:
+  - {op: set, path: [invariants, 0, id], value: Bad Id}
+- id: initial_invariant_targets_step_invariant
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: set, path: [queries, 2, invariants], value: [fence_never_decreases]}
+- id: preservation_without_targets
+  violates: every_query_names_a_declared_kind_existing_subjects_and_its_kind_specific_parameters_and_carries_no_sat_or_unsat_meaning_of_its_own
+  mutation:
+  - {op: delete, path: [queries, 3, invariants]}
+# --- bounds escape and depth (F-418-1, F-418-5) -------------------------------------------------------
+- id: counters_escape_without_unbounded_domain
+  violates: a_law_ir_with_an_int_state_update_that_can_leave_its_bounds_records_an_unbounded_domain_unresolved_entry
+  mutation:
+  - {op: delete, path: [unresolved, 5]}
+- id: deep_expression
+  violates: the_document_nests_at_most_max_depth_levels
+  mutation:
+  - {op: wrap, path: [invariants, 0, expr], times: 3000, with: not}

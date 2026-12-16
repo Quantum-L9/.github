@@ -27,3 +27,8 @@ cases:
   violates: structural
   mutation:
   - {op: delete, path: [law, owner]}
+- id: successor_counter_escapes_without_unbounded_domain
+  # the counter pattern of the bounds-truncation probe: successors := successors + 1 can leave 0..5
+  violates: a_law_ir_with_an_int_state_update_that_can_leave_its_bounds_records_an_unbounded_domain_unresolved_entry
+  mutation:
+  - {op: delete, path: [unresolved, 1]}
