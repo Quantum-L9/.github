@@ -437,8 +437,9 @@ class Tree:
 
     At a commit, absence is decided only by the commit's own tree (``_entry``). A path git
     cannot look up in that tree at all -- one that leaves the repository (``../outside``),
-    an absolute path (``/etc/passwd``), or a submodule (gitlink) entry whose object is not
-    a readable blob -- is therefore UNRESOLVED (``InputError``), not absent. This is a
+    an absolute path (``/etc/passwd``), a submodule (gitlink) entry whose object is not
+    a readable blob, or the empty path ``""`` given to ``listdir`` -- is therefore
+    UNRESOLVED (``InputError``), not absent or empty. This is a
     deliberate fail-closed change from the earlier ``cat-file -e`` probe, which reported
     such paths as absent; it never turns a refusal into a pass.
     """
