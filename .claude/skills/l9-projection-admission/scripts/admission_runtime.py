@@ -1304,6 +1304,28 @@ def evaluate_release(
     main_ref: str | None = None,
     ref: str | None = None,
 ) -> Verdict:
+    """One release's verdict (see ``_memoized_release``).
+
+    A top-level call is one invocation: its committed reads, legacy evidence and pin bytes
+    are reused inside it and dropped when it returns. A predecessor walk joins the
+    invocation already open, so an independent evaluation never sees another's reads.
+    """
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+
+    with cac.reuse_scope():
+        return _memoized_release(
+            checkout, version, github=github, main_ref=main_ref, ref=ref
+        )
+
+
+def _memoized_release(
+    checkout: Path,
+    version: str,
+    *,
+    github: GitHub | None,
+    main_ref: str | None,
+    ref: str | None,
+) -> Verdict:
     """One release's verdict, evaluated once per GitHub reader for the same revisions (F04).
 
     The memo lives on the reader, so it is scoped to one invocation and to one set of
@@ -1788,10 +1810,14 @@ def derive_subject(
 
 
 def _pinned_bytes(repo: Path, path: str) -> bytes:
-    key = (str(Path(repo).resolve()), path)
-    cached = _PINNED_BYTES.get(key)
-    if cached is not None:
-        return cached
+    """Digest-checked bytes of one pinned legacy-reader file, reused inside one invocation."""
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+
+    store = cac.current_reuse()
+    table = store.table("pinned_bytes") if store is not None else None
+    key = (str(Path(repo).resolve()), LEGACY_READER_PIN["commit"], path)
+    if table is not None and key in table:
+        return table[key]
     done = _run(
         ["git", "-C", str(repo), "show", f"{LEGACY_READER_PIN['commit']}:{path}"],
         capture_output=True,
@@ -1801,16 +1827,13 @@ def _pinned_bytes(repo: Path, path: str) -> bytes:
         raise RuntimeInputError(f"legacy reader pin unreadable: {path}")
     if hashlib.sha256(done.stdout).hexdigest() != LEGACY_READER_PIN["files"][path]:
         raise RuntimeInputError(f"legacy reader file digest mismatch: {path}")
-    _PINNED_BYTES[key] = done.stdout
+    if table is not None:
+        table[key] = done.stdout
     return done.stdout
 
 
 def admitted_versions_at_or_below_cutover(repo: Path) -> list[str]:
     return [v for v in _versions(Path(repo)) if _key(v) <= _key(CUTOVER_VERSION)]
-
-
-_LEGACY_EVIDENCE: dict[tuple[str, str, str, str, str], bytes] = {}
-_PINNED_BYTES: dict[tuple[str, str], bytes] = {}
 
 
 def legacy_evidence(
@@ -1819,24 +1842,28 @@ def legacy_evidence(
     """The legacy reader's subject-independent admission evidence for *version*, as bytes.
 
     ``reader="pinned"`` runs the verifier exactly as pinned in ``LEGACY_READER_PIN``, extracted
-    from git and digest-checked, never the working copy. Identical inputs reuse the bytes
-    already produced for the same resolved repository, version, and main commit.
+    from git and digest-checked, never the working copy. ``main_ref`` is resolved to one commit
+    first, and the reader runs at that commit, so the evidence is computed at exactly the
+    revision that keys its reuse. Inside one invocation identical inputs reuse those bytes.
     """
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+
     if reader != "pinned":
         raise RuntimeInputError(f"unknown legacy reader {reader!r}")
     repo = Path(repo).resolve()
     main_name = main_ref or MAIN_REF
-    main_commit = _commit_of(repo, main_name)
-    cache_key = None
-    if main_commit:
-        cache_key = (str(repo), version, reader, main_name, main_commit)
-        cached = _LEGACY_EVIDENCE.get(cache_key)
-        if cached is not None:
-            return cached
-    evidence = _legacy_evidence(repo, version, reader=reader, main_ref=main_name)
-    if cache_key is not None:
-        _LEGACY_EVIDENCE[cache_key] = evidence
-    return evidence
+    with cac.reuse_scope() as store:
+        main_commit = _commit_of(repo, main_name)
+        if main_commit is None:
+            # Unresolvable: run as before so the reader reports it; nothing is reused.
+            return _legacy_evidence(repo, version, reader=reader, main_ref=main_name)
+        table = store.table("legacy_evidence")
+        key = (str(repo), version, reader, main_commit)
+        if key not in table:
+            table[key] = _legacy_evidence(
+                repo, version, reader=reader, main_ref=main_commit
+            )
+        return table[key]
 
 
 def _legacy_evidence(repo: Path, version: str, *, reader: str, main_ref: str) -> bytes:

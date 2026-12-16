@@ -2587,11 +2587,12 @@ class InvocationLocalReuse(_Case):
         self.assertEqual(committed.read(path), first)
 
     def test_repeated_legacy_evidence_reuses_identical_bytes(self) -> None:
+        import check_admission_closure as cac
+
         rt = runtime()
         versions = rt.admitted_versions_at_or_below_cutover(REPO)
         self.assertTrue(versions)
         version = versions[0]
-        first = rt.legacy_evidence(REPO, version, reader="pinned")
         calls = [0]
         real = subprocess.run
 
@@ -2603,13 +2604,302 @@ class InvocationLocalReuse(_Case):
                 calls[0] += 1
             return real(*args, **kwargs)
 
+        with cac.reuse_scope():
+            first = rt.legacy_evidence(REPO, version, reader="pinned")
+            with mock.patch("subprocess.run", side_effect=wrapped):
+                second = rt.legacy_evidence(REPO, version, reader="pinned")
+            self.assertEqual(first, second)
+            self.assertEqual(calls[0], 0)
+            if len(versions) > 1:
+                other = rt.legacy_evidence(REPO, versions[1], reader="pinned")
+                self.assertNotEqual(other, first)
+        # A later, independent invocation computes its own evidence.
         with mock.patch("subprocess.run", side_effect=wrapped):
-            second = rt.legacy_evidence(REPO, version, reader="pinned")
+            third = rt.legacy_evidence(REPO, version, reader="pinned")
+        self.assertEqual(third, first)
+        self.assertEqual(calls[0], 1)
+
+
+def _hide_object(case: unittest.TestCase, repo: Path, rev: str) -> Callable[[], None]:
+    """Make the loose object *rev* names unavailable; return the call that restores it.
+
+    The object is renamed in place, never deleted, and a cleanup restores it regardless.
+    """
+    sha = _git(repo, "rev-parse", rev)
+    loose = repo / ".git" / "objects" / sha[:2] / sha[2:]
+    case.assertTrue(loose.is_file(), f"{rev} is not a loose object of the fixture")
+    aside = loose.with_name(loose.name + ".unavailable")
+    loose.rename(aside)
+
+    def restore() -> None:
+        if aside.exists():
+            aside.rename(loose)
+
+    case.addCleanup(restore)
+    return restore
+
+
+class CommittedReadAvailability(_Case):
+    """A genuinely absent committed path differs from an unavailable object (PR 412).
+
+    Absence is decided by the commit's own tree. An object the tree names but git cannot
+    read is UNRESOLVED, is never stored as an absence, and is read once it is available.
+    """
+
+    def test_unavailable_object_is_unresolved_then_read_when_available(self) -> None:
+        import check_admission_closure as cac
+
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        path = _packet_path(subject)
+        expected = _git(checkout, "show", f"HEAD:{path}").encode()
+        committed = cac.Tree(checkout, "HEAD")
+        with cac.reuse_scope():
+            restore = _hide_object(self, checkout, f"HEAD:{path}")
+            for _ in range(2):  # a failure is not stored: the second read retries
+                with self.assertRaises(cac.InputError):
+                    committed.read(path)
+            self.assertIsNone(committed.read(path + ".absent"))
+            restore()
+            self.assertEqual(committed.read(path).rstrip(b"\n"), expected)
+
+    def test_unavailable_tree_is_unresolved_then_listed_when_available(self) -> None:
+        import check_admission_closure as cac
+
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        folder = f"docs/semantic-foundation/{subject['version']}"
+        committed = cac.Tree(checkout, "HEAD")
+        with cac.reuse_scope():
+            restore = _hide_object(self, checkout, f"HEAD:{folder}")
+            with self.assertRaises(cac.InputError):
+                committed.listdir(folder)
+            with self.assertRaises(cac.InputError):
+                committed.read(f"{folder}/admission-decision.json")
+            self.assertEqual(committed.listdir(folder + "-absent"), [])
+            restore()
+            self.assertIn("admission-decision.json", committed.listdir(folder))
+
+    def test_unavailable_subject_blob_is_unresolved_discovery(self) -> None:
+        import check_admission_closure as cac
+        import discover_admission_subject as disc
+
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        before = cac.Tree(checkout, subject["commit"])
+        candidate = cac.Tree(checkout, subject["merge"])
+        restore = _hide_object(
+            self, checkout, f"{subject['merge']}:semantics/subject.yaml"
+        )
+        with cac.reuse_scope():
+            with self.assertRaises(cac.InputError):
+                disc.discover(checkout, before, candidate)
+            restore()
+            found = disc.discover(checkout, before, candidate)
+        self.assertEqual(found["status"], "pass", found)
+
+    def test_independent_evaluations_do_not_share_committed_reads(self) -> None:
+        import check_admission_closure as cac
+
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        path = _packet_path(subject)
+        folder = f"docs/semantic-foundation/{subject['version']}"
+        committed = cac.Tree(checkout, "HEAD")
+        with cac.reuse_scope() as first:
+            data = committed.read(path)
+            listing = committed.listdir(folder)
+            restore = _hide_object(self, checkout, f"HEAD:{path}")
+            # Inside one invocation the committed bytes are reused.
+            self.assertEqual(committed.read(path), data)
+            self.assertEqual(committed.listdir(folder), listing)
+            with cac.reuse_scope() as nested:
+                self.assertIs(nested, first)  # a nested entry joins the invocation
+                self.assertEqual(committed.read(path), data)
+        # A second, independent invocation and a read outside any invocation see git.
+        with cac.reuse_scope() as second:
+            self.assertIsNot(second, first)
+            with self.assertRaises(cac.InputError):
+                committed.read(path)
+        with self.assertRaises(cac.InputError):
+            committed.read(path)
+        self.assertIsNone(cac.current_reuse())
+        restore()
+
+    def test_unavailable_packet_keeps_the_typed_outcome_and_is_not_memoized(
+        self,
+    ) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        github = _github(rt, subject)
+        restore = _hide_object(self, checkout, f"HEAD:{_packet_path(subject)}")
+        held = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        self.assertEqual(
+            (held.status, held.failure),
+            (rt.UNRESOLVED, rt.GIT_OBJECTS_UNREADABLE),
+            held,
+        )
+        restore()
+        admitted = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        self.assertEqual(admitted.status, rt.ADMITTED, admitted)
+        # A decided outcome is reused on the same reader; it still comes back as a copy.
+        again = rt.evaluate_release(
+            checkout, subject["version"], github=github, ref="HEAD"
+        )
+        self.assertEqual(
+            (again.status, again.reasons), (admitted.status, admitted.reasons)
+        )
+        self.assertIsNot(again.reasons, admitted.reasons)
+
+
+class CommittedReadGlobAbsence(unittest.TestCase):
+    """An absent committed path holding a glob character is absent, not empty (PR 412).
+
+    Without a revision terminator, git show retries an unresolvable ``<commit>:<rel>``
+    whose rel holds ``*``, ``?`` or ``[`` as a pathspec and exits 0 with no output. The
+    committed read must still report such a path as absent (None), must not store it as
+    empty bytes, and SC-008 must still refuse a HASHES entry naming it; a genuinely
+    empty committed file still reads as b"".
+    """
+
+    GLOBS = ("docs/ghost*.md", "docs/ghost?.md", "docs/[g]host.md")
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.repo = Path(holder.name) / "repo"
+        self.repo.mkdir()
+
+    def _commit_files(self, files: dict[str, bytes]) -> None:
+        _git(self.repo, "init", "--quiet")
+        for rel, data in files.items():
+            target = self.repo / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        _commit(self.repo, "fixture")
+
+    def test_absent_glob_path_reads_as_absent_and_is_not_stored_as_empty(
+        self,
+    ) -> None:
+        import check_admission_closure as cac
+
+        self._commit_files({"docs/empty.md": b"", "docs/kept.md": b"kept\n"})
+        committed = cac.Tree(self.repo, "HEAD")
+        for rel in self.GLOBS:
+            with self.subTest(rel=rel):
+                self.assertIsNone(committed.read(rel))
+                with cac.reuse_scope():
+                    self.assertIsNone(committed.read(rel))
+                    self.assertIsNone(committed.read(rel))  # the stored absence
+        # A genuinely empty committed file is still empty bytes, not absent.
+        self.assertEqual(committed.read("docs/empty.md"), b"")
+        with cac.reuse_scope():
+            self.assertEqual(committed.read("docs/empty.md"), b"")
+            self.assertEqual(committed.read("docs/empty.md"), b"")
+        self.assertEqual(committed.read("docs/kept.md"), b"kept\n")
+
+    def test_release_inventory_refuses_a_dangling_glob_hash_entry(self) -> None:
+        import check_admission_closure as cac
+
+        def sha(data: bytes) -> str:
+            return hashlib.sha256(data).hexdigest()
+
+        version = "v9.9.9"
+        base = f"{cac.RELEASES}/{version}"
+        manifest = (
+            b"contains **1** canonical semantic YAML files\n"
+            b"`semantics/a.yaml`\n"
+            b"contains **1** accepted ADRs\n"
+        )
+        files = {
+            "semantics/a.yaml": b"a: 1\n",
+            "docs/adr/ADR-001-x.md": b"# ADR\n",
+            "docs/adr/README.md": b"# index\n",
+            f"{base}/MANIFEST.md": manifest,
+        }
+        for glob in self.GLOBS:
+            with self.subTest(entry=glob):
+                lines = [
+                    f"{sha(files['semantics/a.yaml'])}  ./semantics/a.yaml",
+                    f"{sha(files['docs/adr/ADR-001-x.md'])}  ./docs/adr/ADR-001-x.md",
+                    f"{sha(files['docs/adr/README.md'])}  ./docs/adr/README.md",
+                    f"{sha(manifest)}  ./MANIFEST.md",
+                    f"{sha(b'')}  ./{glob}",
+                ]
+                hashes = ("\n".join(lines) + "\n").encode()
+                (self.repo / base).mkdir(parents=True, exist_ok=True)
+                self._commit_files({**files, f"{base}/HASHES.sha256": hashes})
+                dangling = (
+                    f"{version}: HASHES.sha256 hashes ./{glob}, which does not exist"
+                )
+                for label, tree in (
+                    ("committed", cac.Tree(self.repo, "HEAD")),
+                    ("worktree", cac.Tree(self.repo)),
+                ):
+                    verdict = cac.release_inventory(tree, version)
+                    self.assertEqual(verdict["status"], "fail", (label, verdict))
+                    self.assertIn(dangling, verdict["gaps"], (label, verdict))
+                with cac.reuse_scope():
+                    verdict = cac.release_inventory(
+                        cac.Tree(self.repo, "HEAD"), version
+                    )
+                self.assertEqual(verdict["status"], "fail", verdict)
+                self.assertIn(dangling, verdict["gaps"], verdict)
+                # The complete inventory without the dangling entry passes, so the
+                # refusal above is the glob entry and nothing else.
+                clean = ("\n".join(lines[:-1]) + "\n").encode()
+                self._commit_files({**files, f"{base}/HASHES.sha256": clean})
+                passed = cac.release_inventory(cac.Tree(self.repo, "HEAD"), version)
+                self.assertEqual(passed["status"], "pass", passed)
+
+
+class LegacyEvidenceBinding(unittest.TestCase):
+    """Legacy evidence runs at exactly the commit that keys its reuse (PR 412)."""
+
+    def test_reader_runs_at_the_resolved_main_commit(self) -> None:
+        import check_admission_closure as cac
+
+        rt = runtime()
+        seen: list[str] = []
+
+        def legacy(repo: Path, version: str, *, reader: str, main_ref: str) -> bytes:
+            seen.append(main_ref)
+            return f"{version}@{main_ref}".encode()
+
+        head = _git(REPO, "rev-parse", "HEAD^{commit}")
+        parent = _git(REPO, "rev-parse", "HEAD~1^{commit}")
+        with mock.patch.object(rt, "_legacy_evidence", side_effect=legacy):
+            with cac.reuse_scope():
+                by_name = rt.legacy_evidence(REPO, "v3.1.0", main_ref="HEAD")
+                by_sha = rt.legacy_evidence(REPO, "v3.1.0", main_ref=head)
+                older = rt.legacy_evidence(REPO, "v3.1.0", main_ref=parent)
+            fresh = rt.legacy_evidence(REPO, "v3.1.0", main_ref="HEAD")
+        # The reader is handed the commit, never the moving name it was resolved from.
+        self.assertEqual(seen, [head, parent, head])
+        self.assertEqual(by_name, f"v3.1.0@{head}".encode())
+        self.assertEqual(by_sha, by_name)  # same commit: reused inside the invocation
+        self.assertNotEqual(older, by_name)  # another commit is computed again
+        self.assertEqual(fresh, by_name)  # an independent invocation recomputes
+
+    def test_pinned_bytes_are_reused_only_inside_one_invocation(self) -> None:
+        import check_admission_closure as cac
+
+        rt = runtime()
+        path = next(iter(rt.LEGACY_READER_PIN["files"]))
+        shows = [0]
+        with mock.patch("subprocess.run", side_effect=_git_show_calls(shows)):
+            with cac.reuse_scope():
+                first = rt._pinned_bytes(REPO, path)
+                second = rt._pinned_bytes(REPO, path)
+            third = rt._pinned_bytes(REPO, path)
         self.assertEqual(first, second)
-        self.assertEqual(calls[0], 0)
-        if len(versions) > 1:
-            other = rt.legacy_evidence(REPO, versions[1], reader="pinned")
-            self.assertNotEqual(other, first)
+        self.assertEqual(first, third)
+        self.assertEqual(shows[0], 2)
 
 
 # --- M-DIR-FND-315 witnesses: F04 reuse, F05 bounds, F07 typed outcomes, F08 one truth.
