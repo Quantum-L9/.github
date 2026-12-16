@@ -29,8 +29,19 @@ cases:
   mutation:
   - {op: set, path: [verdict], value: PASS}
 # A variant with no unresolved entry and no escaping update (content := proposed_content stays within 0..5;
-# successors is framed): the document no longer excludes a law-level PASS.
+# successors is framed) that still carries q_reach: a bounded_reachability query is never PASS, so law_result
+# can never be PASS and the ceiling stays UNKNOWN.
 - id: closed_bounds_no_unresolved
+  expect: UNKNOWN
+  reason: bounded_reachability_query_present
+  mutation:
+  - {op: delete, path: [law, obligations, 2]}
+  - {op: set, path: [unresolved], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, updates], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, frame], value: [admitted, content, successors]}
+  - {op: set, path: [law, obligations, 1, realized_by], value: [invariant:change_to_admitted_creates_successor, query:q_preserve]}
+# The same variant without q_reach: no query, unresolved entry or obligation excludes a law-level PASS.
+- id: closed_bounds_no_unresolved_no_bounded_query
   expect: UNCAPPED
   mutation:
   - {op: delete, path: [law, obligations, 2]}
@@ -38,6 +49,8 @@ cases:
   - {op: set, path: [transitions, 0, branches, 2, updates], value: []}
   - {op: set, path: [transitions, 0, branches, 2, frame], value: [admitted, content, successors]}
   - {op: set, path: [law, obligations, 1, realized_by], value: [invariant:change_to_admitted_creates_successor, query:q_preserve]}
+  - {op: set, path: [law, obligations, 0, realized_by], value: [invariant:admitted_content_unchanged, invariant:admission_is_not_revoked, query:q_preserve]}
+  - {op: delete, path: [queries, 3]}
 - id: obligation_proved_only_by_bounded_reachability
   expect: UNKNOWN
   reason: obligation_without_proving_query

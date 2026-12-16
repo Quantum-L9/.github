@@ -948,6 +948,11 @@ def verdict_ceiling(doc: Any, schema: dict) -> tuple[str, list[str]]:
             f"unresolved_entries_present: {sorted(u['id'] for u in unresolved)}"
         )
     kinds = {q["id"]: q["kind"] for q in doc.get("queries") or []}
+    # law_result needs every query PASS; a bounded_reachability query is never
+    # PASS (SAT is FAIL, UNSAT is UNKNOWN), so its presence alone caps the law.
+    bounded = sorted(qid for qid, kind in kinds.items() if kind == "bounded_reachability")
+    if bounded:
+        reasons.append(f"bounded_reachability_query_present: {bounded}")
     for ob in doc["law"]["obligations"]:
         proving = [
             r
