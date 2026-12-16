@@ -300,6 +300,10 @@ class ReleaseWorkflowTokenTests(unittest.TestCase):
         workflow = ROOT.parent / ".github" / "workflows" / "policy-provenance.yml"
         document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
         steps = document["jobs"]["release"]["steps"]
-        verifying = [step for step in steps if "verify_release.py" in str(step.get("run", ""))]
+        verifying = [
+            step for step in steps if "verify_release.py" in str(step.get("run", ""))
+        ]
         self.assertEqual(len(verifying), 1)
-        self.assertEqual(verifying[0].get("env", {}).get("GH_TOKEN"), "${{ github.token }}")
+        self.assertEqual(
+            verifying[0].get("env", {}).get("GH_TOKEN"), "${{ github.token }}"
+        )
