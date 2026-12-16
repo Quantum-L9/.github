@@ -13,6 +13,8 @@ const path = require("path");
 const {
 	buildSeedPayload,
 	mergeManagedCodeowners,
+	lookupPlatformTeam,
+	decideManagedCodeowners,
 	classSeedPaths,
 	parseCategories,
 	selectSeedWrites,
@@ -563,3 +565,144 @@ try {
 } finally {
 	process.chdir(origCwd);
 }
+
+// ── F-411-5: only the whole `@Quantum-L9/platform` owner token is stripped ────
+{
+	const org = fs.readFileSync(path.join(root, "policies/CODEOWNERS"), "utf8");
+	const repoLines = [
+		"/x/ @Quantum-L9/platform-admins @bob",
+		"/y/ @Quantum-L9/PLATFORM @carol",
+		"/z/ @Quantum-L9/platform",
+		"",
+	].join("\n");
+	const merged = mergeManagedCodeowners(org, repoLines, { teamResolves: false });
+	const lines = merged.text.split("\n");
+	assert.ok(
+		lines.includes("/x/ @Quantum-L9/platform-admins @bob"),
+		"a different team that merely starts with the platform slug is kept whole",
+	);
+	assert.ok(
+		!merged.text.includes("/x/-admins"),
+		"the strip never cuts an owner token in half",
+	);
+	assert.ok(
+		lines.includes("/y/ @carol"),
+		"the platform team is matched case-insensitively and removed as a token",
+	);
+	assert.ok(
+		!lines.some((l) => l.startsWith("/z/")),
+		"a line owned only by the unresolved team is dropped",
+	);
+	// A repository whose only platform-like owner is a different team is not
+	// reported as unresolved on its account.
+	const onlyAdmins = mergeManagedCodeowners(
+		"/a/ @cryptoxdog\n",
+		"/x/ @Quantum-L9/platform-admins\n",
+		{ teamResolves: false },
+	);
+	assert.deepStrictEqual(onlyAdmins.unresolvedOwners, []);
+	assert.ok(onlyAdmins.text.includes("/x/ @Quantum-L9/platform-admins"));
+	console.log(
+		"ok: only the whole @Quantum-L9/platform token is stripped (platform-admins kept, case-insensitive)",
+	);
+}
+
+// ── F-411-1: a failed team lookup is unknown, never "absent" ─────────────────
+(async () => {
+	const httpError = (status) =>
+		errorWith(new Error(`HTTP ${status}`), "status", status);
+	for (const status of [403, 404, 500]) {
+		const answer = await lookupPlatformTeam(async () => {
+			throw httpError(status);
+		});
+		assert.strictEqual(answer.state, "unknown", `${status} is not an answer`);
+		assert.match(answer.error, new RegExp(String(status)));
+	}
+	assert.strictEqual(
+		(await lookupPlatformTeam(async () => ({ data: { message: "x" } }))).state,
+		"unknown",
+		"a response that is not a list is not an answer",
+	);
+	assert.strictEqual(
+		(await lookupPlatformTeam(undefined)).state,
+		"unknown",
+		"no lookup is not an answer",
+	);
+	assert.deepStrictEqual(
+		await lookupPlatformTeam(async () => ({
+			data: [{ slug: "platform", permission: "push" }],
+		})),
+		{ state: "resolves" },
+	);
+	assert.deepStrictEqual(
+		await lookupPlatformTeam(async () => ({
+			data: [{ slug: "platform", permission: "pull" }],
+		})),
+		{ state: "absent" },
+		"read-only access does not resolve a code owner",
+	);
+	// Pages are followed: the team on page 2 resolves; a full last page is not
+	// taken as the end of the listing.
+	const pages = [
+		Array.from({ length: 100 }, (_, i) => ({ slug: `t${i}`, permission: "push" })),
+		[{ slug: "platform", permission: "maintain" }],
+	];
+	const seen = [];
+	assert.deepStrictEqual(
+		await lookupPlatformTeam(async (q) => {
+			seen.push(q.page);
+			return { data: pages[q.page - 1] || [] };
+		}),
+		{ state: "resolves" },
+	);
+	assert.deepStrictEqual(seen, [1, 2]);
+	// A page error after a full first page is still unknown.
+	assert.strictEqual(
+		(
+			await lookupPlatformTeam(async (q) => {
+				if (q.page === 1) return { data: pages[0] };
+				throw httpError(502);
+			})
+		).state,
+		"unknown",
+	);
+
+	// The shared decision: unknown removes CODEOWNERS from the payload (nothing
+	// writes it) and names the failure; it never strips the org owner.
+	const org = fs.readFileSync(path.join(root, "policies/CODEOWNERS"), "utf8");
+	for (const teamLookup of [
+		{ state: "unknown", error: "500 Server Error" },
+		null,
+	]) {
+		const payload = { ".github/CODEOWNERS": org, "SECURITY.md": "x\n" };
+		const decided = decideManagedCodeowners(payload, "* @repo\n", teamLookup);
+		assert.ok(!(".github/CODEOWNERS" in payload), "no managed CODEOWNERS write");
+		assert.deepStrictEqual(decided.unresolvedOwners, []);
+		assert.match(
+			decided.lookupFailure,
+			/@Quantum-L9\/platform lookup failed .*CODEOWNERS not written/,
+		);
+		assert.deepStrictEqual(
+			selectSeedWrites(payload, {}, { managed: [] }).writes,
+			["SECURITY.md"],
+			"the other seed files still proceed",
+		);
+	}
+	const resolved = { ".github/CODEOWNERS": org };
+	assert.deepStrictEqual(
+		decideManagedCodeowners(resolved, "* @repo\n", { state: "resolves" }),
+		{ unresolvedOwners: [], lookupFailure: null },
+	);
+	assert.strictEqual(resolved[".github/CODEOWNERS"], `* @repo\n${org}`);
+	const absent = { ".github/CODEOWNERS": org };
+	assert.deepStrictEqual(
+		decideManagedCodeowners(absent, null, { state: "absent" }),
+		{ unresolvedOwners: ["@Quantum-L9/platform"], lookupFailure: null },
+	);
+	console.log(
+		"ok: a thrown/partial team lookup (403/404/500/502, non-list) is unknown and writes no CODEOWNERS; paging is followed",
+	);
+})().catch((err) => {
+	console.error(err);
+	process.exitCode = 1;
+});

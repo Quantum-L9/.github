@@ -202,21 +202,6 @@ const MANAGED_SEED_PATHS = Object.freeze(
 const MANAGED_OPT_OUT_MARKER =
 	DISTRIBUTION_POLICY.surfaces.materialize.realizations.managed.opt_out_marker;
 
-/**
- * Decide which payload dests to write.
- * @param {Record<string, string>} payload
- * @param {Record<string, string|null|true>} existingByPath
- *   null/absent = missing (write);
- *   anything else = present (keep), except a managed path (see `managed`)
- *   whose current text is given and differs from the payload: replaced.
- * @param {object} [o]
- * @param {readonly string[]} [o.managed] managed paths to restore when they
- *   drift. Their existing value must be the current text (a string); `true`
- *   cannot be compared and fails closed. Omitted = missing-only for all.
- * CI callers are never overwritten. Canonical CI is
- * Quantum-L9/l9-ci-core `.github/workflows/org-ci.yml`.
- * @returns {{ writes: string[], replaced: string[], kept: string[] }}
- */
 const PLATFORM_TEAM = "@Quantum-L9/platform";
 
 function codeownersRule(line) {
@@ -226,18 +211,32 @@ function codeownersRule(line) {
 	return { path: parts[0], owners: parts.slice(1), line: trimmed };
 }
 
+// Owner tokens compare case-insensitively (GitHub team and user names do), and
+// only whole tokens: `@Quantum-L9/platform-admins` is a different owner.
+function isPlatformTeam(token) {
+	return String(token).toLowerCase() === PLATFORM_TEAM.toLowerCase();
+}
+
+function namesPlatformTeam(line) {
+	const rule = codeownersRule(line);
+	return Boolean(rule && rule.owners.some(isPlatformTeam));
+}
+
+// Remove the whole `@Quantum-L9/platform` owner token, with the whitespace
+// before it, from one rule line. The lookahead keeps `@Quantum-L9/platform-admins`
+// and any other owner that merely starts with the team name.
+const PLATFORM_TOKEN_RE = /\s+@Quantum-L9\/platform(?=\s|$)/gi;
 function stripPlatformTeam(line) {
-	return String(line)
-		.replace(/\s*@Quantum-L9\/platform\b/g, "")
-		.replace(/[ \t]+$/g, "");
+	return String(line).replace(PLATFORM_TOKEN_RE, "").replace(/[ \t]+$/g, "");
 }
 
 /**
  * Keep org CODEOWNERS rows and preserve repository-specific owner lines whose
  * path is not already an org row, placed before the org rows so the org rows
  * win every path they match (last match wins). When `@Quantum-L9/platform`
- * cannot resolve for the repository, omit that team and keep `@cryptoxdog`.
+ * does not resolve for the repository, omit that team and keep `@cryptoxdog`.
  * A preserved line whose only owner is that unresolved team is dropped.
+ * ADR docs/adr/0019-dependabot-managed-rendered.md, revision 2026-12-16.
  *
  * @param {string} orgText
  * @param {string|null|undefined} existingText
@@ -251,15 +250,11 @@ function mergeManagedCodeowners(
 ) {
 	const unresolvedOwners = [];
 	let org = String(orgText || "");
-	if (!teamResolves && org.includes(PLATFORM_TEAM)) {
+	if (!teamResolves && org.split("\n").some(namesPlatformTeam)) {
 		unresolvedOwners.push(PLATFORM_TEAM);
 		org = org
 			.split("\n")
-			.map((line) => {
-				const rule = codeownersRule(line);
-				if (!rule || !line.includes(PLATFORM_TEAM)) return line;
-				return stripPlatformTeam(line);
-			})
+			.map((line) => (namesPlatformTeam(line) ? stripPlatformTeam(line) : line))
 			.join("\n");
 	}
 	if (typeof existingText !== "string" || existingText.length === 0) {
@@ -275,7 +270,7 @@ function mergeManagedCodeowners(
 		const rule = codeownersRule(line);
 		if (!rule || orgPaths.has(rule.path)) continue;
 		let next = line.replace(/\s+$/g, "");
-		if (!teamResolves && next.includes(PLATFORM_TEAM)) {
+		if (!teamResolves && namesPlatformTeam(next)) {
 			unresolvedOwners.push(PLATFORM_TEAM);
 			next = stripPlatformTeam(next);
 			const remaining = codeownersRule(next);
@@ -313,14 +308,106 @@ function applyManagedCodeowners(payload, existingText, options = {}) {
 function platformTeamResolves(teams) {
 	if (!Array.isArray(teams)) return false;
 	return teams.some((team) => {
-		const slug = String(team.slug || team.name || "").toLowerCase();
-		const permission = String(team.permission || "").toLowerCase();
+		const slug = String(team?.slug || team?.name || "").toLowerCase();
+		const permission = String(team?.permission || "").toLowerCase();
 		return (
 			slug === "platform" && ["push", "maintain", "admin"].includes(permission)
 		);
 	});
 }
 
+/**
+ * Ask whether `@Quantum-L9/platform` holds write access to a repository.
+ *
+ * Only a complete, successful team listing is an answer. `resolves` when the
+ * listing shows the team with push/maintain/admin; `absent` when every page was
+ * read and it does not. Anything else — a thrown call (403, 404, 500, network),
+ * a response that is not a list, or more pages than `maxPages` — is `unknown`,
+ * never `absent` (L9-UNKNOWN-001): an unknown answer must not strip the team.
+ *
+ * @param {(q: {per_page: number, page: number}) => Promise<{data: unknown}>} listTeamsPage
+ *   one page of `GET /repos/{owner}/{repo}/teams`
+ * @returns {Promise<{state: 'resolves'|'absent'|'unknown', error?: string}>}
+ */
+async function lookupPlatformTeam(
+	listTeamsPage,
+	{ perPage = 100, maxPages = 20 } = {},
+) {
+	if (typeof listTeamsPage !== "function") {
+		return { state: "unknown", error: "no team lookup available" };
+	}
+	try {
+		for (let page = 1; page <= maxPages; page += 1) {
+			const res = await listTeamsPage({ per_page: perPage, page });
+			const data = res ? res.data : undefined;
+			if (!Array.isArray(data)) {
+				return { state: "unknown", error: "team listing is not a list" };
+			}
+			if (platformTeamResolves(data)) return { state: "resolves" };
+			if (data.length < perPage) return { state: "absent" };
+		}
+		return {
+			state: "unknown",
+			error: `team listing exceeds ${maxPages} pages`,
+		};
+	} catch (err) {
+		const status = err && err.status ? `${err.status} ` : "";
+		return {
+			state: "unknown",
+			error: `${status}${(err && err.message) || String(err)}`.trim(),
+		};
+	}
+}
+
+/**
+ * Decide a payload's managed CODEOWNERS from a team lookup — the one decision
+ * every seed entrypoint shares.
+ *
+ * - `resolves` / `absent`: merge the repository lines into the org rows
+ *   (`absent` omits the team and reports it unresolved).
+ * - `unknown` (or no lookup): fail closed. `.github/CODEOWNERS` is removed from
+ *   the payload, so nothing writes it, and `lookupFailure` names why. The org
+ *   owner is never stripped on a guess.
+ *
+ * @param {Record<string,string>} payload  mutated in place
+ * @param {string|null} existingText  the repository's current .github/CODEOWNERS
+ * @param {{state: string, error?: string}|null|undefined} teamLookup
+ * @returns {{ unresolvedOwners: string[], lookupFailure: string|null }}
+ */
+function decideManagedCodeowners(payload, existingText, teamLookup) {
+	if (!payload || typeof payload[".github/CODEOWNERS"] !== "string") {
+		return { unresolvedOwners: [], lookupFailure: null };
+	}
+	const state = teamLookup && teamLookup.state;
+	if (state !== "resolves" && state !== "absent") {
+		delete payload[".github/CODEOWNERS"];
+		const why = (teamLookup && teamLookup.error) || "team lookup unavailable";
+		return {
+			unresolvedOwners: [],
+			lookupFailure: `${PLATFORM_TEAM} lookup failed (${why}); .github/CODEOWNERS not written`,
+		};
+	}
+	const unresolvedOwners = applyManagedCodeowners(payload, existingText, {
+		teamResolves: state === "resolves",
+	});
+	return { unresolvedOwners, lookupFailure: null };
+}
+
+/**
+ * Decide which payload dests to write.
+ * @param {Record<string, string>} payload
+ * @param {Record<string, string|null|true>} existingByPath
+ *   null/absent = missing (write);
+ *   anything else = present (keep), except a managed path (see `managed`)
+ *   whose current text is given and differs from the payload: replaced.
+ * @param {object} [o]
+ * @param {readonly string[]} [o.managed] managed paths to restore when they
+ *   drift. Their existing value must be the current text (a string); `true`
+ *   cannot be compared and fails closed. Omitted = missing-only for all.
+ * CI callers are never overwritten. Canonical CI is
+ * Quantum-L9/l9-ci-core `.github/workflows/org-ci.yml`.
+ * @returns {{ writes: string[], replaced: string[], kept: string[] }}
+ */
 function selectSeedWrites(payload, existingByPath = {}, { managed = [] } = {}) {
 	const writes = [];
 	const replaced = [];
@@ -456,8 +543,13 @@ function buildSeedPayload({
  * @param {string} [o.repository]  owner/name; '' when the consumer has no remote
  * @param {string|string[]|null} [o.categories]  explicit categories; null/'all'
  *   lets the class decide. An explicit category the class forbids throws.
+ * @param {{state: string, error?: string}|null} [o.teamLookup]  the
+ *   `lookupPlatformTeam` answer for the repository. Without a `resolves` or
+ *   `absent` answer the managed `.github/CODEOWNERS` is not planned at all and
+ *   `codeownersFailure` says why — the same fail-closed decision as the seeders.
  * @returns {{profile: object, writes: string[], kept: string[], replaced: string[],
- *   inherited: string[], payload: Record<string,string>}}
+ *   inherited: string[], payload: Record<string,string>, unresolvedOwners: string[],
+ *   codeownersFailure: string|null}}
  */
 function planConsumerSeed({
 	fs,
@@ -465,7 +557,7 @@ function planConsumerSeed({
 	consumerRoot,
 	repository = "",
 	categories = null,
-	teamResolves = undefined,
+	teamLookup = null,
 }) {
 	if (!fs || !path) throw new Error("planConsumerSeed requires fs and path");
 	const classes = loadRepoClasses(fs);
@@ -525,19 +617,15 @@ function planConsumerSeed({
 			? fs.readFileSync(target, "utf8")
 			: true;
 	}
-	// The repository-line merge needs to know whether `@Quantum-L9/platform`
-	// resolves for the repository, which only the API-backed seeders can ask.
-	// Without that answer (the manual shell path) the managed file is the org
-	// version unchanged, as before the merge existed; guessing "unresolved"
-	// would strip the team and fail every seed.
+	// The same CODEOWNERS decision as the seeders (decideManagedCodeowners):
+	// repository lines merged ahead of the org rows when the team answer is
+	// known; no managed CODEOWNERS at all when it is not.
 	const existingOwners =
 		typeof existingByPath[".github/CODEOWNERS"] === "string"
 			? existingByPath[".github/CODEOWNERS"]
 			: null;
-	const unresolvedOwners =
-		typeof teamResolves === "boolean"
-			? applyManagedCodeowners(payload, existingOwners, { teamResolves })
-			: [];
+	const { unresolvedOwners, lookupFailure: codeownersFailure } =
+		decideManagedCodeowners(payload, existingOwners, teamLookup);
 	const { writes, kept, replaced } = selectSeedWrites(payload, existingByPath, {
 		managed,
 	});
@@ -549,12 +637,19 @@ function planConsumerSeed({
 		inherited,
 		payload,
 		unresolvedOwners,
+		codeownersFailure,
 	};
 }
 
 /**
  * CLI: `node ops/build-seed-payload.js --consumer <dir> [--repository o/n]
- *   [--categories all|a,b,...] [--dry-run]`
+ *   [--categories all|a,b,...] [--dry-run]
+ *   [--teams-tsv <file> | --teams-unavailable <reason>]`
+ * `--teams-tsv` is the repository's complete team listing, one
+ * `<slug>\t<permission>` per line (ops/sync-org-files.sh fetches it with
+ * `gh api --paginate`). Without it the platform-team answer is unknown, so the
+ * managed `.github/CODEOWNERS` is not written and the run exits 2 after the
+ * other files (decideManagedCodeowners).
  * Writes missing destinations, and replaces a managed destination
  * (MANAGED_SEED_PATHS) that differs from the org version; any other existing
  * file is reported and kept.
@@ -569,11 +664,15 @@ function main(argv) {
 		repository: "",
 		categories: "all",
 		dryRun: false,
+		teamsTsv: "",
+		teamsUnavailable: "",
 	};
 	const valued = {
 		"--consumer": "consumer",
 		"--repository": "repository",
 		"--categories": "categories",
+		"--teams-tsv": "teamsTsv",
+		"--teams-unavailable": "teamsUnavailable",
 	};
 	for (let i = 0; i < argv.length; i += 1) {
 		const a = argv[i];
@@ -604,6 +703,7 @@ function main(argv) {
 		consumerRoot,
 		repository: args.repository,
 		categories: args.categories,
+		teamLookup: teamLookupFromTsv(fs, args),
 	});
 	console.log(`class: ${plan.profile.name} (${plan.profile.resolved_from})`);
 	for (const dest of plan.inherited)
@@ -620,16 +720,46 @@ function main(argv) {
 		const replacing = plan.replaced.includes(dest);
 		let note = "";
 		if (args.dryRun) note = replacing ? " (would replace)" : " (would write)";
-		else if (replacing) note = " (replaced with the org version)";
+		else if (replacing) note = " (replaced with the managed version)";
 		console.log(`  ${args.dryRun ? "+" : "✓"} ${dest}${note}`);
 	}
 	if (!plan.writes.length && !plan.kept.length)
 		console.log("  (nothing to materialize for this class)");
+	const problems = [];
+	if (plan.codeownersFailure) problems.push(plan.codeownersFailure);
 	if (plan.unresolvedOwners && plan.unresolvedOwners.length) {
-		throw new Error(
+		problems.push(
 			`seeded owner does not resolve: ${plan.unresolvedOwners.join(", ")}`,
 		);
 	}
+	if (problems.length) throw new Error(problems.join("; "));
+}
+
+/**
+ * The CLI's platform-team answer. A readable `--teams-tsv` listing is an
+ * answer (`resolves` / `absent`); anything else is `unknown`.
+ */
+function teamLookupFromTsv(fs, { teamsTsv = "", teamsUnavailable = "" } = {}) {
+	if (!teamsTsv) {
+		return {
+			state: "unknown",
+			error: teamsUnavailable || "no team listing supplied (--teams-tsv)",
+		};
+	}
+	let text;
+	try {
+		text = fs.readFileSync(teamsTsv, "utf8");
+	} catch (err) {
+		return { state: "unknown", error: `team listing unreadable: ${err.message}` };
+	}
+	const teams = text
+		.split("\n")
+		.filter((line) => line.trim())
+		.map((line) => {
+			const [slug = "", permission = ""] = line.split("\t");
+			return { slug: slug.trim(), permission: permission.trim() };
+		});
+	return { state: platformTeamResolves(teams) ? "resolves" : "absent" };
 }
 
 if (require.main === module) {
@@ -689,6 +819,9 @@ module.exports = {
 	mergeManagedCodeowners,
 	applyManagedCodeowners,
 	platformTeamResolves,
+	lookupPlatformTeam,
+	decideManagedCodeowners,
+	teamLookupFromTsv,
 	MANAGED_SEED_PATHS,
 	MANAGED_OPT_OUT_MARKER,
 	applyRepoPlaceholders,
