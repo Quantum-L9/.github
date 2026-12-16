@@ -434,6 +434,13 @@ class Tree:
     """Read files from the working tree (ref None) or from a resolved git commit.
 
     A path that does not exist reads as None; any other read failure is UNRESOLVED.
+
+    At a commit, absence is decided only by the commit's own tree (``_entry``). A path git
+    cannot look up in that tree at all -- one that leaves the repository (``../outside``),
+    an absolute path (``/etc/passwd``), or a submodule (gitlink) entry whose object is not
+    a readable blob -- is therefore UNRESOLVED (``InputError``), not absent. This is a
+    deliberate fail-closed change from the earlier ``cat-file -e`` probe, which reported
+    such paths as absent; it never turns a refusal into a pass.
     """
 
     def __init__(self, repo: Path, ref: str | None = None) -> None:
@@ -494,8 +501,14 @@ class Tree:
         # A successful show proves the committed path. After a failed show the commit's
         # tree decides: no entry is a genuine absence; an entry whose object cannot be
         # read is UNRESOLVED and is never stored, so a later read retries.
+        # The trailing "--" is load-bearing: without it, git show retries an
+        # unresolvable "<commit>:<rel>" whose rel holds a glob character (* ? [) as a
+        # pathspec and exits 0 with empty output, so an absent path would read as an
+        # empty file (and be stored as one). With "--" the argument is a revision only:
+        # an absent path fails and falls through to the tree check below, while a
+        # genuinely empty committed file still reads as b"".
         done = subprocess.run(
-            ["git", "-C", str(self.repo), "show", f"{self.ref}:{rel}"],
+            ["git", "-C", str(self.repo), "show", f"{self.ref}:{rel}", "--"],
             capture_output=True,
             check=False,
         )
