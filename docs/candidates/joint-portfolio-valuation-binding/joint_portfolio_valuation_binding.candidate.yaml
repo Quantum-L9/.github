@@ -61,27 +61,32 @@ parties:
         capabilities.yaml and technology_capabilities.yaml at B finds none. The pattern requires
         semantic_contract_exists (B:semantics/architecture_patterns.yaml:79-80).
       blocks: binding_activation
-      decision: FD-1
+      decision: FQ-1
 
   evidence_custodian:
-    determined_by_evidence: false
+    executed_method_records:
+      custodian: Numerical Reasoning   # the role the model names: "owner-produced method/execution records" (B:...:193); numerical_owner (:38)
+      realization: UNKNOWN             # no repository realizes Numerical Reasoning
+      decision: FQ-2
+    independent_model_validation_evidence:
+      custodian: UNKNOWN               # the model names only the property "independently reviewable" (:193, :222)
+      decision: FQ-2
     constraint: >
       The consumer cannot self-attest (B:semantics/strategic_value_model.yaml:194). A projection receipt
       is not a numerical reasoning receipt (:223). Evidence attests only its declared observations
       (L9-EVIDENCE-001).
-    decision: FD-2
 
   verifier:
-    determined_by_evidence: false
+    role_named_by_model: UNKNOWN       # the model requires independent assurance (:224) but names no verifier
     constraint: >
-      It must be independent of the provider (lane spec). An executed method needs
+      It must be independent of the provider (lane spec) and of the consumer (:194). An executed method needs
       solver or evaluator evidence (:221). Model validation is distinct from arithmetic correctness
       (:222). Because scipy.optimize.milp is HiGHS, a re-solve through any HiGHS interface is not independent.
-    decision: FD-3
+    decision: FQ-3
 
   consumer:
     determined_by_evidence: partly
-    identity: CEG match decision owner
+    identity: CEG match request
     repository_ref: l9.repository-registry/global@1#cognitive-engine-graphs  # B:semantics/repository_registry.yaml:397-403
     entrypoint_at_C: engine/handlers.py:2007 handle_match   # C:engine/handlers.py:2007-2008 "Gate-then-score graph traversal."
     unresolved:
@@ -91,7 +96,7 @@ parties:
         (B:semantics/domain_consumer_bindings.yaml:48-63). A CEG service handler is neither, so no
         binding entry (B:...:76-344) can name it today without new semantics.
       blocks: binding_activation
-      decision: FD-4
+      decision: FQ-4
 
 authority:
   binding_grants_permissions: false
