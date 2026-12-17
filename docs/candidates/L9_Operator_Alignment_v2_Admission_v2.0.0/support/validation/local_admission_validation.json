@@ -19,9 +19,21 @@
     "invalid-pointer": "PASS",
     "missing-graph-node": "PASS",
     "selection-policy-weakened": "PASS",
+    "coordinate-unresolvable-live": "PASS",
     "coordinate-truncated-unannotated": "PASS",
     "coordinate-erratum-stale": "PASS",
     "coordinate-erratum-wrong-resolved": "PASS"
+  },
+  "flag_mutation_controls": {
+    "drop_and_flip_mutants": 130,
+    "accepted": []
+  },
+  "pack_sha256sums": {
+    "verified": 14,
+    "withheld_absent": [
+      "capture.yaml",
+      "sources/conversation.jsonl"
+    ]
   },
   "subject_files_verified": 6,
   "role_views": 5,
@@ -29,8 +41,8 @@
   "evidence_coordinates": {
     "git_blob_entries": 24,
     "corrected_by_erratum": 1,
+    "github_live_check": "PASS",
     "github_resolved_in_live_checkout": 14,
-    "github_unresolvable_in_live_checkout": 0,
     "other_repositories": "format and erratum checked only; resolve with git rev-parse in that repository"
   },
   "behavioral_scenarios_specified": 18,

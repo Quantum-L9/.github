@@ -58,8 +58,10 @@ and registers nothing in `semantics/`.
 
 ## Before the decision (finalize)
 
-The Cursor-Governance mode PR, Quantum-L9/Cursor-Governance#2157 (stacked on #2154), is not
-merged yet. When it merges:
+The Cursor-Governance mode PR, Quantum-L9/Cursor-Governance#2157 (stacked on #2154), merged
+into Cursor-Governance `main` on 2026-12-17 as `9b0dffe1c4f26b57680ce821f245e772c3d39464`, which
+contains the pinned mode commit `8a11a122`. The candidate has not been re-pinned yet, so it is
+still not decidable. To finalize:
 1. Set `consumer_bindings.authority_snapshot.host_main_sha` and
    `agent_views.meta_planner.host_mode_basis.revision` to its merge commit, and drop
    `revision_state`.
@@ -79,7 +81,7 @@ The owner decides the digest that results, not the one above.
 ```bash
 python3 support/tools/render_alignment_v2.py --check
 python3 support/tools/seal_release_manifest_v2.py --check
-python3 support/tools/validate_v2.py   # PASS_LOCAL_ADMISSION_CANDIDATE, exit 0
+python3 support/tools/validate_v2.py   # PASS_LOCAL_ADMISSION_CANDIDATE, exit 0, in a Quantum-L9/.github checkout
 ```
 
 Scope and open gates: `support/validation/LIMITATIONS.md`. Acceptance scenarios:
