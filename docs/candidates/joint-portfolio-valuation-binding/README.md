@@ -8,7 +8,10 @@ the gaps it closes (as in `docs/candidates/SV/overlays/*_additions.yaml`).
 
 It does not edit `semantics/`, `generated/` or `docs/semantic-foundation/`. It does not write
 `admitted_profiles` or any other admitted state, and it records no ADMIT and no admission decision.
-That matches the CTO directive and audit finding F-416-1.
+That matches the CTO directive and audit finding F-416-1 ("Admission decision absent: merging writes
+four unadmitted entries into the admitted_profiles ledger and no required gate stops it"), recorded in
+audit `L9-FOUNDATION-REAUDIT-2026-12-17`, lane `pr-416`, against `Quantum-L9/.github` pull request
+#416 at head `9fcd9c058fbcfa5b1b5feb0a5fefb327efde104a`.
 
 Admission is the Founder's own act, through the `l9-projection-admission` procedure
 (`B:AGENTS.md:162-172`). That procedure starts at the candidate stage
