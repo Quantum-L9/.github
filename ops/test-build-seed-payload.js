@@ -15,6 +15,8 @@ const {
 	mergeManagedCodeowners,
 	lookupPlatformTeam,
 	decideManagedCodeowners,
+	codeownersKept,
+	planConsumerSeed,
 	classSeedPaths,
 	parseCategories,
 	selectSeedWrites,
@@ -709,6 +711,83 @@ try {
 	);
 	console.log(
 		"ok: a thrown/partial team lookup (403/404/500/502, non-list) is unknown and writes no CODEOWNERS; paging is followed",
+	);
+
+	// F-420-1: an opted-out repository (`.l9/no-sync`) keeps its existing
+	// CODEOWNERS, so the owner decision has no effect and fails nothing. A
+	// missing file, or a managed one, is still decided (and still fails).
+	assert.strictEqual(
+		codeownersKept({ ".github/CODEOWNERS": true }, []),
+		true,
+		"an existing, unmanaged CODEOWNERS is kept",
+	);
+	assert.strictEqual(
+		codeownersKept({ ".github/CODEOWNERS": null }, []),
+		false,
+		"a missing CODEOWNERS is written missing-only, not kept",
+	);
+	assert.strictEqual(
+		codeownersKept({ ".github/CODEOWNERS": "* @repo\n" }, [
+			".github/CODEOWNERS",
+		]),
+		false,
+		"a managed CODEOWNERS may be replaced, so it is not kept",
+	);
+	for (const teamLookup of [
+		{ state: "absent" },
+		{ state: "failed", error: "403 HTTP 403" },
+	]) {
+		const keptPayload = { ".github/CODEOWNERS": org };
+		const existingByPath = { ".github/CODEOWNERS": true };
+		assert.deepStrictEqual(
+			decideManagedCodeowners(keptPayload, null, teamLookup, {
+				kept: codeownersKept(existingByPath, []),
+			}),
+			{ unresolvedOwners: [], lookupFailure: null },
+			`a kept CODEOWNERS is not failed on a ${teamLookup.state} lookup`,
+		);
+		assert.deepStrictEqual(
+			selectSeedWrites(keptPayload, existingByPath, { managed: [] }).writes,
+			[],
+			"the kept CODEOWNERS is still not written",
+		);
+		const missing = { ".github/CODEOWNERS": org };
+		const decided = decideManagedCodeowners(missing, null, teamLookup, {
+			kept: codeownersKept({ ".github/CODEOWNERS": null }, []),
+		});
+		assert.ok(
+			decided.lookupFailure || decided.unresolvedOwners.length,
+			`an opted-out repository with no CODEOWNERS is still failed on a ${teamLookup.state} lookup`,
+		);
+	}
+	// planConsumerSeed (ops/sync-org-files.sh) applies the same skip.
+	{
+		const os = require("os");
+		const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "seed-kept-"));
+		try {
+			fs.mkdirSync(path.join(tmp, ".github"), { recursive: true });
+			fs.mkdirSync(path.join(tmp, ".l9"), { recursive: true });
+			fs.writeFileSync(path.join(tmp, ".github/CODEOWNERS"), "* @repo\n");
+			fs.writeFileSync(path.join(tmp, ".l9/no-sync"), "");
+			for (const teamLookup of [{ state: "absent" }, null]) {
+				const plan = planConsumerSeed({
+					fs,
+					path,
+					consumerRoot: tmp,
+					categories: ["codeowners"],
+					teamLookup,
+				});
+				assert.deepStrictEqual(plan.unresolvedOwners, []);
+				assert.strictEqual(plan.codeownersFailure, null);
+				assert.ok(!plan.writes.includes(".github/CODEOWNERS"));
+				assert.ok(plan.kept.includes(".github/CODEOWNERS"));
+			}
+		} finally {
+			fs.rmSync(tmp, { recursive: true, force: true });
+		}
+	}
+	console.log(
+		"ok: an opted-out repository's kept CODEOWNERS is not failed for UNRESOLVED_OWNER / TEAM_LOOKUP_FAILED",
 	);
 })().catch((err) => {
 	console.error(err);

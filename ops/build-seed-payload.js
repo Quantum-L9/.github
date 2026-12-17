@@ -378,12 +378,23 @@ async function lookupPlatformTeam(
  * @param {Record<string,string>} payload  mutated in place
  * @param {string|null} existingText  the repository's current .github/CODEOWNERS
  * @param {{state: string, error?: string}|null|undefined} teamLookup
+ * @param {{kept?: boolean}} [o]  `kept`: the repository's CODEOWNERS will not
+ *   be written (see `codeownersKept`); the decision is skipped.
  * @returns {{ unresolvedOwners: string[], lookupFailure: string|null }}
  */
-function decideManagedCodeowners(payload, existingText, teamLookup) {
+function decideManagedCodeowners(
+	payload,
+	existingText,
+	teamLookup,
+	{ kept = false } = {},
+) {
 	if (!payload || typeof payload[".github/CODEOWNERS"] !== "string") {
 		return { unresolvedOwners: [], lookupFailure: null };
 	}
+	// A CODEOWNERS that will be kept (an existing file, not managed: the
+	// repository opted out with `.l9/no-sync`) is never written, so the owner
+	// decision has no effect and fails nothing (audit F-420-1).
+	if (kept) return { unresolvedOwners: [], lookupFailure: null };
 	const state = teamLookup && teamLookup.state;
 	if (state !== "resolves" && state !== "absent") {
 		delete payload[".github/CODEOWNERS"];
@@ -397,6 +408,24 @@ function decideManagedCodeowners(payload, existingText, teamLookup) {
 		teamResolves: state === "resolves",
 	});
 	return { unresolvedOwners, lookupFailure: null };
+}
+
+/**
+ * Whether the repository's existing `.github/CODEOWNERS` is kept as it is:
+ * present and not a managed path (`.l9/no-sync` opted the repository out), so
+ * `selectSeedWrites` never writes it whatever the payload holds. A missing
+ * file is written missing-only, and a managed one may be replaced, so neither
+ * is kept.
+ * @param {Record<string, string|null|true>} existingByPath
+ * @param {readonly string[]} managed
+ */
+function codeownersKept(existingByPath, managed) {
+	const dest = ".github/CODEOWNERS";
+	return (
+		dest in existingByPath &&
+		existingByPath[dest] !== null &&
+		!managed.includes(dest)
+	);
 }
 
 /**
@@ -631,7 +660,9 @@ function planConsumerSeed({
 			? existingByPath[".github/CODEOWNERS"]
 			: null;
 	const { unresolvedOwners, lookupFailure: codeownersFailure } =
-		decideManagedCodeowners(payload, existingOwners, teamLookup);
+		decideManagedCodeowners(payload, existingOwners, teamLookup, {
+			kept: codeownersKept(existingByPath, managed),
+		});
 	const { writes, kept, replaced } = selectSeedWrites(payload, existingByPath, {
 		managed,
 	});
@@ -830,6 +861,7 @@ module.exports = {
 	platformTeamResolves,
 	lookupPlatformTeam,
 	decideManagedCodeowners,
+	codeownersKept,
 	teamLookupFromTsv,
 	MANAGED_SEED_PATHS,
 	MANAGED_OPT_OUT_MARKER,

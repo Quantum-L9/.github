@@ -131,6 +131,7 @@ jobs:
               DEFAULT_CATEGORIES,
               selectSeedWrites,
               decideManagedCodeowners,
+              codeownersKept,
               lookupPlatformTeam,
               classSeedPaths,
               MANAGED_SEED_PATHS,
@@ -361,7 +362,9 @@ jobs:
                 const existingOwners = typeof existingByPath['.github/CODEOWNERS'] === 'string'
                   ? existingByPath['.github/CODEOWNERS']
                   : null;
-                const { unresolvedOwners, lookupFailure } = decideManagedCodeowners(payload, existingOwners, teamLookup);
+                const { unresolvedOwners, lookupFailure } = decideManagedCodeowners(payload, existingOwners, teamLookup, {
+                  kept: codeownersKept(existingByPath, managed),
+                });
                 const { writes, replaced } = selectSeedWrites(payload, existingByPath, { managed });
                 if (lookupFailure) {
                   failures += 1;

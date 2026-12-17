@@ -1122,6 +1122,42 @@ async function managedRestoreScenarios(run, label) {
 			),
 		);
 		assert.ok(r.failures.length > 0);
+
+		// F-420-1: an opted-out repository keeps its CODEOWNERS, so neither an
+		// absent team nor a failed lookup fails it: nothing is written.
+		for (const variant of [
+			{ name: "kept-absent", teams: [{ slug: "other", permission: "push" }] },
+			{ name: "kept-403", teamsError: 403 },
+		]) {
+			const { name, ...teamOpts } = variant;
+			const k = await run({
+				branch: null,
+				repos: one(name, {
+					marker,
+					...teamOpts,
+					files: { ...base, ".l9/no-sync": "" },
+				}),
+			});
+			assert.ok(
+				!k.calls.some(
+					(c) =>
+						c.name === "git.createTree" &&
+						c.args.tree.some((t) => t.path === ".github/CODEOWNERS"),
+				),
+				`${label}: ${name} wrote .github/CODEOWNERS despite .l9/no-sync`,
+			);
+			assert.ok(
+				!k.rows.some((row) =>
+					/UNRESOLVED_OWNER|TEAM_LOOKUP_FAILED/.test(row[2]),
+				),
+				`${label}: ${name} reported an owner failure for a kept CODEOWNERS`,
+			);
+			assert.strictEqual(
+				k.failures.length,
+				0,
+				`${label}: ${name} failed the run for a kept CODEOWNERS`,
+			);
+		}
 	}
 	console.log(
 		`ok: ${label} — managed dependabot.yml / CODEOWNERS replaced with the org version; unmanaged files and .l9/no-sync respected; a failed team lookup writes no CODEOWNERS and fails the repository`,
