@@ -17,11 +17,22 @@
     "allowlist-relative-segment": "PASS",
     "allowlist-unresolvable": "PASS",
     "invalid-pointer": "PASS",
-    "missing-graph-node": "PASS"
+    "missing-graph-node": "PASS",
+    "selection-policy-weakened": "PASS",
+    "coordinate-truncated-unannotated": "PASS",
+    "coordinate-erratum-stale": "PASS",
+    "coordinate-erratum-wrong-resolved": "PASS"
   },
   "subject_files_verified": 6,
   "role_views": 5,
   "predecessor_semantic_preservation": "PASS",
+  "evidence_coordinates": {
+    "git_blob_entries": 24,
+    "corrected_by_erratum": 1,
+    "github_resolved_in_live_checkout": 14,
+    "github_unresolvable_in_live_checkout": 0,
+    "other_repositories": "format and erratum checked only; resolve with git rev-parse in that repository"
+  },
   "behavioral_scenarios_specified": 18,
   "producer_negative_controls_specified": 8,
   "consumer_negative_controls_specified": 4,

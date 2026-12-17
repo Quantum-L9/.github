@@ -134,6 +134,24 @@ def no_authority(profile, views, bindings):
             profile["visibility"],
             ("projections_never_confer_credential_read_access",),
         ),
+        # Authority-relevant selection policy: approval before activation, unadopted values stay
+        # unadopted, no automatic revision of Doctrine, Intent or plan. Every boolean here
+        # restrains the consumer, so each one stays literally true.
+        "selection_policy": (
+            profile["selection_policy"],
+            (
+                "pin_exact_content_digests_and_revisions",
+                "check_doctrine_intent_reference_closure",
+                "verify_operator_approval_for_exact_source_revisions_before_activation",
+                "do_not_treat_proposed_core_values_as_adopted",
+                "do_not_synthesize_new_values_from_agent_reasoning",
+                "separate_registered_global_domains_from_operator_owned_instances",
+                "detect_source_or_profile_change_and_invalidate_affected_views",
+                "do_not_automatically_revise_doctrine_intent_or_plan",
+                "apply_source_specific_conflict_rule_or_block_material_conflicts",
+                "view_transformation_is_read_only_non_authoritative",
+            ),
+        ),
     }
     for section, (block, keys) in required.items():
         for key in keys:
@@ -145,6 +163,82 @@ def no_authority(profile, views, bindings):
     for name, val in bindings["activation_contract"].items():
         if val is not True:
             raise ValueError("activation contract guard weakened: " + name)
+
+
+HEX40 = set("0123456789abcdef")
+
+
+def is_blob_id(value):
+    return isinstance(value, str) and len(value) == 40 and set(value) <= HEX40
+
+
+def coordinate_sweep(coordinates, errata):
+    """Every pack git_blob is a full 40-hex id, or carries an erratum naming the resolved id.
+
+    The pack copy under support/evidence/pack/ is byte-exact (its own SHA256SUMS), so a defect
+    in it is corrected by an erratum in source-revision-map.json, never by editing the copy.
+    Returns {index: blob id to resolve}. An erratum must correct a real defect: one for a valid
+    id, a missing entry, or a value it does not match is refused.
+    """
+    by_pointer = {}
+    for e in errata:
+        if e["pointer"] in by_pointer:
+            raise ValueError("duplicate coordinate erratum " + e["pointer"])
+        by_pointer[e["pointer"]] = e
+    expected = {}
+    for i, src in enumerate(coordinates["sources"]):
+        if "git_blob" not in src:
+            continue
+        ptr = f"/sources/{i}/git_blob"
+        e = by_pointer.pop(ptr, None)
+        if is_blob_id(src["git_blob"]):
+            if e is not None:
+                raise ValueError("erratum for a valid coordinate " + ptr)
+            expected[i] = src["git_blob"]
+            continue
+        if e is None:
+            raise ValueError("unresolvable coordinate without erratum " + ptr)
+        if (
+            e["recorded"] != src["git_blob"]
+            or (e["repository"], e["revision"], e["path"])
+            != (src["repository"], src["revision"], src["path"])
+            or not is_blob_id(e["resolved"])
+        ):
+            raise ValueError("coordinate erratum does not match its entry " + ptr)
+        expected[i] = e["resolved"]
+    if by_pointer:
+        raise ValueError(
+            "coordinate erratum for no entry " + ", ".join(sorted(by_pointer))
+        )
+    return expected
+
+
+def resolve_live(coordinates, expected, live_root):
+    """Resolve Quantum-L9/.github coordinates in the live checkout; return (resolved, unresolvable)."""
+    resolved, unresolvable = 0, []
+    for i, blob in expected.items():
+        src = coordinates["sources"][i]
+        if src["repository"] != "Quantum-L9/.github":
+            continue
+        got = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(live_root),
+                "rev-parse",
+                src["revision"] + ":" + src["path"],
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if got.returncode != 0:
+            unresolvable.append(i)
+            continue
+        if got.stdout.strip() != blob:
+            raise ValueError(f"coordinate does not resolve: /sources/{i}")
+        resolved += 1
+    return resolved, unresolvable
 
 
 def reject(name, call):
@@ -530,6 +624,69 @@ reject("invalid-pointer", lambda: pointer(D, "//foundational_ideology"))
 reject(
     "missing-graph-node", lambda: pointer(I, "/intent_graph/nodes/founder.not_a_node")
 )
+reject(
+    "selection-policy-weakened",
+    lambda: no_authority(
+        mutant(
+            P,
+            [
+                "selection_policy",
+                "verify_operator_approval_for_exact_source_revisions_before_activation",
+            ],
+            False,
+        ),
+        V,
+        B,
+    ),
+)
+
+# --- evidence coordinates (pack copy + errata outside it) -----------------------------------
+COORDS = json.loads(
+    (SUP / "evidence/pack/review/source-coordinates.json").read_text(encoding="utf-8")
+)
+ERRATA = json.loads(
+    (SUP / "evidence/source-revision-map.json").read_text(encoding="utf-8")
+).get("pack_coordinate_errata", [])
+coord_expected = {}
+try:
+    coord_expected = coordinate_sweep(COORDS, ERRATA)
+except ValueError as exc:
+    check(False, "evidence coordinates: " + str(exc))
+coord_live_resolved, coord_live_unresolvable = 0, []
+if (LIVE / ".git").exists():
+    try:
+        coord_live_resolved, coord_live_unresolvable = resolve_live(
+            COORDS, coord_expected, LIVE
+        )
+    except ValueError as exc:
+        check(False, "evidence coordinates: " + str(exc))
+truncated = copy.deepcopy(COORDS)
+first_blob = next(i for i, s in enumerate(truncated["sources"]) if "git_blob" in s)
+truncated["sources"][first_blob]["git_blob"] = truncated["sources"][first_blob][
+    "git_blob"
+][:38]
+reject("coordinate-truncated-unannotated", lambda: coordinate_sweep(truncated, ERRATA))
+reject(
+    "coordinate-erratum-stale",
+    lambda: coordinate_sweep(
+        COORDS,
+        ERRATA
+        + [
+            {
+                **ERRATA[0],
+                "pointer": f"/sources/{first_blob}/git_blob",
+            }
+        ]
+        if ERRATA
+        else [{"pointer": f"/sources/{first_blob}/git_blob"}],
+    ),
+)
+reject(
+    "coordinate-erratum-wrong-resolved",
+    lambda: coordinate_sweep(
+        COORDS, [{**e, "resolved": e["resolved"][:39]} for e in ERRATA] or [{}]
+    ),
+)
 
 # --- previews, scenarios, generated bytes ---------------------------------------------------
 for role in ROLES:
@@ -581,6 +738,13 @@ report = {
         for x in errors
     )
     else "FAIL",
+    "evidence_coordinates": {
+        "git_blob_entries": len(coord_expected),
+        "corrected_by_erratum": len(ERRATA),
+        "github_resolved_in_live_checkout": coord_live_resolved,
+        "github_unresolvable_in_live_checkout": len(coord_live_unresolvable),
+        "other_repositories": "format and erratum checked only; resolve with git rev-parse in that repository",
+    },
     "behavioral_scenarios_specified": len(ids),
     "producer_negative_controls_specified": len(producer_negatives),
     "consumer_negative_controls_specified": len(consumer_negatives),

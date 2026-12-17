@@ -8,14 +8,15 @@
 - Every v1 Intent section marked `retain_exact_predecessor_meaning` preserved, including `/authority`, every `content` entry and `relationship_to_strategy`.
 - No v1 selector or coding-agent obligation dropped.
 - All privileged selectors allowlisted and resolvable, and every allowlist entry itself a plain, resolvable pointer (no empty, `.` or `..` segment; never Why or unadopted values).
-- Every declared non-grant flag present and literally true: `view_rules` (including `no_view_grants_permissions`), profile `semantic_authority` (including `read_or_projection_is_not_authorization`), and the `runtime_boundary` and `visibility` booleans.
+- Every declared non-grant flag present and literally true: `view_rules` (including `no_view_grants_permissions`), profile `semantic_authority` (including `read_or_projection_is_not_authorization`), the `runtime_boundary` and `visibility` booleans, and every `selection_policy` boolean (approval before activation, unadopted values, no automatic revision, and the rest).
+- Every `git_blob` in the pack's `review/source-coordinates.json` is a full 40-hex id or carries an erratum in `support/evidence/source-revision-map.json` (`pack_coordinate_errata`). The Quantum-L9/.github coordinates resolve with `git rev-parse` in the live checkout. One pack coordinate is wrong: `/sources/22` (Cursor-Governance `6067eef5`, `governance/operator-alignment/operator-doctrine.receipt.json`) records a 38-character value. Its erratum names the resolved blob `53f7895fee637c2d46675c5388f7ad33f251c49d`, and the byte-exact pack copy is left unchanged. Coordinates in other repositories are checked for form and erratum only.
 - Why selected into no view.
 - `coding_agent` restricted to delegated obligations, with source quotations and digests verified.
 - Every activation-contract guard true.
 - The source contract is proposed, operator-scoped and never globally registered.
 - `ADMISSION.md` v1 text preserved byte-for-byte.
 - Previews re-render byte-identical.
-- Fifteen negative controls fail closed, including a flipped or dropped `no_view_grants_permissions`, a flipped `read_or_projection_is_not_authorization`, and relative (`/../../why_rationale_reference`, `/content/../…`) or unresolvable allowlist entries.
+- Nineteen negative controls fail closed, including a flipped or dropped `no_view_grants_permissions`, a flipped `read_or_projection_is_not_authorization`, a flipped `selection_policy` approval flag, relative (`/../../why_rationale_reference`, `/content/../…`) or unresolvable allowlist entries, and a truncated coordinate with no erratum, a stale erratum or an erratum with a malformed resolved id.
 
 Mutation probes confirm that the validator fails on each of the following:
 - a Why selector;

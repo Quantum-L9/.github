@@ -25,8 +25,25 @@
     "meta_planner_mode_commit": "8a11a1227f214c1f7b6c1c34ee7c46d30051dbac",
     "meta_planner_mode_state": "unmerged; Cursor-Governance #2157, stacked on #2154 (strategic-metacognition@2 binding)",
     "decision_record": "docs/decisions/ADR-0058-meta-planner-mode-and-mode-generic-operator-view.md (Cursor-Governance #2155)",
-    "meta_planner_mode_live_check": "ACTIVE; 5 of 5 projections ADMITTED_AND_CURRENT against .github 56e0bb25 (admitted head a30491ef, v3.60.0)"
+    "meta_planner_mode_live_check": "ACTIVE; 5 of 5 projections ADMITTED_AND_CURRENT against .github 56e0bb25 (admitted head a30491ef, v3.60.0)",
+    "meta_planner_mode_live_check_observed_on": {
+      "revision": "8a11a1227f214c1f7b6c1c34ee7c46d30051dbac",
+      "scope": "the unmerged mode commit 8a11a122 (Cursor-Governance #2157), not Cursor-Governance main 6067eef5: the check says nothing about main until it is re-observed on the merge commit of #2157"
+    }
   },
+  "pack_coordinate_errata": [
+    {
+      "file": "support/evidence/pack/review/source-coordinates.json",
+      "pointer": "/sources/22/git_blob",
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "governance/operator-alignment/operator-doctrine.receipt.json",
+      "recorded": "53f7895fee637c2d46675c125490c3ebbab54e",
+      "resolved": "53f7895fee637c2d46675c5388f7ad33f251c49d",
+      "basis": "git rev-parse 6067eef5147649605b66a5136b0318c84c37e1d2:governance/operator-alignment/operator-doctrine.receipt.json in a Cursor-Governance checkout. The recorded value is 38 hex characters and is not a prefix of the blob id.",
+      "disposition": "The pack copy is byte-exact and covered by the pack's own SHA256SUMS, so it is left unchanged; this erratum is the correction. validate_v2.py requires every pack git_blob to be a full 40-hex id or to carry an erratum here."
+    }
+  ],
   "role_projection": {
     "ref": "l9.projection/strategic-metacognition@2",
     "admitted_in": "Semantic Foundation v3.35.0, ADR-032, Quantum-L9/.github#232 (1f034a9e)",
