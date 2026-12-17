@@ -1,0 +1,105 @@
+# CANDIDATE — not admitted. Docs-only evidence for an owner decision.
+# Lane MATH-BIND, campaign cg-drain-12-16
+# (docs/campaigns/cg-drain-12-16/lanes/MATH-BIND.md).
+# Nothing here is read by the compiler or the validators. Writing it creates no semantics,
+# grants no authority and admits nothing (L9-PROMOTION-001; authority-model
+# candidate_generation_is_not_admission).
+# Citations: B = Quantum-L9/.github@56e0bb2570e32f45c9df3828348212e1e48f4dcd
+#            C = Quantum-L9/Cognitive.Engine.Graphs@c2093da0a343548392223c1b9c50a06bada85c41
+schema: l9.candidate/joint-portfolio-valuation-binding/v0
+candidate_id: l9.candidate/joint-portfolio-valuation-binding@1
+status: candidate
+admitted: false
+lifecycle_stage: candidate   # B:semantics/architecture_patterns.yaml:368-374
+admission_authority: Founder (Quantum-L9/.github owner)
+
+subject:
+  obligation_ref: strategic_value_model.yaml#evaluation_integrity.joint_portfolio_valuation  # B:semantics/strategic_value_model.yaml:210-213
+  related_obligations:
+  - strategic_value_model.yaml#evaluation_integrity.independent_method_assurance  # B:...:218-226
+  - strategic_value_model.yaml#assessment_claim_levels.independently_verified_numerical_assessment  # B:...:193-194
+  - contracts.yaml#l9.contract/strategic-value-assessment@1 requires joint_portfolio_counterfactual_and_resource_interactions_for_nonadditive_actions  # B:semantics/contracts.yaml:1191
+  - contracts.yaml#l9.contract/strategic-value-assessment@1 requires method_identity_input_lineage_executed_method_evidence...  # B:semantics/contracts.yaml:1193
+  applicability: portfolio rules apply only to joint-action claims  # B:semantics/contracts.yaml:1242
+
+semantic_owner:
+  numerical_owner: Numerical Reasoning  # B:semantics/strategic_value_model.yaml:38,144,182
+  unchanged: true
+  strategic_value_model_explicit_non_ownership_kept:
+  - numerical_solver_implementation  # B:semantics/strategic_value_model.yaml:264-265
+  rule: >
+    This binding places implementation with a provider. It moves no ownership into the
+    strategic value model, and it does not make the provider a semantic owner
+    (B:semantics/architecture_patterns.yaml:91, B:semantics/binding_catalog.yaml:298).
+
+pattern: l9.pattern/semantic-core-provider-adapter@1  # B:semantics/architecture_patterns.yaml:57-102
+pattern_example_instantiated: l9-numerical-reasoning_to_numpy  # B:semantics/architecture_patterns.yaml:97 (an example only; edited by nothing here)
+
+parties:
+  implementation_provider:
+    determined_by_evidence: partly
+    proposed_binding_id: l9.binding/provider/scipy-milp@1   # proposed id, family `provider` (B:semantics/binding_catalog.yaml:12-13)
+    repository_ref: l9.repository-registry/global@1#cognitive-engine-graphs  # B:semantics/repository_registry.yaml:397-403
+    technology: scipy.optimize.milp
+    technology_fact: >
+      scipy.optimize.milp calls the HiGHS wrapper and copies status, x, fun, mip_node_count,
+      mip_dual_bound and mip_gap from the HiGHS result (scipy/scipy main,
+      scipy/optimize/_milp.py, read through Context7 /scipy/scipy on 2026-12-17).
+    optional: true   # per the Founder authorization quoted in the lane spec
+    current_state_at_C:
+      provider_module: absent   # no SciPy MILP code at C
+      scipy_declared_dependency: absent   # C:pyproject.toml:22 declares numpy only
+      observation: C:engine/kge/compound_e3d.py:501 imports scipy.optimize without declaring scipy
+    built_by_lane: MATH-BUILD-CEG
+    unresolved:
+    - coordinate: provider_entrypoint_and_revision
+      reason: The provider is not on CEG main. Its module path, version and digest exist only once MATH-BUILD-CEG merges.
+      blocks: binding_activation
+    - coordinate: semantic_port
+      reason: >
+        No Numerical Reasoning semantic port or capability exists. A search of port_catalog.yaml,
+        capabilities.yaml and technology_capabilities.yaml at B finds none. The pattern requires
+        semantic_contract_exists (B:semantics/architecture_patterns.yaml:79-80).
+      blocks: binding_activation
+      decision: FD-1
+
+  evidence_custodian:
+    determined_by_evidence: false
+    constraint: >
+      The consumer cannot self-attest (B:semantics/strategic_value_model.yaml:194). A projection receipt
+      is not a numerical reasoning receipt (:223). Evidence attests only its declared observations
+      (L9-EVIDENCE-001).
+    decision: FD-2
+
+  verifier:
+    determined_by_evidence: false
+    constraint: >
+      It must be independent of the provider (lane spec). An executed method needs
+      solver or evaluator evidence (:221). Model validation is distinct from arithmetic correctness
+      (:222). Because scipy.optimize.milp is HiGHS, a re-solve through any HiGHS interface is not independent.
+    decision: FD-3
+
+  consumer:
+    determined_by_evidence: partly
+    identity: CEG match decision owner
+    repository_ref: l9.repository-registry/global@1#cognitive-engine-graphs  # B:semantics/repository_registry.yaml:397-403
+    entrypoint_at_C: engine/handlers.py:2007 handle_match   # C:engine/handlers.py:2007-2008 "Gate-then-score graph traversal."
+    unresolved:
+    - coordinate: consumer_kind
+      reason: >
+        domain_consumer_bindings.yaml admits only the consumer kinds `skill` and `host`
+        (B:semantics/domain_consumer_bindings.yaml:48-63). A CEG service handler is neither, so no
+        binding entry (B:...:76-344) can name it today without new semantics.
+      blocks: binding_activation
+      decision: FD-4
+
+authority:
+  binding_grants_permissions: false
+  action_authority: externally_resolved
+  output_is_not_authorization: true   # B:semantics/strategic_value_model.yaml:260
+
+files_this_candidate_does_not_touch:
+- semantics/**
+- generated/**
+- docs/semantic-foundation/**
+- docs/candidates/founder-decisions/**
