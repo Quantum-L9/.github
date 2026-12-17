@@ -524,6 +524,7 @@ semantic_rules:
 - law_ir_digest_is_the_semantic_digest_of_the_normalized_document_without_law_ir_digest
 - law_source_names_owner_artifact_locator_full_revision_and_semantic_digest
 - the_document_nests_at_most_max_depth_levels
+- the_document_holds_at_most_max_nodes_nodes
 - every_mapping_carries_only_the_fields_this_schema_declares_for_it
 - sort_variable_invariant_transition_branch_query_obligation_and_unresolved_ids_are_unique_within_their_scope
 - every_variable_names_a_builtin_or_declared_sort_and_every_enum_sort_declares_at_least_one_unique_value
@@ -567,6 +568,8 @@ enforcement:
     closed per kind (const {const}; sym {sym, sort}; var {var, at}; op {op, args}, plus k for scale only).
   max_depth: A document nesting mappings and lists deeper than 256 levels is INVALID before any other check, so a
     deep expression is a reported violation, never a crash.
+  max_nodes: A document holding more than 50000 mapping, list and scalar nodes, a YAML alias counted at each use,
+    is INVALID before any other check, so an alias fan-out costs bounded work and is a reported violation.
   semantic_rules: The candidate reference validator docs/candidates/mi-activation-lawir/scripts/law_ir.py checks
     every rule above that is decidable from the document alone, over the positive and negative fixtures in this
     pack. It decides no query. The solver_obligations need the owner source or a solver and belong to the provider

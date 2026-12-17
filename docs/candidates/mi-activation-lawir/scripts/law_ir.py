@@ -19,6 +19,11 @@ Usage:
   law_ir.py ceiling <law-ir.yaml> --schema <schema> # law-level result ceiling (never a verdict)
   law_ir.py record-digest <yaml> <list-key> <id>    # semantic digest of one owner record
   law_ir.py mapping-digest <yaml> <key>             # semantic digest of one top-level mapping
+
+Exit status: suite is 0 only when every case passes. ceiling prints its value and
+is 0 for UNKNOWN or UNCAPPED and 1 for INVALID, so a caller keyed on the status
+never mistakes a rejected document for success. digest is 1, printing INVALID,
+for a document that is not a mapping.
 """
 
 from __future__ import annotations
@@ -66,11 +71,19 @@ R_PROV = "provenance_names_the_ir_transition_from_the_catalog_and_its_operations
 R_KEYS = "every_mapping_carries_only_the_fields_this_schema_declares_for_it"
 R_ESCAPE = "a_law_ir_with_an_int_state_update_that_can_leave_its_bounds_records_an_unbounded_domain_unresolved_entry"
 R_DEPTH = "the_document_nests_at_most_max_depth_levels"
+R_SIZE = "the_document_holds_at_most_max_nodes_nodes"
 
 MAX_DEPTH = 256
+# Mapping, list and scalar nodes a document may hold, counting a node again each
+# time a YAML alias repeats it (F-pr418-9: an alias fan-out is 10**levels nodes).
+# The largest pack fixture holds 1065; the walk stops at this bound, so a
+# fan-out costs bounded work and is reported INVALID.
+MAX_NODES = 50_000
 # law_ir_digest of a document deeper than MAX_DEPTH: never a semantic digest, so the
 # digest rule can never hold for it and the document is reported INVALID, not crashed on.
 DEPTH_UNAVAILABLE = "unavailable:document_exceeds_max_depth"
+# The same for a document holding more than MAX_NODES nodes.
+SIZE_UNAVAILABLE = "unavailable:document_exceeds_max_nodes"
 
 BUILTIN_SORTS = {"bool", "int"}
 OPS: dict[str, dict[str, Any]] = {
@@ -136,7 +149,9 @@ def _canon(value: Any) -> str:
 
 
 def normalize_expr(node: Any) -> Any:
-    if not isinstance(node, dict) or "op" not in node:
+    # A node whose op is not a name is kept as it is (check_expr rejects it), so
+    # normalization never hashes a list or mapping (F-pr418-5).
+    if not isinstance(node, dict) or not isinstance(node.get("op"), str):
         return node
     out = dict(node)
     args = [normalize_expr(a) for a in node.get("args") or []]
@@ -231,9 +246,26 @@ def document_depth(value: Any) -> int:
     return deepest
 
 
+def document_nodes(value: Any) -> int:
+    """Nodes in the document, an alias counted at each use; stops past MAX_NODES."""
+    count, stack = 0, [value]
+    while stack:
+        node = stack.pop()
+        count += 1
+        if count > MAX_NODES:
+            return count
+        if isinstance(node, dict):
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return count
+
+
 def law_ir_digest(doc: dict) -> str:
     if document_depth(doc) > MAX_DEPTH:
         return DEPTH_UNAVAILABLE
+    if document_nodes(doc) > MAX_NODES:
+        return SIZE_UNAVAILABLE
     return semantic_digest(normalize(doc))
 
 
@@ -344,6 +376,10 @@ def check_expr(
         return None
     if kind == "sym":
         sort = node.get("sort")
+        # F-pr418-5: a non-string sym or sort is reported, never hashed.
+        if not (isinstance(sort, str) and isinstance(node["sym"], str)):
+            out.append((R_SYM, loc, "sym node's sym and sort must be names (strings)"))
+            return None
         if (
             sort not in sorts
             or sorts[sort].get("kind") != "enum"
@@ -360,6 +396,9 @@ def check_expr(
         return sort
     if kind == "var":
         name = node["var"]
+        if not isinstance(name, str):
+            out.append((R_UNDECL, loc, "var node does not name a variable (string)"))
+            return None
         if name not in variables:
             out.append((R_UNDECL, loc, f"undeclared variable {name!r}"))
             return None
@@ -400,6 +439,9 @@ def check_expr(
                 return None
         return var.get("sort")
     op = node["op"]
+    if not isinstance(op, str):
+        out.append((R_FRAGMENT, loc, "op node does not name an operator (string)"))
+        return None
     if op not in OPS:
         out.append((R_FRAGMENT, loc, f"operator {op!r} is outside QF_LIA"))
         return None
@@ -632,6 +674,8 @@ def _bounds_safe(node: Any, lo: int, hi: int, variables: dict) -> bool:
 def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
     if document_depth(doc) > MAX_DEPTH:
         return [(R_DEPTH, "$", f"document nests deeper than {MAX_DEPTH} levels")]
+    if document_nodes(doc) > MAX_NODES:
+        return [(R_SIZE, "$", f"document holds more than {MAX_NODES} nodes")]
     descriptor = {
         k: schema[k] for k in ("type", "required", "properties") if k in schema
     }
@@ -1117,14 +1161,18 @@ def main(argv: list[str]) -> int:
     m.add_argument("key")
     args = parser.parse_args(argv)
     if args.cmd == "digest":
-        print(law_ir_digest(_load(args.path)))
+        doc = _load(args.path)
+        if not isinstance(doc, dict):
+            print(f"INVALID: the document is a {type(doc).__name__}, not a mapping")
+            return 1
+        print(law_ir_digest(doc))
         return 0
     if args.cmd == "ceiling":
         got, reasons = verdict_ceiling(_load(args.path), _load(args.schema))
         print(got)
         for r in reasons:
             print(" ", r)
-        return 0
+        return 1 if got == "INVALID" else 0
     if args.cmd == "record-digest":
         records = [
             x for x in _load(args.path)[args.list_key] if x.get("id") == args.record_id
