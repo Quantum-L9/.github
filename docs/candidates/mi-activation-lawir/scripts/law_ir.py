@@ -107,6 +107,7 @@ OPS: dict[str, dict[str, Any]] = {
 COMMUTATIVE = {"and", "or", "add", "eq", "ne", "iff"}
 QUERY_KINDS = {
     "consistency",
+    "initial_consistency",
     "initial_invariant",
     "inductive_preservation",
     "bounded_reachability",
@@ -117,6 +118,7 @@ QUERY_KINDS = {
 # result, a meaning, a parameter of another kind) is rejected.
 QUERY_PARAMS: dict[str, set[str]] = {
     "consistency": {"transition", "assume"},
+    "initial_consistency": set(),
     "initial_invariant": {"invariants"},
     "inductive_preservation": {"transition", "invariants", "assume"},
     "bounded_reachability": {"transition", "invariants", "k"},
@@ -652,6 +654,10 @@ def _bounds_safe(node: Any, lo: int, hi: int, variables: dict) -> bool:
         v = node["const"]
         return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
     if "var" in node:
+        # a var that is not a name is reported under its node rule by check_expr;
+        # here it is simply not bounds-safe, never a lookup that can raise
+        if not isinstance(node["var"], str):
+            return False
         b = (variables.get(node["var"]) or {}).get("bounds") or {}
         vlo, vhi = b.get("min"), b.get("max")
         return (
@@ -872,11 +878,11 @@ def law_ir_violations(doc: dict, schema: dict) -> list[Violation]:
                 out.append((R_QUERY, loc, "refinement takes no target invariants"))
             continue
         transition = q.get("transition")
-        if kind != "initial_invariant" and (
+        if kind not in ("initial_invariant", "initial_consistency") and (
             not _is_name(transition) or transition not in transitions
         ):
             out.append((R_QUERY, loc, f"unknown transition {transition!r}"))
-        if kind != "consistency" and not targets:
+        if kind not in ("consistency", "initial_consistency") and not targets:
             out.append((R_QUERY, loc, "query names no target invariant"))
         if kind == "initial_invariant" and any(
             invariants[r].get("kind") != "state" for r in targets if r in invariants
@@ -999,6 +1005,44 @@ def verdict_ceiling(doc: Any, schema: dict) -> tuple[str, list[str]]:
     )
     if bounded:
         reasons.append(f"bounded_reachability_query_present: {bounded}")
+    # vacuity: a proving UNSAT is PASS only over a model that is not empty. Initial
+    # or an assume set unsatisfiable within bounds makes every such UNSAT vacuous,
+    # and only a solver can tell, so law_result needs the matching non-vacuity
+    # query (whose UNSAT is FAIL) in the document; without it the law is capped.
+    queries = doc.get("queries") or []
+    if any(q["kind"] == "initial_invariant" for q in queries) and not any(
+        q["kind"] == "initial_consistency" for q in queries
+    ):
+        reasons.append(
+            "initial_invariant_without_initial_consistency: "
+            f"{sorted(q['id'] for q in queries if q['kind'] == 'initial_invariant')}"
+        )
+    invariant_kinds = {i["id"]: i.get("kind") for i in doc.get("invariants") or []}
+    witnessed = {
+        (q["transition"], frozenset(q.get("assume") or []))
+        for q in queries
+        if q["kind"] == "consistency"
+    }
+    unwitnessed: list[str] = []
+    for q in queries:
+        if q["kind"] == "inductive_preservation":
+            # a state target is also assumed at pre (query_kinds.inductive_preservation)
+            pre = set(q.get("assume") or []) | {
+                r
+                for r in q.get("invariants") or []
+                if invariant_kinds.get(r) == "state"
+            }
+            need = (q["transition"], frozenset(pre))
+        elif q["kind"] == "refinement":
+            need = (q["concrete"], frozenset(q.get("assume") or []))
+        else:
+            continue
+        if need not in witnessed:
+            unwitnessed.append(q["id"])
+    if unwitnessed:
+        reasons.append(
+            f"proving_query_without_matching_consistency: {sorted(unwitnessed)}"
+        )
     for ob in doc["law"]["obligations"]:
         proving = [
             r

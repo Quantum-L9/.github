@@ -51,6 +51,52 @@ cases:
   - {op: set, path: [law, obligations, 1, realized_by], value: [invariant:change_to_admitted_creates_successor, query:q_preserve]}
   - {op: set, path: [law, obligations, 0, realized_by], value: [invariant:admitted_content_unchanged, invariant:admission_is_not_revoked, query:q_preserve]}
   - {op: delete, path: [queries, 3]}
+  - {op: append, path: [queries], value: {id: q_initial_consistency, kind: initial_consistency}}
+# Vacuity (F-ra418-7). Initial AND content == 6 is unsatisfiable within content 0..5, so q_initial's UNSAT
+# would be a vacuous PASS. Without an initial_consistency query nothing in the document can expose that, so
+# the law is capped at UNKNOWN.
+- id: vacuous_initial_without_initial_consistency
+  expect: UNKNOWN
+  reason: initial_invariant_without_initial_consistency
+  mutation:
+  - {op: delete, path: [law, obligations, 2]}
+  - {op: set, path: [unresolved], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, updates], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, frame], value: [admitted, content, successors]}
+  - {op: set, path: [law, obligations, 1, realized_by], value: [invariant:change_to_admitted_creates_successor, query:q_preserve]}
+  - {op: set, path: [law, obligations, 0, realized_by], value: [invariant:admitted_content_unchanged, invariant:admission_is_not_revoked, query:q_preserve]}
+  - {op: delete, path: [queries, 3]}
+  - {op: append, path: [initial, args], value: {op: eq, args: [{var: content}, {const: 6}]}}
+# The same vacuous document with q_initial_consistency is not capped by the document: the provider's answer to
+# q_initial_consistency (Bounds AND Initial) is UNSAT, which is FAIL, so the law is FAIL, never PASS.
+- id: vacuous_initial_with_initial_consistency
+  expect: UNCAPPED
+  mutation:
+  - {op: delete, path: [law, obligations, 2]}
+  - {op: set, path: [unresolved], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, updates], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, frame], value: [admitted, content, successors]}
+  - {op: set, path: [law, obligations, 1, realized_by], value: [invariant:change_to_admitted_creates_successor, query:q_preserve]}
+  - {op: set, path: [law, obligations, 0, realized_by], value: [invariant:admitted_content_unchanged, invariant:admission_is_not_revoked, query:q_preserve]}
+  - {op: delete, path: [queries, 3]}
+  - {op: append, path: [initial, args], value: {op: eq, args: [{var: content}, {const: 6}]}}
+  - {op: append, path: [queries], value: {id: q_initial_consistency, kind: initial_consistency}}
+# q_preserve assuming content_is_six (unsatisfiable within 0..5) with no consistency query on that assume set:
+# its UNSAT would be vacuous, so the law is capped at UNKNOWN.
+- id: vacuous_assume_without_matching_consistency
+  expect: UNKNOWN
+  reason: proving_query_without_matching_consistency
+  mutation:
+  - {op: delete, path: [law, obligations, 2]}
+  - {op: set, path: [unresolved], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, updates], value: []}
+  - {op: set, path: [transitions, 0, branches, 2, frame], value: [admitted, content, successors]}
+  - {op: set, path: [law, obligations, 1, realized_by], value: [invariant:change_to_admitted_creates_successor, query:q_preserve]}
+  - {op: set, path: [law, obligations, 0, realized_by], value: [invariant:admitted_content_unchanged, invariant:admission_is_not_revoked, query:q_preserve]}
+  - {op: delete, path: [queries, 3]}
+  - {op: append, path: [queries], value: {id: q_initial_consistency, kind: initial_consistency}}
+  - {op: append, path: [invariants], value: {id: content_is_six, kind: state, expr: {op: eq, args: [{var: content}, {const: 6}]}}}
+  - {op: set, path: [queries, 2, assume], value: [content_is_six]}
 - id: obligation_proved_only_by_bounded_reachability
   expect: UNKNOWN
   reason: obligation_without_proving_query

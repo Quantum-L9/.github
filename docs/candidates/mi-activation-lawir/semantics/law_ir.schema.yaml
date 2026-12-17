@@ -107,6 +107,11 @@ query_kinds:
     sat_means: The transition admits at least one step from a state satisfying the assumed state invariants; the
       model is not vacuous.
     unsat_means: The model admits no step; it is vacuous and the law is unresolved, never satisfied.
+  initial_consistency:
+    parameters: []
+    encoding: Bounds AND Initial.
+    sat_means: At least one initial state lies within the declared bounds; Initial is not vacuous.
+    unsat_means: No initial state lies within the declared bounds; every initial_invariant UNSAT is vacuous.
   initial_invariant:
     parameters: [invariants (state only)]
     encoding: Bounds AND Initial AND NOT (conjunction of the target state invariants).
@@ -155,7 +160,7 @@ result_mapping:
     and UNSAT is PASS only when the law IR carries no unbounded_domain unresolved entry; otherwise UNSAT is UNKNOWN
     (qualifier within_declared_bounds). For bounded_reachability, SAT is FAIL with the trace as evidence and UNSAT
     is always UNKNOWN (qualifier bounded_k, k recorded), because it says nothing about traces longer than k. For
-    consistency, SAT is PASS and UNSAT is FAIL (vacuous model); a consistency PASS shows only that the model is not
+    consistency and initial_consistency, SAT is PASS and UNSAT is FAIL (vacuous model); a consistency PASS shows only that the model is not
     vacuous and never establishes the law. An unknown answer, timeout or resource limit is UNKNOWN, never PASS. A
     law IR this schema rejects is INVALID and is not sent to a solver. The result domain is error_taxonomy.yaml
     result_domains.validation; its UNSAT value is not used as a verdict here because its meaning depends on the
@@ -164,7 +169,12 @@ result_mapping:
     if any query is FAIL. PASS only when unresolved is empty, every query is PASS, and every obligation names in
     realized_by at least one initial_invariant, inductive_preservation or refinement query; an obligation realized
     only by unresolved entries, model elements or bounded_reachability and consistency queries is UNKNOWN.
-    Otherwise UNKNOWN. A law IR that records any abstraction in unresolved therefore never yields a law-level
+    PASS also needs every proving query to be non-vacuous, witnessed in the document by a query whose UNSAT is
+    FAIL - an initial_consistency query when any initial_invariant query is present; for each
+    inductive_preservation query, a consistency query on its transition whose assume set equals its assume set
+    plus its state targets (they are assumed at pre); for each refinement query, a consistency query on its
+    concrete transition with the same assume set. Without that witness an UNSAT may rest on an Initial or an
+    assume set unsatisfiable within bounds, so the law is UNKNOWN. Otherwise UNKNOWN. A law IR that records any abstraction in unresolved therefore never yields a law-level
     PASS. The candidate validator reports this ceiling from the document alone (law_ir.py ceiling) and decides no
     query.
 normalization:
