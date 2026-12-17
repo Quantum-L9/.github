@@ -22,9 +22,9 @@ Citation bases:
 
 Files:
 
-- `overlays/strategic_value_model_additions.yaml` holds the proposed additions. Each is keyed to the gap
+- The `overlay:` block of `joint_portfolio_valuation_binding.candidate.yaml` holds the proposed additions. Each is keyed to the gap
   lines `:193-194`, `:210-213`, `:218-226` and `:264-265` of `semantics/strategic_value_model.yaml`.
-- `joint_portfolio_valuation_binding.candidate.yaml` is the candidate binding record.
+- The rest of that file is the candidate binding record.
 - This README covers the gaps, the proposal, and the Founder questions.
 
 ## Gaps at live main
