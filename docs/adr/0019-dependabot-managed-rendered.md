@@ -220,6 +220,32 @@ versions through the existing single builder.
     checkout are not this repository's packages. The directory name is
     emitted as a quoted YAML scalar; a name with a control character fails
     the render closed.
+  - **Hash-pinned overrides (PR #424, MC-A499).** The hash-pinned rule above
+    has exactly the exceptions listed in `HASH_PINNED_PIP_OVERRIDES` in
+    `ops/render-dependabot.js`, and no others. The list is keyed by exact
+    repository `owner/name` (compared case-insensitively, as GitHub does) and
+    names nested directories; a listed hash-pinned directory gets its `pip`
+    entry at `/<dir>` like any other nested package. It holds one entry:
+    `Quantum-L9/Constellation.Gate` → `constellation-gate`, whose
+    `pyproject.toml` and locks (`requirements.lock`,
+    `requirements-build.lock`, `requirements-dev.lock`) live there while the
+    root carries only `requirements-ci.txt`. The repository reaches the
+    renderer as the `repository` argument (`build-seed-payload.js` passes the
+    seeded repository; the CLI takes `--repository <owner/name>`); with no
+    repository, or any unlisted one, the render is unchanged.
+    - **Who may add an entry:** only a change to `ops/render-dependabot.js`,
+      reviewed under that path's CODEOWNERS (`/ops/`: `Quantum-L9/platform`
+      plus `cryptoxdog`), in the same change that adds a render test for the
+      entry. An entry is never added by a consumer repository or by
+      hand-editing a rendered `dependabot.yml`.
+    - **Lock-refresh limit:** Dependabot's `pip` ecosystem updates
+      `requirements*.txt` and PEP 621 `pyproject.toml` dependencies; it does
+      not regenerate hash-pinned `*.lock` files. An override therefore covers
+      the package's declared (direct) dependencies only. A transitive pin that
+      exists only in a `*.lock` (for Gate, `certifi` in
+      `constellation-gate/requirements.lock`) is still updated by the
+      repository's own lock refresh (Gate: `scripts/lock_requirements.sh`),
+      not by Dependabot.
   - **Open, not decided by this revision (audit finding F-411-6):** a row
     later removed from `policies/CODEOWNERS` stays in a repository that
     already carried it, because it is then a repository line. Whether a
