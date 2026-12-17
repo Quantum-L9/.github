@@ -22,8 +22,8 @@ receipt `l9.receipt/validation@1`. No new IR id, primitive, registry, node or se
 | [`scripts/law_ir.py`](scripts/law_ir.py) | B1: candidate reference validator; reuses `scripts/fixture_conformance_ir.py` `schema_violations` and `semantic_digest` unchanged |
 | [`fixtures/positive/state_fence_001.law_ir.yaml`](fixtures/positive/state_fence_001.law_ir.yaml) | B1 specimen (i): STATE-FENCE-001, intended and weakened transitions over one declaration |
 | [`fixtures/positive/l9_revision_001.law_ir.yaml`](fixtures/positive/l9_revision_001.law_ir.yaml) | B1 specimen (ii): the Foundation's own L9-REVISION-001, domain-neutral |
-| [`fixtures/negative/`](fixtures/negative/) | 94 falsifying cases, each rejected under the rule it names |
-| [`fixtures/ceiling/`](fixtures/ceiling/) | 8 law-level ceiling cases (`result_mapping.law_result`), decided from the document alone |
+| [`fixtures/negative/`](fixtures/negative/) | 99 falsifying cases, each rejected under the rule it names |
+| [`fixtures/ceiling/`](fixtures/ceiling/) | 9 law-level ceiling cases (`result_mapping.law_result`), decided from the document alone |
 | [`B3-D1-VARIANTS.md`](B3-D1-VARIANTS.md) | B3: both D1 answers, exact text, not chosen |
 | [`B4-HANDOVER.md`](B4-HANDOVER.md) | B4: handover packet |
 | [`F8-CANONICAL-SOURCES.md`](F8-CANONICAL-SOURCES.md) | F8: consumed-but-unregistered census, report only |
@@ -170,10 +170,13 @@ PASS digest-order-independence state_fence_001.law_ir.yaml
 PASS rule-catalog parity (schema-only [], code-only [])
 PASS every semantic rule has a negative case (uncovered [])
 PASS every ceiling value has a case (missing [])
-109 passed, 0 failed
+115 passed, 0 failed
 ```
 
-The 94 negative cases cover the brief's list: untyped refs (`untyped_variable`, `variable_names_undeclared_sort`,
+At commit `5e72086` (the F-pr418 repair; see B4-HANDOVER.md for the subject trees this run describes). No CI job
+runs this suite (F-pr418-8); the result is author-run.
+
+The 99 negative cases cover the brief's list: untyped refs (`untyped_variable`, `variable_names_undeclared_sort`,
 `untyped_symbol`), incompatible operands (`int_compared_with_bool`, `enum_compared_with_int`, `ordering_over_bool`,
 `content_compared_with_request`), undeclared vars, missing provenance (`missing_provenance`,
 `provenance_wrong_ir_transition`, `missing_source_digest`, `source_revision_is_a_branch_name`), invalid guards and

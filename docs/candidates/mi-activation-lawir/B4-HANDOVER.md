@@ -10,10 +10,12 @@ is relayed; until then this branch exists only locally.
 | Repository | `Quantum-L9/.github` |
 | Branch | `agent/mi-lane-b/mi-activation-lawir` |
 | Base | `origin/main` @ `56e0bb2570e32f45c9df3828348212e1e48f4dcd` (v3.60.0 admitted, `semantics/` unchanged since) |
-| Subject trees (git tree ids, stable across later doc-only commits) | `docs/candidates/mi-activation-lawir/semantics` `2f3d6b952a39820c75e2e143c73ffc9f521c91bf`; `…/scripts` `2cd48359c003d89fb55650e8e56e9d872e9e8339`; `…/fixtures` `e2f56c8168a3994b29a3df1e78f5cd95bc0c17a6` (after the audit repair; before it `288dc3b7…`, `f56bdaac…`, `37fc2eb9…`) |
+| Subject trees (git tree ids, stable across later doc-only commits) | `docs/candidates/mi-activation-lawir/semantics` `38e15d6dd9d71a3443aa30a1b3eb5d929d4d9eff`; `…/scripts` `22208c4513226e441bc314957280428afee23d27`; `…/fixtures` `8ede1b7467a8238a4a3dfc75484da421e80f7b6a` (at commit `5e72086`, after the F-pr418 repair, and the head's trees until a commit changes one of these directories; check with `git rev-parse HEAD:docs/candidates/mi-activation-lawir/<dir>`). Earlier: at `625f498` `2f3d6b95…`, `eb8892b5…`, `e76039c5…`; at `24db38a` `2f3d6b95…`, `2cd48359…`, `e2f56c81…`; before the first audit repair `288dc3b7…`, `f56bdaac…`, `37fc2eb9…` |
 | Formatting | The publish gate reformatted `scripts/law_ir.py` (commit `c39c6b9`). The result is byte-identical to `ruff format` of the authored file at `d57fdeb`, whose `scripts` tree was `9ba2f30d`; there is no logic change and the suite still passed 73/73 at that point. |
 | Review fixes | Commit `53e490d` answers the three Codex findings on #418: refinement queries now get the `assume` checks; the bounded-reachability encoding is a disjunction over every prefix length 0..k (it previously required exactly k steps, so a violation followed by a dead end could map to PASS); list entries carry item descriptors and normalization never assumes a mapping. Seven falsifying cases added; suite `80 passed, 0 failed`; specimen digests unchanged. |
 | Audit repair | Commit `24db38a` answers audit findings F-418-1..5 on head `8988cfc7`: bounds escape is a semantic rule (an int state update that is not syntactically bounds-safe needs an `unbounded_domain` entry) and that entry caps every UNSAT at UNKNOWN; bounded-reachability UNSAT is always UNKNOWN; `result_mapping` gains `law_result` aggregation and lists every validation-receipt field; every mapping, query (per kind) and expression node is closed; `authority_class` is `candidate`; obligation ids are unique and unresolved entries may name only declared obligations; documents deeper than 256 levels are INVALID. 20 falsifying and 8 ceiling cases added; suite `109 passed, 0 failed`; specimen digests unchanged. F-418-7 (placement of the verdict semantics) is left to the owner, below. |
+| Ceiling fix | Commit `9e7d54a` (formatted in `625f498`): a `bounded_reachability` query caps the law ceiling at UNKNOWN. 1 ceiling case added (9 in all); suite `110 passed, 0 failed`. |
+| F-pr418 repair | Commit `5e72086` answers the L9 Foundation full PR audit (deep profile, frozen at main `56e0bb25`, 2026-12-17) on head `625f498`, lane FND-F418. F-pr418-5: a `var`, `op`, `sym` or `sort` that is a list or a mapping is INVALID under its node rule, never a TypeError. F-pr418-9: a new rule `the_document_holds_at_most_max_nodes_nodes` (50000 nodes, an alias counted at each use) bounds an alias fan-out. F-pr418-7: `ceiling` exits 1 for INVALID and `digest` reports a non-mapping document. 5 falsifying cases added (99 in all); suite `115 passed, 0 failed`; specimen digests unchanged. |
 | Head commit | the latest commit on PR #418; reported with its sha in the lane's CTO-STATUS (a file cannot carry its own commit id) |
 | Specimen digests | `state_fence_001` `sha256:b3f8c94e313cb6038a5fb0a66c52fb8b90bea3009320f40b4208bea97b72335c`; `l9_revision_001` `sha256:a6435d703f487703d649b721063baa90439746cec3a6d3d6a97b512be3eeac30` |
 | Owner sources bound | l9-state `54d9eead304c1ed0d69ae85538a73cb2625e5589`: `invariants.yaml` STATE-FENCE-001 `sha256:656b0f90…43f5`; `contracts/STATE_OPERATION_SEMANTICS.yaml` `claims` `sha256:9a559d66…fcabb`, `guards` `sha256:e9bead05…ee72`. `.github` `56e0bb25`: `semantics/invariants.yaml` L9-REVISION-001 `sha256:fffd0d71…f303` |
@@ -22,13 +24,13 @@ is relayed; until then this branch exists only locally.
 
 | File | Lines | Deliverable |
 | --- | --- | --- |
-| `semantics/law_ir.schema.yaml` | 573 | B1 schema `l9.schema/law-ir@1` |
-| `scripts/law_ir.py` | 1143 | B1 candidate validator |
+| `semantics/law_ir.schema.yaml` | 576 | B1 schema `l9.schema/law-ir@1` |
+| `scripts/law_ir.py` | 1198 | B1 candidate validator |
 | `fixtures/positive/state_fence_001.law_ir.yaml` | 339 | B1 specimen (i) |
 | `fixtures/positive/l9_revision_001.law_ir.yaml` | 135 | B1 specimen (ii) |
 | `fixtures/negative/state_fence_001.negatives.yaml` | 372 | 87 falsifying cases |
-| `fixtures/negative/l9_revision_001.negatives.yaml` | 34 | 7 falsifying cases |
-| `fixtures/ceiling/law_result.ceilings.yaml` | 72 | 8 law-level ceiling cases |
+| `fixtures/negative/l9_revision_001.negatives.yaml` | 64 | 12 falsifying cases |
+| `fixtures/ceiling/law_result.ceilings.yaml` | 85 | 9 law-level ceiling cases |
 | `LANE-B.md` | — | spec, design decisions, obligation map, findings |
 | `B3-D1-VARIANTS.md` | — | B3, both D1 answers |
 | `F8-CANONICAL-SOURCES.md` | — | F8 census |
@@ -88,7 +90,7 @@ Observed: `git diff --name-only 56e0bb25..HEAD` lists no path outside this direc
 | --- | --- |
 | `make validate` (SHA-pin audit + `scripts/validate-semantics.py`) | exit 0; 82 PASS lines, 0 FAIL; "Checked 71 uses … All references pinned"; `SC-009 validation was observational: 1267 candidate files under semantics/ and docs/ are byte-identical before and after`; `PASS semantic-foundation closure` |
 | `python -m unittest discover -s .claude/skills/l9-projection-admission/tests` (CI-only in `Repo.mk:89-94`; run after a bounded deepen of the clone to full history, 1276 commits) | exit 0, `Ran 760 tests in 1316.353s`, `OK (skipped=1)`. The skip is `test_check_admission_closure.RealRepository`, whose `_real_prerequisites` (line 1396) needs an l9-semantic-compiler-engine checkout. Rerun alone with `L9_SEMANTIC_COMPILER_SRC` set to engine `1e332de5`: `Ran 3 tests in 74.576s`, `OK`. No test skipped across the two runs. A first attempt under a 900 s wrapper timeout produced no summary and is not counted. |
-| `python3 docs/candidates/mi-activation-lawir/scripts/law_ir.py suite …` | `80 passed, 0 failed` at `8988cfc7`; `109 passed, 0 failed` after the audit repair (`make validate` re-run after the repair: exit 0, 0 FAIL; the admission tests were not re-run, the repair changes no byte outside this directory) |
+| `python3 docs/candidates/mi-activation-lawir/scripts/law_ir.py suite …` | `80 passed, 0 failed` at `8988cfc7`; `109 passed, 0 failed` after the audit repair (`make validate` re-run after the repair: exit 0, 0 FAIL; the admission tests were not re-run, the repair changes no byte outside this directory); `110 passed, 0 failed` at `625f498`; `115 passed, 0 failed` at `5e72086` (`make repo-validate` re-run: exit 0, 82 PASS, 0 FAIL, `SC-009 validation was observational: 1273 candidate files`, `PASS semantic-foundation closure`; the admission tests were not re-run, the repair changes no byte outside this directory). No CI job runs this suite (F-pr418-8): no workflow or `Repo.mk` target names `law_ir.py`, so these results are author-run, and green CI is not evidence about the suite. |
 
 Not run: `make test` (the starter suite, `ops/validate-starters.sh`) — unrelated to `semantics/` and refused in a chat
 turn by the governance execution gate for full suites; CI runs it.
