@@ -22,8 +22,9 @@ The org governance caller and copied CI workflows remain forbidden. This
 assignment does not change the `self_governed` class used by `l9-ci-core`
 (which receives only the org `.github/CODEOWNERS`), or override an explicit
 consumer class marker. Manual seeding adds missing files, replaces the managed
-files (`.github/CODEOWNERS`, the rendered `.github/dependabot.yml`) when they
-differ from the org version, and opens one PR per target; it never merges one.
+files (`.github/CODEOWNERS`: the org rows with the repository's own lines
+kept ahead of them; the rendered `.github/dependabot.yml`) when they differ
+from the managed version, and opens one PR per target; it never merges one.
 
 ## Mechanisms
 
@@ -31,7 +32,7 @@ differ from the org version, and opens one PR per target; it never merges one.
 | --- | --- | --- | --- |
 | **Inheritance** | The passive community-health surfaces: `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SUPPORT.md`, `.github/FUNDING.yml`, `.github/VULNERABILITY_REPORT.yml`. For `self_governed` repositories, `SECURITY.md` and the templates as well. | None | Live from `main`. These are never in the seed payload. One local copy blocks inheritance for that file. There is no merge. |
 | **Reference** | `governance-pr.yml` and `governance-issue.yml`, called from the consumer's `.github/workflows/governance.yml` | None for the callee | The caller pins a full commit SHA (`policies/governance-caller.yml`). Moving a tag does not retarget a caller that already pins a SHA. Missing-only seed does not overwrite an existing caller. |
-| **Physical copy** | `.github/CODEOWNERS`, `.github/dependabot.yml`, `.coderabbit.yaml`, the governance caller where the class allows it, `SECURITY.md`, `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/release.md`. Default categories: `codeowners`, `dependabot`, `coderabbit`, `governance`, `community-health`, `issue-templates`, `pr-templates`. `labels` is opt-in. | Org secret `GH_TOKEN` | Missing-only pull request, except the managed files (`MANAGED_SEED_PATHS`: `.github/CODEOWNERS` and the rendered `.github/dependabot.yml`), which every seed replaces with the current org version when they differ. `.coderabbit.yaml` is rendered but missing-only ([ADR 0020](adr/0020-coderabbit-central-config-seeded.md)). |
+| **Physical copy** | `.github/CODEOWNERS`, `.github/dependabot.yml`, `.coderabbit.yaml`, the governance caller where the class allows it, `SECURITY.md`, `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/release.md`. Default categories: `codeowners`, `dependabot`, `coderabbit`, `governance`, `community-health`, `issue-templates`, `pr-templates`. `labels` is opt-in. | Org secret `GH_TOKEN` | Missing-only pull request, except the managed files (`MANAGED_SEED_PATHS`: `.github/CODEOWNERS` and the rendered `.github/dependabot.yml`), which every seed replaces with the managed version when they differ: CODEOWNERS is the org rows with the repository's own lines kept ahead of them, and is not written (the repository fails) when the platform-team lookup fails ([ADR 0019](adr/0019-dependabot-managed-rendered.md), revision 2026-12-16); dependabot.yml is the render for the repository root. `.coderabbit.yaml` is rendered but missing-only ([ADR 0020](adr/0020-coderabbit-central-config-seeded.md)). |
 | **Remote apply** | Labels and repository settings | Org secret / governance App | API state, not a file. `sync-labels-all.yml`, `enforce-policies.yml`, `repo-birth-bootstrap.yml`. |
 
 Seed sources that are also this repository's own files are read from those
@@ -61,7 +62,7 @@ category list is filtered by the class: INHERIT drops, FORBID is refused with
 the class and path named. Every entrypoint is missing-only for unmanaged
 files; the shell path reports each existing file as kept and a second run is
 byte-identical. Every entrypoint also replaces the managed seed files
-(`MANAGED_SEED_PATHS`) when they differ from the current org version, in the
+(`MANAGED_SEED_PATHS`) when they differ from the managed version, in the
 same advisory PR: `.github/CODEOWNERS` (the `policies/CODEOWNERS` rows with
 the repository's own lines kept ahead of them, so the org rows win every path
 they name; seeded into every class and whether or not the repository has a root
@@ -195,7 +196,7 @@ Those workflows, and `repo-birth-bootstrap.yml`, run in the
 | Security policy | Edit `SECURITY.md` and merge. `self_governed` repos inherit it. Repos that were seeded a copy keep the old file; seed will not overwrite it. |
 | PR or issue template | Edit and merge. The seed sources are `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/release.md`, and `.github/ISSUE_TEMPLATE/*`. The seeders never overwrite a seeded copy; a dispatched `continuous-sync.yml` replaces a divergent `.github/pull_request_template.md` (Appendix C). |
 | Governance gate rule | Edit `governance-pr.yml` or `governance-issue.yml`, then re-pin the SHA in `policies/governance-caller.yml` and update consumers that already have a caller. |
-| CODEOWNERS or dependabot | Edit `policies/CODEOWNERS`, or the fragments in `policies/dependabot/` (then regenerate `.github/dependabot.yml` with `node ops/render-dependabot.js > .github/dependabot.yml`), and merge. A new Core list is vendored with its commit and sha256 in `policies/dependabot/core-owned-tools.source.json`. Dispatch `seed-governance.yml` (or `continuous-sync.yml`) to open a PR wherever either file differs from the new org version. |
+| CODEOWNERS or dependabot | Edit `policies/CODEOWNERS`, or the fragments in `policies/dependabot/` (then regenerate `.github/dependabot.yml` with `node ops/render-dependabot.js > .github/dependabot.yml`), and merge. A new Core list is vendored with its commit and sha256 in `policies/dependabot/core-owned-tools.source.json`. Dispatch `seed-governance.yml` (or `continuous-sync.yml`) to open a PR wherever either file differs from its new managed version (for CODEOWNERS, the new org rows with the repository's own lines kept ahead of them). |
 | CodeRabbit exclusions | Edit the fragments in `policies/coderabbit/path-filters/` (exclusions only), regenerate with `node ops/render-coderabbit.js > .coderabbit.yaml`, and merge. Commit the same render to `.coderabbit.yaml` in `Quantum-L9/coderabbit`: that file reaches every repository that inherits. Seeded copies are not overwritten, so an added exclusion reaches them through inheritance but a removed one does not: it stays in every copy seeded before the removal until that repository deletes it from its own `.coderabbit.yaml`. |
 | New repository | `auto-seed-new-repo.yml`, or `workflow_dispatch` on `seed-governance.yml`. `l9-repo-template` `make new-repo` dispatches `repo-birth-bootstrap.yml` for one repo. |
 
