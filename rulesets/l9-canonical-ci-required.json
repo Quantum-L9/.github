@@ -13,7 +13,18 @@
 			"protected": false
 		}
 	},
-	"bypass_actors": [],
+	"bypass_actors": [
+		{
+			"actor_id": null,
+			"actor_type": "OrganizationAdmin",
+			"bypass_mode": "always"
+		},
+		{
+			"actor_id": 4831302,
+			"actor_type": "Integration",
+			"bypass_mode": "always"
+		}
+	],
 	"rules": [
 		{
 			"type": "workflows",
