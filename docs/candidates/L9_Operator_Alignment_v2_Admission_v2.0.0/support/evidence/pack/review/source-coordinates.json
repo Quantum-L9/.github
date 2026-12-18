@@ -1,0 +1,193 @@
+{
+  "basis": "Immutable connector source inspection; five operator predecessors rehashed locally; three donor archives checksummed and graph/candidate blobs matched; remaining remote source blobs observed. No producer-validated authority receipt or full dependency closure.",
+  "sources": [
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "strategy/operator_strategic_intent.yaml",
+      "git_blob": "d9d2489e2ec47090e8b1fd7bd5ccfb21f19bae90",
+      "sha256": "86487ee6fc524644fa177b53313ace8a3c23e205ad2589c9ed3c8095ce3593dd",
+      "authority": "operator_scoped_predecessor_effective_adoption_not_proven"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "strategy/alignment/operator_alignment.profile.yaml",
+      "git_blob": "a6614516237aa7c6986a441148bd5a10d5944186",
+      "sha256": "8db0a0e92f0b0256180ef78914f3cabf1f96ceb00c2853fd3de1a962d15116fd",
+      "authority": "operator_scoped_predecessor_effective_adoption_not_proven"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "strategy/alignment/agent_views.yaml",
+      "git_blob": "e54fbad27d0d1011a6ca28a4f3aa75d352bdb94d",
+      "sha256": "ea49c2f9a457dd2f44a4db69506b1ea6a6e7d0df6323ebc8e0f382bb3f59e699",
+      "authority": "operator_scoped_predecessor_effective_adoption_not_proven"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "strategy/alignment/consumer_bindings.yaml",
+      "git_blob": "2028ec296a9e31617e5b22859ab2fe13d0173a63",
+      "sha256": "d84f837933eb93accf985a740006d3ed059316942e668fa6af6ecba8995dddd1",
+      "authority": "operator_scoped_predecessor_effective_adoption_not_proven"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "strategy/operator_source_contract.yaml",
+      "git_blob": "0c022f6829777677676eed729c50a485aaf54247",
+      "sha256": "72a772cb94d16f97d612d831f801a8dfd6abddd5e97b07be7a449844a93a33b7",
+      "authority": "operator_scoped_predecessor_effective_adoption_not_proven"
+    },
+    {
+      "repository": "Quantum-L9/l9-wip",
+      "revision": "f0b16a4f6111b6a8d4c648ace0f14c17003f1d73",
+      "pull_request": 45,
+      "path": "strategy/candidates/founder-intent-graph-v2/intent.graph.yaml",
+      "git_blob": "2146c30fe64d97f4f37e2b483419081829841246",
+      "sha256": "2cbf0a1f8c7276daf4d1a9c13a93e90ef466d508259ee766d2aa219a6bcbfbb2",
+      "archive_sha256": "7f813f317e8dccd67506da47a3d4462a7190a4a052aa299484b22994649a2d64",
+      "authority": "private_candidate_not_adopted"
+    },
+    {
+      "repository": "Quantum-L9/l9-wip",
+      "revision": "f0b16a4f6111b6a8d4c648ace0f14c17003f1d73",
+      "pull_request": 45,
+      "path": "strategy/candidates/founder-why-graph-v1/why.graph.yaml",
+      "git_blob": "8a60a2ac32120bb57e44cdc70c8ecd267db3fe96",
+      "sha256": "cc2c72260cb0104620fbdcf5dedb31a9b7638770b4894b2488f49daaadd2deef",
+      "archive_sha256": "d4fef45cc0bcd8b3e47f587c4e6cd147fa8815724e756fe08c640c8100d27eca",
+      "authority": "private_candidate_not_adopted"
+    },
+    {
+      "repository": "Quantum-L9/l9-wip",
+      "revision": "f0b16a4f6111b6a8d4c648ace0f14c17003f1d73",
+      "pull_request": 45,
+      "path": "strategy/candidates/foundation-ii-aligned-partnership-and-stewardship-v4/stewardship-candidate.yaml",
+      "git_blob": "70d2ae10db80b76659f8b840a6e9ae5f0cc23c2f",
+      "sha256": "6809b8d0048d76300c8425db47d66a6ec5ddbe9aece276fc958fdaeb9d9a0c85",
+      "archive_sha256": "b45508fe51085d72c3eccc7fb357f36cdcf5d035f1838939725e27af10b7ca9b",
+      "authority": "private_candidate_not_adopted"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "strategy/OPERATOR_DOCTRINE.yaml",
+      "git_blob": "f9d63bae83635a981f4207ef173372246cc1ad41",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/canonical_sources.yaml",
+      "git_blob": "a7ca1a724fb10ca183f19d2712722a6f57de7395",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/vocabulary.yaml",
+      "git_blob": "768cb353cca322d6e9ca916a5854c1909c1cea8e",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/invariants.yaml",
+      "git_blob": "95ecc72d295fc1d864fd4a263f2fae4c3ed4d65e",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/authority_model.yaml",
+      "git_blob": "b0337e8912470d76ae64a7cbd0bd95752384f7b2",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/requirement_model.yaml",
+      "git_blob": "56a17a284c577e0a0f6eab3cdc6e2f0bbe7f6390",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/contracts.yaml",
+      "git_blob": "cb160ee5364b3221653ef2916f6a8596e21d5c4e",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/strategic_cognition_model.yaml",
+      "git_blob": "487df5978578df3a0a227465d3c465ff0c4c3219",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/.github",
+      "revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "path": "semantics/strategic_value_model.yaml",
+      "git_blob": "dbc6bc424b11a68dbf33321751bde48c33546fec",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "governance/cto-mode/MODE.yaml",
+      "git_blob": "b1c9f6336f0ab2a5fc84ca3c0b51315eb1f0c500",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "governance/planner-mode/MODE.yaml",
+      "git_blob": "8510c6f10320c4c6d208b67e997c8f02aada0dd9",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "governance/architect-mode/MODE.yaml",
+      "git_blob": "d6b1f524058c934130279287f1d4fdf0ae93faf7",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "commands/planner.md",
+      "git_blob": "9c3743b6f6ebcb1e3243616dfb445f6708c98f2f",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "ops/autonomy/operator_alignment.py",
+      "git_blob": "2c5d5b3230300ccaf3685e2cf1a2ba86f3b8a136",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "governance/operator-alignment/operator-doctrine.receipt.json",
+      "git_blob": "53f7895fee637c2d46675c125490c3ebbab54e",
+      "authority": "connector_observed_source_not_producer_verified"
+    },
+    {
+      "repository": "Quantum-L9/l9-semantic-compiler-engine",
+      "revision": "1e332de5d2c415e818a00f81e4f2cd9f6d5ae7bf",
+      "path": "src/l9_semantic_compiler/passes/operator_source.py",
+      "git_blob": "aea77272c38229b29678f0aa161f56ccb5a1ba70",
+      "authority": "connector_observed_source_not_producer_verified"
+    }
+  ],
+  "not_run": [
+    "native compiler",
+    "independent reconstruction",
+    "live role activation",
+    "behavioral witness"
+  ]
+}
