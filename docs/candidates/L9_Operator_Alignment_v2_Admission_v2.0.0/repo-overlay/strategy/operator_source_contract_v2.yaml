@@ -1,0 +1,73 @@
+schema: l9.operator-source-contract/v2
+artifact_id: l9.compiler/operator-source@2
+canonical: false
+authority:
+  owner: Quantum-L9/.github
+  scope: l9_operator_scoped_source_contract
+  authority_class: operator_scoped
+purpose: Extend the existing noncanonical operator-source producer to exact adopted Intent alongside Doctrine, and
+  specify the role-view verification obligation. No global registry change, new source authority, or admission.
+not_global_semantic_law: true
+registry_boundary:
+  global_canonical_registry: semantics/canonical_sources.yaml
+  registration_in_global_registry: forbidden
+source_classes:
+  operator_doctrine:
+    operator_artifact: strategy/OPERATOR_DOCTRINE.yaml
+    canonical: false
+    projection_allowed: true
+    effective_owner_adoption_required: true
+  operator_strategic_intent:
+    operator_artifact: strategy/operator_strategic_intent.yaml
+    canonical: false
+    projection_allowed: true
+    effective_owner_adoption_required: true
+receipt:
+  schema: l9.operator-source-receipt/v1
+  authority_class: operator_scoped
+  meaning: Source receipt proves source-byte identity only; preserve historical v1 receipts and contract. Existing
+    v1 receipt family remains source-only. Owner must qualify compatible versioning before emitting receipts under
+    this successor; no fabricated view receipt.
+status: PROPOSED_OPERATOR_SCOPED_SUCCESSOR_NOT_IMPLEMENTED
+successor_of: l9.compiler/operator-source@1
+source_verification:
+  requires:
+  - exact source class, source ref, revision, repository/path and digest from approved profile
+  - independent owner decision for the exact effective source revision
+  - source is outside registered global canonical semantics
+  - applicable credential and data-rights verification
+  forbidden:
+  - treat source hash or source receipt as approval
+  - select Why content without a separately approved source and applicable rights
+  - rewrite an admitted predecessor contract in place
+role_view_verification:
+  owner_boundary: Reuse the existing operator-scoped compiler adapter; host independently verifies or replays selected
+    bytes. No canonical producer bypass, no role-owned projector, no new receipt family required by this candidate.
+    Exact wire compatibility and schema version selection are implementation qualification obligations.
+  requires:
+  - Bind source revisions and digests, profile ref and digest, role view ref and digest, selection paths and exact
+    view output digest to trusted producer computation or independent deterministic replay.
+  - Bind eligible role and resolved actor/session, explicit opt-in, scope and applicable read grant at delivery;
+    a role label is not identity or authority.
+  - Verify separately admitted global bundle identities and compatibility; do not reserialize global law into operator
+    source or treat selection as law.
+  - Validate every selected path and source applicability; reject unknown material inputs, unauthorized or missing
+    paths, conflicts, stale sources and incompatible bundles.
+  - Proof of source bytes is not proof of derived view; caller-provided digest alone is insufficient.
+  - Invalidate affected prepared views on material changes to source/profile/selection/identity/grants or governing
+    inputs, preserving unaffected compatible context.
+  - Distinguish source verification, view production, delivery, actual use, disposition and outcome.
+  forbidden:
+  - accept arbitrary bytes with a valid source receipt and self-chosen digest
+  - expand authority or disclose restricted Why or Plan content
+  - auto-enable modes or make candidate content live
+  - invent normative conclusions during projection
+  acceptance: Reproducible exact source-derived view, independently verified source/selection/output binding and
+    eligible recipient, no authority or visibility expansion. Missing evidence blocks affected activation only.
+implementation_boundary:
+  producer: Quantum-L9/l9-semantic-compiler-engine:src/l9_semantic_compiler/passes/operator_source.py
+  consumer: Quantum-L9/Cursor-Governance:ops/autonomy/operator_alignment.py
+  producer_tests: Quantum-L9/l9-semantic-compiler-engine:tests/test_operator_source_projection.py
+  consumer_tests: Quantum-L9/Cursor-Governance:tests/ops/autonomy/test_operator_alignment.py
+  runtime_activation: CTO opt-in through existing /lcto mode and shared canonical bundle verifier; no default change;
+    owner must qualify actual integration.
