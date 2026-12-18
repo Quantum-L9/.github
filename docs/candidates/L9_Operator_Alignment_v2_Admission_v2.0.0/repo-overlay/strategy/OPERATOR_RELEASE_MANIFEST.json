@@ -1,0 +1,61 @@
+{
+  "package": "L9 Operator Alignment v2 (Doctrine, Intent v2 and five role views)",
+  "version": "2.0.0",
+  "admission_target": "operator-owned private strategy/ instances in Quantum-L9/.github",
+  "not_global_semantic_law": true,
+  "decision_status": "CANDIDATE_PENDING_OWNER_EXACT_SUBJECT_DECISION",
+  "approval_basis": "Founder direction of 2026-12-15 (Cursor-Governance session_013kCcgNrGzvoMvaKPqXJoLQ): make the Operator Alignment v2 candidate a formal candidate ready for admission. Preparation is not approval; the owner decides this exact subject_digest.",
+  "admission_effect": "requires the owner's exact-subject decision and an authorized merge; packaging alone changes no authority",
+  "runtime_activation": "NOT_PERFORMED",
+  "predecessor": {
+    "version": "1.0.0",
+    "subject_digest": "sha256:4db9854e950737ebefa337323152d1f7776482e137aee3c0204698cdfb1951bc",
+    "manifest_sha256": "96aa2746381afeced176fb7c2d5847de15363b7b7c567b0f4bce00819b4695df"
+  },
+  "candidate_source": {
+    "repository": "Quantum-L9/l9-wip",
+    "pull_request": 45,
+    "path": "strategy/candidates/L9_Operator_Alignment_v2_candidate",
+    "revised_here": [
+      "strategy/alignment/agent_views.yaml: meta_planner global_profiles add strategic-planning-context@2; meta_planner host_mode_basis",
+      "strategy/alignment/consumer_bindings.yaml: meta_planner entrypoint /meta-planner"
+    ]
+  },
+  "files": {
+    "strategy/OPERATOR_DOCTRINE.yaml": "2b454ee209764461030b39bb766a9adc94b92f4c3b10bb3a6b6188cb44b31f11",
+    "strategy/operator_strategic_intent.yaml": "6d95328158923457b86368032e8749c1d100f44cdd542ce8ddb442046dcd7638",
+    "strategy/alignment/operator_alignment.profile.yaml": "344012781c7c29c476696900c83cfc7e93078fa9d57f4fa68d49cb487d2ff8e7",
+    "strategy/alignment/agent_views.yaml": "fb062f259eeaae0d68de53744cd58cade2ab7ddcfb3ce0ab2e0921378f2b27d3",
+    "strategy/alignment/consumer_bindings.yaml": "23c64a3ad463d0de7949bb14649560a90b712615f610bde9a5b71b9955a17d91",
+    "strategy/operator_source_contract_v2.yaml": "ed9886701d8142cf0631fd7d1aad592f0a7b967bec8f0ce95f22abe296b8ec68"
+  },
+  "source_revisions": {
+    "doctrine": "1.0.0",
+    "intent": "2.0.0",
+    "selection_profile": "2.0.0",
+    "views": "2.0.0",
+    "consumer_bindings": "2.0.0",
+    "operator_source_contract": "l9.compiler/operator-source@2"
+  },
+  "retained_predecessor_contract": {
+    "path": "strategy/operator_source_contract.yaml",
+    "artifact_id": "l9.compiler/operator-source@1",
+    "sha256": "72a772cb94d16f97d612d831f801a8dfd6abddd5e97b07be7a449844a93a33b7",
+    "disposition": "unchanged_outside_subject_successor_added_beside_never_in_place"
+  },
+  "why_rationale_reference": {
+    "repository": "Quantum-L9/l9-wip",
+    "revision": "2026-12-14-candidate.1",
+    "path": "strategy/candidates/founder-why-graph-v1/why.graph.yaml",
+    "sha256": "cc2c72260cb0104620fbdcf5dedb31a9b7638770b4894b2488f49daaadd2deef"
+  },
+  "why_selected_into_any_view": false,
+  "unadopted_doctrine_values": [
+    "truth_and_evidence",
+    "autonomy_and_accountability",
+    "simplicity_and_irreducibility",
+    "sovereignty_and_independence",
+    "durable_value_creation"
+  ],
+  "subject_digest": "sha256:182ba8ba31e56056bb57b382744c1e867d511fd57355690048807079ef123666"
+}

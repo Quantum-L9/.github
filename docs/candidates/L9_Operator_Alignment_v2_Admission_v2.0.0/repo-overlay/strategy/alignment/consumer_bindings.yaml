@@ -1,0 +1,72 @@
+artifact_kind: operator_alignment_consumer_bindings
+revision: 2.0.0
+status: PROPOSED_NOT_RUNTIME_ACTIVE
+authority_snapshot:
+  global_repo: Quantum-L9/.github
+  global_main_sha: 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+  host_repo: Quantum-L9/Cursor-Governance
+  host_main_sha: 6067eef5147649605b66a5136b0318c84c37e1d2
+activation_contract:
+  explicit_opt_in_and_identity_resolution: true
+  operator_doctrine_intent_exact_revision_and_digest_required: true
+  governing_global_semantic_bundle_valid_and_source_provenance_verified: true
+  read_access_enforced_outside_prompt_and_outside_projection: true
+  no_automatic_role_permission_change: true
+  no_automatic_consumer_migration: true
+  source_revision_change_causes_targeted_rebind_review: true
+  source_not_admitted_blocks_live_activation: true
+  missing_consumer_entrypoint_blocks_only_that_consumer: true
+  exact_role_view_and_selection_digest_verified: true
+  source_receipt_not_sufficient_for_view: true
+  actual_entrustment_and_grant_resolved_externally: true
+  activation_defaults_unchanged: true
+  unadmitted_v4_live_use_forbidden: true
+  activation_requires_independent_compatible_bundle_verification: true
+bindings:
+  planner:
+    view_ref: qap.operator-alignment/planner-view@2
+    scope: privileged
+    consumer_identity: plan_keeper_semantic_role_not_actor_identity
+    mode: /planner
+    repo_entrypoint: Quantum-L9/Cursor-Governance:commands/planner.md
+    status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND
+    blocker: Entrypoint exists at inspected host revision. Verify actual Plan Keeper grant, identity, source adoption,
+      view producer and access; navigation mode is not strategic authority.
+  meta_planner:
+    view_ref: qap.operator-alignment/meta-planner-view@2
+    scope: privileged_advisory
+    consumer_identity: strategic_plan_metacognitive_reasoner_semantic_role_not_actor_identity
+    mode: /meta-planner
+    repo_entrypoint: Quantum-L9/Cursor-Governance:commands/meta-planner.md
+    status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND
+    blocker: Entrypoint created by Founder direction of 2026-12-15 (Cursor-Governance ADR-0058; mode contract
+      governance/meta-planner-mode/MODE.yaml, role projection l9.projection/strategic-metacognition@2). Verify
+      exact source adoption, view producer, role-view authenticity and read grant before any opt-in; output stays
+      advisory to the Plan Keeper; no Plan mutation, no Strategic Authority.
+  cto:
+    view_ref: qap.operator-alignment/cto-view@2
+    scope: privileged
+    consumer_identity: technical_coordination_role_semantic_role_not_actor_identity
+    mode: /lcto
+    repo_entrypoint: Quantum-L9/Cursor-Governance:commands/lcto.md
+    status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND
+    blocker: Verify exact owner-adopted sources, role-bound view authenticity, compatible current projections, assignment
+      and host rights. Qualify CW-01 before live opt-in.
+  architect:
+    view_ref: qap.operator-alignment/architect-view@2
+    scope: privileged
+    consumer_identity: architecture_role_requires_exact_runtime_identity_resolution
+    mode: /architect
+    repo_entrypoint: Quantum-L9/Cursor-Governance:commands/architect.md
+    status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND
+    blocker: Do not switch on operator alignment until exact-source admission, compatible renderer, and host access
+      proofs
+  coding_agent:
+    view_ref: qap.operator-alignment/coding-agent-view@2
+    scope: delegated_task_contract_only
+    consumer_identity: l9_coding_agent_skill_not_host_actor_identity
+    mode: hosted_skill_on_authorized_host
+    repo_entrypoint: Quantum-L9/Cursor-Governance:skills/l9-coding-agent/SKILL.md
+    status: BLOCKED_PRIVACY
+    blocker: Actual denied read access to operator sources and protected Plan, trusted delegated task view and profile
+      migration must be demonstrated; prompt redaction is insufficient.

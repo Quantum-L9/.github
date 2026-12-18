@@ -44,6 +44,9 @@ Every Quantum-L9 repository excludes its root `docs/` tree, recursively
 | static type checking | dependency audits (pip-audit, npm-audit) |
 | conflict-marker detection | workflow and action checks (actionlint, sha-pins, no-bytecode) |
 | automatic test and executable discovery | a validator explicitly registered for a machine-consumed artifact under `docs/` |
+| YAML lint (yamllint and equivalents) | |
+| metadata-header checks (L9_META headers, C-18) | |
+| Sonar coverage and Quality Gate | |
 
 - **Root-anchored.** Only the repository's top-level `docs/` is
   documentation. A package or test directory named `docs` elsewhere is
@@ -71,3 +74,33 @@ Every Quantum-L9 repository excludes its root `docs/` tree, recursively
   an explicit validator.
 - Neutral, because required status-check contexts and check names are
   unchanged.
+
+## Amendment 2026-12-17: YAML lint, metadata headers and Sonar
+
+**Date:** 2026-12-17
+**Authority:** the Founder's order relayed in campaign `cg-drain-12-16`: "Ci should omit docs
+folder org wide… Fix it upstream" (lane DOCS-OUT-META).
+
+**Finding.** The L9_META metadata-header check (C-18) runs inside a repository's own
+`make validate`, which Core's Analyze executes. Its default scope included the root `docs/`.
+On `Quantum-L9/Cognitive.Engine.Graphs` `main`, docs-only files under `docs/kge-audit/**`
+(43 files reported) failed C-18 and turned required CI red. The check is
+`tools/l9_meta_injector.py check`, called from `Repo.mk:95-96` and scoped by that file's
+`EXCLUDED_PATTERNS`, at `Cognitive.Engine.Graphs@c2093da0a343548392223c1b9c50a06bada85c41`.
+YAML lint and Sonar coverage / Quality Gate read `docs/` the same way.
+
+**Amendment.** The "Excluded from `docs/**`" column now also names:
+
+- YAML lint;
+- metadata-header checks, including L9_META / C-18;
+- Sonar coverage and the Sonar Quality Gate.
+
+Every bullet of the Decision Outcome applies to them unchanged:
+
+- The exclusion is anchored at the repository root.
+- A file under `docs/` that a validator names explicitly stays checked. This includes a
+  file named explicitly in a header check's registry.
+- The realization belongs to the owner of each check. A check that still runs as local,
+  unstamped tool configuration is conformed in its own repository until stamping retires it.
+
+Nothing in the "Not changed by this decision" column moves.
