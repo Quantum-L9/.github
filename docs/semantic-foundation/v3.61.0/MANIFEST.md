@@ -157,6 +157,8 @@ One canonical source, `semantics/receipt_catalog.yaml` (`l9.source/receipt-catal
 - `receipt_relations.reusable_as_current_for`.
 - `specialization_contract.rules`: `specialization_declaring_reuse_must_name_its_reuse_basis_fields`.
 
+Validator: `scripts/validate-semantics.py` RC-050 pins these entries (eight rejected mutations).
+
 ## Lineage
 
 - Admitted predecessor: `docs/semantic-foundation/v3.60.0/` (admission commit `a30491ef`), as the admission runtime resolves it.

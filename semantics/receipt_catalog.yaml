@@ -116,14 +116,16 @@ receipt_kernel:
       receipt digest verifies against the receipt content; and the recorded
       outcome is the family's passing outcome. A missing, unreadable or
       unequal coordinate, a digest that does not verify, any other outcome, or
-      any sign of tampering means the claim is recomputed. Because each reused
-      coordinate is independently re-derived and compared rather than taken
-      from the record, reuse satisfies
-      verification_must_not_depend_only_on_the_recorded_verdict and does not
-      relax it. A receipt emitted by a consumer that itself reused evidence is
-      never a reuse source. Reuse is a currentness judgement only: it confers
-      no authority and does not lift an evidence age limit that applicable
-      policy imposes.
+      any sign of tampering means the claim is recomputed. Reuse is a
+      currentness judgement only, not verification of the claim: it relies on
+      the verification that produced the receipt having met
+      verification_must_not_depend_only_on_the_recorded_verdict, and it
+      neither satisfies nor relaxes that rule, so a consumer that must verify
+      the claim does not count reuse as that verification. A consumer that
+      reused a receipt must not declare reuse_basis on any receipt it emits
+      from that reuse, so such a receipt is never a reuse source. Reuse
+      confers no authority and does not lift an evidence age limit that
+      applicable policy imposes.
     reuse_is_authority: false
   forbidden:
     - ambient_head_phase_or_flag_as_only_subject_binding
