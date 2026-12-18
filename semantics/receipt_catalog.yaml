@@ -88,6 +88,13 @@ receipt_kernel:
       the receipt. Producer identity does not imply semantic ownership.
     receipt_digest: >
       Deterministic content digest of the receipt under its applicable schema.
+    reuse_basis: >
+      Optional. The declared material coordinates whose equality makes a prior
+      passing receipt reusable as current: the subject identity (a tree or
+      input digests), the producer or verifier code identity (for example a
+      workflow or core revision), the execution context where it is material
+      (for example a runner image or matrix leg), and the digest of the key
+      those coordinates form. A receipt without reuse_basis is never reused.
   authority:
     class: evidence
     grants_semantic_authority: false
@@ -99,6 +106,25 @@ receipt_kernel:
       material coordinate or subject change makes the receipt non-current unless
       an explicit compatibility contract preserves applicability.
     currentness_is_authority: false
+    reuse_rule: >
+      A consumer may treat a prior passing receipt as current without
+      recomputing its claim only when every condition holds: the receipt
+      declares reuse_basis; the consumer re-derives every reuse_basis
+      coordinate and the key digest from its own reads of the subject, the
+      producer or verifier identity and the material execution context, never
+      from the receipt; each re-derived value equals the declared value; the
+      receipt digest verifies against the receipt content; and the recorded
+      outcome is the family's passing outcome. A missing, unreadable or
+      unequal coordinate, a digest that does not verify, any other outcome, or
+      any sign of tampering means the claim is recomputed. Because each reused
+      coordinate is independently re-derived and compared rather than taken
+      from the record, reuse satisfies
+      verification_must_not_depend_only_on_the_recorded_verdict and does not
+      relax it. A receipt emitted by a consumer that itself reused evidence is
+      never a reuse source. Reuse is a currentness judgement only: it confers
+      no authority and does not lift an evidence age limit that applicable
+      policy imposes.
+    reuse_is_authority: false
   forbidden:
     - ambient_head_phase_or_flag_as_only_subject_binding
     - producer_verdict_as_only_verification_basis
@@ -121,6 +147,7 @@ specialization_contract:
     - specialization_must_not_weaken_kernel_requirements
     - specialization_must_not_transfer_semantic_ownership
     - specialization_must_not_define_unowned_global_result_semantics
+    - specialization_declaring_reuse_must_name_its_reuse_basis_fields
 
 receipts:
   validation:
@@ -273,3 +300,8 @@ receipt_relations:
     object: governing_coordinates
     semantics:
       receipt_is_current_only_when_declared_material_coordinates_match_or_compatibility_preserves_applicability
+  reusable_as_current_for:
+    subject: receipt
+    object: reuse_basis
+    semantics:
+      passing_receipt_is_reusable_without_recomputation_only_when_the_consumer_independently_rederives_every_reuse_basis_coordinate_equal_to_the_declared_one_and_the_receipt_digest_verifies
