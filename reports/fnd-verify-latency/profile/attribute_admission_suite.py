@@ -1,5 +1,17 @@
 #!/usr/bin/env python3
-"""Temporary attribution counters for the projection-admission suite. Not committed."""
+"""One-shot attribution counters for the projection-admission suite.
+
+Committed with the fnd-verify-latency measurement record as the procedure that
+produced ``attribute-main.json``. It is not wired into any make target,
+workflow or test, and nothing imports it.
+
+Usage, from the Foundation checkout being measured:
+
+    python3 reports/fnd-verify-latency/profile/attribute_admission_suite.py \
+        <checkout> <out.json>
+
+It wraps ``subprocess.run`` only, so each ``run`` call is counted once.
+"""
 
 from __future__ import annotations
 

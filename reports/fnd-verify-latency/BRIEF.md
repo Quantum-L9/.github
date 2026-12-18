@@ -1,8 +1,20 @@
-# Foundation verification latency: measurement record
+# Foundation verification latency: the `53cd6c4` investigation
 
-This folder is the measurement record for the admission-latency change on
-`agent/cursor/fnd-verify-latency`, published as
+This folder is the measurement record of the admission-latency investigation
+on `agent/cursor/fnd-verify-latency`, published as
 https://github.com/Quantum-L9/.github/pull/412.
+
+## Scope
+
+Every raw log and JSON in `profile/` was taken at #412 head `53cd6c4` or
+earlier. They record why the reuse change was made and what it did at
+`53cd6c4`. They do not show that #412's later heads (`3bd7ed4`, and the final
+head `c57d009`) are faster than their base: no raw sample exists here for
+those heads. The only figures for `3bd7ed4` are cited by job id or come from
+the independent audit, and they are within the run-to-run spread measured on
+one main commit (8686.104s unprofiled and 5411.972s profiled for `a30491e`,
+a 38% swing). Proving a gain at the final head needs paired, load-matched
+samples, two or more per side, which this record does not contain.
 
 ## Which head each measurement belongs to
 
@@ -147,6 +159,44 @@ for the hosted sample.
 - PR 412 is open. Merge remains an operator decision. This record does not
   merge Foundation, and it does not change Core.
 
+## Sample to file
+
+Each figure above, the file that carries it, and the procedure that produced
+it. "Probe not retained" means the file was written by an ad-hoc script that
+was not kept; the figure can be re-checked in the file but not regenerated
+from this folder. "The `Repo.mk` suite" is
+`python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests`.
+For the rows without a probe, the exact command line was not saved with the
+log; the row names the entry point whose output the log carries.
+
+| Figure | File | Produced by |
+|---|---|---|
+| Local `make validate` on main, 29.15s | `profile/local-make-validate-main.log` | timed `make validate`, without `GITHUB_ACTIONS` |
+| Unprofiled main `a30491e`, 716 tests in 8686.104s | `profile/baseline-main-unprofiled.log` | the `Repo.mk` suite, verbose |
+| Attributed main `a30491e`, 716 tests in 5411.972s; `git show` 1789.724s, `git cat-file` 1944.763s; 210 `evaluate_release` calls, 26 extra repeats; the three hottest tests | `profile/attribute-main.log`, `profile/attribute-main.json` | `profile/attribute_admission_suite.py <checkout> attribute-main.json` |
+| Main `56e0bb2` after PR 407, 760 tests in 4233.556s | `profile/baseline-main-407.log` | the `Repo.mk` suite |
+| First committed-evaluation reuse, 723 tests in 4145.028s | `profile/suite-candidate.log` | the `Repo.mk` suite |
+| Committed-blob reuse, 724 tests in 1376.374s | `profile/suite-candidate-blobs.log` | the `Repo.mk` suite |
+| Legacy reuse, 725 tests in 1295.341s | `profile/suite-candidate-legacy.log` | the `Repo.mk` suite |
+| Show-first reads, 727 tests in 948.561s | `profile/suite-candidate-showfirst.log` | the `Repo.mk` suite |
+| Merged onto current main, 771 tests in 961.758s | `profile/suite-candidate-merged.log` | the `Repo.mk` suite |
+| Merged `GITHUB_ACTIONS=true make validate`, 963.90s wall, 771 tests in 935.579s | `profile/candidate-merged-make-validate-actions.log` | timed `GITHUB_ACTIONS=true make validate` |
+| Pre-merge `GITHUB_ACTIONS=true make validate`, 927.98s wall, 727 tests in 900.523s (not in the tables) | `profile/candidate-make-validate-actions.log` | timed `GITHUB_ACTIONS=true make validate` |
+| Legacy-reuse candidate under the pre-fix profiler, 725 tests in 1214.484s; process counts inflated | `profile/attribute-candidate-legacy.log`, `profile/attribute-candidate-legacy.json` | `profile/profile_admission_suite.py <checkout> attribute-candidate-legacy.json`, before the counting fix |
+| One `v3.60.0` evaluation: 2684 `git show` (1846 repeats), 2676 `git cat-file` (1848 repeats) | `profile/main-repeat-reads.log` | probe not retained |
+| Identical second `v3.60.0` call on main, 134.822s | `profile/main-successor-repeat.log` | probe not retained |
+| `53cd6c4` candidate: first `v3.60.0` call 78.527s, second 0.026s | `profile/candidate-successor-repeat.log` | probe not retained |
+| Per-class suite times of the committed-blob candidate (not in the tables) | `profile/candidate-class-times.log` | probe not retained |
+| Hottest tests rerun alone, before and after blob reuse (not in the tables) | `profile/candidate-top-tests.log`, `profile/candidate-top-tests-blobs.log` | probe not retained |
+| `test_admission_runtime` module alone at each development step (not in the tables) | `profile/runtime-tests-candidate.log`, `profile/runtime-tests-blobs.log`, `profile/runtime-tests-legacy.log`, `profile/runtime-tests-showfirst.log` | `runtime.test_admission_runtime` run alone with unittest, verbose |
+| PR 412 Analyze at `53cd6c4`, 774 tests in 634.569s | `profile/hosted/analyze-412.log`, `profile/hosted/analyze-job.json`, `profile/hosted/org-ci-run.json` | GitHub job `151119294455`, run `49126473993` |
+| PR 412 `released-successors` at `53cd6c4` | `profile/hosted/released-successors-412.log`, `profile/hosted/released-successors-job.json`, `profile/hosted/admission-run.json` | GitHub job `151119294292`, run `49126474071` |
+| PR 407 Analyze, 763 tests in 1018.746s | `profile/hosted/analyze-407.log`, `profile/hosted/analyze-407-job.json` | GitHub job `150913973317` |
+| Main-push standalone suite after PR 407, 760 tests in 1123.594s | `profile/hosted/main-push-407-suite.log`, `profile/hosted/main-push-407-admission-jobs.json` | GitHub job `150919224632` |
+| Standalone baseline, 760 tests in 1144.934s | `profile/hosted/standalone-baseline-suite.log`, `profile/hosted/standalone-baseline-job.json` | GitHub job `150905996221`, run `49059038365` |
+| PR 412 Analyze at `3bd7ed4`, 781 tests in 1053.9s | not in this folder | GitHub job `151179805249` |
+| Audit sandbox at `3bd7ed4`; hosted standalone of #412 with #414 | not in this folder | independent audit; job id not recorded |
+
 ## Files
 
 - `profile/*.log` and `profile/*.json`: local suite, attribution, targeted
@@ -163,9 +213,15 @@ for the hosted sample.
   not regenerated. The headline attribution (`attribute-main.json`) came from
   `attribute_admission_suite.py`, which wraps `subprocess.run` only, and is
   unaffected.
-- Workstation paths in the logs are redacted to `<local>` and `<local-tmp>`,
-  and commit-author emails in hosted run metadata to `<redacted>`.
+- Workstation paths in the logs are redacted to `<local>` and `<local-tmp>`.
+  Hosted run metadata keeps no developer identity: commit-author emails read
+  `<redacted>`, author and committer names and the `actor` and
+  `triggering_actor` objects are removed, and the collaborator login in
+  `profile/main-repeat-reads.log` reads `<redacted>`.
 
 Process id files and the empty aborted `baseline-main.log` were left out.
+So were a second copy of the PR 407 Analyze log (byte-identical to
+`profile/hosted/analyze-407.log`) and the Analyze captures of jobs
+`150881836687` and `150804170525`, which no figure here uses.
 The aborted profiled baselines, successor probes, and runtime-module run
 did not finish, so they are not measurement samples.

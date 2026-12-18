@@ -1,5 +1,17 @@
 #!/usr/bin/env python3
-"""Temporary host profiler for the projection-admission suite. Not committed."""
+"""One-shot host profiler for the projection-admission suite.
+
+Committed with the fnd-verify-latency measurement record as the procedure that
+produced its process-count runs. It is not wired into any make target,
+workflow or test, and nothing imports it.
+
+Usage, from the Foundation checkout being measured:
+
+    python3 reports/fnd-verify-latency/profile/profile_admission_suite.py \
+        <checkout> <out.json> [<tests start dir>]
+
+It counts each child process once, at the ``Popen`` layer.
+"""
 
 from __future__ import annotations
 

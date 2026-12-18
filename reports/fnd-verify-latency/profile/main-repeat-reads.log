@@ -259,7 +259,7 @@ unique_by_op {'rev-parse': 41, 'ls-tree': 26, 'show': 838, 'log': 5, 'legacy': 1
           "--method",
           "GET",
           "--allow-escape-sequences",
-          "repos/Quantum-L9/.github/collaborators/cryptoxdog/permission"
+          "repos/Quantum-L9/.github/collaborators/<redacted>/permission"
         ]
       },
       {
