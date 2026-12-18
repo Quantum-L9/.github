@@ -15,6 +15,9 @@ global_rules:
   admitted_irs_are_digest_addressable: true
   lowering_must_not_increase_abstraction: true
   required_semantics_must_be_preserved: true
+  ir_schema_registration_scope: canonical_sources.yaml rules.canonical_sources_must_be_registered is enforced for
+    source artifacts, which register in canonical_sources.yaml; IR and artifact schemas are admitted through
+    generic_compiler_manifest.yaml requires.artifact_schemas and are not registered as canonical sources.
 irs:
 - id: l9.contract-ir/v1
   semantic_class: contract_ir
