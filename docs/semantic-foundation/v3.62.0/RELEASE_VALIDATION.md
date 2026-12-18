@@ -1,4 +1,4 @@
-# Release Validation v3.61.0
+# Release Validation v3.62.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
 Measured on `main` `56e0bb25` plus this candidate, against the admitted v3.60.0 (packet `docs/semantic-foundation/v3.60.0/admission-decision.json`, admission commit `a30491ef`), by lane LAW-IR-ADMIT (campaign cg-drain-12-16).
@@ -21,7 +21,7 @@ Measured on `main` `56e0bb25` plus this candidate, against the admitted v3.60.0 
   - A different placement changes the records, after which the tree and digest are re-derived.
 - The specimens STATE-FENCE-001 and L9-REVISION-001 stay `authoring: candidate_formalization`. Their owners have not reviewed them.
 ### Release placement
-The release-sequence gate allows one new directory above every release on `main`. `v3.61.0` follows main's v3.60.0. Quantum-L9/.github#425 also cuts `v3.61.0`, and #416 cuts `v3.60.1`. The later to land takes the next free version above its base and is re-measured after merging that base in.
+The release-sequence gate allows one new directory above every release on `main`. `v3.62.0` follows main's v3.60.0. Quantum-L9/.github#425 also cuts `v3.62.0`, and #416 cuts `v3.60.1`. The later to land takes the next free version above its base and is re-measured after merging that base in.
 ## Gate results
 - `scripts/validate-semantics.py` (`make validate`): the pull request states the observed result at its head (SC-008 proves this record).
 - `check_admission_closure.py --require released`: verdict `REGISTERED`, exit 2. `ci_verification` is unresolved until Core's required run is bound to the head. `ci_suite:l9-projection-admission` stays unresolved under interim rule A35. `release.sequence` fails with "docs/semantic-foundation on main holds non-version entries ['admission-evidence']", which `main` itself fails identically. Quantum-L9/.github#423 changes `check_admission_closure.py`, outside this lane's paths.
@@ -29,4 +29,4 @@ The release-sequence gate allows one new directory above every release on `main`
 ## Release integrity
 `HASHES.sha256` was generated with the v3.21.0 procedure. Prior release directories are byte-identical. The inventory counts **52** ADR records, and the release cut adds no ADR.
 ## Admission state
-Not admitted; pending the Founder. No decision record is written before the owner's decision for the exact subject. The AdmissionDecisionPacket `docs/semantic-foundation/v3.61.0/admission-decision.json` is committed only after the owner's ADMIT-SUBJECT comment for the subject digest and tree above.
+Not admitted; pending the Founder. No decision record is written before the owner's decision for the exact subject. The AdmissionDecisionPacket `docs/semantic-foundation/v3.62.0/admission-decision.json` is committed only after the owner's ADMIT-SUBJECT comment for the subject digest and tree above.

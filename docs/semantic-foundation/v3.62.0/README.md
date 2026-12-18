@@ -1,4 +1,4 @@
-# Semantic Foundation v3.61.0
+# Semantic Foundation v3.62.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the repository owner's explicit decision for the exact subject. The AdmissionDecisionPacket `admission-decision.json` is committed in this directory only after the owner's ADMIT-SUBJECT comment.
 ## What this release adds
 One subject: `l9.schema/law-ir@1`, the structural and semantic contract of the declared IR `l9.law-ir/v1`, and the validation-only binding `l9.binding/validation/local-sat-law-ir@1` under `LocalSATBinding` for `logic-sat/v1`, the Stage 7 (laws) solver. Candidate Quantum-L9/.github#418; lane LAW-IR-ADMIT (campaign cg-drain-12-16).
@@ -12,7 +12,7 @@ See `RELEASE_VALIDATION.md`.
 ## Outstanding unknowns
 - The binding's four required capabilities are `unknown`, so Stage 7 validation is UNKNOWN until each is cited and qualified and the provider is pinned in the compiler's lock.
 - The placement of Q2 and Q3 is open with the CTO. A different placement changes the records and the subject digest.
-- The version number collides with Quantum-L9/.github#425 (`v3.61.0`).
+- The version number collides with Quantum-L9/.github#425 (`v3.62.0`).
 - Downstream producer confirmation needs admission and is **NOT RUN**.
 ## Authority
 `Quantum-L9/.github` owns these ledgers. This candidate grants no mutation, publication, merge, admission, deployment, credential, memory or execution authority.
