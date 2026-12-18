@@ -30,6 +30,11 @@ naming:
     as part of semantic_law_ir, and Stage 8 (fixtures) consumes them (compilation_profiles.yaml Stage 8 consumes;
     vocabulary.yaml compilation stages). It is not a separate IR, artifact or stage product, so the one Stage 7
     product supplies both Stage 8 inputs and no stage list changes.
+downstream_follow_up:
+  fixture_ir_law_index: fixture_ir.schema.yaml interim_law_input.follow_up names l9.schema/fixture-ir@2 as the
+    successor that replaces law_index with the law-ir reference and law_provenance. That id is taken (fixture-ir@2
+    adds idempotency_key, RC-048). The law-index follow-up is l9.schema/fixture-ir@3. Admitted fixture-ir@1 and @2
+    are not edited (L9-REVISION-001); until @3 is admitted, Stage 8 keeps the interim law_index substitution.
 fragment:
   name: qf_lia_bounded
   statement: Quantifier-free formulas over Booleans, declared finite enumerations, and integers with declared
