@@ -13,8 +13,12 @@ Open a GitHub Issue in the relevant repository using the appropriate template:
 | Governance violation | [Gov Violation](./.github/ISSUE_TEMPLATE/gov-violation.yml) |
 | CI pipeline failure  | [CI Failure](./.github/ISSUE_TEMPLATE/ci-failure.yml) |
 
-Do not clone Cursor-Governance into the consumer workspace root. Law questions:
-[CANONICAL_LAW.md](https://github.com/Quantum-L9/Cursor-Governance/blob/main/CANONICAL_LAW.md).
+Do not clone Cursor-Governance into the consumer workspace root. Organization
+policy questions:
+[policies/ORG_INVARIANTS.yaml](https://github.com/Quantum-L9/.github/blob/main/policies/ORG_INVARIANTS.yaml).
+Local operating law questions:
+[CANONICAL_LAW.md](https://github.com/Quantum-L9/Cursor-Governance/blob/main/CANONICAL_LAW.md)
+(local operating law, not the organization policy source).
 Security: [SECURITY.md](./SECURITY.md) (this repo's advisory form).
 
 ### Secondary: GitHub Discussions

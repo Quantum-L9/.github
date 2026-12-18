@@ -9,15 +9,22 @@ enforced by an organization required-workflow ruleset.
 
 `Quantum-L9/.github` `policies/ORG_INVARIANTS.yaml` is the canonical location of
 organization policy. Its current revision, 4.1.0, is a candidate and is not
-owner-admitted (`Quantum-L9/.github` `policies/ORG_INVARIANTS.yaml` header, lines 1-5).
-Its owner admission is BLOCKED (`Quantum-L9/.github` `policies/OWNER_ADMISSION_PACKET.md`,
-`Status: BLOCKED`; that packet governs admission). Do not treat 4.1.0 as admitted
-policy until `Quantum-L9/.github` `policies/verify_release.py` verifies it. Until
-then, the policy in force is its predecessor, `Quantum-L9/Cursor-Governance`
-`ORG_INVARIANTS.yaml` 4.0.0 at `59c0b3e0fae7418c67b7e3be76c4e3f412ad49dd`
-(`Quantum-L9/.github` `policies/ORG_INVARIANTS.yaml` header, lines 3-4;
-`policies/DECISION_RECORD.md`, Predecessor). Organization semantics remain
-authoritative over local operating law.
+owner-admitted (`Quantum-L9/.github` `policies/ORG_INVARIANTS.yaml` header, line 6).
+Admission is determined only by `Quantum-L9/.github` `policies/verify_release.py
+--subject policies/ORG_INVARIANTS.yaml`, which checks the owner-signed
+`policies/ADMISSION.yaml` (absent until the owner signs) against
+`policies/admission-trust.yaml`. Do not treat 4.1.0 as admitted policy
+until that verifier succeeds on the default branch. Read admission state from the
+verifier, never from a document's status line:
+`policies/OWNER_ADMISSION_PACKET.md` is non-authoritative owner guidance, and its
+`Status` line is informational. No admitted record states which policy revision
+is in force while 4.1.0 is a candidate; the header (lines 4-5) and
+`policies/DECISION_RECORD.md` (Predecessor) only name its predecessor,
+`Quantum-L9/Cursor-Governance` `ORG_INVARIANTS.yaml` 4.0.0 at
+`59c0b3e0fae7418c67b7e3be76c4e3f412ad49dd`. Which revision is in force until
+admission is an owner decision that is not yet recorded; do not state either
+revision as in force.
+Organization semantics remain authoritative over local operating law.
 `CANONICAL_LAW.md` in `Quantum-L9/Cursor-Governance` is not the organization
 policy source; it is local operating law. `rules/*.mdc` are local operating rules.
 
