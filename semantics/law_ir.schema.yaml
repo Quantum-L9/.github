@@ -26,9 +26,10 @@ naming:
     definition is the ir_catalog purpose of l9.law-ir/v1 word for word, so the term names an artifact of IR
     l9.law-ir/v1 with semantic_class law_ir. This schema adds no IR id.
   law_ir: The semantic_class of l9.law-ir/v1; solver_catalog.yaml logic-sat/v1 handles law_ir.
-  law_provenance: Not a term, an IR or a stage product at the base revision. Candidate reading, offered for the
-    owner's decision and not presumed by this schema - the provenance and law members of the same l9.law-ir/v1
-    document, so the Stage 7 product supplies both Stage 8 inputs. B1 does not edit compilation_profiles.yaml.
+  law_provenance: The law and provenance members of the same l9.law-ir/v1 document. Stage 7 (laws) produces them
+    as part of semantic_law_ir, and Stage 8 (fixtures) consumes them (compilation_profiles.yaml Stage 8 consumes;
+    vocabulary.yaml compilation stages). It is not a separate IR, artifact or stage product, so the one Stage 7
+    product supplies both Stage 8 inputs and no stage list changes.
 fragment:
   name: qf_lia_bounded
   statement: Quantifier-free formulas over Booleans, declared finite enumerations, and integers with declared
