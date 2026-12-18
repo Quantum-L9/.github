@@ -1,0 +1,39 @@
+{
+  "artifact_count": 7,
+  "assurance_boundary": "Source-reference, structural, quote, digest, message-claim and pointer checks only; operator reference authenticity, donor exhaustiveness, semantic correctness, reviewer independence and L9 admission are NOT mechanically proven",
+  "canonical_revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+  "claim_count": 7,
+  "errors": [],
+  "independent_omission_inventory_reconciled": false,
+  "material_claim_count": 7,
+  "source_reference_matched": false,
+  "source_sha256": "7a1a9cb884f11d85549ae86fcb0349bedef2696bd3cc7d7701bafa9a543d9d79",
+  "status": "PROVISIONAL_CHECKED",
+  "subject": "qap.operator-alignment/profile@2",
+  "warnings": [
+    {
+      "code": "SOURCE_BOUNDARY_UNVERIFIED",
+      "message": "no independently supplied original donor; self-declared full_declared does not certify completeness"
+    },
+    {
+      "code": "DONOR_INCOMPLETE",
+      "message": "donor not declared complete; full coverage is not eligible"
+    },
+    {
+      "code": "AUTHORITY_UNRESOLVED",
+      "message": "canonical resolution incomplete; cannot claim semantically qualified"
+    },
+    {
+      "code": "SOURCE_REVIEW",
+      "message": "full donor coverage review not declared"
+    },
+    {
+      "code": "INDEPENDENT_OMISSION_REVIEW",
+      "message": "no completed independent omission review"
+    },
+    {
+      "code": "INDEPENDENT_RECONSTRUCTION",
+      "message": "independent reconstruction NOT proven"
+    }
+  ]
+}
