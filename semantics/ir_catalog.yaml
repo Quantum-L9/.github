@@ -30,6 +30,7 @@ irs:
   semantic_class: law_ir
   purpose: Canonical machine-readable representation of normalized laws suitable for deterministic derivation, validation,
     comparison, harvesting, and downstream compilation.
+  schema: l9.schema/law-ir@1
 - id: l9.fixture-ir/v1
   semantic_class: fixture_ir
   purpose: Canonical language-neutral representation of a fixture including setup, semantic action, expected consequence,
