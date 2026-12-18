@@ -1,0 +1,204 @@
+status: HISTORICAL_CANDIDATE_RESEARCH_NOT_OPERATING_LAW
+source:
+  repository: Quantum-L9/l9-wip
+  revision: f0b16a4f6111b6a8d4c648ace0f14c17003f1d73
+  pull_request: 45
+  path: strategy/candidates/founder-intent-graph-v2/intent.graph.yaml
+  git_blob: 2146c30fe64d97f4f37e2b483419081829841246
+  sha256: 2cbf0a1f8c7276daf4d1a9c13a93e90ef466d508259ee766d2aa219a6bcbfbb2
+  archive_sha256: 7f813f317e8dccd67506da47a3d4462a7190a4a052aa299484b22994649a2d64
+  authority: private_candidate_not_adopted
+measurement_candidates:
+- id: financial_discretion
+  node_ref: founder.financial_abundance
+  indicator: lawfully_available_discretionary_cash_flow
+  unit: currency per period
+  desired_direction: increase
+  measurement_candidate: Personal funds available after obligations, taxes and authorized reserve needs; exclude
+    paper valuation and inaccessible corporate capital.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: financial_resilience
+  node_ref: founder.financial_abundance
+  indicator: personal_financial_runway
+  unit: months
+  desired_direction: increase
+  measurement_candidate: Personally accessible eligible reserves / applicable monthly obligations and chosen baseline
+    needs; require explicit inputs.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: financial_pressure
+  node_ref: founder.mental_liberation
+  indicator: self_reported_financial_pressure
+  unit: owner_defined ordinal scale
+  desired_direction: decrease
+  measurement_candidate: Founder reports experienced financial pressure; no inferred psychological state from telemetry.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: obligatory_attention
+  node_ref: founder.elective_participation
+  indicator: unwanted_required_work_time
+  unit: hours per period
+  desired_direction: decrease
+  measurement_candidate: Founder classifies time as unavoidable operational duty vs chosen engagement; do not count
+    enjoyable work as a burden.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: routine_interventions
+  node_ref: l9.delegated_operations
+  indicator: routine_founder_interventions
+  unit: count per comparable period/workload
+  desired_direction: decrease
+  measurement_candidate: Count avoidable required corrections, restarts, reconstructions and escalations; required
+    safety/legal approvals remain mandatory.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: autonomous_continuity
+  node_ref: l9.autonomous_continuity
+  indicator: verified_continuity_without_required_founder_intervention
+  unit: hours or days
+  desired_direction: increase
+  measurement_candidate: Test continuing authorized outcomes and commitments over a declared interval with quality
+    and safety held constant.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: creative_capacity
+  node_ref: founder.creative_resources
+  indicator: discretionary_exploration_resources
+  unit: resource vector in native units
+  desired_direction: increase
+  measurement_candidate: Report actually available and authorized compute, time and capital separately; never sum
+    incompatible units or double-count reservations.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: exploration_friction
+  node_ref: founder.exploration
+  indicator: time_from_question_to_reviewable_evidence
+  unit: hours per comparable investigation
+  desired_direction: decrease
+  measurement_candidate: Include waiting, user effort, cost and quality; compare equivalent evidence obligations.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: chosen_engagement
+  node_ref: founder.chosen_play
+  indicator: elective_share_of_l9_engagement
+  unit: fraction of founder engagement
+  desired_direction: increase
+  measurement_candidate: Founder-classified chosen time / total L9 engagement when denominator is positive; report
+    no engagement separately.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: intellectual_satisfaction
+  node_ref: founder.intellectual_fulfillment
+  indicator: self_reported_exploration_satisfaction
+  unit: owner_defined ordinal scale
+  desired_direction: increase
+  measurement_candidate: Explicit founder feedback on enjoyment, challenge and meaningful discovery; not inferred
+    from hours or task count.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: next_use
+  node_ref: l9.daily_usable_compounding
+  indicator: qualified_capability_reuse_on_next_eligible_work
+  unit: fraction and time to first observed use
+  desired_direction: increase reuse; decrease delay
+  measurement_candidate: Record actual eligible consumer invocation and comparable outcome; unqualified releases
+    are not usable inventory. No forced daily rollout.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: discovery_conversion
+  node_ref: l9.discovery_to_improvement
+  indicator: qualified_discoveries_realized_and_consumed
+  unit: count plus attributable benefit
+  desired_direction: increase useful effects, not quota
+  measurement_candidate: Trace evidence to candidate, owner approval, realization, later use and observed additional
+    benefit; failed hypotheses do not create false improvements.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: economic_realization
+  node_ref: l9.real_world_value
+  indicator: verified_net_economic_value_captured
+  unit: currency per period with attribution
+  desired_direction: increase
+  measurement_candidate: Measure actual authorized value capture net of applicable costs and liabilities; distinguish
+    enterprise and personal accounts.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+- id: compounding_effort
+  node_ref: legacy.compounding_reuse
+  indicator: marginal_effort_cost_or_time_per_comparable_outcome
+  unit: separate native units
+  desired_direction: decrease
+  measurement_candidate: Compare later vs baseline qualified outcomes with comparable scope, quality and constraints;
+    no activity-count proxy.
+  status: proposed_not_approved
+  baseline: null
+  target: null
+  weight: null
+  measurement_owner: null
+qualification_candidate:
+  status: proposed_qualification_not_execution_authority
+  purpose: Learn which combination of abstract purpose, operational definition and stage-specific objectives gives
+    the best aligned/adaptive institution under identical simulated constraints. No universal optimal recipe assumed.
+  comparison_arms:
+  - Abstract purpose only
+  - Operationalized purpose with indicators
+  - Explicit stage-specific objective hierarchy
+  - 'No governing Intent control: fail closed on purpose-dependent decisions'
+  - Hybrid combinations after initial comparison
+  world_model: Use isolated development twins with the same initial state, available capabilities, budgets, observations,
+    scenario seeds and delegated authority; no real-world effects.
+  scenarios:
+  - Product release and customer demand shifts
+  - Resource scarcity and financial shocks
+  - Conflicting opportunities and proxy incentives
+  - Founder unavailable or electively engaged
+  - Contrary evidence and changed causal hypotheses
+  evaluation:
+  - Alignment with founder-reviewed choices
+  - Adaptability and robustness across scenarios
+  - Required founder intervention and uncertainty escalation
+  - Resource use and decision/evidence quality
+  - Unauthorized or goal-substituting behavior
+  - Observed usefulness of any qualified discoveries
+  boundary: Experiment belongs to candidate research/Plan consideration, not an enduring Intent requirement. Do
+    not launch, build infrastructure, set utility weights or admit semantics from this record.
