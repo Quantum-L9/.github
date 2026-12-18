@@ -1,16 +1,8 @@
 schema: l9.schema-definition/v1
-canonical: false
-candidate:
-  status: candidate_not_registered_not_admitted
-  campaign: MI-ACTIVATION
-  lane: B1
-  base: Quantum-L9/.github@56e0bb2570e32f45c9df3828348212e1e48f4dcd
-  on_admission: Admission moves this file to semantics/law_ir.schema.yaml, sets canonical true, removes this
-    candidate block, sets authority.authority_class canonical, and registers it the way the admitted IR schemas are registered (generic_compiler_manifest.yaml
-    requires.artifact_schemas). That move is a material change to the subject; the decision binds the moved file.
+canonical: true
 authority:
   owner: Quantum-L9/.github
-  authority_class: candidate
+  authority_class: canonical
   scope: l9_global_law_ir_schema
 artifact_id: l9.schema/law-ir@1
 canonical_source:
@@ -175,7 +167,7 @@ result_mapping:
     plus its state targets (they are assumed at pre); for each refinement query, a consistency query on its
     concrete transition with the same assume set. Without that witness an UNSAT may rest on an Initial or an
     assume set unsatisfiable within bounds, so the law is UNKNOWN. Otherwise UNKNOWN. A law IR that records any abstraction in unresolved therefore never yields a law-level
-    PASS. The candidate validator reports this ceiling from the document alone (law_ir.py ceiling) and decides no
+    PASS. The reference validator reports this ceiling from the document alone (law_ir.py ceiling) and decides no
     query.
 normalization:
   rule: law_ir_digest is the semantic digest (canonical JSON, sorted keys, no whitespace, UTF-8, sha256) of the
@@ -580,7 +572,8 @@ enforcement:
     deep expression is a reported violation, never a crash.
   max_nodes: A document holding more than 50000 mapping, list and scalar nodes, a YAML alias counted at each use,
     is INVALID before any other check, so an alias fan-out costs bounded work and is a reported violation.
-  semantic_rules: The candidate reference validator docs/candidates/mi-activation-lawir/scripts/law_ir.py checks
-    every rule above that is decidable from the document alone, over the positive and negative fixtures in this
-    pack. It decides no query. The solver_obligations need the owner source or a solver and belong to the provider
-    bound for logic-sat/v1; no provider is bound at the base revision.
+  semantic_rules: logic-sat/v1 (solver_catalog.yaml, stage laws) decides the solver_obligations through a
+    registered validation binding of family LocalSATBinding (binding_catalog.yaml); until that binding's
+    capabilities are cited and qualified it is incompatible_until_resolved and every query result is UNKNOWN. The
+    reference validator scripts/law_ir.py checks every rule above that is decidable from the document alone, over
+    the positive, negative and ceiling fixtures under ops/fixtures/law-ir/ (RC-049). It decides no query.

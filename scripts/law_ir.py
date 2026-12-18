@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Candidate validator for l9.law-ir/v1 (MI-ACTIVATION Lane B, B1). Not admitted.
+"""Reference validator for l9.law-ir/v1 (schema l9.schema/law-ir@1).
 
 Read-only and deterministic. Shape is checked with the repository's own
 l9.schema-definition/v1 interpreter (``scripts/fixture_conformance_ir.py``,
 ``schema_violations``), reused unchanged. Every document-decidable semantic rule
-of ``semantics/law_ir.schema.yaml`` (this candidate pack) is checked here and
+of ``semantics/law_ir.schema.yaml`` is checked here and
 reported as ``(rule, location, message)``, where ``rule`` is the exact
 ``semantic_rules`` string, so a negative fixture names the rule it falsifies.
 
 This validator is a structural and typing checker. It decides no query, runs no
 solver and never reports SAT, UNSAT, PASS or FAIL for a query: those belong to
-the provider bound for ``logic-sat/v1`` (solver_catalog.yaml), which this pack
-does not supply.
+the provider bound for ``logic-sat/v1`` (solver_catalog.yaml) through its
+validation binding (binding_catalog.yaml, family LocalSATBinding).
 
 Usage:
   law_ir.py suite  --fixtures <dir> --schema <law_ir.schema.yaml>
