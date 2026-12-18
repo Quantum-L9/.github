@@ -76,11 +76,11 @@ Own the PR to green and merge-ready. Never merge it.
 | Q1 placement | `law_ir.schema.yaml` `naming.law_provenance`; no stage list edited | Editing Stage 7 `produces` would change the admitted profile `l9.compilation/product-build@1` in place (PROJECTION-013). |
 | Q3 placement | `law_ir.schema.yaml` `downstream_follow_up`; `fixture_ir.schema.yaml` unedited | `fixture-ir@1` is admitted (L9-REVISION-001). |
 | Suite enforcement | RC-049 in `scripts/validate-semantics.py` (runs in `make validate`, inside Analyze) plus `.github/workflows/law-ir-suite.yml` | B4 named an RC as the enforcement gap. The workflow runs the suite alone and never calls `validate-semantics.py`, which `ops/test-phase-partition.js` keeps single-run. |
-| Release number | `v3.61.0` (follows main's v3.60.0) | SC-008 refuses a directory that does not follow main. It collides with #425, which is a CTO question. |
+| Release number | `v3.62.0`, stacked on #425 (v3.61.0) by merge, no rebase | `v3.61.0` collided with #425 at the overlap gate; CTO routing (a), 2026-12-18: merge #425, renumber, publish stacked, admit #425 first. |
 | `l9-release-publication` | Not run | It publishes `main`'s tip and needs the operator's order; before merge only stage 5 of `l9-projection-admission` applies. |
 | Candidate pack on #418 | Left in place | Its directory belongs to #418, and deleting it here would overlap that PR. |
 | Q2 scope sentence | `ir_catalog.yaml` `global_rules.ir_schema_registration_scope` | Discovery refuses a change to the `canonical_sources.yaml` `rules` block as "outside the admission kinds". The answer's own placement was tried, refused and restored. |
-| Q3 reservation | `law_ir.schema.yaml` `downstream_follow_up`; `fixture_ir.schema.yaml` unedited | RC-048 byte-pins admitted `fixture-ir@1` (`FIXTURE_V1_DIGEST`), and L9-REVISION-001 applies. Open as a CTO question. |
+| Q3 reservation | `law_ir.schema.yaml` `downstream_follow_up`; `fixture_ir.schema.yaml` unedited | RC-048 byte-pins admitted `fixture-ir@1` (`FIXTURE_V1_DIGEST`), and L9-REVISION-001 applies. CTO option (b), 2026-12-18. |
 | Q4 guard | `result_mapping.binding_guard`, a binding rule, and RC-049 (6 falsifying cases plus 1 positive control) | The answer asked for a normative guard and a falsifying case; the guard governs bindings, so `binding_catalog.yaml` is where it is checked. |
 
 ## CTO ANSWER (2026-12-18, Founder's final answers, as relayed)
@@ -88,3 +88,8 @@ Own the PR to green and merge-ready. Never merge it.
 - Q2 (option D): list the law-IR schema as a manifest `artifact_schemas` entry, the same as the other 79 IR schemas, and do not register it in `canonical_sources.yaml`. In the same release, amend `canonical_sources.yaml` `rules.canonical_sources_must_be_registered` with one sentence stating its enforced scope: source artifacts register in `canonical_sources.yaml`, and IR and artifact schemas are admitted through the manifest's `artifact_schemas`. Do not register the other 89 files.
 - Q3 (accepted, narrowed): reserve `l9.schema/fixture-ir@3` as the fixture-IR law-index follow-up id. Record the reservation where `fixture_ir.schema.yaml` `interim_law_input.follow_up` names `@2` today, and correct that text. Do not build `@3` in this lane.
 - Q4 (option D): `query_kinds` and `result_mapping` stay in `l9.schema/law-ir@1`. Add a normative guard: a solver or validation binding (LocalSATBinding or any future one) may only narrow a law-IR result to UNKNOWN, and never reinterpret SAT, UNSAT or a verdict. Add a falsifying case that a binding which upgrades UNKNOWN, or flips a verdict, is refused. This closes F-418-7.
+
+## CTO ANSWER (2026-12-18, routing and placement, as relayed)
+1. Routing: option (a). Merge #425's head into the branch (no rebase), renumber to v3.62.0, re-measure, and publish stacked on #425's branch. Admission order: #425 first, then this PR. The Founder merges both.
+2. Q3 placement: option (b). Keep the `fixture-ir@3` reservation in `law_ir.schema.yaml` `downstream_follow_up`, and don't edit admitted `fixture_ir.schema.yaml` @1.
+3. Q2: placing the scope sentence in `ir_catalog.yaml` `global_rules` is accepted.

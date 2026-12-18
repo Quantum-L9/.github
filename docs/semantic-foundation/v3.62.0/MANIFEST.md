@@ -149,7 +149,7 @@ The release contains **140** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **52** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047 (v3.56.0) and the decision records ADR-048 to ADR-052 of v3.57.0 to v3.60.0. This release cut adds no ADR: its decision record is written at admission, after the owner's decision for the exact subject, and the executable decision is the AdmissionDecisionPacket `docs/semantic-foundation/v3.62.0/admission-decision.json`, committed only after the owner's ADMIT-SUBJECT comment.
+The release contains **53** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-047 (v3.56.0) the decision records ADR-048 to ADR-052 of v3.57.0 to v3.60.0, and ADR-053 (v3.61.0, Quantum-L9/.github#425, Proposed). This release cut adds no ADR: its decision record is written at admission, after the owner's decision for the exact subject, and the executable decision is the AdmissionDecisionPacket `docs/semantic-foundation/v3.62.0/admission-decision.json`, committed only after the owner's ADMIT-SUBJECT comment.
 
 ## Semantic changes
 One subject: the structural schema of the declared IR `l9.law-ir/v1` and its validation-only LocalSATBinding (candidate Quantum-L9/.github#418; Founder answers MC-A-MI-D1 = 1, MC-A-MI-D2 = 1). No admitted record changes meaning.
@@ -162,8 +162,8 @@ One subject: the structural schema of the declared IR `l9.law-ir/v1` and its val
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.60.0/` (packet `admission-decision.json`, admission commit `a30491ef`), the admitted base.
-- The number `v3.62.0` is provisional. Quantum-L9/.github#425 also cuts `v3.62.0` and #416 cuts `v3.60.1`; whichever lands later takes the next free version above its base, and its HASHES and digests are re-measured by merging that base in, never by rebase.
+- Follows the unadmitted candidate `docs/semantic-foundation/v3.61.0/` (Quantum-L9/.github#425, ADR-053), on whose branch this candidate is stacked (CTO routing 2026-12-18). Admission order: v3.61.0, then this candidate. Admitting v3.62.0 admits its whole approved tree, including v3.61.0's subject. The number is re-measured if the base moves; `main` is merged in, never rebased.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.60.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.61.0/` (Quantum-L9/.github#425), preserved unchanged.
