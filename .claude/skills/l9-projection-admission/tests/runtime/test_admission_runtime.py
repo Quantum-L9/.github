@@ -3161,4 +3161,49 @@ class PerTestInvocation(unittest.TestCase):
         self.assertIsNone(cac.current_reuse())
 
 
+class CliMainsAreOneInvocation(unittest.TestCase):
+    """Each CLI ``main`` opens its own invocation scope (``@cac.reuse_invocation``).
+
+    Opted out of the per-test scope: ``reuse_scope`` joins a scope already open, so a
+    probe inside a scoped test would see a store even with a decorator removed.
+    """
+
+    PER_TEST_INVOCATION = False
+
+    def test_each_cli_main_runs_inside_one_reuse_scope(self) -> None:
+        import argparse
+
+        import check_admission_closure as cac
+
+        class _Probed(Exception):
+            pass
+
+        seen: list[Any] = []
+
+        def probe(*_args: Any, **_kwargs: Any) -> Any:
+            seen.append(cac.current_reuse())
+            raise _Probed
+
+        for name in (
+            "discover_admission_subject",
+            "materialize_packet",
+            "verify_admission_evidence",
+            "verify_released",
+        ):
+            with self.subTest(module=name):
+                mod = importlib.import_module(name)
+                seen.clear()
+                self.assertIsNone(cac.current_reuse())
+                with (
+                    mock.patch.object(
+                        argparse.ArgumentParser, "parse_args", side_effect=probe
+                    ),
+                    self.assertRaises(_Probed),
+                ):
+                    mod.main([])
+                self.assertEqual(len(seen), 1)
+                self.assertIsInstance(seen[0], cac.ReuseStore)
+                self.assertIsNone(cac.current_reuse())
+
+
 from _invocation import load_tests  # noqa: F401  one invocation per test

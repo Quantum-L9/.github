@@ -8,6 +8,9 @@ their committed reads, and nothing a test read is visible to any other test.
 A test module opts in with ``from _invocation import load_tests``. A class whose tests are
 about the invocation boundary itself sets ``PER_TEST_INVOCATION = False`` and opens its
 own scopes.
+
+The contract holds under unittest (``unittest discover`` or running a module directly);
+pytest ignores the ``load_tests`` protocol, so under pytest tests run unscoped.
 """
 
 from __future__ import annotations

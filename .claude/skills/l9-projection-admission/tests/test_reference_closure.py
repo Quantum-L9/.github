@@ -103,8 +103,7 @@ class ReferenceClosure(unittest.TestCase):
             cac.select_payload(INVARIANTS, [cac.REFERENCE_CLOSURE_SELECTOR])
 
 
+from _invocation import load_tests  # noqa: F401  one invocation per test
+
 if __name__ == "__main__":
     unittest.main()
-
-
-from _invocation import load_tests  # noqa: F401  one invocation per test
