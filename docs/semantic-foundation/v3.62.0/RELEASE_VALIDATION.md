@@ -10,7 +10,7 @@ Measured on Quantum-L9/.github#425 `43a90e53` (v3.61.0, itself on `main` `56e0bb
 - **Own subject digest:** `sha256:9bbf7006cddef9cdbe691b6439f10c463c4d143dbbd4c302550d2db95a0e2b10` (7 registration records, registration `pass`, no gaps, no unresolvable declarations), the canonical-JSON digest of the subject's registration records (`check_admission_closure.py` `digest(registration(...).records)`). It is unchanged by the merge of #425.
 - **Cumulative subject over v3.60.0** (this subject plus v3.61.0's `l9.source/receipt-catalog@1`): 9 records, `sha256:df8b1cb039891de67ef96948ee0a98a778379b70d3c78c32eb678ee4f6bb141c`; discovery `pass`, `--declared` `pass`.
 - **Approved semantic tree (candidate):** `semantics/` tree `3f975d7aa0e2845e32af1a1a29a0df9c48a57334` on this stack (before the merge, alone on main: `475bcf4f`). The release-record commits change no `semantics/` file.
-- **Validator:** RC-049 PASS (registration closure; 13 negative cases rejected, six of them for the Q4 binding guard; one positive narrowing control accepted; law-IR suite 122 passed, 0 failed). Every other check is unchanged; no projection pin changed.
+- **Validator:** RC-049 PASS (registration closure; 13 negative cases rejected, six of them for the Q4 binding guard; one positive narrowing control accepted; law-IR suite 124 passed, 0 failed (122 fixture cases plus 2 resource-bound cases, F-429-1 and F-429-2)). Every other check is unchanged; no projection pin changed.
 ### Decisions applied
 - **MC-A-MI-D1 = 1** (Founder, relayed as MC-A352): local pinned provider, #418 `B3-D1-VARIANTS.md` variant (a), both texts verbatim.
 - **MC-A-MI-D2 = 1**: minimal LawIR completing the declared `l9.law-ir/v1`; no successor id.
