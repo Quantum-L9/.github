@@ -1,5 +1,9 @@
 # MI-ACTIVATION Lane B — minimal LawIR (B1) and the LocalSATBinding / D1 boundary (B3)
 
+**SUPERSEDED by #429 (LAW-IR-ADMIT).** #429 promotes this material as `semantics/law_ir.schema.yaml`, `scripts/law_ir.py` and `ops/fixtures/law-ir/`, the sole declaration of `l9.schema/law-ir@1`. The candidate schema here
+declares no `artifact_id` (it records `candidate.candidate_for`) and no gate runs this pack; it is a historical record,
+not normative (audit F-418-1, F-418-2, F-418-4). #418 stays a DO-NOT-MERGE draft.
+
 **CANDIDATE — not registered, not admitted, not owner-reviewed.** Nothing in this directory is canonical, and no
 Foundation file outside it changes. Base `Quantum-L9/.github@56e0bb2570e32f45c9df3828348212e1e48f4dcd` (latest
 admitted release v3.60.0). Brief: CTO_HANDOFF.md §6 Lane B and Architect investigation MC-A55, relayed by the

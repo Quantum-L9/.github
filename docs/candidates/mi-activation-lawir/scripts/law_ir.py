@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Candidate validator for l9.law-ir/v1 (MI-ACTIVATION Lane B, B1). Not admitted.
 
+SUPERSEDED and non-operational: Quantum-L9/.github#429 promotes this validator as
+``scripts/law_ir.py``, gated by RC-049 and ``law-ir-suite.yml``. No gate runs this
+copy; it is kept as the candidate record only and is never evidence about the
+promoted validator (audit F-418-4).
+
 Read-only and deterministic. Shape is checked with the repository's own
 l9.schema-definition/v1 interpreter (``scripts/fixture_conformance_ir.py``,
 ``schema_violations``), reused unchanged. Every document-decidable semantic rule

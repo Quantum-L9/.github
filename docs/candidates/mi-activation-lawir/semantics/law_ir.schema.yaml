@@ -1,10 +1,15 @@
 schema: l9.schema-definition/v1
 canonical: false
 candidate:
-  status: candidate_not_registered_not_admitted
+  status: superseded_candidate_not_registered_not_admitted
   campaign: MI-ACTIVATION
   lane: B1
   base: Quantum-L9/.github@56e0bb2570e32f45c9df3828348212e1e48f4dcd
+  superseded_by: Quantum-L9/.github#429 (LAW-IR-ADMIT), which promotes this material as semantics/law_ir.schema.yaml
+    with canonical true and is the sole declaration of artifact l9.schema/law-ir@1. This file is a historical record of
+    the candidate only, declares no artifact_id, and is not normative (audit AUD-QL9-DOTGITHUB-2026-12-18 F-418-1,
+    F-418-2). Where it and the promoted schema differ, the promoted schema governs.
+  candidate_for: l9.schema/law-ir@1
   on_admission: Admission moves this file to semantics/law_ir.schema.yaml, sets canonical true, removes this
     candidate block, sets authority.authority_class canonical, and registers it the way the admitted IR schemas are registered (generic_compiler_manifest.yaml
     requires.artifact_schemas). That move is a material change to the subject; the decision binds the moved file.
@@ -12,7 +17,6 @@ authority:
   owner: Quantum-L9/.github
   authority_class: candidate
   scope: l9_global_law_ir_schema
-artifact_id: l9.schema/law-ir@1
 canonical_source:
   format: yaml
   artifact: law_ir.schema.yaml
