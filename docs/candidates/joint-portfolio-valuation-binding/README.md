@@ -127,8 +127,8 @@ The verifier must be independent of both the provider and the consumer.
 The apply into `semantics/` and the release records happens only on the Founder's admission and
 after MATH-BUILD-CEG merges. It would add:
 
-- the overlay sections to `strategic_value_model.yaml`;
+- the overlay sections to `strategic_value_model.yaml` (model-level obligations and roles only; the provider is named there by binding id, never by identity or technology, because the admitted model introduces no solver or algorithm provider, `B:semantics/strategic_value_model.yaml:183-187`);
 - a port (FQ-1);
-- the provider binding in `binding_catalog.yaml`;
+- the provider binding in `binding_catalog.yaml` (the candidate's `binding_catalog_proposal`, the only place the provider's identity and technology are proposed);
 - a consumer kind and binding (FQ-4);
 - validator rules.

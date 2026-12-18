@@ -119,17 +119,12 @@ overlay:
     evaluation_integrity:
       joint_portfolio_valuation_binding:            # proposed sibling of :210-213
         obligation_ref: evaluation_integrity.joint_portfolio_valuation
-        applies_when: joint_action_claim            # contracts.yaml:1242
+        applies_when: joint_or_portfolio_value_claimed   # admitted token: strategic_value_model.yaml:449 (L9-SV-018); contracts.yaml:1242
         semantic_owner: Numerical Reasoning         # :38, :144, :182 (unchanged)
-        implementation_provider:
-          identity: CEG optional SciPy MILP provider
-          repository_ref: l9.repository-registry/global@1#cognitive-engine-graphs   # repository_registry.yaml:397-403
-          technology: scipy.optimize.milp           # a HiGHS wrapper (scipy/optimize/_milp.py)
-          status: in_development                    # lane MATH-BUILD-CEG; absent at CEG@c2093da (pyproject.toml:22 is numpy only)
-          pattern: l9.pattern/semantic-core-provider-adapter@1                       # architecture_patterns.yaml:57-102
-          semantic_ownership_implied: false         # architecture_patterns.yaml:91; binding_catalog.yaml:298
-          implements_port: UNKNOWN                  # FQ-1: no Numerical Reasoning port is admitted
-          entrypoint_and_revision: UNKNOWN          # resolves only when MATH-BUILD-CEG merges
+        # No provider identity, repository or technology here: the admitted model introduces no
+        # solver or algorithm provider (strategic_value_model.yaml:183-187). The provider is
+        # proposed only in binding_catalog_proposal below and is referenced here by id.
+        implementation_binding_ref: l9.binding/provider/scipy-milp@1   # proposed id; see binding_catalog_proposal
         consumer:
           identity: CEG match request
           entrypoint: engine/handlers.py#handle_match   # CEG@c2093da engine/handlers.py:2007
@@ -154,3 +149,25 @@ overlay:
   unchanged:
     explicit_non_ownership:
     - numerical_solver_implementation   # :264-265 kept. The provider implements; the model owns no solver.
+
+# --- Provider-binding proposal: binding_catalog.yaml shape (provider family, as l9.binding/provider/mongodb@1) ---
+# Kept out of the strategic_value_model.yaml overlay above. Not applied by any tool.
+binding_catalog_proposal:
+  target: semantics/binding_catalog.yaml
+  target_revision: 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+  admitted: false
+  proposed_entry:
+    id: l9.binding/provider/scipy-milp@1
+    class: provider                             # binding_catalog.yaml:274-275 (mongodb@1 form)
+    provider:
+      identity: CEG optional SciPy MILP provider
+      repository_ref: l9.repository-registry/global@1#cognitive-engine-graphs   # repository_registry.yaml:397-403
+      technology: scipy.optimize.milp           # a HiGHS wrapper (scipy/optimize/_milp.py)
+      semantic_ownership:
+        implied: false                          # architecture_patterns.yaml:91; binding_catalog.yaml:298
+    status: in_development                      # lane MATH-BUILD-CEG; absent at CEG@c2093da (pyproject.toml:22 is numpy only)
+    pattern: l9.pattern/semantic-core-provider-adapter@1   # architecture_patterns.yaml:57-102
+    implements_port: UNKNOWN                    # FQ-1: no Numerical Reasoning port is admitted
+    entrypoint_and_revision: UNKNOWN            # resolves only when MATH-BUILD-CEG merges
+    rules:
+    - provider_does_not_become_semantic_owner
