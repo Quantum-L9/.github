@@ -3,10 +3,11 @@
 Status: **packet, not admitted, not to be merged by an agent.**
 
 > **MERGE HOLD.** The four `admitted_profiles` entries are already in `semantics/projection_profiles.yaml` on this
-> branch, and every required check is green, so nothing mechanical stops a merge. `verify_released.py` treats
-> v3.60.1 `NOT_ADMITTED (missing_packet)` as a pending candidate (exit 0), and GitHub requires no approval. The
-> entries cannot be moved off this branch: that would change the subject. **Do not merge this pull request
-> until both of these are on it:**
+> branch, and every required check is green. `verify_released.py` treats v3.60.1 `NOT_ADMITTED (missing_packet)`
+> as a pending candidate (exit 0), and GitHub requires no approval. The entries cannot be moved off this branch:
+> that would change the subject. The hold is therefore mechanical: this pull request is kept a **draft**, and
+> GitHub refuses to merge or enqueue a draft (F-416-1, F-416-7). Mark it ready for review only when both of these
+> are on it; **do not merge this pull request until then:**
 >
 > 1. the owner-authored GitHub record (a comment on this pull request) carrying exactly
 >    `ADMIT-SUBJECT v3.60.1 b6ad9992cb48a79583a6cc87c0274ae03428a545 sha256:6ff49c594c7a57cadb4a9f60ae197bc1a385cf46b34731fa7a83e09eb2319cf5 verify=PASS`;
@@ -66,8 +67,8 @@ exited 0 (`closure_compiled`). The catalog checkout sat beside it in `$RUNNER_TE
   Output: [`evidence/check-58215d23.json`](evidence/check-58215d23.json).
 - `ops/admit-profiles.py apply --catalog-revision 58215d23… --write-result` exited 0 with `status: proposed`
   and `release: v3.60.1`. The semantic validator passed on the resulting tree. Output:
-  [`evidence/apply-58215d23.json`](evidence/apply-58215d23.json), which is identical to
-  [`evidence/admission-result.json`](evidence/admission-result.json).
+  [`evidence/apply-58215d23.json`](evidence/apply-58215d23.json). (`--write-result` writes `admission.json`;
+  a byte-identical copy named `admission-result.json` was removed, F-416-6.)
 - Subject discovery (`.claude/skills/l9-projection-admission/scripts/discover_admission_subject.py --checkout .
   --write-subject`) exited 0 with `status: pass`. It found base `a30491ef` (v3.60.0), admission subject
   `source_classes: [conformance_profiles]`, revision `source_classes:conformance_profiles`, no required
@@ -80,6 +81,11 @@ exited 0 (`closure_compiled`). The catalog checkout sat beside it in `$RUNNER_TE
 `check_admission_closure.py --checkout . --subject evidence/subject.json --require released`, run at candidate
 commit `e7594b03` (the packet's first commit), exited 2 with verdict `REGISTERED`. Output:
 [`evidence/closure-released-e7594b03.json`](evidence/closure-released-e7594b03.json).
+
+That output is **superseded as a commit binding** (F-416-4): it names head `e7594b03` and main `56e0bb25`, and
+later commits on this branch change only `docs/candidates/**`. Its `semantics/` tree `b6ad9992` is still the
+candidate's, so the subject facts below stand, but it is not evidence for any later head. The owner's
+`verify=PASS` needs the rerun on the final head against the main the merge targets (see below).
 
 - Subject digest: `sha256:6ff49c594c7a57cadb4a9f60ae197bc1a385cf46b34731fa7a83e09eb2319cf5`.
 - Candidate `semantics/` tree: `b6ad9992cb48a79583a6cc87c0274ae03428a545`. The packet's documentation commits
@@ -177,8 +183,19 @@ What remains is the operator's alone (l9-projection-admission stages 6-7):
   (`:109`), so no projection observes the new entries. Path roots also differ: admitted `core@1` uses
   `catalog/fixture-profile-core-1.yaml` (`:113`), the new entries use `l9_conformance/catalog/…`. Both belong to
   a separate Foundation subject.
-- **Release-sequence gate (F-416-3).** Exempt `admission-evidence/` in `release_sequence` or move that store, in
-  Foundation tooling, then rerun the closure check here.
+- **Release-sequence gate (F-416-3).** Owned by open pull request #423, which exempts the sanctioned store
+  `runtime.EVIDENCE_DIR` (`admission-evidence/`) in `release_sequence`. This packet does not duplicate that hunk.
+  After #423 lands, rerun the closure check here on the final head; only then can `verify=PASS` be written.
+
+## Admission order with concurrent candidates (F-416-2, decided)
+
+#416 (v3.60.1), #425 (v3.61.0) and #429 (v3.62.0) each cut their release over v3.60.0 and hash main's
+`semantics/projection_profiles.yaml`, so any two merged together fail SC-008. Decision: the candidates merge in
+the order their owner ADMIT records land, one at a time. Every candidate still open when another merges is
+re-cut on the merged predecessor before its own ADMIT: a new version above the merged release, `MANIFEST.md` and
+`HASHES.sha256` regenerated against the merged tree, and `validate-semantics.py` passing on it. This packet is
+held as a draft, so if #425 or #429 merges first, the v3.60.1 record here is re-cut, and the subject digest and
+ADMIT line above are recomputed, before the owner admits it.
 
 ## Authority
 
