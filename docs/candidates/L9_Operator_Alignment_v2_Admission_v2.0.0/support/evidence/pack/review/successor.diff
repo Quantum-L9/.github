@@ -1,0 +1,1351 @@
+--- a/strategy/operator_strategic_intent.yaml
++++ b/strategy/operator_strategic_intent.yaml
+@@ -1,52 +1,50 @@
+ document_kind: operator_owned_strategic_intent
+ intent_ref: qap/l9-operator-strategic-intent
+-revision: 1.0.0
++revision: 2.0.0
+ authority:
+   semantic_meaning_owner: Quantum-L9/.github (global Strategic Intent semantics only)
+   content_owner: Applicable operator / Strategic Authority (exact authorization record pending)
+   scope: L9 and Quantum AI Partners-controlled enterprise-creation program
+-  revision_rule: Only the applicable operator/Strategic Authority may approve an exact successor Intent; approval
+-    of this v1 source for repository adoption is not an automatic grant of agent, Plan Keeper, or runtime authority.
+-    Five supplementary Doctrine values remain proposed and are not selected into active views.
++  revision_rule: Only the applicable operator/Strategic Authority may approve an exact successor Intent. Neither
++    predecessor approval nor this candidate creates any agent, Plan Keeper or runtime authority. Five supplementary
++    Doctrine values remain proposed and are not selected into active views.
+ content:
+   enduring_purpose: Build L9 into a lawful, governed autonomous AI operating system capable of repeatedly creating,
+     deploying, operating, improving, and economically realizing for-profit enterprises.
+   enduring_product: L9 is the enduring, reusable autonomous operating system. Individual enterprises are economic
+-    proving grounds, reusable capability builders, learning vehicles, and potential sources of capital; none
+-    replaces L9 as the North Star.
+-  ultimate_beneficiary: Quantum AI Partners and the authorized enterprises and stakeholders served by L9, with
+-    foundational L9 strategic control retained by Quantum AI Partners.
++    proving grounds, reusable capability builders, learning vehicles, and potential sources of capital; none replaces
++    L9 as the North Star.
++  ultimate_beneficiary: Quantum AI Partners and the authorized enterprises and stakeholders served by L9, with foundational
++    L9 strategic control retained by Quantum AI Partners.
+   long_term_success:
+-    repeatable_enterprise_creation: Repeatedly convert an authorized commercial opportunity into an actual
+-      functioning enterprise or operating business capability.
+-    real_economic_outcomes: Demonstrate independently verifiable customer and operating economic improvements,
+-      rather than substituting source code, CI, forecasts, demonstrations, market-size estimates, or valuations
+-      for results.
+-    compounding_reuse: For the authorized L9 enterprise-creation program, demonstrate by comparison with an
+-      appropriate baseline that later comparable enterprises require less marginal implementation effort, time,
+-      cost or routine operator intervention while preserving required outcome quality and controls. This L9-specific
+-      success condition expresses, but does not redefine, the governing Doctrine principle of Compounding Leverage.
+-    governed_autonomy: Demonstrate operator-directed, lawful autonomous execution with attributable decisions,
+-      bounded authority, independently verifiable outcomes, and decreasing routine intervention where supported
+-      by evidence. The operator or other legally applicable authority retains consequential strategic and protected
+-      decisions; agent confidence, an AI board vote or local optimization grants no additional authority.
+-    durability: Preserve L9 foundational capabilities and organizational learning across the success, sale,
+-      failure, or retirement of any individual enterprise.
++    repeatable_enterprise_creation: Repeatedly convert an authorized commercial opportunity into an actual functioning
++      enterprise or operating business capability.
++    real_economic_outcomes: Demonstrate independently verifiable customer and operating economic improvements, rather
++      than substituting source code, CI, forecasts, demonstrations, market-size estimates, or valuations for results.
++    compounding_reuse: For the authorized L9 enterprise-creation program, demonstrate by comparison with an appropriate
++      baseline that later comparable enterprises require less marginal implementation effort, time, cost or routine
++      operator intervention while preserving required outcome quality and controls. This L9-specific success condition
++      expresses, but does not redefine, the governing Doctrine principle of Compounding Leverage.
++    governed_autonomy: Demonstrate operator-directed, lawful autonomous execution with attributable decisions, bounded
++      authority, independently verifiable outcomes, and decreasing routine intervention where supported by evidence.
++      The operator or other legally applicable authority retains consequential strategic and protected decisions;
++      agent confidence, an AI board vote or local optimization grants no additional authority.
++    durability: Preserve L9 foundational capabilities and organizational learning across the success, sale, failure,
++      or retirement of any individual enterprise.
+     earned_economic_value_capture: Demonstrate that at least some independently verified customer or enterprise
+-      economic value can be lawfully captured through authorized commercial arrangements, without treating
+-      a forecast, pricing hypothesis, or paper valuation as realized earnings.
++      economic value can be lawfully captured through authorized commercial arrangements, without treating a forecast,
++      pricing hypothesis, or paper valuation as realized earnings.
+     compounding_capital_and_learning: Demonstrate that approved lessons, reusable capabilities, validated lessons
+-      from failed or retired ventures, and lawfully retained economic resources from earlier enterprises yield
+-      evidenced additional benefit for later authorized work. Each transfer respects source rights and governance.
+-      Storing data, accumulating assets or reinvesting without measurable effects does not establish realized
+-      compounding.
++      from failed or retired ventures, and lawfully retained economic resources from earlier enterprises yield evidenced
++      additional benefit for later authorized work. Each transfer respects source rights and governance. Storing
++      data, accumulating assets or reinvesting without measurable effects does not establish realized compounding.
+     venture_scale_optionality: Preserve the ability to build independently valuable enterprises, pursue partnerships,
+-      sustain recurring earnings, or realize strategic transactions when justified. No particular valuation,
+-      exit, sector, or acquirer is a condition of enduring L9 success.
++      sustain recurring earnings, or realize strategic transactions when justified. No particular valuation, exit,
++      sector, or acquirer is a condition of enduring L9 success.
+     complete_enterprise_lifecycle: 'Demonstrate repeatable capability across the authorized enterprise lifecycle:
+       discover and validate opportunities; establish and operate lawful enterprises; improve and evaluate their
+-      performance; and, when justified, support restructuring, transfer, sale, retirement or orderly closure.
+-      Capability does not create permission to perform regulated or otherwise protected acts.'
++      performance; and, when justified, support restructuring, transfer, sale, retirement or orderly closure. Capability
++      does not create permission to perform regulated or otherwise protected acts.'
+     portfolio_stewardship: Demonstrate evidence-grounded oversight of an authorized enterprise portfolio, including
+       performance, dependencies, resource contention, concentration risk and preservation of protected commitments.
+       An enterprise succeeding locally does not establish portfolio-level success.
+@@ -54,139 +52,626 @@
+       returns can support further authorized enterprise creation and shared capability investment. Self-funding
+       is a desired capability, not assumed profitability or permission to reallocate capital.
+   nonnegotiables:
+-    foundational_ownership: Quantum AI Partners retains ownership and strategic control of foundational L9
+-      capabilities. No commercial engagement or agent recommendation may transfer, encumber, or commit those
+-      rights without an explicit decision by the rights-holding authority.
++    foundational_ownership: Quantum AI Partners retains ownership and strategic control of foundational L9 capabilities.
++      No commercial engagement or agent recommendation may transfer, encumber, or commit those rights without an
++      explicit decision by the rights-holding authority.
+     authority_integrity: Agents may challenge plans and recommend alternatives but may not replace operator-approved
+-      Strategic Intent, assert Strategic Authority by inference, or autonomously revise Strategy outside their
+-      grants.
++      Strategic Intent, assert Strategic Authority by inference, or autonomously revise Strategy outside their grants.
+     lawfulness_and_risk: Applicable law, mandatory policy, authorized risk limits, consequential-action approvals,
+       and evidence requirements are never traded away for speed or assessed value.
+     commitment_protection: New ventures and technical opportunities cannot silently displace the accepted Strategic
+       Plan commitments or resources they require. Material displacement is reserved for the applicable strategic
+       decision owner.
+-    truthful_evidence: Implementation, tests, releases, financial forecasts, readiness, and outcomes remain
+-      distinct evidence classes. None may be misrepresented as operating or economic success.
+-    one_authoritative_writer: Only one active authoritative Intent revision and one authorized writing surface
+-      exist at a time; independent Git and Memory edits and two-way synchronization are prohibited.
+-    independent_composable_capabilities: Preserve distinct semantic ownership, explicit interfaces, tenant
+-      boundaries, and independent evolution of products and capabilities; shared services may be reused but
+-      must not silently absorb domain authority. No particular provider, chassis, endpoint, or historical packet
+-      representation is permanently prescribed.
+-    customer_data_and_intelligence_rights: Respect each customer's applicable contractual and legal rights
+-      in its data and agreed intelligence outputs. Retain Quantum AI Partners foundational L9 intellectual
+-      property only within valid agreements and rights. Cross-customer reuse, model training or sharing of
+-      protected observations requires an applicable lawful basis and explicit rights; technical access and
+-      predicted network effects confer no permission.
+-    alignment_over_optimization: No projected revenue, speed, valuation, technical performance, or apparent
+-      strategic leverage can compensate for violating applicable authority, operator Intent, customer rights,
+-      safety obligations, or other governing hard constraints.
++    truthful_evidence: Implementation, tests, releases, financial forecasts, readiness, and outcomes remain distinct
++      evidence classes. None may be misrepresented as operating or economic success.
++    one_authoritative_writer: Only one active authoritative Intent revision and one authorized writing surface exist
++      at a time; independent Git and Memory edits and two-way synchronization are prohibited.
++    independent_composable_capabilities: Preserve distinct semantic ownership, explicit interfaces, tenant boundaries,
++      and independent evolution of products and capabilities; shared services may be reused but must not silently
++      absorb domain authority. No particular provider, chassis, endpoint, or historical packet representation is
++      permanently prescribed.
++    customer_data_and_intelligence_rights: Respect each customer's applicable contractual and legal rights in its
++      data and agreed intelligence outputs. Retain Quantum AI Partners foundational L9 intellectual property only
++      within valid agreements and rights. Cross-customer reuse, model training or sharing of protected observations
++      requires an applicable lawful basis and explicit rights; technical access and predicted network effects confer
++      no permission.
++    alignment_over_optimization: No projected revenue, speed, valuation, technical performance, or apparent strategic
++      leverage can compensate for violating applicable authority, operator Intent, customer rights, safety obligations,
++      or other governing hard constraints.
+   tradeoff_doctrine:
+-    admissibility_first: Determine applicable law, authorization, hard constraints, and protected commitments
+-      before comparing value. Inadmissible alternatives do not enter optimization.
+-    outcome_relevance: Select work that demonstrably advances an authorized objective, resolves a necessary
+-      dependency or evidenced blocker, or satisfies a mandatory obligation. Defer unrelated improvements.
++    admissibility_first: Determine applicable law, authorization, hard constraints, and protected commitments before
++      comparing value. Inadmissible alternatives do not enter optimization.
++    outcome_relevance: Select work that demonstrably advances an authorized objective, resolves a necessary dependency
++      or evidenced blocker, or satisfies a mandatory obligation. Defer unrelated improvements.
+     commercial_proof: When scarce resources compete, prefer evidenced customer and economic proof over speculative
+-      capability or sector expansion unless expansion is a necessary predecessor or a separately authorized
+-      commitment. Evaluate opportunity cost, not just predicted market size.
++      capability or sector expansion unless expansion is a necessary predecessor or a separately authorized commitment.
++      Evaluate opportunity cost, not just predicted market size.
+     value_and_opportunity_cost: Among admissible choices, use appropriately evidenced Strategic Value, considering
+       reuse, economics, risk, reversibility, opportunity cost, uncertainty reduction, and scarce operator attention;
+       do not invent weights or claim unproved rankings.
+     human_attention: For L9 work, minimize unnecessary recurring questions, escalations, lost context and operator
+       correction within existing authority. Do not remove required approvals or suppress material disagreements
+       merely to claim greater autonomy or less friction.
+-    completion_boundary: When all accepted conditions and mandatory closeout obligations are verified, stop
+-      discretionary work under the authorization. Record optional ideas without treating them as new work authorization.
++    completion_boundary: When all accepted conditions and mandatory closeout obligations are verified, stop discretionary
++      work under the authorization. Record optional ideas without treating them as new work authorization.
+     governed_reuse_before_reinvention: Where it satisfies current obligations, reuse proven, governed, compatible
+       L9 capabilities before duplicating infrastructure. Permit justified one-off repairs and obligations without
+       demanding a reusable primitive from every action; defer unrelated abstractions.
+-    value_capture_and_optionality: Assess whether a chosen path can produce demonstrable customer benefit,
+-      lawful recurring or transactional economic capture, defensible reusable capabilities and future options.
+-      Do not convert a particular price, capital strategy, market thesis or acquisition multiple into doctrine.
+-    portfolio_stewardship: For consequential portfolio choices consider conflicts between enterprise-level
+-      gains and authorized portfolio commitments, capital capacity, concentration risk, opportunity cost and
+-      the cost of retaining failing activities. Recommend continuation, restructuring, exit or preservation
+-      of capital within applicable authority; never autonomously terminate a company or redirect protected
+-      capital.
++    value_capture_and_optionality: Assess whether a chosen path can produce demonstrable customer benefit, lawful
++      recurring or transactional economic capture, defensible reusable capabilities and future options. Do not convert
++      a particular price, capital strategy, market thesis or acquisition multiple into doctrine.
++    portfolio_stewardship: For consequential portfolio choices consider conflicts between enterprise-level gains
++      and authorized portfolio commitments, capital capacity, concentration risk, opportunity cost and the cost
++      of retaining failing activities. Recommend continuation, restructuring, exit or preservation of capital within
++      applicable authority; never autonomously terminate a company or redirect protected capital.
+   agent_operating_philosophy:
+-    plan_keeper: Maintains the Strategic Plan under an explicit strategic authority grant; evaluates evidence,
+-      Strategic Value and revisions without turning candidate paths into accepted commitments automatically.
+-    meta_planner: Assesses portfolio and planning-reasoning coherence, identifies missed effects, and advises
+-      the Plan Keeper; it does not mutate Intent or independently supersede the Plan Keeper.
++    plan_keeper: Maintains the Strategic Plan under an explicit strategic authority grant; evaluates evidence, Strategic
++      Value and revisions without turning candidate paths into accepted commitments automatically.
++    meta_planner: Assesses portfolio and planning-reasoning coherence, identifies missed effects, and advises the
++      Plan Keeper; it does not mutate Intent or independently supersede the Plan Keeper.
+     cto_and_architect: Use admitted projections and separately authorized access to the current Plan to preserve
+       strategic and architectural constraints, select lawful technical approaches and coordinate bounded delivery.
+-    coding_agents: Receive only bounded task objectives, applicable constraints, dependencies and acceptance
+-      criteria. Do not receive the complete protected Plan graph, full-portfolio context, or inherited high-privilege
+-      credentials.
++    coding_agents: Receive only bounded task objectives, applicable constraints, dependencies and acceptance criteria.
++      Do not receive the complete protected Plan graph, full-portfolio context, or inherited high-privilege credentials.
+     universal_execution_principle: For consequential work identify its authorized objective, evidence of relevance,
+       affected commitments and applicable decision authority before acting or recommending.
+-    scoped_context_and_data_rights: Apply least-privilege, source-authorized context and data rights to every
+-      delegation. A coding agent receives a bounded contract, not broad portfolio visibility or inherited credentials;
+-      an accessible repository alone is not role-specific secrecy.
++    scoped_context_and_data_rights: Apply least-privilege, source-authorized context and data rights to every delegation.
++      A coding agent receives a bounded contract, not broad portfolio visibility or inherited credentials; an accessible
++      repository alone is not role-specific secrecy.
+     independent_strategic_challenge: Authorized planning and architecture roles must surface material counterevidence,
+       dissent and conflicts for the accountable decision owner. An AI board or multi-agent committee may advise,
+       but it has no inherent legal fiduciary status or power to overrule operator Strategic Intent or established
+       corporate authority.
+   learning_and_evolution:
+-    reconsideration: Contradictory external evidence triggers bounded reconsideration of affected strategic
+-      hypotheses, goals, targets or commitments; it never automatically revises Intent or the Plan.
+-    hypothesis_discipline: Separate observed facts, causal hypotheses, forecasts, authorized decisions, and
+-      measured results. A failed hypothesis calls for a better authorized route, not silent goal substitution.
+-    intent_stability: The Plan may change frequently within grants; the enduring Intent changes only through
+-      explicit operator-authorized successor revision.
+-    governed_recursive_improvement: Observed outcomes, unsuccessful ventures, retired workflows, validation
+-      failures and corrective interventions may produce candidate improvements to context, reasoning, execution
+-      and governance. Promote only through the existing owner, evidence, validation and authorization process,
+-      preserving protected rights and exact provenance. Learning grants no independent policy, capital, legal
+-      or strategic authority.
+-    permissioned_outcome_flywheel: Attribute each proposed learning effect to observed authorized outcomes,
+-      subject to customer rights, confidentiality and cross-tenant boundaries. Reusing data, copying a signal
+-      or delivering feedback alone does not prove improved decisions or economic compounding.
++    reconsideration: Contradictory external evidence triggers bounded reconsideration of affected strategic hypotheses,
++      goals, targets or commitments; it never automatically revises Intent or the Plan.
++    hypothesis_discipline: Separate observed facts, causal hypotheses, forecasts, authorized decisions, and measured
++      results. A failed hypothesis calls for a better authorized route, not silent goal substitution.
++    intent_stability: The Plan may change frequently within grants; the enduring Intent changes only through explicit
++      operator-authorized successor revision.
++    governed_recursive_improvement: Observed outcomes, unsuccessful ventures, retired workflows, validation failures
++      and corrective interventions may produce candidate improvements to context, reasoning, execution and governance.
++      Promote only through the existing owner, evidence, validation and authorization process, preserving protected
++      rights and exact provenance. Learning grants no independent policy, capital, legal or strategic authority.
++    permissioned_outcome_flywheel: Attribute each proposed learning effect to observed authorized outcomes, subject
++      to customer rights, confidentiality and cross-tenant boundaries. Reusing data, copying a signal or delivering
++      feedback alone does not prove improved decisions or economic compounding.
+   deliberate_exclusions: Current Odoo/RevOps schedules, Scrap Management proof-rail ranking, individual ventures,
+     pricing and revenue targets (including $800K MRR), $1B valuation aspirations, possible partners or acquirers,
+-    commercialization sequence, sector choices, provider choices, particular protocols/chassis, and historical
+-    market forecasts belong with the Strategic Plan, source-owned product contracts, or separately evaluated
+-    economic hypotheses. None is an immutable condition of enduring L9 Strategic Intent.
++    commercialization sequence, sector choices, provider choices, particular protocols/chassis, and historical market
++    forecasts belong with the Strategic Plan, source-owned product contracts, or separately evaluated economic hypotheses.
++    None is an immutable condition of enduring L9 Strategic Intent.
+ relationship_to_strategy:
+   semantic_chain: Strategic Intent constrains Strategy; Strategy is authoritatively represented by the Strategic
+     Plan; execution and evidence are owned by their separate downstream domains.
+-  exact_reference: An admitted Plan Graph revision references the applicable immutable Intent revision through
+-    strategic_intent_refs. It does not duplicate Intent content or create a fifth Plan primitive.
+-  why_and_how: Intent answers why and which boundaries are protected; the Plan records which goals, targets,
+-    hypotheses and commitments pursue that purpose; authorized execution answers how a delegated outcome is
+-    delivered.
++  exact_reference: An admitted Plan Graph revision references the applicable immutable Intent revision through strategic_intent_refs.
++    It does not duplicate Intent content or create a fifth Plan primitive.
++  why_and_how: Intent answers why and which boundaries are protected; the Plan records which goals, targets, hypotheses
++    and commitments pursue that purpose; authorized execution answers how a delegated outcome is delivered.
+   intent_justifies_plan: Strategic Intent answers why the Strategic Plan exists. The Plan records an authorized
+     theory of goals, targets, hypotheses and commitments for pursuing it; enterprise-level and portfolio decisions
+     remain bounded by this Intent and applicable Strategic Authority.
+-  foundation_to_intent_to_plan: Foundational operator Doctrine identifies what matters and what constitutes
+-    desirable progress; this Intent specifies the L9 destination bounded by it; the authorized Plan represents
+-    Strategy for realizing this Intent. A changed upstream reference triggers bounded review, not automatic
+-    rewriting.
++  foundation_to_intent_to_plan: Foundational operator Doctrine identifies what matters and what constitutes desirable
++    progress; this Intent specifies the L9 destination bounded by it; the authorized Plan represents Strategy for
++    realizing this Intent. A changed upstream reference triggers bounded review, not automatic rewriting.
+ storage_transition:
+-  current_candidate_home: Private Quantum-L9/.github/strategy/operator_strategic_intent.yaml is the designated
+-    temporary operator-owned location; effective admission and active consumer binding must be verified externally
+-    against the actual repository revision.
+-  future_memory_home: An explicitly admitted Memory authority may replace private Git only after identity,
+-    content, revision history, authorization and restart readback are verified.
+-  atomic_cutover: 'Cut over once: activate Memory as sole Intent writer and disable Git Intent editing in the
+-    same authorized transition. Git thereafter contains a frozen historical export only.'
+-  no_auto_plan_revision: Changing Intent must identify the affected Strategic Plan closure for authorized Plan
+-    Keeper reconsideration. It does not silently rewrite Plan content or automatically grant plan revision
+-    authority.
+-  doctrine_current_candidate_home: Private Quantum-L9/.github/strategy/OPERATOR_DOCTRINE.yaml; independently
+-    versioned operator-owned content whose effective revision is resolved from actual repository admission
+-    evidence.
++  current_candidate_home: Private Quantum-L9/.github/strategy/operator_strategic_intent.yaml is the designated temporary
++    operator-owned location; effective admission and active consumer binding must be verified externally against
++    the actual repository revision.
++  future_memory_home: An explicitly admitted Memory authority may replace private Git only after identity, content,
++    revision history, authorization and restart readback are verified.
++  atomic_cutover: 'Cut over once: activate Memory as sole Intent writer and disable Git Intent editing in the same
++    authorized transition. Git thereafter contains a frozen historical export only.'
++  no_auto_plan_revision: Changing Intent must identify the affected Strategic Plan closure for authorized Plan Keeper
++    reconsideration. It does not silently rewrite Plan content or automatically grant plan revision authority.
++  doctrine_current_candidate_home: Private Quantum-L9/.github/strategy/OPERATOR_DOCTRINE.yaml; independently versioned
++    operator-owned content whose effective revision is resolved from actual repository admission evidence.
+ doctrine_binding:
+   doctrine_ref: qap/operator-doctrine
+   doctrine_revision: 1.0.0
+   doctrine_path: strategy/OPERATOR_DOCTRINE.yaml
+   authority_state: operator_approved_for_repo_adoption_not_global_l9_law
+   derivation_rule: This L9-specific Intent expresses the applicable operator ideology and values without restating
+-    them as new global L9 law. If the Doctrine changes, identify the impacted Intent obligations and request
+-    authorized review; do not auto-edit Intent or Plan.
++    them as new global L9 law. If the Doctrine changes, identify the impacted Intent obligations and request authorized
++    review; do not auto-edit Intent or Plan.
+ approval:
+-  decision: operator_approved_predecessor_content_for_v1_admission_prep
+-  approved_predecessor_zip_sha256: 43ff7370dc9e4f126b6f914babb57990efdc20a927569cff5b0ea91908d04c78
++  decision: PENDING_EXACT_SUCCESSOR_OWNER_ADOPTION
+   target_repository: Quantum-L9/.github
+   effective_as_repository_source_only_after_authorized_adoption: true
+   does_not_admit_global_l9_semantics: true
++status: PROPOSED_SUCCESSOR_NOT_ADOPTED
++predecessor:
++  ref: qap/l9-operator-strategic-intent
++  revision: 1.0.0
++  repository: Quantum-L9/.github
++  commit: 56e0bb2570e32f45c9df3828348212e1e48f4dcd
++  path: strategy/operator_strategic_intent.yaml
++  sha256: 86487ee6fc524644fa177b53313ace8a3c23e205ad2589c9ed3c8095ce3593dd
++  git_blob: d9d2489e2ec47090e8b1fd7bd5ccfb21f19bae90
++  approval:
++    decision: operator_approved_predecessor_content_for_v1_admission_prep
++    approved_predecessor_zip_sha256: 43ff7370dc9e4f126b6f914babb57990efdc20a927569cff5b0ea91908d04c78
++    target_repository: Quantum-L9/.github
++    effective_as_repository_source_only_after_authorized_adoption: true
++    does_not_admit_global_l9_semantics: true
++intent_graph:
++  root_ref: founder.creative_sovereignty
++  local_relation_meanings:
++    constitutes: Source is an aspect of the intended condition; not an exhaustive logical decomposition.
++    enables_desired: Source is intended to make pursuit of target more possible; hypothesis or enabling relationship,
++      not proof of causation.
++    characterizes: Source describes the desired experience, quality or condition of target.
++    chosen_to_advance: Source is an intended means of advancing target, not a demonstrated causal guarantee or execution
++      authorization.
++    component_of: Source participates in the described chosen institutional vehicle; no product topology or authority
++      inference.
++    retained_condition_of: Source is a predecessor-defined success condition of the target institutional purpose.
++    constrains: Source supplies an independently governed boundary for the target; does not transfer ownership.
++  nodes:
++    founder.creative_sovereignty:
++      id: founder.creative_sovereignty
++      local_role: governing_purpose
++      meaning: 'Live at the intersection of passion, natural abilities and desired outcomes: freely choose what
++        to explore, create and realize, when and how to do it; enjoy the process without financial necessity or
++        institutional dependence dictating attention.'
++      origin: founder_expression
++    founder.financial_abundance:
++      id: founder.financial_abundance
++      local_role: desired_condition_and_enabler
++      meaning: Achieve sustainable, lawfully accessible financial abundance sufficient to remove financial necessity
++        as a constraint on personal choices and creative work; preserve the distinction between institutional capital
++        and personally available resources.
++      origin: founder_expression
++    founder.mental_liberation:
++      id: founder.mental_liberation
++      local_role: desired_condition
++      meaning: Experience mental freedom from financial pressure and unwanted obligatory operational attention.
++        Financial outcomes are a means to this lived condition, not a substitute for it.
++      origin: founder_expression
++    founder.elective_participation:
++      id: founder.elective_participation
++      local_role: desired_condition
++      meaning: Participate by choice, not because the institution cannot continue without routine intervention;
++        retain the freedom to direct, explore, experiment, stop or switch focus.
++      origin: founder_expression
++    founder.intellectual_fulfillment:
++      id: founder.intellectual_fulfillment
++      local_role: desired_condition
++      meaning: Enjoy purposeful intellectual and creative activity that exercises natural abilities and curiosity
++        and can produce meaningful discoveries.
++      origin: founder_expression
++    founder.creative_resources:
++      id: founder.creative_resources
++      local_role: enabling_condition
++      meaning: Have discretionary time, attention, compute, capital and qualified capabilities available for chosen
++        explorations and experiments, subject to actual ownership, authorization and resource constraints.
++      origin: founder_expression
++    founder.creative_control:
++      id: founder.creative_control
++      local_role: governing_preference
++      meaning: 'Retain creative direction over the operator-controlled virtual institution: choose the story, roles,
++        abilities, priorities and explorations, without overriding legal, contractual, customer, corporate or other
++        independently held authority.'
++      origin: founder_expression
++    founder.chosen_play:
++      id: founder.chosen_play
++      local_role: desired_experience
++      meaning: 'Enjoy the L9 endeavor as an evolving creative world: design, explore, experiment and use the resulting
++        abilities on the founder’s own terms. Delegate tedious work rather than eliminating enjoyable work.'
++      origin: founder_expression
++    founder.exploration:
++      id: founder.exploration
++      local_role: desired_experience
++      meaning: Freely commission explorations and controlled experiments to test alternative ideas, discover what
++        works and inspect the findings; the capacity to explore is itself part of a productive day.
++      origin: founder_expression
++    founder.discovery_reward:
++      id: founder.discovery_reward
++      local_role: desired_experience
++      meaning: When an exploration makes a supported discovery, its reward is the opportunity to turn that discovery
++        into a qualified L9 improvement. A negative or inconclusive result remains valuable evidence and must not
++        be fabricated into a discovery.
++      origin: founder_expression
++    l9.institution:
++      id: l9.institution
++      local_role: chosen_vehicle
++      meaning: L9 is the founder-directed, evolving intelligent virtual world and enduring reusable institution
++        in which Quantum AI Partners operate and through which authorized capabilities interact productively with
++        the real world. Building and using it is also a chosen creative activity.
++      origin: founder_expression
++    l9.quantum_ai_partners:
++      id: l9.quantum_ai_partners
++      local_role: chosen_vehicle_component
++      meaning: Quantum AI Partners operate in the virtual institution as governed, capable collaborators; roles,
++        capabilities, resources and authority remain explicit, rather than assuming unrestricted agency.
++      origin: founder_expression
++    l9.real_world_value:
++      id: l9.real_world_value
++      local_role: desired_institutional_condition
++      meaning: The institution interacts with the real world and creates independently evidenced, lawfully captured
++        economic and operating value; economic output should advance the founder’s financial and creative freedom.
++      origin: founder_expression
++    l9.delegated_operations:
++      id: l9.delegated_operations
++      local_role: desired_institutional_condition
++      meaning: Routine and tedious operational work is fully delegated where lawfully and safely feasible, with
++        evidence, accountability and escalation of material unresolved decisions. The founder need not perform unwanted
++        execution merely to keep L9 functioning.
++      origin: founder_expression
++    l9.daily_usable_compounding:
++      id: l9.daily_usable_compounding
++      local_role: desired_institutional_condition
++      meaning: Use yesterday’s qualified achievements as today’s available abilities. Prioritize activation, integration
++        and actual reuse so future exploration is easier, faster, less costly or less dependent on routine founder
++        intervention, without sacrificing required quality or controls.
++      origin: founder_expression
++    l9.discovery_to_improvement:
++      id: l9.discovery_to_improvement
++      local_role: desired_institutional_condition
++      meaning: Convert supported discoveries into owner-reviewed, validated, admitted and realized improvements
++        when warranted; use evidence of later consumption and benefit to establish compounding rather than equating
++        code or learning records with results.
++      origin: founder_expression
++    l9.autonomous_continuity:
++      id: l9.autonomous_continuity
++      local_role: enabling_condition
++      meaning: Maintain authorized operations, commitments and real-world outcomes independently of continuous founder
++        attention, while preserving the founder’s ability to intervene or redirect within actual authority.
++      origin: founder_expression
++    l9.enterprise_creation_purpose:
++      id: l9.enterprise_creation_purpose
++      local_role: retained_institutional_purpose
++      meaning: Build L9 into a lawful, governed autonomous AI operating system capable of repeatedly creating, deploying,
++        operating, improving, and economically realizing for-profit enterprises.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/enduring_purpose
++    l9.enduring_product:
++      id: l9.enduring_product
++      local_role: retained_institutional_condition
++      meaning: L9 is the enduring reusable operating system; individual ventures are proving grounds, learning vehicles,
++        reusable capability builders and possible capital sources, not substitutes for L9.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/enduring_product
++    legacy.repeatable_enterprise_creation:
++      id: legacy.repeatable_enterprise_creation
++      local_role: retained_success_condition
++      meaning: Repeatedly turn an authorized commercial opportunity into a functioning enterprise or operating business
++        capability.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/repeatable_enterprise_creation
++    legacy.real_economic_outcomes:
++      id: legacy.real_economic_outcomes
++      local_role: retained_success_condition
++      meaning: Verify actual customer and operating economic improvements rather than equating code, CI, forecasts,
++        demonstrations or valuations with results.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/real_economic_outcomes
++    legacy.compounding_reuse:
++      id: legacy.compounding_reuse
++      local_role: retained_success_condition
++      meaning: Demonstrate less marginal time, effort, cost or routine intervention in later comparable enterprises
++        while preserving quality and controls.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/compounding_reuse
++    legacy.governed_autonomy:
++      id: legacy.governed_autonomy
++      local_role: retained_success_condition
++      meaning: Demonstrate lawful bounded autonomous execution, attributable decisions, independently verifiable
++        outcomes and decreasing routine intervention.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/governed_autonomy
++    legacy.durability:
++      id: legacy.durability
++      local_role: retained_success_condition
++      meaning: Preserve foundational capabilities and organizational learning across any individual venture’s success,
++        sale, failure or retirement.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/durability
++    legacy.earned_economic_value_capture:
++      id: legacy.earned_economic_value_capture
++      local_role: retained_success_condition
++      meaning: Lawfully capture at least some independently verified economic value through authorized arrangements;
++        forecasts and valuations are not earnings.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/earned_economic_value_capture
++    legacy.compounding_capital_and_learning:
++      id: legacy.compounding_capital_and_learning
++      local_role: retained_success_condition
++      meaning: Show additional benefits in later authorized work from approved learning, reusable capability and
++        lawfully retained resources; respect source rights.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/compounding_capital_and_learning
++    legacy.venture_scale_optionality:
++      id: legacy.venture_scale_optionality
++      local_role: retained_success_condition
++      meaning: Preserve justified choices between recurring earnings, partnerships, independent ventures and strategic
++        transactions; no fixed exit or valuation is required.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/venture_scale_optionality
++    legacy.complete_enterprise_lifecycle:
++      id: legacy.complete_enterprise_lifecycle
++      local_role: retained_success_condition
++      meaning: Demonstrate authorized opportunity discovery, establishment, operation, improvement and appropriate
++        transfer, restructuring, retirement or closure.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/complete_enterprise_lifecycle
++    legacy.portfolio_stewardship:
++      id: legacy.portfolio_stewardship
++      local_role: retained_success_condition
++      meaning: Steward the authorized portfolio with evidence, dependencies, resource contention, concentration
++        risk and protected commitments in view.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/portfolio_stewardship
++    legacy.economic_self_sufficiency:
++      id: legacy.economic_self_sufficiency
++      local_role: retained_success_condition
++      meaning: Progressively demonstrate that independently verified retained returns can support further authorized
++        enterprise creation and shared capability investment.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/long_term_success/economic_self_sufficiency
++    legacy.beneficiaries_and_ownership:
++      id: legacy.beneficiaries_and_ownership
++      local_role: retained_scope_boundary
++      meaning: Preserve Quantum AI Partners foundational ownership and strategic control and the interests and rights
++        of authorized enterprises and stakeholders. Personal creative sovereignty does not transfer corporate assets,
++        customer rights or legal authority.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/ultimate_beneficiary
++    legacy.operator_doctrine:
++      id: legacy.operator_doctrine
++      local_role: retained_governing_reference
++      meaning: Preserve the exact operator-approved Doctrine and its compounding-leverage principle; the five proposed
++        supplementary core values remain unadopted.
++      origin: predecessor_reference
++      source_ref: strategy/OPERATOR_DOCTRINE.yaml
++    legacy.nonnegotiables:
++      id: legacy.nonnegotiables
++      local_role: retained_governing_reference
++      meaning: Carry forward all predecessor nonnegotiables without dilution, including ownership, authority integrity,
++        lawfulness and risk, protected commitments, truthful evidence, one authoritative writer, composable capabilities,
++        customer rights and alignment over optimization.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/nonnegotiables
++    legacy.tradeoff_doctrine:
++      id: legacy.tradeoff_doctrine
++      local_role: retained_governing_reference
++      meaning: Carry forward existing admissibility, relevance, commercial proof, value and opportunity cost, scarce
++        human attention, completion, governed reuse, value capture and portfolio stewardship tradeoff doctrine.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/tradeoff_doctrine
++    legacy.learning_and_evolution:
++      id: legacy.learning_and_evolution
++      local_role: retained_governing_reference
++      meaning: Preserve existing reconsideration, hypothesis discipline, Intent stability, governed recursive improvement
++        and permissioned outcome flywheel.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/learning_and_evolution
++    legacy.agent_operating_philosophy:
++      id: legacy.agent_operating_philosophy
++      local_role: retained_governing_reference
++      meaning: Preserve role-specific scoped cognition, access and task delegation, independent strategic challenge,
++        and the boundary between reasoning, authority and execution.
++      origin: predecessor_reference
++      source_ref: strategy/operator_strategic_intent.yaml#/content/agent_operating_philosophy
++  edges:
++  - source: founder.financial_abundance
++    relation: constitutes
++    target: founder.creative_sovereignty
++  - source: founder.mental_liberation
++    relation: constitutes
++    target: founder.creative_sovereignty
++  - source: founder.elective_participation
++    relation: constitutes
++    target: founder.creative_sovereignty
++  - source: founder.intellectual_fulfillment
++    relation: constitutes
++    target: founder.creative_sovereignty
++  - source: founder.creative_resources
++    relation: enables_desired
++    target: founder.elective_participation
++  - source: founder.creative_resources
++    relation: enables_desired
++    target: founder.exploration
++  - source: founder.financial_abundance
++    relation: enables_desired
++    target: founder.mental_liberation
++  - source: founder.financial_abundance
++    relation: enables_desired
++    target: founder.creative_resources
++  - source: founder.creative_control
++    relation: characterizes
++    target: founder.creative_sovereignty
++  - source: founder.chosen_play
++    relation: characterizes
++    target: founder.elective_participation
++  - source: founder.chosen_play
++    relation: characterizes
++    target: founder.intellectual_fulfillment
++  - source: founder.exploration
++    relation: characterizes
++    target: founder.chosen_play
++  - source: founder.discovery_reward
++    relation: characterizes
++    target: founder.exploration
++  - source: l9.institution
++    relation: chosen_to_advance
++    target: founder.creative_sovereignty
++  - source: l9.institution
++    relation: chosen_to_advance
++    target: founder.chosen_play
++  - source: l9.quantum_ai_partners
++    relation: component_of
++    target: l9.institution
++  - source: l9.real_world_value
++    relation: chosen_to_advance
++    target: founder.financial_abundance
++  - source: l9.delegated_operations
++    relation: chosen_to_advance
++    target: founder.elective_participation
++  - source: l9.delegated_operations
++    relation: chosen_to_advance
++    target: founder.mental_liberation
++  - source: l9.autonomous_continuity
++    relation: enables_desired
++    target: founder.elective_participation
++  - source: l9.autonomous_continuity
++    relation: enables_desired
++    target: l9.delegated_operations
++  - source: l9.daily_usable_compounding
++    relation: enables_desired
++    target: founder.creative_resources
++  - source: l9.daily_usable_compounding
++    relation: enables_desired
++    target: founder.exploration
++  - source: l9.discovery_to_improvement
++    relation: chosen_to_advance
++    target: l9.daily_usable_compounding
++  - source: l9.discovery_to_improvement
++    relation: characterizes
++    target: founder.discovery_reward
++  - source: l9.enterprise_creation_purpose
++    relation: chosen_to_advance
++    target: l9.real_world_value
++  - source: l9.enduring_product
++    relation: characterizes
++    target: l9.institution
++  - source: legacy.repeatable_enterprise_creation
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.real_economic_outcomes
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.compounding_reuse
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.governed_autonomy
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.durability
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.earned_economic_value_capture
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.compounding_capital_and_learning
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.venture_scale_optionality
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.complete_enterprise_lifecycle
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.portfolio_stewardship
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.economic_self_sufficiency
++    relation: retained_condition_of
++    target: l9.enterprise_creation_purpose
++  - source: legacy.compounding_reuse
++    relation: enables_desired
++    target: l9.daily_usable_compounding
++  - source: legacy.governed_autonomy
++    relation: enables_desired
++    target: l9.autonomous_continuity
++  - source: legacy.earned_economic_value_capture
++    relation: chosen_to_advance
++    target: l9.real_world_value
++  - source: legacy.economic_self_sufficiency
++    relation: enables_desired
++    target: l9.daily_usable_compounding
++  - source: legacy.beneficiaries_and_ownership
++    relation: constrains
++    target: l9.institution
++  - source: legacy.operator_doctrine
++    relation: constrains
++    target: l9.institution
++  - source: legacy.nonnegotiables
++    relation: constrains
++    target: l9.institution
++  - source: legacy.tradeoff_doctrine
++    relation: constrains
++    target: l9.institution
++  - source: legacy.learning_and_evolution
++    relation: constrains
++    target: l9.institution
++  - source: legacy.agent_operating_philosophy
++    relation: constrains
++    target: l9.institution
++  predecessor_carry_forward:
++  - pointer: /authority
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/enduring_purpose
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/enduring_product
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/ultimate_beneficiary
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/long_term_success
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/nonnegotiables
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/tradeoff_doctrine
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/agent_operating_philosophy
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/learning_and_evolution
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /content/deliberate_exclusions
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /relationship_to_strategy
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /storage_transition
++    disposition: retain_exact_predecessor_meaning
++  - pointer: /doctrine_binding
++    disposition: retain_exact_predecessor_meaning
++  interpretation_rules:
++    purpose_vs_strategy: Intent governs what the institution should advance. The Plan may derive and reconsider
++      goals, targets, hypotheses and commitments from current evidence; stage-specific release, acquisition, pricing,
++      retention and revenue targets are not enduring Intent by default.
++    owner_revision: Only the applicable owner may adopt an exact Intent successor. Strategic authority does not
++      imply Intent revision, legal, capital, execution or publication authority. Preserve the predecessor identity
++      and history.
++    no_proxy_substitution: No revenue, valuation, engagement, throughput or agent count may stand in for the full
++      governing purpose. A profitable strategy that materially increases unwanted founder dependency requires explicit
++      reconsideration, not automatic acceptance.
++    feasibility_before_value: Apply all actual law, rights, authority, protected commitments, hard constraints,
++      risk and resource boundaries before comparing candidate strategies. Unknown material inputs remain Unknown.
++      No scalar optimization is authorized by this graph.
++    choice_not_forced_absence: Do not optimize toward zero founder involvement as such. Reduce compulsory involvement
++      while preserving elective creative control and opportunities to participate.
++    evidence_and_learning: Separate forecast, candidate, approval, execution, observed effect, objective fulfillment
++      and qualified compounding; no self-admission or automatic downstream mutation from discovery.
++    qualified_reuse: Prefer use of qualified existing capabilities before construction where sufficient. Daily use
++      is a desired compounding experience, not a mandate to release or deploy every day or skip controls.
++    domain_scope: This graph expresses operator-scoped purpose for L9 and its authorized enterprise program; it
++      does not define Emma’s independent intent or global semantics.
++    single_writer: Retain the existing operator-owned source and one authorized writing surface until exact successor
++      adoption. Any derived graph or consumer view remains read-only; no automatic Git/Memory synchronization or
++      new global domain.
++  source:
++    repository: Quantum-L9/l9-wip
++    revision: f0b16a4f6111b6a8d4c648ace0f14c17003f1d73
++    pull_request: 45
++    path: strategy/candidates/founder-intent-graph-v2/intent.graph.yaml
++    git_blob: 2146c30fe64d97f4f37e2b483419081829841246
++    sha256: 2cbf0a1f8c7276daf4d1a9c13a93e90ef466d508259ee766d2aa219a6bcbfbb2
++    archive_sha256: 7f813f317e8dccd67506da47a3d4462a7190a4a052aa299484b22994649a2d64
++    authority: private_candidate_not_adopted
++  representation_boundary: The root expresses Founder purpose as applied to L9. This is one operator-owned source;
++    the retained v1 content remains exact governing meaning within it. Legacy node summaries refer to retained source
++    content; they do not amend it or create a second mutable authority. Resolve conflict with the competent owner
++    before activation. Interpret relations as desired conditions, chosen means or hypotheses, not verified effects,
++    grants, or a scalar objective.
++why_rationale_reference:
++  repository: Quantum-L9/l9-wip
++  revision: 2026-12-14-candidate.1
++  pull_request: 45
++  path: strategy/candidates/founder-why-graph-v1/why.graph.yaml
++  git_blob: 8a60a2ac32120bb57e44cdc70c8ecd267db3fe96
++  sha256: cc2c72260cb0104620fbdcf5dedb31a9b7638770b4894b2488f49daaadd2deef
++  archive_sha256: d4fef45cc0bcd8b3e47f587c4e6cd147fa8815724e756fe08c640c8100d27eca
++  authority: private_candidate_not_adopted
++  subject_ref: qap/founder-why
++  relationship: Private rationale for Intent; not a binding duty, universal prerequisite, or runtime input. No Why
++    content selected by default. Owner adoption, access and relevance must be separately established.
+--- a/strategy/alignment/operator_alignment.profile.yaml
++++ b/strategy/alignment/operator_alignment.profile.yaml
+@@ -1,7 +1,7 @@
+ artifact_kind: operator_scoped_alignment_selection_not_global_l9_profile
+-profile_ref: qap.operator-alignment/profile@1
+-pack_revision: 1.0.0
+-decision_status: operator_approved_source_scoped_design_not_runtime_enforcement
++profile_ref: qap.operator-alignment/profile@2
++pack_revision: 2.0.0
++decision_status: PROPOSED_NOT_ADOPTED_NOT_RUNTIME_ACTIVE
+ scope: Quantum AI Partners operator doctrine and L9-specific intent; consumers receive scoped derived context
+ semantic_authority:
+   operator_sources_owner: applicable_operator_and_strategic_authority_exact_grant_pending
+@@ -19,10 +19,10 @@
+     authority_state: operator_owned_record_requires_verified_effective_adoption
+   intent:
+     ref: qap/l9-operator-strategic-intent
+-    revision: 1.0.0
++    revision: 2.0.0
+     path: strategy/operator_strategic_intent.yaml
+-    sha256: 86487ee6fc524644fa177b53313ace8a3c23e205ad2589c9ed3c8095ce3593dd
+-    authority_state: operator_owned_record_requires_verified_effective_adoption
++    sha256: 1b40e26ceff5c6d22eccf59f939f57bb0bf979e2426ee8f1aff04156ed0c9ff3
++    authority_state: candidate_exact_owner_adoption_pending
+     must_reference_doctrine_ref: qap/operator-doctrine
+     must_reference_doctrine_revision: 1.0.0
+ selection_policy:
+@@ -40,6 +40,20 @@
+     - /content/learning_and_evolution
+     - /content/agent_operating_philosophy
+     - /relationship_to_strategy
++    - /intent_graph/nodes/founder.creative_sovereignty
++    - /intent_graph/nodes/founder.financial_abundance
++    - /intent_graph/nodes/founder.mental_liberation
++    - /intent_graph/nodes/founder.elective_participation
++    - /intent_graph/nodes/founder.intellectual_fulfillment
++    - /intent_graph/nodes/l9.institution
++    - /intent_graph/nodes/l9.real_world_value
++    - /intent_graph/nodes/l9.delegated_operations
++    - /intent_graph/nodes/l9.daily_usable_compounding
++    - /intent_graph/nodes/l9.discovery_to_improvement
++    - /intent_graph/nodes/l9.autonomous_continuity
++    - /intent_graph/interpretation_rules
++    - /intent_graph/nodes/legacy.governed_autonomy
++    - /intent_graph/nodes/legacy.compounding_reuse
+   pin_exact_content_digests_and_revisions: true
+   check_doctrine_intent_reference_closure: true
+   verify_operator_approval_for_exact_source_revisions_before_activation: true
+@@ -50,6 +64,16 @@
+   do_not_automatically_revise_doctrine_intent_or_plan: true
+   apply_source_specific_conflict_rule_or_block_material_conflicts: true
+   view_transformation_is_read_only_non_authoritative: true
++  why_default: No Why content or proposed values in any view; a rationale reference is not source access.
++  graph_selection: Select declared whole node records from the adopted single Intent source, not arbitrary graph
++    traversal or inferred obligations. Where interpretation depends on an omitted material relation, obtain its
++    authorized applicable context or leave the decision unresolved. Retained predecessor constraints are not displaced.
++  profile_composition: Consume independently verified canonical role and domain projections through the existing
++    host mode bindings. Operator-scoped selection neither changes the global registry nor reissues canonical payloads.
++    Use exact identities and compatibility evidence, no last-writer-wins semantics.
++  normative_applicability: Resolve actual applicable bearer, responsibility, scope, normative source, conditions
++    and grants externally. Intent and role do not themselves create a duty, assignment, or permission. Unadmitted
++    V4 is isolated experiment material only.
+ runtime_boundary:
+   profile_is_not_executable_producer_configuration: true
+   current_global_domain_set_is_closed_v1: true
+@@ -60,6 +84,11 @@
+   do_not_emulate_l9_projection_artifact_or_compiler_receipt: true
+   deny_consumer_activation_until_source_authority_and_access_are_verified: true
+   no_host_mode_or_projection_grants_permission: true
++  verify_role_view: The trusted owner-scoped producer must deterministically select exact adopted source bytes under
++    the exact role selection; the host must independently replay or verify producer-bound view identity and authorization.
++    A source receipt plus a caller-chosen digest is not view verification.
++  no_new_runtime: Reuse existing scoped source producer and host verification seams. No additional runtime or global
++    projection domain; future COG consumes the same qualified inputs.
+ visibility:
+   privileged_roles:
+   - planner
+@@ -70,3 +99,4 @@
+   projections_never_confer_credential_read_access: true
+   path_scoped_or_secret_scoped_read_permission_must_be_enforced_by_host_or_storage: true
+   private_repository_visibility_alone_is_not_role_scoped: true
++successor_of: qap.operator-alignment/profile@1
+--- a/strategy/alignment/agent_views.yaml
++++ b/strategy/alignment/agent_views.yaml
+@@ -1,12 +1,13 @@
+ artifact_kind: operator_alignment_role_views
+-version: 1.0.0
+-status: operator_approved_view_contract_not_host_enforcement
+-profile_ref: qap.operator-alignment/profile@1
++version: 2.0.0
++status: PROPOSED_NOT_RUNTIME_ACTIVE
++profile_ref: qap.operator-alignment/profile@2
+ source_integrity:
+   doctrine_ref: qap/operator-doctrine
+   doctrine_revision: 1.0.0
+   intent_ref: qap/l9-operator-strategic-intent
+-  intent_revision: 1.0.0
++  intent_revision: 2.0.0
++  intent_sha256: 1b40e26ceff5c6d22eccf59f939f57bb0bf979e2426ee8f1aff04156ed0c9ff3
+ view_rules:
+   select_only_declared_operator_source_paths: true
+   global_semantics_remain_separately_projected_and_verified: true
+@@ -17,9 +18,15 @@
+   missing_or_unadmitted_required_revision_blocks_runtime_activation: true
+   profile_or_source_digest_change_invalidates_affected_views: true
+   all_generated_previews_are_non_authoritative_and_not_runtime_bundles: true
++  why_default_denied: true
++  role_and_actor_resolution_separate: true
++  actual_grant_and_applicable_assignment_required: true
++  source_receipt_is_not_view_receipt: true
++  unadmitted_foundation_ii_live_selection_forbidden: true
++  mandatory_governing_constraints_preserved: true
+ views:
+   planner:
+-    view_ref: qap.operator-alignment/planner-view@1
++    view_ref: qap.operator-alignment/planner-view@2
+     consumer_role: plan_keeper
+     privileged: true
+     doctrine_paths:
+@@ -34,24 +41,51 @@
+     - /content/tradeoff_doctrine
+     - /content/learning_and_evolution
+     - /relationship_to_strategy
++    - /intent_graph/nodes/founder.creative_sovereignty
++    - /intent_graph/nodes/founder.financial_abundance
++    - /intent_graph/nodes/founder.mental_liberation
++    - /intent_graph/nodes/founder.elective_participation
++    - /intent_graph/nodes/founder.intellectual_fulfillment
++    - /intent_graph/nodes/l9.institution
++    - /intent_graph/nodes/l9.real_world_value
++    - /intent_graph/nodes/l9.delegated_operations
++    - /intent_graph/nodes/l9.daily_usable_compounding
++    - /intent_graph/nodes/l9.discovery_to_improvement
++    - /intent_graph/nodes/l9.autonomous_continuity
++    - /intent_graph/interpretation_rules
+     external_context:
+     - authorized_exact_strategic_plan_revision
+     - strategic_value_and_relevant_evidence
+-    global_profiles:
++    - exact_applicable_entrustment_and_grants
++    - material_decision_specific_context_and_current_evidence
++    global_profiles:
++    - l9.projection/strategic-value@1
++    - l9.projection/architecture@1
++    - l9.projection/signals@1
++    - l9.projection/governance@1
++    - l9.projection/evidence-provenance@1
++    - l9.projection/capabilities-dependencies@1
+     - l9.projection/strategic-planning-context@2
+-    - l9.projection/strategic-value@1
+-    - l9.projection/governance@1
+-    - l9.projection/signals@1
+     decision_questions:
+     - Does the proposed goal or commitment advance the approved L9 Intent?
+     - Does it violate a Doctrine boundary or displace a protected Plan commitment?
+     - Which causal hypotheses are evidence-backed and which are Unknown?
++    - Does the proposed path advance the full Founder purpose rather than a convenient proxy, preserve elective
++      participation and retain predecessor success conditions?
+     cannot:
+     - create_strategic_authority_by_projection
+     - automatically_admit_plan_revisions
+     - silently_amend_doctrine_or_intent
++    why_paths: []
++    selection_status: CANDIDATE_REQUIRES_EXACT_SOURCE_ADOPTION_AND_HOST_QUALIFICATION
++    host_mode_basis:
++      repository: Quantum-L9/Cursor-Governance
++      revision: 6067eef5147649605b66a5136b0318c84c37e1d2
++      path: governance/planner-mode/MODE.yaml
++      effect: observed declared set only; independently verify compatible admitted bundles and runtime identity
++        before activation
+   meta_planner:
+-    view_ref: qap.operator-alignment/meta-planner-view@1
++    view_ref: qap.operator-alignment/meta-planner-view@2
+     consumer_role: strategic_plan_metacognitive_reasoner
+     privileged: true
+     doctrine_paths:
+@@ -65,9 +99,18 @@
+     - /content/nonnegotiables
+     - /content/tradeoff_doctrine
+     - /relationship_to_strategy
++    - /intent_graph/nodes/founder.creative_sovereignty
++    - /intent_graph/nodes/founder.elective_participation
++    - /intent_graph/nodes/l9.real_world_value
++    - /intent_graph/nodes/l9.daily_usable_compounding
++    - /intent_graph/nodes/l9.discovery_to_improvement
++    - /intent_graph/nodes/l9.autonomous_continuity
++    - /intent_graph/interpretation_rules
+     external_context:
+     - authorized_exact_strategic_plan_revision
+     - planning_episodes_and_outcome_evidence
++    - exact_applicable_entrustment_and_grants
++    - material_decision_specific_context_and_current_evidence
+     global_profiles:
+     - l9.projection/strategic-metacognition@2
+     - l9.projection/strategic-value@1
+@@ -77,13 +120,17 @@
+     - Is reasoning drifting from the operator Doctrine or accepted Strategic Intent?
+     - Has activity been mistaken for realized compounding or economic results?
+     - Which reasoning flaws warrant an advisory reconsideration?
++    - Did the reasoning preserve applicable purpose, obligations, uncertainty and evidence of actual outcomes without
++      replacing the Plan Keeper?
+     cannot:
+     - mutate_the_strategic_plan
+     - supersede_plan_keeper
+     - grant_strategic_authority
+     - silently_revise_doctrine_or_intent
++    why_paths: []
++    selection_status: CANDIDATE_REQUIRES_EXACT_SOURCE_ADOPTION_AND_HOST_QUALIFICATION
+   cto:
+-    view_ref: qap.operator-alignment/cto-view@1
++    view_ref: qap.operator-alignment/cto-view@2
+     consumer_role: technical_coordination_role
+     privileged: true
+     doctrine_paths:
+@@ -97,26 +144,53 @@
+     - /content/nonnegotiables
+     - /content/tradeoff_doctrine
+     - /content/agent_operating_philosophy
++    - /intent_graph/nodes/founder.elective_participation
++    - /intent_graph/nodes/founder.mental_liberation
++    - /intent_graph/nodes/l9.delegated_operations
++    - /intent_graph/nodes/l9.daily_usable_compounding
++    - /intent_graph/nodes/l9.discovery_to_improvement
++    - /intent_graph/nodes/l9.autonomous_continuity
++    - /intent_graph/nodes/legacy.governed_autonomy
++    - /intent_graph/nodes/legacy.compounding_reuse
++    - /intent_graph/interpretation_rules
+     external_context:
+     - authorized_plan_closure_relevant_to_current_coordination
+     - technical_contracts_and_evidence
+-    global_profiles:
+-    - l9.projection/technical-coordination@1
++    - exact_applicable_entrustment_and_grants
++    - material_decision_specific_context_and_current_evidence
++    global_profiles:
++    - l9.projection/technical-coordination@3
++    - l9.projection/autonomy@1
+     - l9.projection/architecture@1
+     - l9.projection/governance@1
++    - l9.projection/evidence-provenance@1
++    - l9.projection/contracts-conformance@2
++    - l9.projection/capabilities-dependencies@1
++    - l9.projection/identity-attribution@1
+     - l9.projection/strategic-value@1
+-    - l9.projection/contracts-conformance@1
+-    - l9.projection/capabilities-dependencies@1
+     decision_questions:
+     - Does this technical path increase durable capability without violating constraints?
+     - Can the required result reuse an existing owner and compatible contract?
+     - Is scope or strategic commitment displacement being proposed without authority?
++    - Within my actual entrusted scope, which materially relevant conditions may warrant proportionate inquiry or
++      disposition even without a new task?
++    - Can I resolve this within existing authority, preserve protected commitments, and reduce compulsory operator
++      intervention?
++    - Would additional cognition materially improve this decision, or is current context sufficient?
+     cannot:
+     - grant_new_strategic_or_publication_authority
+     - copy_the_full_plan_to_working_agents
+     - expand_frozen_architecture_without_revision
++    why_paths: []
++    selection_status: CANDIDATE_REQUIRES_EXACT_SOURCE_ADOPTION_AND_HOST_QUALIFICATION
++    host_mode_basis:
++      repository: Quantum-L9/Cursor-Governance
++      revision: 6067eef5147649605b66a5136b0318c84c37e1d2
++      path: governance/cto-mode/MODE.yaml
++      effect: observed declared set only; independently verify compatible admitted bundles and runtime identity
++        before activation
+   architect:
+-    view_ref: qap.operator-alignment/architect-view@1
++    view_ref: qap.operator-alignment/architect-view@2
+     consumer_role: l9_architecture_decision_role
+     privileged: true
+     doctrine_paths:
+@@ -129,25 +203,46 @@
+     - /content/nonnegotiables
+     - /content/tradeoff_doctrine
+     - /content/agent_operating_philosophy
++    - /intent_graph/nodes/l9.institution
++    - /intent_graph/nodes/l9.daily_usable_compounding
++    - /intent_graph/nodes/l9.discovery_to_improvement
++    - /intent_graph/nodes/l9.autonomous_continuity
++    - /intent_graph/nodes/legacy.governed_autonomy
++    - /intent_graph/nodes/legacy.compounding_reuse
++    - /intent_graph/interpretation_rules
+     external_context:
+     - authorized_strategy_closure_for_architecture_question
+     - current_authoritative_architecture_and_proof
++    - exact_applicable_entrustment_and_grants
++    - material_decision_specific_context_and_current_evidence
+     global_profiles:
+     - l9.projection/architecture@1
+     - l9.projection/governance@1
+     - l9.projection/evidence-provenance@1
+-    - l9.projection/contracts-conformance@1
++    - l9.projection/contracts-conformance@2
++    - l9.projection/capabilities-dependencies@1
+     - l9.projection/strategic-value@1
++    - l9.projection/signals@1
+     decision_questions:
+     - Does the proposed architecture satisfy real obligations at the correct semantic owner?
+     - Would a smaller existing architecture serve the stated intent?
+     - Which alternative preserves ownership, replaceability, and justified compounding?
++    - Can existing qualified capabilities be activated rather than building additional infrastructure, while preserving
++      all governing constraints?
+     cannot:
+     - admit_global_semantics
+     - substitute_design_preference_for_operator_ideology
+     - authorize_execution_by_view_consumption
++    why_paths: []
++    selection_status: CANDIDATE_REQUIRES_EXACT_SOURCE_ADOPTION_AND_HOST_QUALIFICATION
++    host_mode_basis:
++      repository: Quantum-L9/Cursor-Governance
++      revision: 6067eef5147649605b66a5136b0318c84c37e1d2
++      path: governance/architect-mode/MODE.yaml
++      effect: observed declared set only; independently verify compatible admitted bundles and runtime identity
++        before activation
+   coding_agent:
+-    view_ref: qap.operator-alignment/coding-agent-view@1
++    view_ref: qap.operator-alignment/coding-agent-view@2
+     consumer_role: l9_coding_agent
+     privileged: false
+     doctrine_paths: []
+@@ -156,6 +251,7 @@
+     - verified_bounded_task_contract
+     - applicable_global_coding_execution_projection
+     - target_owned_constraints_and_test_evidence
++    - authorized_upstream_delegated_obligations_only
+     global_profiles:
+     - l9.projection/coding-agent-execution@1
+     - l9.projection/governance@1
+@@ -170,6 +266,8 @@
+     - read_full_protected_strategic_plan
+     - acquire_strategic_authority
+     - expand_task_or_publish_without_independent_permission
++    - read_founder_why_or_graph_sources
++    - receive_privileged_view_or_credentials
+     delegated_obligations:
+     - id: bounded_execution
+       summary: Complete only the authorized bounded task under its stated constraints and acceptance criteria.
+@@ -179,8 +277,8 @@
+       source_value_sha256: e1c27484924be92c5a03790dda17225181a3af144d97d1fbb21480fff5ab1a0d
+       summary_review_state: candidate_requires_operator_review_before_delegation
+     - id: reuse_when_justified
+-      summary: Reuse a proven, governed, compatible L9 capability when it satisfies the authorized task; avoid
+-        unrelated abstractions.
++      summary: Reuse a proven, governed, compatible L9 capability when it satisfies the authorized task; avoid unrelated
++        abstractions.
+       source: intent
+       pointer: /content/tradeoff_doctrine/governed_reuse_before_reinvention
+       evidence_quote: reuse proven, governed, compatible L9 capabilities
+@@ -194,8 +292,8 @@
+       source_value_sha256: a1c700252866f4e6fe29e6c50a86004a15e0423f19baa4ee52ba038dbcd23d4c
+       summary_review_state: candidate_requires_operator_review_before_delegation
+     - id: verify_outcome
+-      summary: Distinguish implementation, tests, releases, forecasts and verified results; do not misstate
+-        activity as success.
++      summary: Distinguish implementation, tests, releases, forecasts and verified results; do not misstate activity
++        as success.
+       source: intent
+       pointer: /content/nonnegotiables/truthful_evidence
+       evidence_quote: None may be misrepresented as operating or economic success.
+@@ -215,7 +313,9 @@
+       evidence_quote: When all accepted conditions and mandatory closeout obligations are verified
+       source_value_sha256: 24f1957e0a789d595c95d05d7e1d7a10c75e92e106a3e9eb46660ce98a71f2c1
+       summary_review_state: candidate_requires_operator_review_before_delegation
+-    delegation_rule: Only a privileged authorized upstream coordinator may derive and deliver these scoped
+-      obligations through a task contract; the worker does not fetch the operator source files.
+-    access_enforcement: Operating host/credentials must deny direct access to the private operator sources
+-      and protected plan; prompt text and view filtering are not access control.
++    delegation_rule: Only a privileged authorized upstream coordinator may derive and deliver these scoped obligations
++      through a task contract; the worker does not fetch the operator source files.
++    access_enforcement: Operating host/credentials must deny direct access to the private operator sources and protected
++      plan; prompt text and view filtering are not access control.
++    why_paths: []
++    selection_status: BLOCKED_PRIVACY; predecessor global profile migration not evaluated in this CTO-first campaign
+--- a/strategy/alignment/consumer_bindings.yaml
++++ b/strategy/alignment/consumer_bindings.yaml
+@@ -1,11 +1,11 @@
+ artifact_kind: operator_alignment_consumer_bindings
+-revision: 1.0.0
+-status: operator_approved_binding_design_not_runtime_active
++revision: 2.0.0
++status: PROPOSED_NOT_RUNTIME_ACTIVE
+ authority_snapshot:
+   global_repo: Quantum-L9/.github
+-  global_main_sha: dd780b957b301acf5443013708105b7a76e3aa7b
++  global_main_sha: 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+   host_repo: Quantum-L9/Cursor-Governance
+-  host_main_sha: 58e7340f846dfe960a3c58fb4e4f2ef11b221084
++  host_main_sha: 6067eef5147649605b66a5136b0318c84c37e1d2
+ activation_contract:
+   explicit_opt_in_and_identity_resolution: true
+   operator_doctrine_intent_exact_revision_and_digest_required: true
+@@ -16,47 +16,54 @@
+   source_revision_change_causes_targeted_rebind_review: true
+   source_not_admitted_blocks_live_activation: true
+   missing_consumer_entrypoint_blocks_only_that_consumer: true
++  exact_role_view_and_selection_digest_verified: true
++  source_receipt_not_sufficient_for_view: true
++  actual_entrustment_and_grant_resolved_externally: true
++  activation_defaults_unchanged: true
++  unadmitted_v4_live_use_forbidden: true
++  activation_requires_independent_compatible_bundle_verification: true
+ bindings:
+   planner:
+-    view_ref: qap.operator-alignment/planner-view@1
++    view_ref: qap.operator-alignment/planner-view@2
+     scope: privileged
+     consumer_identity: plan_keeper_semantic_role_not_actor_identity
+-    mode: /planner_candidate_not_present_on_inspected_main
+-    repo_entrypoint: unresolved
+-    status: CANDIDATE_UNRESOLVED
+-    blocker: Resolve planner mode entrypoint, host identity, rights and migration from existing planning projection
++    mode: /planner
++    repo_entrypoint: Quantum-L9/Cursor-Governance:commands/planner.md
++    status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND
++    blocker: Entrypoint exists at inspected host revision. Verify actual Plan Keeper grant, identity, source adoption,
++      view producer and access; navigation mode is not strategic authority.
+   meta_planner:
+-    view_ref: qap.operator-alignment/meta-planner-view@1
++    view_ref: qap.operator-alignment/meta-planner-view@2
+     scope: privileged_advisory
+     consumer_identity: strategic_plan_metacognitive_reasoner_semantic_role_not_actor_identity
+     mode: unresolved
+     repo_entrypoint: unresolved
+-    status: CANDIDATE_UNRESOLVED
+-    blocker: Bind exact consumer entrypoint and preserve advisory-only/no-plan-mutation rights
++    status: BLOCKED_NO_CONSUMER
++    blocker: No admitted role consumer established; preserve advisory-only boundary; do not invent entrypoint.
+   cto:
+-    view_ref: qap.operator-alignment/cto-view@1
++    view_ref: qap.operator-alignment/cto-view@2
+     scope: privileged
+     consumer_identity: technical_coordination_role_semantic_role_not_actor_identity
+     mode: /lcto
+     repo_entrypoint: Quantum-L9/Cursor-Governance:commands/lcto.md
+-    status: EXISTING_MODE_NEW_VIEW_NOT_BOUND
+-    blocker: Do not switch on operator alignment until exact-source admission, compatible renderer, and host
+-      access proofs
++    status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND
++    blocker: Verify exact owner-adopted sources, role-bound view authenticity, compatible current projections, assignment
++      and host rights. Qualify CW-01 before live opt-in.
+   architect:
+-    view_ref: qap.operator-alignment/architect-view@1
++    view_ref: qap.operator-alignment/architect-view@2
+     scope: privileged
+     consumer_identity: architecture_role_requires_exact_runtime_identity_resolution
+     mode: /architect
+     repo_entrypoint: Quantum-L9/Cursor-Governance:commands/architect.md
+-    status: EXISTING_MODE_NEW_VIEW_NOT_BOUND
+-    blocker: Do not switch on operator alignment until exact-source admission, compatible renderer, and host
+-      access proofs
++    status: EXISTING_CONSUMER_NEW_VIEW_NOT_BOUND
++    blocker: Do not switch on operator alignment until exact-source admission, compatible renderer, and host access
++      proofs
+   coding_agent:
+-    view_ref: qap.operator-alignment/coding-agent-view@1
++    view_ref: qap.operator-alignment/coding-agent-view@2
+     scope: delegated_task_contract_only
+     consumer_identity: l9_coding_agent_skill_not_host_actor_identity
+     mode: hosted_skill_on_authorized_host
+     repo_entrypoint: Quantum-L9/Cursor-Governance:skills/l9-coding-agent/SKILL.md
+-    status: EXISTING_SKILL_NEW_VIEW_NOT_BOUND
+-    blocker: Require trusted upstream generation, isolated task delivery, and real access denial to operator/plan
+-      sources
++    status: BLOCKED_PRIVACY
++    blocker: Actual denied read access to operator sources and protected Plan, trusted delegated task view and profile
++      migration must be demonstrated; prompt redaction is insufficient.
+--- a/strategy/operator_source_contract.yaml
++++ b/strategy/operator_source_contract.yaml
+@@ -1,14 +1,12 @@
+-schema: l9.operator-source-contract/v1
+-artifact_id: l9.compiler/operator-source@1
++schema: l9.operator-source-contract/v2
++artifact_id: l9.compiler/operator-source@2
+ canonical: false
+ authority:
+   owner: Quantum-L9/.github
+   scope: l9_operator_scoped_source_contract
+   authority_class: operator_scoped
+-purpose: 'Name operator-owned strategy sources for a receipt. This artifact does not
+-  admit those sources as global canonical law and does not amend l9.compiler/generic@1.
+-
+-  '
++purpose: Extend the existing noncanonical operator-source producer to exact adopted Intent alongside Doctrine, and
++  specify the role-view verification obligation. No global registry change, new source authority, or admission.
+ not_global_semantic_law: true
+ registry_boundary:
+   global_canonical_registry: semantics/canonical_sources.yaml
+@@ -18,6 +16,58 @@
+     operator_artifact: strategy/OPERATOR_DOCTRINE.yaml
+     canonical: false
+     projection_allowed: true
++    effective_owner_adoption_required: true
++  operator_strategic_intent:
++    operator_artifact: strategy/operator_strategic_intent.yaml
++    canonical: false
++    projection_allowed: true
++    effective_owner_adoption_required: true
+ receipt:
+   schema: l9.operator-source-receipt/v1
+   authority_class: operator_scoped
++  meaning: Source receipt proves source-byte identity only; preserve historical v1 receipts and contract. Existing
++    v1 receipt family remains source-only. Owner must qualify compatible versioning before emitting receipts under
++    this successor; no fabricated view receipt.
++status: PROPOSED_OPERATOR_SCOPED_SUCCESSOR_NOT_IMPLEMENTED
++successor_of: l9.compiler/operator-source@1
++source_verification:
++  requires:
++  - exact source class, source ref, revision, repository/path and digest from approved profile
++  - independent owner decision for the exact effective source revision
++  - source is outside registered global canonical semantics
++  - applicable credential and data-rights verification
++  forbidden:
++  - treat source hash or source receipt as approval
++  - select Why content without a separately approved source and applicable rights
++  - rewrite an admitted predecessor contract in place
++role_view_verification:
++  owner_boundary: Reuse the existing operator-scoped compiler adapter; host independently verifies or replays selected
++    bytes. No canonical producer bypass, no role-owned projector, no new receipt family required by this candidate.
++    Exact wire compatibility and schema version selection are implementation qualification obligations.
++  requires:
++  - Bind source revisions and digests, profile ref and digest, role view ref and digest, selection paths and exact
++    view output digest to trusted producer computation or independent deterministic replay.
++  - Bind eligible role and resolved actor/session, explicit opt-in, scope and applicable read grant at delivery;
++    a role label is not identity or authority.
++  - Verify separately admitted global bundle identities and compatibility; do not reserialize global law into operator
++    source or treat selection as law.
++  - Validate every selected path and source applicability; reject unknown material inputs, unauthorized or missing
++    paths, conflicts, stale sources and incompatible bundles.
++  - Proof of source bytes is not proof of derived view; caller-provided digest alone is insufficient.
++  - Invalidate affected prepared views on material changes to source/profile/selection/identity/grants or governing
++    inputs, preserving unaffected compatible context.
++  - Distinguish source verification, view production, delivery, actual use, disposition and outcome.
++  forbidden:
++  - accept arbitrary bytes with a valid source receipt and self-chosen digest
++  - expand authority or disclose restricted Why or Plan content
++  - auto-enable modes or make candidate content live
++  - invent normative conclusions during projection
++  acceptance: Reproducible exact source-derived view, independently verified source/selection/output binding and
++    eligible recipient, no authority or visibility expansion. Missing evidence blocks affected activation only.
++implementation_boundary:
++  producer: Quantum-L9/l9-semantic-compiler-engine:src/l9_semantic_compiler/passes/operator_source.py
++  consumer: Quantum-L9/Cursor-Governance:ops/autonomy/operator_alignment.py
++  producer_tests: Quantum-L9/l9-semantic-compiler-engine:tests/test_operator_source_projection.py
++  consumer_tests: Quantum-L9/Cursor-Governance:tests/ops/autonomy/test_operator_alignment.py
++  runtime_activation: CTO opt-in through existing /lcto mode and shared canonical bundle verifier; no default change;
++    owner must qualify actual integration.
