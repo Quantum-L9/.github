@@ -308,6 +308,8 @@ sources:
   derivation_allowed: false
 rules:
   canonical_sources_must_be_registered: true
+  canonical_sources_must_be_registered_scope: Source artifacts register in canonical_sources.yaml; IR and artifact
+    schemas are admitted through generic_compiler_manifest.yaml requires.artifact_schemas.
   source_ids_are_immutable: true
   breaking_semantic_change_requires_version_increment: true
   derived_artifacts_cannot_be_registered_as_canonical_without_admission: true
