@@ -6,14 +6,19 @@ Measured on `main` `56e0bb25` plus this candidate, against the admitted v3.60.0 
 `discover_admission_subject.py` reports status `pass`, no gaps, no required dependencies, no unclassified changes and no revisions. The `--declared` re-check of the discovered subject also passes.
 ### Subject: l9.schema/law-ir@1 and the LocalSATBinding
 - schemas: `law_ir.schema.yaml` (new).
-- canonical_sources (changed, additive): `l9.source/binding-catalog@1` (one new binding), `l9.source/ir-catalog@1` (`l9.law-ir/v1` gains `schema`), `l9.source/vocabulary@1` (`stage_rules.reasoning_plane_rule.local_validation_provider`).
-- **Subject digest:** `sha256:9ab5d16ba4c95ffabdb7047ae18b0fa0888936460e0e2f03ba0a0d6902b7d98f` (7 registration records, registration `pass`, no gaps, no unresolvable declarations), the canonical-JSON digest of the subject's registration records (`check_admission_closure.py` `digest(registration(...).records)`).
-- **Approved semantic tree (candidate):** `semantics/` tree `fbc8c43ace713887f0ceadcd9e6f728f81ebf4c5`. The release-cut commit changes no `semantics/` file.
-- **Validator:** RC-049 PASS (registration closure, 7 negative registration cases rejected, law-IR suite 122 passed, 0 failed). Every other check is unchanged; no projection pin changed.
+- canonical_sources (changed, additive): `l9.source/binding-catalog@1` (one new binding), `l9.source/ir-catalog@1` (`l9.law-ir/v1` gains `schema`; `global_rules.ir_schema_registration_scope`), `l9.source/vocabulary@1` (`stage_rules.reasoning_plane_rule.local_validation_provider`).
+- **Subject digest:** `sha256:9bbf7006cddef9cdbe691b6439f10c463c4d143dbbd4c302550d2db95a0e2b10` (7 registration records, registration `pass`, no gaps, no unresolvable declarations), the canonical-JSON digest of the subject's registration records (`check_admission_closure.py` `digest(registration(...).records)`).
+- **Approved semantic tree (candidate):** `semantics/` tree `475bcf4f5ebfc095147037a039cdf6a98c20f0d9`. The release-record commits change no `semantics/` file.
+- **Validator:** RC-049 PASS (registration closure; 13 negative cases rejected, six of them for the Q4 binding guard; one positive narrowing control accepted; law-IR suite 122 passed, 0 failed). Every other check is unchanged; no projection pin changed.
 ### Decisions applied
 - **MC-A-MI-D1 = 1** (Founder, relayed as MC-A352): local pinned provider, #418 `B3-D1-VARIANTS.md` variant (a), both texts verbatim.
 - **MC-A-MI-D2 = 1**: minimal LawIR completing the declared `l9.law-ir/v1`; no successor id.
-- **Q1–Q4 (owner defaults, pending the Founder's answers; one commit each):** Q1 `law_provenance` = the `law` and `provenance` members of the law-IR document (`law_ir.schema.yaml` `naming`); Q2 manifest `artifact_schemas` entry, no `canonical_sources.yaml` registration; Q3 `l9.schema/fixture-ir@3` is the law-index follow-up (`downstream_follow_up`; admitted fixture-ir@1 and @2 unedited); Q4 `query_kinds` and `result_mapping` stay in `l9.schema/law-ir@1` (`query_kinds.placement`). A different answer changes the records, after which the tree and digest are re-derived.
+- **Q1–Q4 (Founder answers, CTO ANSWER 2026-12-18; one commit each):**
+  - Q1: `law_provenance` = the `law` and `provenance` members of the law-IR document (`law_ir.schema.yaml` `naming`).
+  - Q2 = D: a manifest `artifact_schemas` entry with no `canonical_sources.yaml` registration; the other 89 files are not registered. The rule's enforced scope is stated in `ir_catalog.yaml` `global_rules.ir_schema_registration_scope`. A first attempt in `canonical_sources.yaml` `rules` was refused by discovery ("changed outside the admission kinds") and restored.
+  - Q3: `l9.schema/fixture-ir@3` is reserved in `law_ir.schema.yaml` `downstream_follow_up` and not built. Correcting `fixture_ir.schema.yaml` in place would break RC-048's byte pin of admitted `@1`; that is open with the CTO.
+  - Q4 = D: `query_kinds` and `result_mapping` stay in `l9.schema/law-ir@1` (`query_kinds.placement`). `result_mapping.binding_guard` lets a binding only narrow PASS or FAIL to UNKNOWN, and RC-049 refuses an upgrade, a flip or a restated meaning. This closes F-418-7.
+  - A different placement changes the records, after which the tree and digest are re-derived.
 - The specimens STATE-FENCE-001 and L9-REVISION-001 stay `authoring: candidate_formalization`. Their owners have not reviewed them.
 ### Release placement
 The release-sequence gate allows one new directory above every release on `main`. `v3.61.0` follows main's v3.60.0. Quantum-L9/.github#425 also cuts `v3.61.0`, and #416 cuts `v3.60.1`. The later to land takes the next free version above its base and is re-measured after merging that base in.
