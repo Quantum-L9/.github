@@ -1,0 +1,200 @@
+status: PROPOSED_PLACEMENT_NOT_ADMISSION
+source:
+  repository: Quantum-L9/l9-wip
+  revision: f0b16a4f6111b6a8d4c648ace0f14c17003f1d73
+  pull_request: 45
+  path: strategy/candidates/foundation-ii-aligned-partnership-and-stewardship-v4/stewardship-candidate.yaml
+  git_blob: 70d2ae10db80b76659f8b840a6e9ae5f0cc23c2f
+  sha256: 6809b8d0048d76300c8425db47d66a6ec5ddbe9aece276fc958fdaeb9d9a0c85
+  archive_sha256: b45508fe51085d72c3eccc7fb357f36cdcf5d035f1838939725e27af10b7ca9b
+  authority: private_candidate_not_adopted
+authority_revision: 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+claim_dispositions:
+  operator_direction:
+    disposition: scoped
+    owner_coordinate: strategy/operator_strategic_intent.yaml
+    rationale: Keep private Founder purpose separate from global law.
+  candidate_status:
+    disposition: evidence
+    owner_coordinate: V4 candidate metadata
+    rationale: No admission from candidate status.
+  delegated_responsibility:
+    disposition: candidate_definition
+    owner_coordinate: semantics/vocabulary.yaml#terms.delegated_responsibility
+    rationale: Generalize existing integration_responsibility without a new role or graph primitive.
+  stewardship:
+    disposition: composition
+    owner_coordinate: typed requirements + scope-bound assignments + authority
+    rationale: Descriptive combination; no separate steward primitive or registry.
+  proportionate_awareness:
+    disposition: candidate_obligation
+    owner_coordinate: semantics/invariants.yaml (conditional positive obligation proposed)
+    rationale: Autonomy governs decisions once posed; test notice obligation against scoped requirements.
+  disposition:
+    disposition: candidate_obligation
+    owner_coordinate: same conditional awareness/disposition record
+    rationale: Preserve material unresolved conditions and reconsideration; no automatic action.
+  authority_boundary:
+    disposition: reuse
+    owner_coordinate: semantics/authority_model.yaml#agent_authority; L9-AUTH-001/002
+    rationale: Duty never grants permission.
+  resource_discretion:
+    disposition: reuse
+    owner_coordinate: L9-AUTONOMY-001/003; strategic_value_model.yaml
+    rationale: Compare only admissible choices, mandatory duty independent of utility.
+  retained_accountability:
+    disposition: candidate_obligation
+    owner_coordinate: conditional continuity record; requirement_model.yaml
+    rationale: Delegation does not itself discharge the original source-defined obligation.
+  adequacy_challenge:
+    disposition: scoped
+    owner_coordinate: applicable entrusted assignment; L9-AUTONOMY-002
+    rationale: Required only where assigned evolution or threatened fulfillment.
+  feasibility_and_conflict:
+    disposition: reuse
+    owner_coordinate: requirement_model.yaml; resolution_model.yaml; L9-HARD-001
+    rationale: Explicit conflict/unsat/Unknown; route material blocker, continue independent work.
+  continuity:
+    disposition: candidate_obligation
+    owner_coordinate: conditional continuity record; source-defined satisfaction
+    rationale: Session or task completion is not cessation of a standing duty.
+  realized_value:
+    disposition: reuse
+    owner_coordinate: strategic_value_model.yaml; L9-SIGNAL-004
+    rationale: Actual subsequent use and observed net benefit; no activity-count proxy.
+  minimal_representation:
+    disposition: review
+    owner_coordinate: requirement_model.yaml#requirement_entry_contract
+    rationale: Test BT12 before adding new structure.
+  cto_witness:
+    disposition: experiment
+    owner_coordinate: review/cto-witness.yaml
+    rationale: Source-confirmed discrepancy, hypothetical behavioral test, not duty-breach proof.
+  normative_alignment:
+    disposition: candidate_definition
+    owner_coordinate: vocabulary.yaml#terms.intent,value,principle,duty
+    rationale: Generic applicable normative sources not total hierarchy; source-specific force and precedence.
+  value:
+    disposition: candidate_definition
+    owner_coordinate: semantics/vocabulary.yaml#terms.value
+    rationale: Evaluative importance, distinct from objective, proxy or binding obligation.
+  principle:
+    disposition: candidate_definition
+    owner_coordinate: semantics/vocabulary.yaml#terms.principle
+    rationale: Normative guide whose actual source determines binding force.
+  duty:
+    disposition: candidate_definition
+    owner_coordinate: semantics/vocabulary.yaml#terms.duty
+    rationale: Binding obligation; use typed requirements where sufficient.
+  duty_applicability:
+    disposition: representation_test
+    owner_coordinate: requirement_model.yaml; authority_model.yaml; requirement-resolution@1
+    rationale: Test bearer, conditions, force, exceptions, cessation; contract explicitly ProductTopology scoped.
+  proactive_initiative:
+    disposition: candidate_definition
+    owner_coordinate: semantics/vocabulary.yaml#terms.initiative
+    rationale: Self-originated recognition/pursuit independent of required duty.
+  initiative_expressions:
+    disposition: composition
+    owner_coordinate: initiative definition; applicable assignment
+    rationale: Preventive/productive/evolutionary descriptive, overlapping, not new lifecycle.
+  resourcefulness:
+    disposition: deferred
+    owner_coordinate: no change
+    rationale: Explicit V4 deferral.
+  duty_breach_and_recovery:
+    disposition: reuse
+    owner_coordinate: requirement satisfaction; evidence-and-receipt@1; unknown-and-degradation@1
+    rationale: Assess actual duty and feasibility/evidence, not outcome alone.
+  entrustment:
+    disposition: candidate_definition
+    owner_coordinate: delegated_responsibility; actual domain assignment
+    rationale: Advisory vs management duty and authority distinct.
+  independent_judgment:
+    disposition: reuse
+    owner_coordinate: decision_resolution_class; evidence; L9-AUTONOMY-001/002
+    rationale: Independent assessment distinct from independent agenda or veto.
+  protective_stewardship:
+    disposition: scoped
+    owner_coordinate: actual protective mandate; authority-boundary@1
+    rationale: Evidence-based challenge where required; hold/refuse only applicable rule/grant.
+  protective_precommitment:
+    disposition: scoped
+    owner_coordinate: source-defined binding constraints; monotonic-subordination@1
+    rationale: Honor valid exceptions/revision/discharge, no invented veto.
+  accountability_under_instruction:
+    disposition: reuse
+    owner_coordinate: assurance-and-verification@1; evidence-and-receipt@1
+    rationale: Approval/instruction not verification or satisfaction; protect scope.
+  collaborative_partnership:
+    disposition: composition
+    owner_coordinate: descriptive composition of existing roles/grants
+    rationale: No legal fiduciary status, personhood or autonomous sovereignty.
+  derivable_duty:
+    disposition: representation_test
+    owner_coordinate: vocabulary.yaml#relationships.projection_derivation_distinction; requirement-resolution@1
+    rationale: Entailment distinct from judgment and new norm; prove general applicability contract gap before successor.
+  complementary_views:
+    disposition: reuse
+    owner_coordinate: projection@1; domain-composition-compatibility@1; domain-composition-provenance@1
+    rationale: Existing eight domains; test separable role overlays before adding profiles.
+  projection_change_safety:
+    disposition: reuse
+    owner_coordinate: L9-REVISION-001; provenance-and-coordinate@1; projection-admission skill
+    rationale: Admission, producer qualification, activation, consumption, behavior separately.
+  domain_witnesses:
+    disposition: experiment
+    owner_coordinate: Emma, L9 and unrelated law/collective duty cases
+    rationale: No domain law imported into global meaning.
+candidate_records:
+  semantics/vocabulary.yaml:
+    terms.intent: A desired purpose guiding applicable judgment or conduct; distinct from an objective, commitment,
+      or authorization. Strategic Intent remains its existing strategic specialization.
+    terms.value: Importance or desirability attributed to a quality, consequence or condition; not by itself a quantitative
+      utility, target or obligation.
+    terms.principle: A normative guide or constraint on conduct or judgment whose binding force, scope, exceptions
+      and satisfaction derive from its legitimate source.
+    terms.delegated_responsibility: Explicitly entrusted scope-bound accountability for a subject or condition;
+      distinct from authority, task assignment, and evidence of fulfillment.
+    terms.duty: A binding obligation of an identifiable accountable party, with source-defined scope, activation,
+      force, satisfaction and cessation; no universal personal Intent prerequisite.
+    terms.initiative: Self-originated recognition or pursuit of a relevant inquiry, choice or response without a
+      specific new instruction; voluntary, discretionary or obligatory.
+  semantics/invariants.yaml:
+    conditional_awareness_and_disposition_PROPOSAL: Where an applicable entrusted duty requires awareness or initiative,
+      exercise proportionate authorized inquiry and disposition material discovered conditions; preserve applicable
+      reconsideration obligations.
+    continuity_of_entrusted_obligations_PROPOSAL: Activity completion, delegation, session ending or executor replacement
+      does not by itself discharge continuing responsibilities and duties. Source-defined satisfaction, transfer
+      and cessation govern.
+admission_guard: These names and texts are proposed review frontier, not established irreducible records or reserved
+  invariant IDs. If scoped requirement and assignment representation preserves the behavior, reuse instead of adding
+  global invariants. No new profiles or global contracts until discriminating proof. Execute all 65 V4 candidate
+  cases or disposition applicability before exact admission; no current tests claimed.
+contracts:
+  reuse:
+  - l9.contract/authority-boundary@1
+  - l9.contract/semantic-ownership@1
+  - l9.contract/hard-constraint@1
+  - l9.contract/requirement-resolution@1
+  - l9.contract/unknown-and-degradation@1
+  - l9.contract/monotonic-subordination@1
+  - l9.contract/strategic-value-assessment@1
+  - l9.contract/projection@1
+  - l9.contract/provenance-and-coordinate@1
+  - l9.contract/evidence-and-receipt@1
+  - l9.contract/domain-composition-compatibility@1
+  - l9.contract/domain-composition-provenance@1
+  confirmed_scoped_gap:
+  - operator-source@1 covers Doctrine only; source receipt does not bind role view
+  - operator_alignment.reject_unverified_view compares caller digest with bytes and allowlisted source receipt,
+    not selector replay
+  open_global_gap: General normative applicability beyond ProductTopology requirement-resolution scope; test exact
+    representation first.
+future_projection_candidates:
+  normative_alignment: Select admitted generic intent/value/principle meaning, retain source force and authority;
+    only if independent consumption requires it.
+  entrusted_responsibility: Select admitted generic responsibility/duty/initiative meaning, applicable positive/continuity
+    obligations if admitted. Not a grant or ninth domain.
+  binding_rule: Reuse existing independently verified profile/binding/compatibility machinery. domain_consumer_bindings
+    catalog selects domain profiles only; do not repurpose it for cross-role consumer profiles.

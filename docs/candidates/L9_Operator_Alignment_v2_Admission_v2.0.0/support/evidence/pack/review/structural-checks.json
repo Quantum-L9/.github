@@ -1,0 +1,30 @@
+{
+  "status": "PASS_LOCAL_STRUCTURAL_ONLY",
+  "verified": {
+    "predecessor_git_blob_matches": 5,
+    "donor_archives_manifest_and_pr_blob_matches": 3,
+    "intent_predecessor_content_preserved": true,
+    "long_term_success_preserved": 11,
+    "graph_nodes_preserved": 36,
+    "graph_edges_preserved": 48,
+    "role_views_preserved": 5,
+    "old_delegated_obligations_preserved": 6,
+    "all_intent_selectors_resolve": true,
+    "role_selection_allowlists_checked": true,
+    "source_digest_pin_matches": true,
+    "v4_claim_dispositions": 34,
+    "why_default_denied": true,
+    "cto_declared_profiles": 9,
+    "planner_declared_profiles": 7,
+    "architect_declared_profiles": 7,
+    "activation_blocked": true
+  },
+  "not_proven": [
+    "effective source adoption",
+    "native producer compatibility",
+    "actual ACL enforcement",
+    "semantic irreducibility",
+    "independent behavioral qualification",
+    "actual role activation"
+  ]
+}
