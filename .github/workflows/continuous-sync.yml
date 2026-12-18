@@ -273,6 +273,9 @@ jobs:
                 // the plan (decideManagedCodeowners) and fails the run.
                 const teamLookup = await lookupPlatformTeam(
                   (q) => github.rest.repos.listTeams({ owner: o, repo: n, ...q }),
+                  // Outside the org the team can never resolve: a declared outcome
+                  // (outside_org), not a failure (audit F-411-1).
+                  { repository: `${o}/${n}` },
                 );
                 const currentOwners = await read(o, n, '.github/CODEOWNERS', baseSha);
                 const { unresolvedOwners, lookupFailure } = decideManagedCodeowners(

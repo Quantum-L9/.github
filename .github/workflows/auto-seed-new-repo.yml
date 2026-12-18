@@ -310,6 +310,9 @@ jobs:
                 // repository and fails it (decideManagedCodeowners).
                 const teamLookup = await lookupPlatformTeam(
                   (q) => github.rest.repos.listTeams({ owner: o, repo: n, ...q }),
+                  // Outside the org the team can never resolve: a declared outcome
+                  // (outside_org), not a failure (audit F-411-1).
+                  { repository: `${o}/${n}` },
                 );
                 const existingOwners = typeof existingByPath['.github/CODEOWNERS'] === 'string'
                   ? existingByPath['.github/CODEOWNERS']

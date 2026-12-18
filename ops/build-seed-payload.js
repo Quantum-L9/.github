@@ -207,6 +207,28 @@ const MANAGED_OPT_OUT_MARKER =
 	DISTRIBUTION_POLICY.surfaces.materialize.realizations.managed.opt_out_marker;
 
 const PLATFORM_TEAM = "@Quantum-L9/platform";
+const PLATFORM_ORG = "Quantum-L9";
+
+/**
+ * The first line of the org's managed CODEOWNERS block. Everything from this
+ * line on in a seeded `.github/CODEOWNERS` is the previous managed block and is
+ * replaced wholesale on a reseed, so a row removed from `policies/CODEOWNERS`
+ * is retracted (ADR 0019, F-411-6). Only the lines above it are the
+ * repository's own.
+ */
+const MANAGED_CODEOWNERS_HEADER_RE = /^\s*#\s*Managed by Quantum-L9\/\.github\b/;
+
+/**
+ * Whether `owner/name` lives outside the org. An org team can never hold access
+ * to such a repository, so `@Quantum-L9/platform` is structurally unresolvable
+ * there: that is a declared outcome, not an unresolved owner (audit F-411-1).
+ * An empty or malformed repository is not known to be outside the org.
+ */
+function outsidePlatformOrg(repository) {
+	const owner = String(repository || "").split("/")[0];
+	if (!owner || !String(repository).includes("/")) return false;
+	return owner.toLowerCase() !== PLATFORM_ORG.toLowerCase();
+}
 
 function codeownersRule(line) {
 	const trimmed = String(line || "").trim();
@@ -258,9 +280,18 @@ function mergeManagedCodeowners(
 	let org = String(orgText || "");
 	if (!teamResolves && org.split("\n").some(namesPlatformTeam)) {
 		unresolvedOwners.push(PLATFORM_TEAM);
+		// An org row whose only owner was the unresolved team is dropped, not
+		// emitted bare: a bare pattern unassigns ownership of every path it
+		// matches (last match wins), which would undo a repository line above it
+		// (audit F-411-3).
 		org = org
 			.split("\n")
-			.map((line) => (namesPlatformTeam(line) ? stripPlatformTeam(line) : line))
+			.flatMap((line) => {
+				if (!namesPlatformTeam(line)) return [line];
+				const stripped = stripPlatformTeam(line);
+				const remaining = codeownersRule(stripped);
+				return remaining && remaining.owners.length ? [stripped] : [];
+			})
 			.join("\n");
 	}
 	if (typeof existingText !== "string" || existingText.length === 0) {
@@ -271,8 +302,18 @@ function mergeManagedCodeowners(
 		const rule = codeownersRule(line);
 		if (rule) orgPaths.add(rule.path);
 	}
+	// The previously seeded managed block (its header line and everything after
+	// it) is the org's, not the repository's: it is replaced wholesale, so a row
+	// removed from policies/CODEOWNERS is not kept as a repository line
+	// (audit F-411-2, ADR 0019 F-411-6).
+	const existingLines = existingText.split("\n");
+	const headerAt = existingLines.findIndex((line) =>
+		MANAGED_CODEOWNERS_HEADER_RE.test(line),
+	);
+	const repositoryLines =
+		headerAt === -1 ? existingLines : existingLines.slice(0, headerAt);
 	const kept = [];
-	for (const line of existingText.split("\n")) {
+	for (const line of repositoryLines) {
 		const rule = codeownersRule(line);
 		if (!rule || orgPaths.has(rule.path)) continue;
 		let next = line.replace(/\s+$/g, "");
@@ -331,14 +372,20 @@ function platformTeamResolves(teams) {
  * a response that is not a list, or more pages than `maxPages` — is `unknown`,
  * never `absent` (L9-UNKNOWN-001): an unknown answer must not strip the team.
  *
+ * A repository outside the org (`repository` given, owner not `Quantum-L9`)
+ * is `outside_org` without a call: an org team can never hold access there
+ * (audit F-411-1).
+ *
  * @param {(q: {per_page: number, page: number}) => Promise<{data: unknown}>} listTeamsPage
  *   one page of `GET /repos/{owner}/{repo}/teams`
- * @returns {Promise<{state: 'resolves'|'absent'|'unknown', error?: string}>}
+ * @param {{perPage?: number, maxPages?: number, repository?: string}} [o]
+ * @returns {Promise<{state: 'resolves'|'absent'|'unknown'|'outside_org', error?: string}>}
  */
 async function lookupPlatformTeam(
 	listTeamsPage,
-	{ perPage = 100, maxPages = 20 } = {},
+	{ perPage = 100, maxPages = 20, repository = "" } = {},
 ) {
+	if (outsidePlatformOrg(repository)) return { state: "outside_org" };
 	if (typeof listTeamsPage !== "function") {
 		return { state: "unknown", error: "no team lookup available" };
 	}
@@ -371,6 +418,10 @@ async function lookupPlatformTeam(
  *
  * - `resolves` / `absent`: merge the repository lines into the org rows
  *   (`absent` omits the team and reports it unresolved).
+ * - `outside_org`: the repository is not in the org, so the team can never
+ *   resolve there. The team is omitted exactly as for `absent`, but that is
+ *   the declared disposition for such a repository, not a failure: it is
+ *   reported in `omittedOwners`, never in `unresolvedOwners` (audit F-411-1).
  * - `unknown` (or no lookup): fail closed. `.github/CODEOWNERS` is removed from
  *   the payload, so nothing writes it, and `lookupFailure` names why. The org
  *   owner is never stripped on a guess.
@@ -380,7 +431,8 @@ async function lookupPlatformTeam(
  * @param {{state: string, error?: string}|null|undefined} teamLookup
  * @param {{kept?: boolean}} [o]  `kept`: the repository's CODEOWNERS will not
  *   be written (see `codeownersKept`); the decision is skipped.
- * @returns {{ unresolvedOwners: string[], lookupFailure: string|null }}
+ * @returns {{ unresolvedOwners: string[], lookupFailure: string|null,
+ *   omittedOwners?: string[] }}  `omittedOwners` only for `outside_org`
  */
 function decideManagedCodeowners(
 	payload,
@@ -388,14 +440,21 @@ function decideManagedCodeowners(
 	teamLookup,
 	{ kept = false } = {},
 ) {
+	const none = { unresolvedOwners: [], lookupFailure: null };
 	if (!payload || typeof payload[".github/CODEOWNERS"] !== "string") {
-		return { unresolvedOwners: [], lookupFailure: null };
+		return none;
 	}
 	// A CODEOWNERS that will be kept (an existing file, not managed: the
 	// repository opted out with `.l9/no-sync`) is never written, so the owner
 	// decision has no effect and fails nothing (audit F-420-1).
-	if (kept) return { unresolvedOwners: [], lookupFailure: null };
+	if (kept) return none;
 	const state = teamLookup && teamLookup.state;
+	if (state === "outside_org") {
+		const omittedOwners = applyManagedCodeowners(payload, existingText, {
+			teamResolves: false,
+		});
+		return { unresolvedOwners: [], lookupFailure: null, omittedOwners };
+	}
 	if (state !== "resolves" && state !== "absent") {
 		delete payload[".github/CODEOWNERS"];
 		const why = (teamLookup && teamLookup.error) || "team lookup unavailable";
@@ -659,8 +718,13 @@ function planConsumerSeed({
 		typeof existingByPath[".github/CODEOWNERS"] === "string"
 			? existingByPath[".github/CODEOWNERS"]
 			: null;
+	// A repository outside the org gets the declared outside-org disposition
+	// whatever listing was supplied (audit F-411-1).
+	const lookup = outsidePlatformOrg(repository)
+		? { state: "outside_org" }
+		: teamLookup;
 	const { unresolvedOwners, lookupFailure: codeownersFailure } =
-		decideManagedCodeowners(payload, existingOwners, teamLookup, {
+		decideManagedCodeowners(payload, existingOwners, lookup, {
 			kept: codeownersKept(existingByPath, managed),
 		});
 	const { writes, kept, replaced } = selectSeedWrites(payload, existingByPath, {
@@ -860,6 +924,7 @@ module.exports = {
 	applyManagedCodeowners,
 	platformTeamResolves,
 	lookupPlatformTeam,
+	outsidePlatformOrg,
 	decideManagedCodeowners,
 	codeownersKept,
 	teamLookupFromTsv,

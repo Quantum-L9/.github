@@ -246,10 +246,25 @@ versions through the existing single builder.
       `constellation-gate/requirements.lock`) is still updated by the
       repository's own lock refresh (Gate: `scripts/lock_requirements.sh`),
       not by Dependabot.
-  - **Open, not decided by this revision (audit finding F-411-6):** a row
-    later removed from `policies/CODEOWNERS` stays in a repository that
-    already carried it, because it is then a repository line. Whether a
-    removed org row should be retracted is left for a later revision.
+  - **Removed org rows are retracted (audit findings F-411-6, F-411-2;
+    decided 2026-12-18).** In a seeded `.github/CODEOWNERS`, the managed
+    block starts at its `# Managed by Quantum-L9/.github` header line. On a
+    reseed that line and everything after it are replaced wholesale by the
+    current org rows; only the lines above it are the repository's own. A row
+    later removed from `policies/CODEOWNERS` therefore leaves every repository
+    on its next reseed instead of surviving as a repository line.
+  - **No ownerless org row (audit finding F-411-3).** When the platform team
+    is omitted, an org row whose only owner was that team is dropped, not
+    emitted as a bare pattern: under last-match-wins a bare pattern would
+    unassign every path it matches, including a repository line above it.
+  - **Repositories outside the org (audit finding F-411-1).** An org team can
+    never hold access to a repository outside `Quantum-L9` (an
+    `extra_targets` entry such as `cryptoxdog/IB-Odoo_19`). For such a
+    repository the seeders do not list its teams: the lookup answers
+    `outside_org`, the `@Quantum-L9/platform` token is omitted exactly as for
+    a genuine negative, the other owners stay, and the repository is neither
+    `UNRESOLVED_OWNER` nor `TEAM_LOOKUP_FAILED`. A failed or unreadable lookup
+    for an org repository still fails closed as above.
 - **Self-config:** `.github` runs its own render.
   `ops/test-render-dependabot.js` asserts `.github/dependabot.yml` equals the
   render for this repository's root.

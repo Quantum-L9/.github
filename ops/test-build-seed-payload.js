@@ -14,6 +14,7 @@ const {
 	buildSeedPayload,
 	mergeManagedCodeowners,
 	lookupPlatformTeam,
+	outsidePlatformOrg,
 	decideManagedCodeowners,
 	codeownersKept,
 	planConsumerSeed,
@@ -610,6 +611,121 @@ try {
 		"ok: only the whole @Quantum-L9/platform token is stripped (platform-admins kept, case-insensitive)",
 	);
 }
+
+// ── Audit F-411-2: a row removed from the org file is retracted ──────────────
+{
+	// The previous seed: one repository line above the managed block, whose
+	// org rows include `/legacy/`, since removed from policies/CODEOWNERS.
+	const previousOrg = [
+		"# Managed by Quantum-L9/.github — do not edit the rows below here.",
+		"/.github/ @Quantum-L9/platform @cryptoxdog",
+		"/legacy/ @Quantum-L9/platform @cryptoxdog",
+		"",
+	].join("\n");
+	const currentOrg = [
+		"# Managed by Quantum-L9/.github — do not edit the rows below here.",
+		"/.github/ @Quantum-L9/platform @cryptoxdog",
+		"",
+	].join("\n");
+	const previousSeed = `/app/ @dev\n${previousOrg}`;
+	for (const teamResolves of [true, false]) {
+		const merged = mergeManagedCodeowners(currentOrg, previousSeed, {
+			teamResolves,
+		});
+		const lines = merged.text.split("\n");
+		assert.ok(
+			!lines.some((l) => l.startsWith("/legacy/")),
+			`a removed org row is retracted, not kept as a repository line (teamResolves=${teamResolves})`,
+		);
+		assert.strictEqual(lines[0], "/app/ @dev", "the repository line is kept");
+		assert.strictEqual(
+			lines.filter((l) => l.startsWith("# Managed by")).length,
+			1,
+			"the previous managed block is replaced, not duplicated",
+		);
+	}
+	// A reseed of an unchanged file is a fixed point.
+	const once = mergeManagedCodeowners(currentOrg, "/app/ @dev\n", {
+		teamResolves: true,
+	}).text;
+	assert.strictEqual(
+		mergeManagedCodeowners(currentOrg, once, { teamResolves: true }).text,
+		once,
+		"reseeding a seeded file changes nothing",
+	);
+	// The main-era seed (the whole file was the org file) is replaced wholesale.
+	const mainEra = mergeManagedCodeowners(currentOrg, previousOrg, {
+		teamResolves: true,
+	});
+	assert.strictEqual(mainEra.text, currentOrg);
+	console.log(
+		"ok: the previous managed CODEOWNERS block is replaced wholesale; removed org rows are retracted",
+	);
+}
+
+// ── Audit F-411-3: an org row left without owners is dropped ─────────────────
+{
+	const org = "/secure/ @Quantum-L9/platform\n/.github/ @Quantum-L9/platform @cryptoxdog\n";
+	const merged = mergeManagedCodeowners(org, "/secure/x @dev\n", {
+		teamResolves: false,
+	});
+	const lines = merged.text.split("\n").map((l) => l.trim());
+	assert.ok(
+		!lines.includes("/secure/"),
+		"a platform-only org row is not emitted bare (it would unassign /secure/x)",
+	);
+	assert.ok(lines.includes("/secure/x @dev"), "the repository line keeps its owner");
+	assert.ok(lines.includes("/.github/ @cryptoxdog"), "other org owners stay");
+	assert.deepStrictEqual(merged.unresolvedOwners, ["@Quantum-L9/platform"]);
+	const resolved = mergeManagedCodeowners(org, null, { teamResolves: true });
+	assert.ok(
+		resolved.text.includes("/secure/ @Quantum-L9/platform"),
+		"a resolving team keeps the row",
+	);
+	console.log("ok: stripping the unresolved team never emits an ownerless org row");
+}
+
+// ── Audit F-411-1: a repository outside the org is a declared disposition ───
+(async () => {
+	assert.strictEqual(outsidePlatformOrg("cryptoxdog/IB-Odoo_19"), true);
+	assert.strictEqual(outsidePlatformOrg("Quantum-L9/x"), false);
+	assert.strictEqual(outsidePlatformOrg("quantum-l9/x"), false);
+	assert.strictEqual(outsidePlatformOrg(""), false);
+	let called = false;
+	const answer = await lookupPlatformTeam(
+		async () => {
+			called = true;
+			return { data: [] };
+		},
+		{ repository: "cryptoxdog/IB-Odoo_19" },
+	);
+	assert.deepStrictEqual(answer, { state: "outside_org" });
+	assert.strictEqual(called, false, "no team listing is requested outside the org");
+	for (const listing of [async () => ({ data: [] }), async () => {
+		throw errorWith(new Error("Not Found"), "status", 404);
+	}]) {
+		const org = fs.readFileSync(path.join(root, "policies/CODEOWNERS"), "utf8");
+		const payload = { ".github/CODEOWNERS": org };
+		const teamLookup = await lookupPlatformTeam(listing, {
+			repository: "cryptoxdog/IB-Odoo_19",
+		});
+		const decided = decideManagedCodeowners(payload, "* @repo\n", teamLookup);
+		assert.deepStrictEqual(decided.unresolvedOwners, []);
+		assert.strictEqual(decided.lookupFailure, null);
+		assert.deepStrictEqual(decided.omittedOwners, ["@Quantum-L9/platform"]);
+		const rules = payload[".github/CODEOWNERS"]
+			.split("\n")
+			.filter((l) => l.trim() && !l.trim().startsWith("#"));
+		assert.ok(!rules.some((l) => /@Quantum-L9\/platform(\s|$)/i.test(l)));
+		assert.ok(rules.some((l) => l.includes("@cryptoxdog")));
+	}
+	console.log(
+		"ok: outside the org the platform team is omitted as a declared outcome, not UNRESOLVED_OWNER / TEAM_LOOKUP_FAILED",
+	);
+})().catch((err) => {
+	console.error(err);
+	process.exitCode = 1;
+});
 
 // ── F-411-1: a failed team lookup is unknown, never "absent" ─────────────────
 (async () => {

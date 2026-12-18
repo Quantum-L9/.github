@@ -106,11 +106,17 @@ function makeGithub(
 		otherPRs = [],
 		listError,
 		repos = [{ name: "consumer-repo" }],
+		// Readable repositories outside the org (`extra_targets`): served by
+		// repos.get, and by every per-repo stub like an org fixture.
+		extraRepos = [],
 	},
 ) {
 	const calls = [];
 	const state = { sha: branch ? branch.sha : null };
-	const repoFor = (repo) => repos.find((r) => r.name === repo) || {};
+	const repoFor = (repo) =>
+		repos.find((r) => r.name === repo) ||
+		extraRepos.find((r) => r.name === repo) ||
+		{};
 	// The branch state is one shared `sha`, which is exactly what the
 	// single-repo guard scenarios observe. A multi-repo sweep must not let the
 	// first repo's createRef make every later repo look like it already has a
@@ -249,8 +255,21 @@ function makeGithub(
 					if (args.path === "") return { data: rootEntries(files) };
 					throw notFound("Not Found");
 				},
-				get: async () => {
-					throw notFound("Not Found");
+				get: async (args) => {
+					calls.push({ name: "repos.get", args });
+					const extra = extraRepos.find(
+						(r) => r.owner === args.owner && r.name === args.repo,
+					);
+					if (!extra) throw notFound("Not Found");
+					return {
+						data: {
+							name: extra.name,
+							owner: { login: extra.owner },
+							default_branch: "main",
+							archived: false,
+							fork: false,
+						},
+					};
 				},
 			},
 			pulls: shared.pulls,
@@ -1580,6 +1599,66 @@ async function managedRestoreScenarios(run, label) {
 			);
 			console.log(
 				`ok: ${label} — an unreadable extra target is a named failure row`,
+			);
+
+			// Audit F-411-1: a readable extra target outside the org. An org team
+			// can never hold access there, so the team listing answers [] or 404;
+			// either way the platform team is omitted as the declared outside-org
+			// disposition and the run is not failed on that repository's account.
+			for (const [tag, teamFixture] of [
+				["empty-listing", { teams: [] }],
+				["listing-404", { teamsError: 404 }],
+			]) {
+				const ext = await run({
+					branch: null,
+					repos: [],
+					envExtra: wf.extraTargetsEnv,
+					extraRepos: [
+						{
+							owner: "cryptoxdog",
+							name: "IB-Odoo_19",
+							marker: "profile: non_constellation_python\n",
+							files: withRenderedDependabot({ "SECURITY.md": "local\n" }),
+							...teamFixture,
+						},
+					],
+				});
+				const extRows = ext.rows.filter((row) => row[0] === "IB-Odoo_19");
+				assert.ok(extRows.length, `${label} ${tag}: extra target not seeded`);
+				assert.ok(
+					!extRows.some((row) =>
+						/UNRESOLVED_OWNER|TEAM_LOOKUP_FAILED|failed/.test(row[2]),
+					),
+					`${label} ${tag}: outside-org target failed: ${JSON.stringify(extRows)}`,
+				);
+				assert.deepStrictEqual(
+					ext.failures,
+					[],
+					`${label} ${tag}: the run failed on the outside-org target`,
+				);
+				assert.ok(
+					!ext.names.includes("repos.listTeams"),
+					`${label} ${tag}: the team listing is not consulted outside the org`,
+				);
+				const blob = ext.calls
+					.filter((c) => c.name === "git.createBlob")
+					.map((c) => Buffer.from(c.args.content, "base64").toString("utf8"))
+					.find((t) => t.includes("# Managed by Quantum-L9/.github"));
+				assert.ok(blob, `${label} ${tag}: managed CODEOWNERS not written`);
+				const rules = blob
+					.split("\n")
+					.filter((l) => l.trim() && !l.trim().startsWith("#"));
+				assert.ok(
+					!rules.some((l) => /@Quantum-L9\/platform(\s|$)/i.test(l)),
+					`${label} ${tag}: the org team was seeded outside the org`,
+				);
+				assert.ok(
+					rules.length && rules.every((l) => l.includes("@cryptoxdog")),
+					`${label} ${tag}: an org row lost its remaining owner`,
+				);
+			}
+			console.log(
+				`ok: ${label} — an outside-org extra target seeds CODEOWNERS without the org team and does not fail the run`,
 			);
 		}
 	}
