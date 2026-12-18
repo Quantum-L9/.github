@@ -17,7 +17,7 @@ The repository owner decided that this definition ships as a new release v3.61.0
 Admit one subject, `l9.source/receipt-catalog@1` (`semantics/receipt_catalog.yaml`), with four additive changes:
 
 1. `receipt_kernel.field_semantics.reuse_basis`: optional, not added to `required_semantics`. The declared material coordinates whose equality makes a prior passing receipt reusable (subject identity, producer or verifier code identity, material execution context) and the key digest. A receipt without it is never reused.
-2. `receipt_kernel.currentness.reuse_rule` and `reuse_is_authority: false`. A consumer may treat a prior passing receipt as current without recomputation only when it re-derives every `reuse_basis` coordinate and the key digest from its own reads, each equals the declared value, the receipt digest verifies and the outcome is the family's passing outcome. Any miss, unreadable input or tamper means recompute. Reuse confers no authority. A receipt emitted by a consumer that itself reused evidence is never a reuse source.
+2. `receipt_kernel.currentness.reuse_rule` and `reuse_is_authority: false`. A consumer may treat a prior passing receipt as current without recomputation only when it re-derives every `reuse_basis` coordinate and the key digest from its own reads, each equals the declared value, the receipt digest verifies and the outcome is the family's passing outcome. Any miss, unreadable input or tamper means recompute. Reuse is a currentness judgement only, not verification of the claim. Reuse confers no authority. A consumer that reused a receipt does not declare `reuse_basis` on any receipt it emits from that reuse, so such a receipt is never a reuse source (a receipt without `reuse_basis` is never reused).
 3. `receipt_relations.reusable_as_current_for` (`subject: receipt`, `object: reuse_basis`).
 4. `specialization_contract.rules`: `specialization_declaring_reuse_must_name_its_reuse_basis_fields`.
 
@@ -25,11 +25,11 @@ No invariant, contract, vocabulary term, source class, profile, schema or compil
 
 | Subject | Content | Digest |
 |---|---|---|
-| receipt evidence reuse | `l9.source/receipt-catalog@1`, four additive entries | `sha256:29dea9076313578dc4291a84b0135e7fc0e5b76895857ce143d9d96a3a7559fc` |
+| receipt evidence reuse | `l9.source/receipt-catalog@1`, four additive entries | `sha256:4f5a1bc84fd47e279f01b50b31647cd211ccf7c7a23ac5d6c9f12e4341393dbb` |
 
 ## Consistency with admitted law
 
-- **`global_rules.verification_must_not_depend_only_on_the_recorded_verdict` stays `true`.** Three composition payload schemas pin it as `const: true` (`evidence_assessment_composition.schema.yaml`, `pr_audit_composition.schema.yaml`, `work_state_continuity_composition.schema.yaml`). Reuse satisfies it: the consumer re-derives each coordinate from its own reads and compares, and verifies the receipt digest; the recorded verdict is only the last of five conditions.
+- **`global_rules.verification_must_not_depend_only_on_the_recorded_verdict` stays `true`.** Three composition payload schemas pin it as `const: true` (`evidence_assessment_composition.schema.yaml`, `pr_audit_composition.schema.yaml`, `work_state_continuity_composition.schema.yaml`). This candidate does not reinterpret it. Reuse neither satisfies nor relaxes it: reuse is a currentness judgement that relies on the verification that produced the receipt having met the rule, and a consumer that must verify the claim does not count reuse as that verification. The re-derivation of `reuse_basis` and the digest check establish only that the receipt is current and intact.
 - **L9-COORD-001** ("non-current until compatibility is proven or it is recomputed"): reuse is the proof that no governing coordinate changed, so the receipt was never made non-current. It is not a compatibility claim across a changed coordinate.
 - **`l9.contract/evidence-and-receipt@1`** (`material_subject_change_invalidates_reuse_unless_compatibility_explicitly_preserves_it`, `claim_replay_against_an_unbound_or_materially_changed_subject`): reuse is defined only on equal material coordinates; a material change still invalidates it.
 - **`l9.contract/product-release@1` forbidden entries** `evidence_reuse_across_material_candidate_change_without_explicit_compatibility` and `stale_evidence_treated_as_current` (`semantics/contracts.yaml`): unchanged and not weakened; reuse requires the candidate's material coordinates to be equal.
@@ -39,21 +39,23 @@ No invariant, contract, vocabulary term, source class, profile, schema or compil
 
 No declared revision is needed: discovery reports the subject with no `revisions` and no `required_dependencies`.
 
+`scripts/validate-semantics.py` RC-050 pins the four entries: once the catalog declares reuse, `reuse_basis` must be defined and stay outside `required_semantics`, `reuse_is_authority` must be `false`, `reusable_as_current_for` must bind `receipt` to `reuse_basis`, the specialization rule must be declared and the global verification rule must stay `true`; eight mutations are rejected.
+
 ## Subject
 
 | Item | Value |
 |---|---|
 | Release | v3.61.0 |
-| Candidate subject commit | `7a72531b71ea2344e250b287edd7b3ffc54115b9` (the only `semantics/` change; the release-cut commit changes no `semantics/` file) |
-| Approved `semantics/` tree | `715754e7af4e4f291b89b0d53e66d4967679f020` |
+| Candidate subject commits | `7a72531b71ea2344e250b287edd7b3ffc54115b9` (subject introduced), then the remediation commit of #425 cycle 1 (F-425-2: `reuse_rule` reworded so reuse is a currentness judgement, not verification; non-transitivity expressed through `reuse_basis`). No other commit changes `semantics/`. |
+| Approved `semantics/` tree | `35c11222edf24ab3407a56178f44a068c4c48fe8` |
 | Admitted predecessor | v3.60.0 (admission commit `a30491ef6619ab0b2d629d494e86c475b3e0ff59`, `semantics/` tree `2b26f847ee8bf613bb1b8cc54bbef710c1aa9a01`), as the admission runtime resolves it |
-| Subject digest over v3.60.0 | `sha256:29dea9076313578dc4291a84b0135e7fc0e5b76895857ce143d9d96a3a7559fc` |
+| Subject digest over v3.60.0 | `sha256:4f5a1bc84fd47e279f01b50b31647cd211ccf7c7a23ac5d6c9f12e4341393dbb` |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
 The owner line this subject binds, in the form the admission tooling fixes (`admission_runtime.owner_line`):
 
 ```
-ADMIT-SUBJECT v3.61.0 715754e7af4e4f291b89b0d53e66d4967679f020 sha256:29dea9076313578dc4291a84b0135e7fc0e5b76895857ce143d9d96a3a7559fc verify=PASS
+ADMIT-SUBJECT v3.61.0 35c11222edf24ab3407a56178f44a068c4c48fe8 sha256:4f5a1bc84fd47e279f01b50b31647cd211ccf7c7a23ac5d6c9f12e4341393dbb verify=PASS
 ```
 
 It is quoted here so the owner can copy it. It is not a decision. The digest holds only at this base; any later `semantics/` change re-derives it.

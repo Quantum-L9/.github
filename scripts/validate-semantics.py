@@ -842,6 +842,191 @@ def check_derivation_sources(
         )
 
 
+# RC-050 (v3.61.0, ADR-053, Quantum-L9/.github#425 F-425-3): evidence reuse in
+# the receipt catalog is pinned by a semantic check, not only by HASHES drift.
+# Once the catalog declares any part of reuse (reuse_basis, reuse_rule,
+# reuse_is_authority or the reusable_as_current_for relation), every part must be
+# present: reuse_basis stays optional (outside required_semantics), reuse confers
+# no authority, the relation binds receipt to reuse_basis, the specialization rule
+# is declared, and the global verification rule stays true. A catalog that
+# declares no reuse (every release before v3.61.0) passes unchanged.
+RECEIPT_CATALOG_PATH = "semantics/receipt_catalog.yaml"
+RC050_SPECIALIZATION_RULE = (
+    "specialization_declaring_reuse_must_name_its_reuse_basis_fields"
+)
+
+
+def _evaluate_rc050(docs: dict[str, dict], report: Report) -> bool:
+    """Return True when the catalog declares reuse (and was checked)."""
+    catalog = docs.get(RECEIPT_CATALOG_PATH)
+    if not isinstance(catalog, dict):
+        report.fail(
+            "RC-050", RECEIPT_CATALOG_PATH, "document", None, "receipt catalog missing"
+        )
+        return True
+    kernel = catalog.get("receipt_kernel") or {}
+    fields = kernel.get("field_semantics") or {}
+    currentness = kernel.get("currentness") or {}
+    relations = catalog.get("receipt_relations") or {}
+    declared = (
+        "reuse_basis" in fields
+        or "reuse_rule" in currentness
+        or "reuse_is_authority" in currentness
+        or "reusable_as_current_for" in relations
+    )
+    if not declared:
+        return False
+    path = RECEIPT_CATALOG_PATH
+    if not str(fields.get("reuse_basis") or "").strip():
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.field_semantics.reuse_basis",
+            fields.get("reuse_basis"),
+            "reuse is declared but reuse_basis is not defined",
+        )
+    if "reuse_basis" in (kernel.get("required_semantics") or []):
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.required_semantics",
+            "reuse_basis",
+            "reuse_basis must stay optional (outside required_semantics)",
+        )
+    if not str(currentness.get("reuse_rule") or "").strip():
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.currentness.reuse_rule",
+            currentness.get("reuse_rule"),
+            "reuse is declared but reuse_rule is not defined",
+        )
+    if currentness.get("reuse_is_authority") is not False:
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.currentness.reuse_is_authority",
+            currentness.get("reuse_is_authority"),
+            "reuse must confer no authority (must be false)",
+        )
+    relation = relations.get("reusable_as_current_for")
+    if (
+        not isinstance(relation, dict)
+        or relation.get("subject") != "receipt"
+        or relation.get("object") != "reuse_basis"
+    ):
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_relations.reusable_as_current_for",
+            relation,
+            "relation must bind subject receipt to object reuse_basis",
+        )
+    rules = (catalog.get("specialization_contract") or {}).get("rules") or []
+    if RC050_SPECIALIZATION_RULE not in rules:
+        report.fail(
+            "RC-050",
+            path,
+            "specialization_contract.rules",
+            RC050_SPECIALIZATION_RULE,
+            "a reuse-declaring specialization must be required to name its reuse_basis fields",
+        )
+    global_rules = catalog.get("global_rules") or {}
+    if (
+        global_rules.get("verification_must_not_depend_only_on_the_recorded_verdict")
+        is not True
+    ):
+        report.fail(
+            "RC-050",
+            path,
+            "global_rules.verification_must_not_depend_only_on_the_recorded_verdict",
+            global_rules.get(
+                "verification_must_not_depend_only_on_the_recorded_verdict"
+            ),
+            "declaring reuse must not relax the global verification rule",
+        )
+    return True
+
+
+def check_rc050(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    declared = _evaluate_rc050(docs, report)
+    if len(report.failures) != before:
+        return
+    if not declared:
+        report.ok(
+            "RC-050", "receipt catalog declares no evidence reuse; nothing to pin"
+        )
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d[RECEIPT_CATALOG_PATH])
+        return d
+
+    def kernel(c: dict) -> dict:
+        return c["receipt_kernel"]
+
+    cases = [
+        (
+            "reuse_is_authority true",
+            lambda c: kernel(c)["currentness"].update(reuse_is_authority=True),
+        ),
+        (
+            "reuse_is_authority removed",
+            lambda c: kernel(c)["currentness"].pop("reuse_is_authority"),
+        ),
+        (
+            "reuse_basis made required",
+            lambda c: kernel(c)["required_semantics"].append("reuse_basis"),
+        ),
+        (
+            "reuse_basis removed",
+            lambda c: kernel(c)["field_semantics"].pop("reuse_basis"),
+        ),
+        ("reuse_rule removed", lambda c: kernel(c)["currentness"].pop("reuse_rule")),
+        (
+            "relation retargeted",
+            lambda c: c["receipt_relations"]["reusable_as_current_for"].update(
+                object="claim"
+            ),
+        ),
+        (
+            "specialization rule removed",
+            lambda c: c["specialization_contract"]["rules"].remove(
+                RC050_SPECIALIZATION_RULE
+            ),
+        ),
+        (
+            "global verification rule relaxed",
+            lambda c: c["global_rules"].update(
+                verification_must_not_depend_only_on_the_recorded_verdict=False
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc050(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-050",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-050",
+            "receipt-catalog evidence reuse is complete: reuse_basis optional, reuse_is_authority false, "
+            "reusable_as_current_for binds receipt to reuse_basis, specialization rule declared, global "
+            f"verification rule true; {rejected} negative cases rejected",
+        )
+
+
 def check_rc004(docs: dict[str, dict], report: Report) -> None:
     profiles_path = "semantics/projection_profiles.yaml"
     catalog = docs.get(profiles_path)
@@ -24593,6 +24778,7 @@ def main(argv: list[str]) -> int:
     check_derivation_sources(
         "RC-011", "semantics/receipt_catalog.yaml", root, docs, report
     )
+    check_rc050(docs, report)
     check_rc003(docs, report)
     check_rc004(docs, report)
     check_rc005(docs, report)
