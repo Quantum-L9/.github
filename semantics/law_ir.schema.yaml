@@ -141,6 +141,9 @@ query_kinds:
     sat_means: The concrete transition admits a step, observations included, that the abstract transition does
       not; concrete does not refine abstract.
     unsat_means: Every concrete step is an abstract step; concrete refines abstract in that one direction only.
+  placement: query_kinds and result_mapping are part of l9.schema/law-ir@1, not of a logic-sat/v1 solver or
+    validation contract. Each query kind fixes what its SAT and UNSAT mean, and result_mapping fixes the verdicts
+    and their UNKNOWN ceilings; a provider binding realizes them and never redefines them.
   instance_rule: A query carries exactly id, kind and a subset of its kind's parameters above and no other field;
     a verdict, result, meaning, proof claim or another kind's parameter is rejected. Its SAT and UNSAT meanings are
     the ones above; an instance never states its own.
