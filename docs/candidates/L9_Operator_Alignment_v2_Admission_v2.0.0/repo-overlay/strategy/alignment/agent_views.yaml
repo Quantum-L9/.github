@@ -7,7 +7,7 @@ source_integrity:
   doctrine_revision: 1.0.0
   intent_ref: qap/l9-operator-strategic-intent
   intent_revision: 2.0.0
-  intent_sha256: 1b40e26ceff5c6d22eccf59f939f57bb0bf979e2426ee8f1aff04156ed0c9ff3
+  intent_sha256: 6d95328158923457b86368032e8749c1d100f44cdd542ce8ddb442046dcd7638
 view_rules:
   select_only_declared_operator_source_paths: true
   global_semantics_remain_separately_projected_and_verified: true

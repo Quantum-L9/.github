@@ -4,7 +4,7 @@
   "foundation": {
     "repository": "Quantum-L9/.github",
     "main": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
-    "v1_files_copied_to": "support/evidence/v1/strategy/",
+    "v1_files_copied_to": "support/evidence/v1/strategy/ (all 8 strategy/ files, including the admitted operator_source_contract.yaml @1)",
     "v1_subject_digest": "sha256:4db9854e950737ebefa337323152d1f7776482e137aee3c0204698cdfb1951bc"
   },
   "candidate_pack": {
@@ -12,21 +12,42 @@
     "pull_request": 45,
     "head": "56087cdcad729b63410a11963b596da39e84294d",
     "path": "strategy/candidates/L9_Operator_Alignment_v2_candidate",
-    "own_sha256sums_verified": "16/16 OK",
+    "own_sha256sums_verified": "14/16 OK in support/evidence/pack/; the 2 withheld_private_material files below are not copied",
     "copied_to": "support/evidence/pack/",
     "withheld_private_material": {
       "sources/conversation.jsonl": "7a1a9cb884f11d85549ae86fcb0349bedef2696bd3cc7d7701bafa9a543d9d79",
       "capture.yaml": "002ad7b215362fc1ca46b11893de470ae6db811c1fc8824fd098b71f1d542626"
-    }
+    },
+    "unlisted_in_pack_sha256sums": {
+      "cto-campaign-operator-alignment-v2-realization.md": "eebbaec7192baa6018a2afa87cd6cf105f2036e5a560f076d7b05b83e30be544"
+    },
+    "unlisted_in_pack_sha256sums_note": "Copied into support/evidence/pack/ but not listed in the pack's own SHA256SUMS, so the pack does not seal it. Its sha256 here is this copy's digest, not a pack-sealed one; validate_v2.py fails on any other unlisted file or a changed digest."
   },
   "host": {
     "repository": "Quantum-L9/Cursor-Governance",
     "main": "6067eef5147649605b66a5136b0318c84c37e1d2",
     "meta_planner_mode_commit": "8a11a1227f214c1f7b6c1c34ee7c46d30051dbac",
-    "meta_planner_mode_state": "unmerged; Cursor-Governance #2157, stacked on #2154 (strategic-metacognition@2 binding)",
+    "meta_planner_mode_state": "merged into Cursor-Governance main 2026-12-17 as 9b0dffe1c4f26b57680ce821f245e772c3d39464 (Merge pull request #2157); the candidate still pins the pre-merge mode commit 8a11a122 until the finalize steps in README.md re-pin and re-seal",
     "decision_record": "docs/decisions/ADR-0058-meta-planner-mode-and-mode-generic-operator-view.md (Cursor-Governance #2155)",
-    "meta_planner_mode_live_check": "ACTIVE; 5 of 5 projections ADMITTED_AND_CURRENT against .github 56e0bb25 (admitted head a30491ef, v3.60.0)"
+    "meta_planner_mode_live_check": "ACTIVE; 5 of 5 projections ADMITTED_AND_CURRENT against .github 56e0bb25 (admitted head a30491ef, v3.60.0)",
+    "meta_planner_mode_live_check_observed_on": {
+      "revision": "8a11a1227f214c1f7b6c1c34ee7c46d30051dbac",
+      "scope": "the unmerged mode commit 8a11a122 (Cursor-Governance #2157), not Cursor-Governance main 6067eef5: the check says nothing about main until it is re-observed on the merge commit of #2157"
+    }
   },
+  "pack_coordinate_errata": [
+    {
+      "file": "support/evidence/pack/review/source-coordinates.json",
+      "pointer": "/sources/22/git_blob",
+      "repository": "Quantum-L9/Cursor-Governance",
+      "revision": "6067eef5147649605b66a5136b0318c84c37e1d2",
+      "path": "governance/operator-alignment/operator-doctrine.receipt.json",
+      "recorded": "53f7895fee637c2d46675c125490c3ebbab54e",
+      "resolved": "53f7895fee637c2d46675c5388f7ad33f251c49d",
+      "basis": "git rev-parse 6067eef5147649605b66a5136b0318c84c37e1d2:governance/operator-alignment/operator-doctrine.receipt.json in a Cursor-Governance checkout. The recorded value is 38 hex characters and is not a prefix of the blob id.",
+      "disposition": "The pack copy is byte-exact and covered by the pack's own SHA256SUMS, so it is left unchanged; this erratum is the correction. validate_v2.py requires every pack git_blob to be a full 40-hex id or to carry an erratum here."
+    }
+  ],
   "role_projection": {
     "ref": "l9.projection/strategic-metacognition@2",
     "admitted_in": "Semantic Foundation v3.35.0, ADR-032, Quantum-L9/.github#232 (1f034a9e)",

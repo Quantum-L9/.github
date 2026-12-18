@@ -5,9 +5,9 @@ authority:
   semantic_meaning_owner: Quantum-L9/.github (global Strategic Intent semantics only)
   content_owner: Applicable operator / Strategic Authority (exact authorization record pending)
   scope: L9 and Quantum AI Partners-controlled enterprise-creation program
-  revision_rule: Only the applicable operator/Strategic Authority may approve an exact successor Intent. Neither
-    predecessor approval nor this candidate creates any agent, Plan Keeper or runtime authority. Five supplementary
-    Doctrine values remain proposed and are not selected into active views.
+  revision_rule: Only the applicable operator/Strategic Authority may approve an exact successor Intent; approval
+    of this v1 source for repository adoption is not an automatic grant of agent, Plan Keeper, or runtime authority.
+    Five supplementary Doctrine values remain proposed and are not selected into active views.
 content:
   enduring_purpose: Build L9 into a lawful, governed autonomous AI operating system capable of repeatedly creating,
     deploying, operating, improving, and economically realizing for-profit enterprises.
