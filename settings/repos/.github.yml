@@ -47,9 +47,10 @@ rulesets:
       review_on_push: true
       review_draft_pull_requests: true
   bypass_actors: []
-# Live ruleset 29021788, declared exactly as read at 2026-12-17T21:38:00Z (PIN-BYPASS),
-# plus the one bypass the Founder ordered: the repo-birth App (ID 4831302) writes
-# binding pins straight to the default branch with [skip ci] (PIN-DIRECT).
+# Live ruleset 29021788, declared exactly as read at 2026-12-17T21:38:00Z (PIN-BYPASS).
+# Its live bypass_actors is empty. The repo-birth App bypass this lane first added
+# was withdrawn in remediation (F-428-1, L9-ORG-013): see
+# docs/campaigns/cg-drain-12-16/lanes/PIN-BYPASS.md, Remediation decision.
 - name: merge-que
   target: branch
   enforcement: active
@@ -85,7 +86,4 @@ rulesets:
       grouping_strategy: ALLGREEN
       check_response_timeout_minutes: 60
   - type: non_fast_forward
-  bypass_actors:
-  - actor_id: 4831302
-    actor_type: Integration
-    bypass_mode: always
+  bypass_actors: []

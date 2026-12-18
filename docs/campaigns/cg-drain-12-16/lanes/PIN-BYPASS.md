@@ -93,3 +93,40 @@ settings-apply would then write them back over live.
 The other ~55 repositories have no settings declaration. A repository-level
 default-branch ruleset of theirs, if any, gets no bypass through settings-apply.
 The organization ruleset is their CI gate.
+
+## Remediation decision (2026-12-18, audit AUD-QL9-DOTGITHUB-2026-12-18)
+
+The same-head audit raised four P0 findings (F-428-1..4) and one P2 (F-428-5).
+The remediator decided them (Cursor-Governance CANONICAL_LAW §6.2.24, law 14:
+the narrowest option consistent with repository law; withdrawing what nothing
+runs beats expanding policy). This section supersedes the rulings and the
+after-merge steps above wherever they conflict.
+
+| Finding | Decision | What this PR now carries |
+|---|---|---|
+| F-428-1 standing App bypass | **Withdrawn.** A permanent `bypass_mode: always` entry on required CI is denied by org law (`policies/ORG_INVARIANTS.yaml` L9-ORG-013; `bypass_policy`: default denied, PT4H, `break-glass-admins`). Neither a relayed order nor an agent can record the L9-ORG-007 authorization and L9-ORG-012 exemption it needs, and nothing uses the bypass yet (l9-ci-core #680 is unmerged). | No `Integration 4831302` entry in any file. |
+| F-428-2 OrganizationAdmin in the org ruleset file | **Withdrawn.** The reviewed file keeps its base posture, `bypass_actors: []`. Live 21895545 is not readable from this session; if live carries OrganizationAdmin, that is drift from the file, not a reason to codify it. | `rulesets/l9-canonical-ci-required.json` is unchanged from base. |
+| F-428-3 Cursor-Governance weakening | **Keep FND-L8.** The PR no longer adopts the weaker live values. | `settings/repos/Cursor-Governance.yml` is unchanged from base. |
+| F-428-4 stale re-observation | **Re-observation withdrawn** with F-428-3. Live 20855699 drifted again (2026-12-18T20:50:43Z: no `merge_queue`, weaker flags). Restoring live is settings-apply's job against the base declaration; it is not done by changing this file. | No change to the declaration. |
+| F-428-5 bypass set unvalidated | **Fixed.** `rulesets/README.md` states the declared bypass set (none) and `scripts/verify-pack.sh` fails on any undeclared entry. | README and verify-pack. |
+
+Kept from the lane: `.github` ruleset 29021788 `merge-que` and l9-ci-core
+ruleset 27801869 `main-protection` are declared exactly as live, with live's
+empty `bypass_actors` (re-read 2026-12-18: both `[]`, rule types unchanged).
+
+### Path to the Founder's order
+
+Pin delivery with zero CI minutes needs, before any file grants a bypass:
+
+1. A recorded owner authorization for the exact bypass (L9-ORG-007).
+2. An org-law amendment or a scoped, expiring exemption (L9-ORG-012).
+3. A narrowed bypass: at minimum excluded from `.github` and from l9-ci-core's
+   `main-protection`, which guards the org-required `org-ci.yml`.
+4. The declared bypass set in `rulesets/README.md` and `scripts/verify-pack.sh`
+   changed in the same PR.
+
+### After merge (replaces the steps above)
+
+Nothing to apply for the bypass. settings-apply for `.github` and l9-ci-core
+writes no change (declarations equal live). Cursor-Governance stays refused
+on drift until its live ruleset is restored to the FND-L8 declaration.

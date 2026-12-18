@@ -12,9 +12,7 @@
 schema: l9.github-settings.repo/v1
 repository: Cursor-Governance
 observed:
-  # Re-observed 2026-12-17T21:38:00Z (PIN-BYPASS, CTO ruling c): main-protection
-  # (20855699) changed live at 2026-12-17T18:57:33Z and is declared below as read.
-  at: '2026-12-17T21:38:00Z'
+  at: '2026-12-12T01:58:35Z'
   method: GitHub REST, repository-scoped endpoints, read through the agent proxy
   unreadable:
   - actions/permissions
@@ -78,19 +76,15 @@ rulesets:
         enabled: false
         allowed_actors: []
       require_last_push_approval: false
-      # Re-observed from live (PIN-BYPASS). Declared true until 2026-12-17; the live
-      # ruleset changed to false at 2026-12-17T18:57:33Z.
-      required_review_thread_resolution: false
-      require_extra_approval_for_unattributed_changes: false
+      required_review_thread_resolution: true
+      require_extra_approval_for_unattributed_changes: true
       allowed_merge_methods:
       - merge
       - squash
       - rebase
   - type: required_status_checks
     parameters:
-      # Re-observed from live (PIN-BYPASS). FND-L8 declared true; live is false
-      # since 2026-12-17T18:57:33Z.
-      strict_required_status_checks_policy: false
+      strict_required_status_checks_policy: true
       do_not_enforce_on_create: false
       required_status_checks:
       - context: Lint and Type Check
@@ -98,25 +92,21 @@ rulesets:
       - context: Root-file append-only gate
       - context: governance-self-check
       - context: repo-hygiene
-  # Re-observed from live (PIN-BYPASS). FND-L8 had restored the operator's queue
-  # (15 build, 1..30 merge, 2 min wait, 40 min timeout) from settings-apply run
-  # 48732281055; live changed to these values at 2026-12-17T18:57:33Z.
+  # Restores the operator's last live merge queue, removed by settings-apply run
+  # 48732281055 (2026-12-11T06:57:12Z). Every parameter is the pre-apply live value
+  # printed on the left of that run's `rulesets[main-protection]` plan line
+  # (FND-L8.md, Step 1); strict_required_status_checks_policy above stays true, as
+  # it was live then.
   - type: merge_queue
     parameters:
       merge_method: MERGE
-      max_entries_to_build: 20
-      min_entries_to_merge: 0
-      max_entries_to_merge: 20
-      min_entries_to_merge_wait_minutes: 1
+      max_entries_to_build: 15
+      min_entries_to_merge: 1
+      max_entries_to_merge: 30
+      min_entries_to_merge_wait_minutes: 2
       grouping_strategy: ALLGREEN
-      check_response_timeout_minutes: 60
-  # The live EnterpriseOwner entry, plus the one bypass the Founder ordered: the
-  # repo-birth App (ID 4831302) writes binding pins straight to main with
-  # [skip ci] (PIN-DIRECT).
+      check_response_timeout_minutes: 40
   bypass_actors:
   - actor_id: null
     actor_type: EnterpriseOwner
-    bypass_mode: always
-  - actor_id: 4831302
-    actor_type: Integration
     bypass_mode: always
