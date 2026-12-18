@@ -1,15 +1,15 @@
 # Release Validation v3.62.0
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 ## Closure
-Measured on Quantum-L9/.github#425 `43a90e53` (v3.61.0, itself on `main` `56e0bb25`) merged into this branch, no rebase (CTO routing 2026-12-18), against the admitted v3.60.0 (packet `docs/semantic-foundation/v3.60.0/admission-decision.json`, admission commit `a30491ef`), by lane LAW-IR-ADMIT (campaign cg-drain-12-16).
+Measured on Quantum-L9/.github#425 `5b24498c` (v3.61.0 after its remediation cycle 1, with `main` `d039edf3` merged in) merged into this branch, no rebase (CTO routing 2026-12-18; re-cut 2026-12-18 after #425 moved from `43a90e53`), against the admitted v3.60.0 (packet `docs/semantic-foundation/v3.60.0/admission-decision.json`, admission commit `a30491ef`), by lane LAW-IR-ADMIT (campaign cg-drain-12-16).
 
 `discover_admission_subject.py` reports status `pass`, no gaps, no required dependencies, no unclassified changes and no revisions. The `--declared` re-check of the discovered subject also passes.
 ### Subject: l9.schema/law-ir@1 and the LocalSATBinding
 - schemas: `law_ir.schema.yaml` (new).
 - canonical_sources (changed, additive): `l9.source/binding-catalog@1` (one new binding), `l9.source/ir-catalog@1` (`l9.law-ir/v1` gains `schema`; `global_rules.ir_schema_registration_scope`), `l9.source/vocabulary@1` (`stage_rules.reasoning_plane_rule.local_validation_provider`).
 - **Own subject digest:** `sha256:9bbf7006cddef9cdbe691b6439f10c463c4d143dbbd4c302550d2db95a0e2b10` (7 registration records, registration `pass`, no gaps, no unresolvable declarations), the canonical-JSON digest of the subject's registration records (`check_admission_closure.py` `digest(registration(...).records)`). It is unchanged by the merge of #425.
-- **Cumulative subject over v3.60.0** (this subject plus v3.61.0's `l9.source/receipt-catalog@1`): 9 records, `sha256:df8b1cb039891de67ef96948ee0a98a778379b70d3c78c32eb678ee4f6bb141c`; discovery `pass`, `--declared` `pass`.
-- **Approved semantic tree (candidate):** `semantics/` tree `3f975d7aa0e2845e32af1a1a29a0df9c48a57334` on this stack (before the merge, alone on main: `475bcf4f`). The release-record commits change no `semantics/` file.
+- **Cumulative subject over v3.60.0** (this subject plus v3.61.0's `l9.source/receipt-catalog@1`): 9 records, `sha256:13ef09921941377ea8de16be3e6e3d402bb913934ca74d5330cc3f320a2dd95f`; discovery `pass`, registration `pass`. #425's remediation changed `receipt_catalog.yaml`, so the earlier cumulative digest `sha256:df8b1cb0…` (measured on #425 `43a90e53`) is superseded.
+- **Approved semantic tree (candidate):** `semantics/` tree `1643885ea5e6631ed9df2609b305f8ea23a5de87` on this stack (superseding `3f975d7a`, measured on #425 `43a90e53`; alone on main: `475bcf4f`). The release-record commits change no `semantics/` file.
 - **Validator:** RC-049 PASS (registration closure; 13 negative cases rejected, six of them for the Q4 binding guard; one positive narrowing control accepted; law-IR suite 124 passed, 0 failed (122 fixture cases plus 2 resource-bound cases, F-429-1 and F-429-2)). Every other check is unchanged; no projection pin changed.
 ### Decisions applied
 - **MC-A-MI-D1 = 1** (Founder, relayed as MC-A352): local pinned provider, #418 `B3-D1-VARIANTS.md` variant (a), both texts verbatim.
