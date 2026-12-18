@@ -505,7 +505,7 @@ function materializeDestination(fs, d, { repository, repoShape }) {
 					"repository root (ops/render-dependabot.js) and is never defaulted to github-actions only",
 			);
 		}
-		text = renderDependabot({ fs, shape: repoShape });
+		text = renderDependabot({ fs, shape: repoShape, repository });
 	} else if (d.render === "coderabbit") {
 		// Missing-only (ADR docs/adr/0020-coderabbit-central-config-seeded.md):
 		// the same render as the central Quantum-L9/coderabbit file.
