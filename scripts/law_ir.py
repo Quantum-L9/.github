@@ -231,9 +231,17 @@ def normalize(doc: dict) -> dict:
 
 
 def document_depth(value: Any) -> int:
-    """Nesting depth of mappings and lists, computed without recursion."""
-    deepest, stack = 0, [(value, 0)]
+    """Nesting depth of mappings and lists, computed without recursion.
+
+    The walk also stops after MAX_NODES visits (an alias counted at each use), so
+    an alias fan-out costs bounded work here; such a document is then refused by
+    document_nodes, which callers check next (F-429-1).
+    """
+    deepest, stack, visits = 0, [(value, 0)], 0
     while stack:
+        visits += 1
+        if visits > MAX_NODES:
+            return deepest
         node, depth = stack.pop()
         if isinstance(node, dict):
             children = list(node.values())
@@ -1055,8 +1063,30 @@ def verdict_ceiling(doc: Any, schema: dict) -> tuple[str, list[str]]:
 
 
 # --- suite --------------------------------------------------------------------
+class DocumentTooDeep(ValueError):
+    """The YAML parser exhausted the interpreter's recursion limit (F-429-2).
+
+    A document nesting that deeply exceeds MAX_DEPTH by construction, so it is
+    reported INVALID under R_DEPTH, never as a traceback. A ValueError, so
+    callers that refuse unreadable input (RC-049) fail closed on it.
+    """
+
+    def __init__(self, source: str) -> None:
+        super().__init__(
+            f"{R_DEPTH}: {source} nests deeper than the parser can read "
+            f"(more than {MAX_DEPTH} levels)"
+        )
+
+
+def _load_text(text: str, source: str = "<document>") -> Any:
+    try:
+        return yaml.safe_load(text)
+    except RecursionError:
+        raise DocumentTooDeep(source) from None
+
+
 def _load(path: Path) -> Any:
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+    return _load_text(path.read_text(encoding="utf-8"), str(path))
 
 
 def _apply(base: Any, mutations: list[dict]) -> Any:
@@ -1180,6 +1210,53 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
     (failures if missing_ceilings else passes).append(
         f"every ceiling value has a case (missing {missing_ceilings})"
     )
+    passes_bound, failures_bound = _resource_bound_cases()
+    passes.extend(passes_bound)
+    failures.extend(failures_bound)
+    return passes, failures
+
+
+# A YAML alias fan-out: nine levels of ten references expand to 10**9 nodes while
+# the text and the parsed object graph stay tiny (F-429-1).
+_ALIAS_FANOUT = "\n".join(
+    ["a0: &a0 [x, x, x, x, x, x, x, x, x, x]"]
+    + [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]" for i in range(1, 10)]
+)
+_ALIAS_FANOUT_SECONDS = 5.0
+
+
+def _resource_bound_cases() -> tuple[list[str], list[str]]:
+    """Both size guards refuse hostile documents with bounded work, never a crash."""
+    import time
+
+    passes: list[str] = []
+    failures: list[str] = []
+    doc = _load_text(_ALIAS_FANOUT, "alias fan-out")
+    start = time.monotonic()
+    found = law_ir_violations(doc, {})
+    digest = law_ir_digest(doc)
+    elapsed = time.monotonic() - start
+    ok = (
+        bool(found)
+        and found[0][0] == R_SIZE
+        and digest == SIZE_UNAVAILABLE
+        and elapsed < _ALIAS_FANOUT_SECONDS
+    )
+    (passes if ok else failures).append(
+        f"bound alias fan-out of 10**9 nodes refused under {R_SIZE}"
+        + ("" if ok else f": got {found[:1]} {digest} in {elapsed:.2f} s")
+    )
+    deep = "[" * 5000 + "]" * 5000
+    try:
+        _load_text(deep, "deep flow sequence")
+        refused = "parsed"
+    except DocumentTooDeep as exc:
+        refused = str(exc)
+    ok = refused.startswith(R_DEPTH)
+    (passes if ok else failures).append(
+        f"bound 5000-deep flow sequence refused under {R_DEPTH}"
+        + ("" if ok else f": got {refused}")
+    )
     return passes, failures
 
 
@@ -1205,14 +1282,24 @@ def main(argv: list[str]) -> int:
     m.add_argument("key")
     args = parser.parse_args(argv)
     if args.cmd == "digest":
-        doc = _load(args.path)
+        try:
+            doc = _load(args.path)
+        except DocumentTooDeep:
+            print(DEPTH_UNAVAILABLE)
+            return 1
         if not isinstance(doc, dict):
             print(f"INVALID: the document is a {type(doc).__name__}, not a mapping")
             return 1
         print(law_ir_digest(doc))
         return 0
     if args.cmd == "ceiling":
-        got, reasons = verdict_ceiling(_load(args.path), _load(args.schema))
+        try:
+            doc = _load(args.path)
+        except DocumentTooDeep as exc:
+            print("INVALID")
+            print(" ", exc)
+            return 1
+        got, reasons = verdict_ceiling(doc, _load(args.schema))
         print(got)
         for r in reasons:
             print(" ", r)
