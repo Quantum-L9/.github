@@ -190,6 +190,11 @@ function makeGithub(
 				listTeams: async (args) => {
 					calls.push({ name: "repos.listTeams", args });
 					const r = repoFor(args.repo);
+					if (r.teamsError) {
+						const err = new Error(`HTTP ${r.teamsError}`);
+						err.status = r.teamsError;
+						throw err;
+					}
 					return {
 						data: r.teams || [{ slug: "platform", permission: "push" }],
 					};
@@ -1029,8 +1034,133 @@ async function managedRestoreScenarios(run, label) {
 			`${label}: replaced .github/CODEOWNERS despite .l9/no-sync`,
 		);
 	}
+	// F-411-1: a team lookup that errors is not "the team is absent". The
+	// repository gets no managed CODEOWNERS write at all (the org owner is never
+	// stripped on a guess), the row names the failure, the run fails, and the
+	// other managed file is still restored.
+	{
+		const base = withRenderedDependabot({
+			".github/CODEOWNERS": "* @old-owner\n",
+			"SECURITY.md": "local\n",
+		});
+		const marker = "profile: non_constellation_python\n";
+		for (const status of [403, 500]) {
+			const r = await run({
+				branch: null,
+				repos: one(`teams-${status}`, {
+					marker,
+					teamsError: status,
+					files: {
+						...base,
+						".github/dependabot.yml": "version: 2\nupdates: []\n",
+					},
+				}),
+			});
+			const tree = r.calls.find((c) => c.name === "git.createTree");
+			const paths = tree ? tree.args.tree.map((t) => t.path) : [];
+			assert.ok(
+				!paths.includes(".github/CODEOWNERS"),
+				`${label}: listTeams ${status} still wrote .github/CODEOWNERS`,
+			);
+			assert.ok(
+				!r.calls.some(
+					(c) =>
+						c.name === "git.createBlob" &&
+						/@Quantum-L9\/platform|@old-owner/.test(
+							Buffer.from(c.args.content, "base64").toString("utf8"),
+						),
+				),
+				`${label}: listTeams ${status} still built a CODEOWNERS blob`,
+			);
+			assert.ok(
+				paths.includes(".github/dependabot.yml"),
+				`${label}: listTeams ${status} stopped the other managed restore`,
+			);
+			assert.ok(
+				r.rows.some(
+					(row) =>
+						row[0] === `teams-${status}` &&
+						/TEAM_LOOKUP_FAILED: @Quantum-L9\/platform lookup failed \(\d{3} HTTP \d{3}\)/.test(
+							row[2],
+						),
+				),
+				`${label}: listTeams ${status} is not a named failure row`,
+			);
+			assert.ok(
+				r.failures.length > 0,
+				`${label}: listTeams ${status} did not fail the run`,
+			);
+		}
+
+		// A complete listing without the team is a genuine negative: the team is
+		// omitted, the remaining owner kept, the repository line kept, and the
+		// run fails on the unresolved owner.
+		const r = await run({
+			branch: null,
+			repos: one("teams-absent", {
+				marker,
+				teams: [{ slug: "other", permission: "push" }],
+				files: base,
+			}),
+		});
+		const tree = r.calls.find((c) => c.name === "git.createTree");
+		const idx = tree.args.tree.map((t) => t.path).indexOf(".github/CODEOWNERS");
+		assert.ok(idx >= 0, `${label}: an absent team still restores CODEOWNERS`);
+		const text = Buffer.from(
+			r.calls.filter((c) => c.name === "git.createBlob")[idx].args.content,
+			"base64",
+		).toString("utf8");
+		const rules = text
+			.split("\n")
+			.filter((l) => l.trim() && !l.startsWith("#"));
+		assert.ok(!rules.some((l) => /@Quantum-L9\/platform(\s|$)/.test(l)));
+		assert.ok(rules.includes("* @old-owner"));
+		assert.ok(rules.some((l) => /^\/\.github\/\s+@cryptoxdog$/.test(l)));
+		assert.ok(
+			r.rows.some((row) =>
+				/UNRESOLVED_OWNER: @Quantum-L9\/platform/.test(row[2]),
+			),
+		);
+		assert.ok(r.failures.length > 0);
+
+		// F-420-1: an opted-out repository keeps its CODEOWNERS, so neither an
+		// absent team nor a failed lookup fails it: nothing is written.
+		for (const variant of [
+			{ name: "kept-absent", teams: [{ slug: "other", permission: "push" }] },
+			{ name: "kept-403", teamsError: 403 },
+		]) {
+			const { name, ...teamOpts } = variant;
+			const k = await run({
+				branch: null,
+				repos: one(name, {
+					marker,
+					...teamOpts,
+					files: { ...base, ".l9/no-sync": "" },
+				}),
+			});
+			assert.ok(
+				!k.calls.some(
+					(c) =>
+						c.name === "git.createTree" &&
+						c.args.tree.some((t) => t.path === ".github/CODEOWNERS"),
+				),
+				`${label}: ${name} wrote .github/CODEOWNERS despite .l9/no-sync`,
+			);
+			assert.ok(
+				!k.rows.some((row) =>
+					/UNRESOLVED_OWNER|TEAM_LOOKUP_FAILED/.test(row[2]),
+				),
+				`${label}: ${name} reported an owner failure for a kept CODEOWNERS`,
+			);
+			assert.strictEqual(
+				k.failures.length,
+				0,
+				`${label}: ${name} failed the run for a kept CODEOWNERS`,
+			);
+		}
+	}
 	console.log(
-		`ok: ${label} — managed dependabot.yml / CODEOWNERS replaced with the org version; unmanaged files and .l9/no-sync respected`,
+		`ok: ${label} — managed dependabot.yml / CODEOWNERS replaced with the org version; unmanaged files and .l9/no-sync respected; a failed team lookup writes no CODEOWNERS and fails the repository`,
 	);
 }
 

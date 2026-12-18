@@ -7,7 +7,10 @@ revised 2026-11-05: weekly sweep paused, every manual seed restores, and
 `.github/CODEOWNERS` joins the managed seed paths;
 revised 2026-11-11: safe-only, every ecosystem ignores semver-major bumps;
 revised 2026-11-11: dependency-lane decision recorded, with no App or secret,
-and posture unchanged until the lane ships)
+and posture unchanged until the lane ships;
+revised 2026-12-16: repository CODEOWNERS lines are kept ahead of the org rows,
+a failed team lookup writes no CODEOWNERS, and nested Python packages are
+rendered)
 
 **Date:** 2026-10-15
 **Deciders:** Quantum-L9 platform owners (merge of the PR that adds this record)
@@ -98,7 +101,9 @@ versions through the existing single builder.
   - `pre-commit` when `.pre-commit-config.yaml` exists.
   - `npm` when a root `package.json` exists.
 
-  Nested manifests are out of scope.
+  Nested manifests are out of scope. *Superseded by the revision of
+  2026-12-16 below for Python packages one directory down; every other nested
+  manifest is still out of scope.*
 - **Ignores:**
   - The `uv`, `pip`, `npm` and `pre-commit` entries ignore exactly the names Core
     lists under that ecosystem in `core-owned-tools.json`. The list is
@@ -140,7 +145,9 @@ versions through the existing single builder.
   managed seed path: the exact `policies/CODEOWNERS` bytes, seeded into every
   class, `self_governed` included, and restored when it differs, whether or
   not the repository carries a root `CODEOWNERS` (GitHub reads
-  `.github/CODEOWNERS` first). The root file is never written.
+  `.github/CODEOWNERS` first). The root file is never written. *The "exact
+  bytes" part is superseded by the revision of 2026-12-16 below: the managed
+  file is the org rows with the repository's own lines kept ahead of them.*
 - **Opt-out:** `.l9/no-sync` is the only opt-out. It keeps every seed
   missing-only for the managed files and makes continuous-sync skip the
   repository. Exceptions in
@@ -176,6 +183,73 @@ versions through the existing single builder.
   - **Posture until it ships:** the rendered header keeps `ADVISORY POSTURE`
     and nothing auto-merges. The header changes in the same change that ships
     the lane, so the render never promises behaviour that nothing performs.
+- **Revision 2026-12-16 (PR #411 and its audit repair).** Two decisions above
+  are changed; everything else stands.
+  - **CODEOWNERS keeps repository lines.** The managed `.github/CODEOWNERS` is
+    no longer the exact `policies/CODEOWNERS` bytes. Every rule line the
+    repository's current file holds whose path is not an org row is kept, in
+    order, ahead of the org rows; a line naming an org path is dropped, so an
+    edited org row is restored. CODEOWNERS is last-match-wins, so the org rows,
+    placed last, still own every path they name (`/.github/`,
+    `/.github/workflows/`, `CODEOWNERS`, ...) even against a repository line
+    such as `* @team`; repository lines own every other path. The one builder
+    is `decideManagedCodeowners` in `ops/build-seed-payload.js`, used by
+    `seed-governance.yml`, `auto-seed-new-repo.yml`, `continuous-sync.yml` and
+    `ops/sync-org-files.sh` alike.
+  - **The platform team is checked, and an unknown answer fails closed.** The
+    seeders read the repository's complete team listing
+    (`GET /repos/{owner}/{repo}/teams`, every page). A complete listing
+    without `platform` holding push, maintain or admin is a genuine negative:
+    the `@Quantum-L9/platform` owner token, and only that whole token, is
+    omitted, the other owners stay, and the repository is reported
+    `UNRESOLVED_OWNER` and fails the run. Any other outcome (a thrown call, a
+    403, 404 or 5xx, a response that is not a list, a listing too long to
+    finish) is unknown, not negative (L9-UNKNOWN-001): no managed CODEOWNERS
+    is written for that repository, it is reported `TEAM_LOOKUP_FAILED` and
+    fails the run, and the sweep continues with its other files and other
+    repositories. The shell path gets its listing from
+    `gh api --paginate`; without one it writes no CODEOWNERS and exits
+    non-zero.
+  - **Nested Python packages are rendered.** A directory one level below the
+    root is a pip package by the root rule (a `requirements*.txt`, or a
+    `pyproject.toml` with a PEP 621 `[project]` table) and gets its own `pip`
+    entry at `/<dir>`, unless the root uses `uv` (the uv entry covers it) or
+    the directory holds a lock file (`*.lock`, hash-pinned: no automatic
+    updates). Dot-directories, declared external checkouts
+    (`.l9/external-checkout.json`) and directories that are their own git
+    checkout are not this repository's packages. The directory name is
+    emitted as a quoted YAML scalar; a name with a control character fails
+    the render closed.
+  - **Hash-pinned overrides (PR #424, MC-A499).** The hash-pinned rule above
+    has exactly the exceptions listed in `HASH_PINNED_PIP_OVERRIDES` in
+    `ops/render-dependabot.js`, and no others. The list is keyed by exact
+    repository `owner/name` (compared case-insensitively, as GitHub does) and
+    names nested directories; a listed hash-pinned directory gets its `pip`
+    entry at `/<dir>` like any other nested package. It holds one entry:
+    `Quantum-L9/Constellation.Gate` → `constellation-gate`, whose
+    `pyproject.toml` and locks (`requirements.lock`,
+    `requirements-build.lock`, `requirements-dev.lock`) live there while the
+    root carries only `requirements-ci.txt`. The repository reaches the
+    renderer as the `repository` argument (`build-seed-payload.js` passes the
+    seeded repository; the CLI takes `--repository <owner/name>`); with no
+    repository, or any unlisted one, the render is unchanged.
+    - **Who may add an entry:** only a change to `ops/render-dependabot.js`,
+      reviewed under that path's CODEOWNERS (`/ops/`: `Quantum-L9/platform`
+      plus `cryptoxdog`), in the same change that adds a render test for the
+      entry. An entry is never added by a consumer repository or by
+      hand-editing a rendered `dependabot.yml`.
+    - **Lock-refresh limit:** Dependabot's `pip` ecosystem updates
+      `requirements*.txt` and PEP 621 `pyproject.toml` dependencies; it does
+      not regenerate hash-pinned `*.lock` files. An override therefore covers
+      the package's declared (direct) dependencies only. A transitive pin that
+      exists only in a `*.lock` (for Gate, `certifi` in
+      `constellation-gate/requirements.lock`) is still updated by the
+      repository's own lock refresh (Gate: `scripts/lock_requirements.sh`),
+      not by Dependabot.
+  - **Open, not decided by this revision (audit finding F-411-6):** a row
+    later removed from `policies/CODEOWNERS` stays in a repository that
+    already carried it, because it is then a repository line. Whether a
+    removed org row should be retracted is left for a later revision.
 - **Self-config:** `.github` runs its own render.
   `ops/test-render-dependabot.js` asserts `.github/dependabot.yml` equals the
   render for this repository's root.

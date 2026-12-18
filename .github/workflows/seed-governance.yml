@@ -27,9 +27,12 @@ name: Seed org templates into consumers
 # (MANAGED_SEED_PATHS in ops/build-seed-payload.js: .github/CODEOWNERS and the
 # rendered .github/dependabot.yml) whose text differs from the current org
 # version. Every other existing file is left as it is. `.github/CODEOWNERS` is
-# seeded whether or not the repository carries a root CODEOWNERS: GitHub reads
-# `.github/CODEOWNERS` first, so the org file is the one that applies. A
-# repository opts out of managed replacement with `.l9/no-sync`.
+# the org rows with the repository's own lines kept ahead of them (ADR 0019,
+# revision 2026-12-16), and is seeded whether or not the repository carries a
+# root CODEOWNERS: GitHub reads `.github/CODEOWNERS` first, so the managed file
+# is the one that applies. A failed platform-team lookup writes no CODEOWNERS
+# and fails that repository. A repository opts out of managed replacement with
+# `.l9/no-sync`.
 #
 # Targets: every active Quantum-L9 repository, plus `extra_targets` in
 # policies/repo-classes.yml (repositories outside the org, seeded with the same
@@ -127,8 +130,9 @@ jobs:
               ALL_CATEGORIES,
               DEFAULT_CATEGORIES,
               selectSeedWrites,
-              applyManagedCodeowners,
-              platformTeamResolves,
+              decideManagedCodeowners,
+              codeownersKept,
+              lookupPlatformTeam,
               classSeedPaths,
               MANAGED_SEED_PATHS,
               seedNeedsRepoShape,
@@ -349,18 +353,23 @@ jobs:
                   }
                   existingByPath[p] = managed.includes(p) ? text : true;
                 }
-                let teamResolves = false;
-                try {
-                  const teams = await github.rest.repos.listTeams({ owner: o, repo: n, per_page: 100 });
-                  teamResolves = platformTeamResolves(teams.data);
-                } catch (e) {
-                  teamResolves = false;
-                }
+                // Only a complete team listing answers whether the platform
+                // team resolves; a failed lookup writes no CODEOWNERS for this
+                // repository and fails it (decideManagedCodeowners).
+                const teamLookup = await lookupPlatformTeam(
+                  (q) => github.rest.repos.listTeams({ owner: o, repo: n, ...q }),
+                );
                 const existingOwners = typeof existingByPath['.github/CODEOWNERS'] === 'string'
                   ? existingByPath['.github/CODEOWNERS']
                   : null;
-                const unresolvedOwners = applyManagedCodeowners(payload, existingOwners, { teamResolves });
+                const { unresolvedOwners, lookupFailure } = decideManagedCodeowners(payload, existingOwners, teamLookup, {
+                  kept: codeownersKept(existingByPath, managed),
+                });
                 const { writes, replaced } = selectSeedWrites(payload, existingByPath, { managed });
+                if (lookupFailure) {
+                  failures += 1;
+                  rows.push([n, profile.name, `TEAM_LOOKUP_FAILED: ${lookupFailure}`]);
+                }
                 if (unresolvedOwners.length) {
                   failures += 1;
                   rows.push([n, profile.name, `UNRESOLVED_OWNER: ${unresolvedOwners.join(', ')}`]);

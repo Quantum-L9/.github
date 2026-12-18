@@ -17,9 +17,12 @@
 # and a path is eligible only when the class-filtered seed payload
 # (ops/build-seed-payload.js) carries it. A malformed marker plans nothing.
 # Managed (overwrite, not missing-only — docs/DISTRIBUTION.md):
-#   .github/CODEOWNERS, .github/dependabot.yml   exact bytes, where the class
-#     materializes them. Every class materializes CODEOWNERS, and a root
-#     CODEOWNERS does not stop it (GitHub reads .github/CODEOWNERS first);
+#   .github/CODEOWNERS, .github/dependabot.yml   the managed bytes, where the
+#     class materializes them. CODEOWNERS is the org rows with the repository's
+#     own lines kept ahead of them (ADR 0019, revision 2026-12-16); a failed
+#     platform-team lookup plans no CODEOWNERS and fails the run. Every class
+#     materializes CODEOWNERS, and a root CODEOWNERS does not stop it (GitHub
+#     reads .github/CODEOWNERS first);
 #     self_governed does not receive dependabot.yml.
 #     dependabot.yml is RENDERED per repository root by
 #     ops/render-dependabot.js (ADR docs/adr/0019-dependabot-managed-rendered.md):
@@ -113,7 +116,7 @@ jobs:
             const {
               SYNC_COMMIT_SUBJECT, assessSeedBranch, assessOpenPrOverlap, moveSeedBranch, isEmptyRepoError,
             } = require('./ops/seed-branch-safety.js');
-            const { buildSeedPayload, seedNeedsRepoShape, probeRepoShape, MANAGED_SEED_PATHS, applyManagedCodeowners, platformTeamResolves } = require('./ops/build-seed-payload.js');
+            const { buildSeedPayload, seedNeedsRepoShape, probeRepoShape, MANAGED_SEED_PATHS, decideManagedCodeowners, lookupPlatformTeam } = require('./ops/build-seed-payload.js');
             const {
               seedCommitMessage, syncNarrative, renderSeedPrBody,
             } = require('./ops/seed-pr-body.js');
@@ -265,19 +268,22 @@ jobs:
                 const eligible = buildSeedPayload({
                   fs, profile, repository: `${o}/${n}`, repoShape,
                 });
-                let teamResolves = false;
-                try {
-                  const teams = await github.rest.repos.listTeams({ owner: o, repo: n, per_page: 100 });
-                  teamResolves = platformTeamResolves(teams.data);
-                } catch (e) {
-                  teamResolves = false;
-                }
+                // Only a complete team listing answers whether the platform
+                // team resolves. A failed lookup drops .github/CODEOWNERS from
+                // the plan (decideManagedCodeowners) and fails the run.
+                const teamLookup = await lookupPlatformTeam(
+                  (q) => github.rest.repos.listTeams({ owner: o, repo: n, ...q }),
+                );
                 const currentOwners = await read(o, n, '.github/CODEOWNERS', baseSha);
-                const unresolvedOwners = applyManagedCodeowners(
+                const { unresolvedOwners, lookupFailure } = decideManagedCodeowners(
                   eligible,
                   currentOwners.state === 'present' ? currentOwners.text : null,
-                  { teamResolves },
+                  teamLookup,
                 );
+                if (lookupFailure) {
+                  notes.push(`TEAM_LOOKUP_FAILED: ${lookupFailure}`);
+                  core.setFailed(`${n}: ${lookupFailure}`);
+                }
                 if (unresolvedOwners.length) {
                   notes.push(`UNRESOLVED_OWNER: ${unresolvedOwners.join(', ')}`);
                   core.setFailed(`${n}: seeded owner does not resolve: ${unresolvedOwners.join(', ')}`);

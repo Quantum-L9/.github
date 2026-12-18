@@ -30,17 +30,64 @@ const MAJOR_IGNORE = Object.freeze([
 ]);
 
 // Root files that decide the rendered ecosystems. Nested Python packages are
-// probed one directory down. A nested package with hash-pinned locks is not
-// given automatic pip updates, and is not pointed at `/` merely because the
-// root has requirements*.txt.
+// probed one directory down by the same rule as the root (a requirements*.txt,
+// or a pyproject.toml with a PEP 621 `[project]` table; a tool-config-only
+// pyproject.toml is not a package). A nested package with hash-pinned locks is
+// not given automatic pip updates, and is not pointed at `/` merely because the
+// root has requirements*.txt. ADR 0019, revision 2026-12-16.
 const UV_LOCK = "uv.lock";
 const PYPROJECT = "pyproject.toml";
 const PRE_COMMIT_CONFIG = ".pre-commit-config.yaml";
 const PACKAGE_JSON = "package.json";
 const REQUIREMENTS_RE = /^requirements.*\.txt$/;
 const PEP621_RE = /^\[project\]\s*$/m;
+// A nested directory name is emitted as a YAML double-quoted scalar. Control
+// characters, line/paragraph separators and the BOM have no safe printable
+// form there (YAML 1.1 readers break lines on U+2028/U+2029), so a directory
+// carrying one fails the render closed rather than being guessed at.
+function unsafeDirectoryName(name) {
+	for (const ch of name) {
+		const cp = ch.codePointAt(0);
+		if (
+			cp <= 0x1f ||
+			(cp >= 0x7f && cp <= 0x9f) ||
+			cp === 0x2028 ||
+			cp === 0x2029 ||
+			cp === 0xfeff
+		)
+			return true;
+	}
+	return false;
+}
 
 const SHAPE_BOOLEANS = Object.freeze(["uvLock", "pep621", "preCommit", "npm"]);
+
+// Hash-pinned nested packages that still get a pip entry (MC-A499). The rule
+// above stands for every other repository. Listed here, reviewed, by exact
+// owner/name (compared case-insensitively, as GitHub does) and nested directory.
+// Dependabot's pip ecosystem then updates the package's PEP 621 pyproject.toml
+// and *.txt files; it does not regenerate hash-pinned *.lock files, which stay
+// the repository's own lock refresh.
+const HASH_PINNED_PIP_OVERRIDES = Object.freeze({
+	// Constellation.Gate: the package, its pyproject.toml and its locks live in
+	// constellation-gate/; the root carries only requirements-ci.txt.
+	"quantum-l9/constellation.gate": Object.freeze(["constellation-gate"]),
+});
+
+/** Whether a hash-pinned nested package of `repository` still gets pip. */
+function hashPinnedOverride(repository, directory) {
+	if (typeof repository !== "string") {
+		throw new TypeError("repository must be an owner/name string");
+	}
+	const dirs = HASH_PINNED_PIP_OVERRIDES[repository.toLowerCase()] || [];
+	return dirs.includes(directory);
+}
+
+/** A nested package renders pip unless it is hash-pinned and not overridden. */
+function nestedRendersPip(pkg, repository) {
+	if (!(pkg.requirements.length || pkg.pep621)) return false;
+	return !pkg.hashPinned || hashPinnedOverride(repository, pkg.directory);
+}
 
 // Code-unit order, not locale order: the render must be byte-identical on
 // every runner, whatever its locale.
@@ -91,9 +138,15 @@ function shapeFromRoot({
 						pkg.directory.length > 0 &&
 						pkg.directory !== "/",
 				)
-				.map((pkg) =>
-					Object.freeze({
-						directory: pkg.directory.replace(/^\/+|\/+$/g, ""),
+				.map((pkg) => {
+					const directory = pkg.directory.replace(/^\/+|\/+$/g, "");
+					if (!directory || unsafeDirectoryName(directory)) {
+						throw new TypeError(
+							`nested package directory ${JSON.stringify(pkg.directory)} cannot be rendered safely`,
+						);
+					}
+					return Object.freeze({
+						directory,
 						hashPinned: pkg.hashPinned === true,
 						requirements: Object.freeze(
 							Array.isArray(pkg.requirements)
@@ -101,8 +154,8 @@ function shapeFromRoot({
 								: [],
 						),
 						pep621: pkg.pep621 === true,
-					}),
-				)
+					});
+				})
 				.sort((a, b) => byCodeUnit(a.directory, b.directory))
 		: [];
 	return Object.freeze({
@@ -172,9 +225,7 @@ async function probeRepoShape({ listRoot, readText, listDir } = {}) {
 				childNames.includes(PYPROJECT) &&
 				typeof childPyproject === "string" &&
 				PEP621_RE.test(childPyproject);
-			if (!requirements.length && !pep621 && !childNames.includes(PYPROJECT)) {
-				continue;
-			}
+			if (!requirements.length && !pep621) continue;
 			const hashPinned = childNames.some(
 				(n) => /\.lock$/.test(n) || n === UV_LOCK,
 			);
@@ -182,7 +233,7 @@ async function probeRepoShape({ listRoot, readText, listDir } = {}) {
 				directory: entry.name,
 				hashPinned,
 				requirements,
-				pep621: pep621 || childNames.includes(PYPROJECT),
+				pep621,
 			});
 		}
 	}
@@ -294,11 +345,13 @@ function fragment(fs, name, ignoreNames = []) {
  * @param {object} o
  * @param {typeof import('fs')} o.fs
  * @param {ReturnType<typeof shapeFromRoot>} o.shape
+ * @param {string} [o.repository]  owner/name; selects HASH_PINNED_PIP_OVERRIDES
  * @returns {string} dependabot.yml bytes: LF, exactly one trailing newline
  */
-function renderDependabot({ fs, shape } = {}) {
+function renderDependabot({ fs, shape, repository = "" } = {}) {
 	if (!fs) throw new Error("renderDependabot requires fs");
 	assertShape(shape);
+	hashPinnedOverride(repository, "");
 	const owned = loadCoreOwnedNames(fs);
 	const lines = [...fragment(fs, "header"), ...fragment(fs, "base-actions")];
 	if (shape.uvLock) {
@@ -311,12 +364,14 @@ function renderDependabot({ fs, shape } = {}) {
 		: [];
 	if (!shape.uvLock) {
 		for (const pkg of nested) {
-			if (pkg.hashPinned) continue;
-			if (!(pkg.requirements.length || pkg.pep621)) continue;
+			if (!nestedRendersPip(pkg, repository)) continue;
 			lines.push(
 				...fragment(fs, "pip", owned.pip || []).map((line) =>
 					line === '    directory: "/"'
-						? `    directory: "/${pkg.directory}"`
+						? // JSON string syntax is a valid YAML double-quoted scalar:
+							// `"` and backslash are escaped, so a name cannot close the
+							// scalar or start a new mapping entry.
+							`    directory: ${JSON.stringify(`/${pkg.directory}`)}`
 						: line,
 				),
 			);
@@ -329,8 +384,9 @@ function renderDependabot({ fs, shape } = {}) {
 }
 
 /** The ecosystems a shape renders, in render order. */
-function renderedEcosystems(shape) {
+function renderedEcosystems(shape, repository = "") {
 	assertShape(shape);
+	hashPinnedOverride(repository, "");
 	const out = ["github-actions"];
 	if (shape.uvLock) out.push("uv");
 	else if (shape.requirements.length || shape.pep621) out.push("pip");
@@ -339,9 +395,7 @@ function renderedEcosystems(shape) {
 		: [];
 	if (
 		!shape.uvLock &&
-		nested.some(
-			(pkg) => !pkg.hashPinned && (pkg.requirements.length || pkg.pep621),
-		)
+		nested.some((pkg) => nestedRendersPip(pkg, repository))
 	) {
 		out.push("pip");
 	}
@@ -414,9 +468,7 @@ function shapeOfDirectory({ fs, path, dir }) {
 			childNames.includes(PYPROJECT) &&
 			typeof childPyproject === "string" &&
 			PEP621_RE.test(childPyproject);
-		if (!requirements.length && !pep621 && !childNames.includes(PYPROJECT)) {
-			continue;
-		}
+		if (!requirements.length && !pep621) continue;
 		const hashPinned = childNames.some(
 			(n) => /\.lock$/.test(n) || n === UV_LOCK,
 		);
@@ -424,15 +476,16 @@ function shapeOfDirectory({ fs, path, dir }) {
 			directory: entry.name,
 			hashPinned,
 			requirements,
-			pep621: pep621 || childNames.includes(PYPROJECT),
+			pep621,
 		});
 	}
 	return shapeFromRoot({ names, pyprojectText, nestedPackages });
 }
 
 /**
- * CLI: `node ops/render-dependabot.js [--root <dir>]` prints the render for
- * <dir> (default: this repository, whose own .github/dependabot.yml is it).
+ * CLI: `node ops/render-dependabot.js [--root <dir>] [--repository <owner/name>]`
+ * prints the render for <dir> (default: this repository, whose own
+ * .github/dependabot.yml is it); --repository selects HASH_PINNED_PIP_OVERRIDES.
  */
 if (require.main === module) {
 	const fs = require("node:fs");
@@ -442,10 +495,12 @@ if (require.main === module) {
 	const dir = path.resolve(
 		at === -1 ? path.resolve(__dirname, "..") : args[at + 1] || "",
 	);
+	const repoAt = args.indexOf("--repository");
+	const repository = repoAt === -1 ? "" : args[repoAt + 1] || "";
 	try {
 		const shape = shapeOfDirectory({ fs, path, dir });
 		process.chdir(path.resolve(__dirname, ".."));
-		process.stdout.write(renderDependabot({ fs, shape }));
+		process.stdout.write(renderDependabot({ fs, shape, repository }));
 	} catch (err) {
 		console.error(`❌ ERROR: ${err.message}`);
 		process.exit(2);
@@ -456,6 +511,8 @@ module.exports = {
 	FRAGMENT_DIR,
 	SOURCE_RECORD,
 	CORE_OWNED_SCHEMA,
+	HASH_PINNED_PIP_OVERRIDES,
+	hashPinnedOverride,
 	shapeFromRoot,
 	shapeOfDirectory,
 	probeRepoShape,
