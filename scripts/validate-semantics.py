@@ -21588,6 +21588,32 @@ RC049_SOLVER = "logic-sat/v1"
 RC049_STAGE = "laws"
 RC049_FAMILY = "LocalSATBinding"
 RC049_FIXTURES = "ops/fixtures/law-ir"
+RC049_NARROWABLE = ("PASS", "FAIL")
+RC049_GUARD_RULE = "the_binding_may_only_narrow_a_law_ir_result_to_unknown_and_never_reinterprets_sat_unsat_or_a_verdict"
+# Keys through which a binding would restate the meaning law_ir.schema.yaml fixes.
+RC049_REINTERPRETING_KEYS = frozenset(
+    {
+        "sat_means",
+        "unsat_means",
+        "verdicts",
+        "query_kinds",
+        "law_result",
+        "result_overrides",
+    }
+)
+
+
+def _rc049_reinterpretations(node: object, where: str, out: list[str]) -> None:
+    """Collect every location where a binding restates SAT, UNSAT or verdict meaning."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{where}.{key}"
+            if key in RC049_REINTERPRETING_KEYS:
+                out.append(here)
+            _rc049_reinterpretations(value, here, out)
+    elif isinstance(node, list):
+        for i, item in enumerate(node):
+            _rc049_reinterpretations(item, f"{where}[{i}]", out)
 
 
 def _rc049_problems(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
@@ -21782,6 +21808,53 @@ def _rc049_problems(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]
                 "must be false",
             )
         )
+    # Q4 guard (law_ir.schema.yaml result_mapping.binding_guard): the binding takes the
+    # result mapping by reference and may only narrow a result to UNKNOWN.
+    encoding = _mapping(b.get("encoding"))
+    if not str(encoding.get("result_mapping") or "").startswith(
+        "law_ir.schema.yaml#result_mapping"
+    ):
+        out.append(
+            (
+                path,
+                f"{b.get('id')}.encoding.result_mapping",
+                encoding.get("result_mapping"),
+                "must take law_ir.schema.yaml#result_mapping by reference",
+            )
+        )
+    narrowing = encoding.get("result_narrowing", [])
+    if not isinstance(narrowing, list):
+        out.append(
+            (path, f"{b.get('id')}.encoding.result_narrowing", narrowing, "not a list")
+        )
+        narrowing = []
+    for entry in narrowing:
+        entry = _mapping(entry)
+        if entry.get("to") != "UNKNOWN" or entry.get("from") not in RC049_NARROWABLE:
+            out.append(
+                (
+                    path,
+                    f"{b.get('id')}.encoding.result_narrowing",
+                    entry,
+                    (
+                        "a binding may only narrow PASS or FAIL to UNKNOWN; it never upgrades "
+                        "UNKNOWN or flips a verdict"
+                    ),
+                )
+            )
+    found: list[str] = []
+    _rc049_reinterpretations(b, "", found)
+    for where in found:
+        out.append(
+            (
+                path,
+                f"{b.get('id')}{where}",
+                where.rsplit(".", 1)[-1],
+                "a binding never states its own SAT, UNSAT or verdict meanings",
+            )
+        )
+    if RC049_GUARD_RULE not in _list(b.get("rules")):
+        out.append((path, f"{b.get('id')}.rules", None, f"{RC049_GUARD_RULE} missing"))
     caps = _mapping(b.get("required_capabilities"))
     if not caps:
         out.append(
@@ -21874,6 +21947,25 @@ def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
         "provider owns semantics": lambda d: first_sat_binding(d)["provider"][
             "semantic_ownership"
         ].__setitem__("implied", True),
+        # Q4 guard (F-418-7): a binding that upgrades UNKNOWN or flips a verdict is refused.
+        "binding upgrades UNKNOWN to PASS": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_narrowing", [{"from": "UNKNOWN", "to": "PASS"}]),
+        "binding flips FAIL to PASS": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_narrowing", [{"from": "FAIL", "to": "PASS"}]),
+        "binding flips PASS to FAIL": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_narrowing", [{"from": "PASS", "to": "FAIL"}]),
+        "binding restates UNSAT meaning": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("unsat_means", "UNSAT is PASS for bounded_reachability"),
+        "binding replaces the result mapping": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_mapping", "SAT is PASS for every query kind"),
+        "binding drops the guard rule": lambda d: first_sat_binding(d)["rules"].remove(
+            RC049_GUARD_RULE
+        ),
     }
     rejected = 0
     for label, mutate in mutations.items():
@@ -21895,6 +21987,20 @@ def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
             report.fail(
                 "RC-049", RC049_SCHEMA, "negative case", label, "mutation was accepted"
             )
+    # Positive control: narrowing PASS or FAIL to UNKNOWN is the one permitted change.
+    d = copy.deepcopy(docs)
+    first_sat_binding(d)["encoding"]["result_narrowing"] = [
+        {"from": "PASS", "to": "UNKNOWN"},
+        {"from": "FAIL", "to": "UNKNOWN"},
+    ]
+    if _rc049_problems(d):
+        report.fail(
+            "RC-049",
+            RC049_SCHEMA,
+            "positive case",
+            "narrow to UNKNOWN",
+            "a narrowing to UNKNOWN was refused",
+        )
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:

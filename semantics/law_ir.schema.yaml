@@ -166,6 +166,11 @@ result_mapping:
     law IR this schema rejects is INVALID and is not sent to a solver. The result domain is error_taxonomy.yaml
     result_domains.validation; its UNSAT value is not used as a verdict here because its meaning depends on the
     query kind.
+  binding_guard: A solver or validation binding that realizes logic-sat/v1 for this schema (LocalSATBinding or any
+    future binding) takes its result mapping from this result_mapping by reference and may only narrow a query or
+    law result to UNKNOWN. It never upgrades UNKNOWN, never flips or replaces a verdict, and never reinterprets SAT,
+    UNSAT or the meaning of a query kind. A binding that declares any other result change, or its own SAT, UNSAT or
+    verdict meanings, is refused (RC-049).
   law_result: The Stage 7 result of the law aggregates the query results. INVALID if the law IR is rejected. FAIL
     if any query is FAIL. PASS only when unresolved is empty, every query is PASS, and every obligation names in
     realized_by at least one initial_invariant, inductive_preservation or refinement query; an obligation realized
