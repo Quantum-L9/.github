@@ -33,7 +33,13 @@ assert wf["path"] == ".github/workflows/org-ci.yml" and wf["ref"] == "refs/heads
 assert rules["required_status_checks"]["strict_required_status_checks_policy"] is True, "strict required status checks"
 assert [c["context"] for c in rules["required_status_checks"]["required_status_checks"]] == ["Analyze (central Core)"], "required check context"
 assert doc["conditions"]["ref_name"]["include"] == ["~DEFAULT_BRANCH"], "default-branch target"
-print("OK  l9-canonical-ci-required.json binds org-ci.yml@main with strict Analyze (central Core)")
+# Declared bypass set (rulesets/README.md): none. A standing bypass of required
+# CI is denied by L9-ORG-013 / bypass_policy; adding one needs a recorded owner
+# authorization (L9-ORG-007) and a break-glass entry or scoped, expiring
+# exemption (L9-ORG-012), and this declared set changes in the same PR.
+DECLARED_BYPASS = []
+assert doc["bypass_actors"] == DECLARED_BYPASS, f"undeclared bypass actors on the canonical CI ruleset: {doc['bypass_actors']}"
+print("OK  l9-canonical-ci-required.json binds org-ci.yml@main with strict Analyze (central Core), declared bypass set only")
 PYJ
   else
     [[ "$mode" == evaluate ]] && ok "$(basename "$f") evaluate" || bad "$(basename "$f") is $mode"

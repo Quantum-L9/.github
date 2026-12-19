@@ -16,9 +16,19 @@ when it evaluated the head against the current base
 It is recorded here so that a change to it is a reviewed PR, not a UI click.
 `scripts/apply-rulesets.sh` applies it exactly as recorded and refuses it in
 any state but `active`; `scripts/verify-pack.sh` asserts the binding, the
-strict policy and the check context. `.github` is excluded because
+strict policy, the check context and the declared bypass set. `.github` is excluded because
 `org-ci.yml` rejects the repository name `.github` in
 `build-artifact-manifest`.
+
+Bypass actors: **none** (`"bypass_actors": []`). No person, team or App
+may bypass this ruleset as a standing entry: org law denies standing bypass of
+required CI (`policies/ORG_INVARIANTS.yaml` L9-ORG-013 and `bypass_policy`:
+break-glass only, at most PT4H, incident-linked, held by `break-glass-admins`;
+`agent_may_bypass: false`). Adding an entry needs a recorded owner
+authorization (L9-ORG-007) and a break-glass entry or a scoped, expiring
+exemption (L9-ORG-012), and must change the declared set that
+`scripts/verify-pack.sh` asserts in the same PR. If live ever carries an entry
+this file does not, live has drifted from the reviewed source of truth.
 
 What it blocks: a merge whose head has no current passing
 `Analyze (central Core)`. What that check contains is decided in

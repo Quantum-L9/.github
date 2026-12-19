@@ -191,3 +191,6 @@ class F01Materialize(_Case):
             write=True,
         )
         self.assertEqual(result["status"], rt.REFUSED, result)
+
+
+from _invocation import load_tests  # noqa: F401  one invocation per test

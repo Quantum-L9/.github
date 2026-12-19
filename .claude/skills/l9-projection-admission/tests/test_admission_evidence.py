@@ -1822,5 +1822,7 @@ class ProducerChecks(unittest.TestCase):
             self.assertTrue(gaps(receipt), receipt)
 
 
+from _invocation import load_tests  # noqa: F401  one invocation per test
+
 if __name__ == "__main__":
     unittest.main()

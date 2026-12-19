@@ -739,5 +739,7 @@ class AdmissionCorrection(unittest.TestCase):
         self.assert_refused(self.proof(), "holds more than its record table")
 
 
+from _invocation import load_tests  # noqa: F401  one invocation per test
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,9 @@
 schema: l9.github-settings.repo/v1
 repository: .github
 observed:
-  at: '2026-11-20T16:59:00Z'
+  # Re-observed 2026-12-17T21:38:00Z (PIN-BYPASS): l9_settings plan against live
+  # reported no change for every declared setting; merge-que is read from live.
+  at: '2026-12-17T21:38:00Z'
   method: GitHub REST, repository-scoped endpoints, read through the agent proxy
   unreadable:
   - actions/permissions
@@ -44,4 +46,44 @@ rulesets:
     parameters:
       review_on_push: true
       review_draft_pull_requests: true
+  bypass_actors: []
+# Live ruleset 29021788, declared exactly as read at 2026-12-17T21:38:00Z (PIN-BYPASS).
+# Its live bypass_actors is empty. The repo-birth App bypass this lane first added
+# was withdrawn in remediation (F-428-1, L9-ORG-013): see
+# docs/campaigns/cg-drain-12-16/lanes/PIN-BYPASS.md, Remediation decision.
+- name: merge-que
+  target: branch
+  enforcement: active
+  conditions:
+    ref_name:
+      exclude: []
+      include:
+      - ~DEFAULT_BRANCH
+  rules:
+  - type: pull_request
+    parameters:
+      required_approving_review_count: 0
+      dismiss_stale_reviews_on_push: false
+      required_reviewers: []
+      require_code_owner_review: false
+      dismissal_restriction:
+        enabled: false
+        allowed_actors: []
+      require_last_push_approval: false
+      required_review_thread_resolution: false
+      require_extra_approval_for_unattributed_changes: false
+      allowed_merge_methods:
+      - merge
+      - squash
+      - rebase
+  - type: merge_queue
+    parameters:
+      merge_method: MERGE
+      max_entries_to_build: 10
+      min_entries_to_merge: 1
+      max_entries_to_merge: 10
+      min_entries_to_merge_wait_minutes: 0
+      grouping_strategy: ALLGREEN
+      check_response_timeout_minutes: 60
+  - type: non_fast_forward
   bypass_actors: []
