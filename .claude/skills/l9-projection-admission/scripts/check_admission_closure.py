@@ -526,6 +526,12 @@ class Tree:
             store.reads[key] = data
         return bytes(data)
 
+    def is_dir(self, rel: str) -> bool:
+        if self.ref is None:
+            return (self.repo / rel).is_dir()
+        done = run_git(self.repo, "cat-file", "-t", f"{self.ref}:{rel}")
+        return done.returncode == 0 and done.stdout.strip() == "tree"
+
     def listdir(self, rel: str) -> list[str]:
         if self.ref is None:
             path = self.repo / rel
@@ -1893,6 +1899,48 @@ def _release_files(tree: Tree, version: str) -> dict[str, str | None]:
     return files
 
 
+EVIDENCE_ENVELOPE = re.compile(r"^v\d+\.\d+\.\d+\.json$")
+
+
+def _evidence_sequence(head: Tree, main: Tree, entry: str) -> list[str]:
+    """The evidence entry is exempt only as a directory of v<semver>.json envelopes.
+
+    Envelopes on main are append-only, like releases: each survives at HEAD byte for
+    byte. A new envelope may appear at HEAD (the runtime commits the captured envelope
+    on the candidate before it reaches main).
+    """
+    ev = runtime.EVIDENCE_DIR
+    gaps: list[str] = []
+    for tree, where in ((main, "main"), (head, "HEAD")):
+        if entry not in tree.listdir(RELEASES):
+            continue
+        if not tree.is_dir(ev):
+            gaps.append(f"{ev} on {where} is not a directory")
+            continue
+        odd = [n for n in tree.listdir(ev) if not EVIDENCE_ENVELOPE.match(n)]
+        odd += [
+            n
+            for n in tree.listdir(ev)
+            if EVIDENCE_ENVELOPE.match(n) and tree.is_dir(f"{ev}/{n}")
+        ]
+        if odd:
+            gaps.append(f"{ev} on {where} holds non-envelope entries {sorted(odd)}")
+    if not main.is_dir(ev):
+        return gaps
+    for name in main.listdir(ev):
+        if not EVIDENCE_ENVELOPE.match(name):
+            continue
+        on_main = main.read(f"{ev}/{name}")
+        at_head = head.read(f"{ev}/{name}")
+        if at_head is None:
+            gaps.append(f"admission evidence {name} exists on main but not at HEAD")
+        elif on_main is not None and sha_bytes(at_head) != sha_bytes(on_main):
+            gaps.append(
+                f"admission evidence {name} is immutable on main but differs at HEAD"
+            )
+    return gaps
+
+
 def release_sequence(head: Tree, main: Tree) -> dict[str, Any]:
     """Release history is append-only and a new release is the next one in sequence.
 
@@ -1916,10 +1964,18 @@ def release_sequence(head: Tree, main: Tree) -> dict[str, Any]:
             continue
         if _release_files(main, version) != _release_files(head, version):
             gaps.append(f"release {version} is immutable on main but differs at HEAD")
+    # The admission runtime keeps captured evidence beside the releases
+    # (runtime.EVIDENCE_DIR); that one directory is not a release entry.
+    evidence_entry = runtime.EVIDENCE_DIR.rsplit("/", 1)[-1]
     for tree, where in ((main, "main"), (head, "HEAD")):
-        odd = [n for n in tree.listdir(RELEASES) if not VERSION_DIR.match(n)]
+        odd = [
+            n
+            for n in tree.listdir(RELEASES)
+            if not VERSION_DIR.match(n) and n != evidence_entry
+        ]
         if odd:
             gaps.append(f"{RELEASES} on {where} holds non-version entries {odd}")
+    gaps.extend(_evidence_sequence(head, main, evidence_entry))
     new = [v for v in at_head if v not in on_main]
     if len(new) > 1:
         gaps.append(
