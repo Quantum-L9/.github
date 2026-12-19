@@ -307,3 +307,17 @@ class ReleaseWorkflowTokenTests(unittest.TestCase):
         self.assertEqual(
             verifying[0].get("env", {}).get("GH_TOKEN"), "${{ github.token }}"
         )
+
+    def test_release_install_step_has_no_token(self) -> None:
+        import yaml
+
+        workflow = ROOT.parent / ".github" / "workflows" / "policy-provenance.yml"
+        document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+        steps = document["jobs"]["release"]["steps"]
+        installing = [
+            step for step in steps if "pip install" in str(step.get("run", ""))
+        ]
+        self.assertTrue(installing)
+        for step in installing:
+            self.assertNotIn("verify_release.py", str(step.get("run", "")))
+            self.assertNotIn("GH_TOKEN", step.get("env", {}) or {})
