@@ -1,0 +1,7 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+  "canonical_sources": [
+    "l9.source/receipt-catalog@1"
+  ]
+}

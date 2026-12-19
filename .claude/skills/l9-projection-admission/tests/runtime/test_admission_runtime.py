@@ -768,6 +768,58 @@ class SubjectBinding(_Case):
             any("not in its history" in r for r in verdict.reasons), verdict
         )
 
+    def _unreadable_github(self) -> Any:
+        """A reader whose every read fails the way Core's token-less run fails."""
+        rt = runtime()
+
+        def read(*_: Any, **__: Any) -> Any:
+            raise rt.EvidenceUnavailable(
+                rt.EVIDENCE_UNAVAILABLE, "GitHub read failed: no GH_TOKEN"
+            )
+
+        reader = rt.RecordedGitHub(
+            pulls={}, reviews={}, comments={}, permissions={}, main_commits=set()
+        )
+        for name in ("comment", "pull", "permission", "on_main"):
+            setattr(reader, name, read)
+        return reader
+
+    def test_an_unreadable_decision_main_does_not_carry_is_pending(self) -> None:
+        """The decision's own pull request before it merges, judged without a GitHub token:
+        main holds no packet, so the release is pending, not unresolved."""
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        _git(checkout, "update-ref", "refs/remotes/origin/main", subject["commit"])
+        for github in (self._unreadable_github(), None):
+            for ref in (None, "HEAD"):
+                verdict = rt.evaluate_release(
+                    checkout, subject["version"], github=github, ref=ref
+                )
+                self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+                self.assertEqual(verdict.failure, rt.UNMERGED, verdict)
+                self.assertTrue(any("not on origin/main" in r for r in verdict.reasons))
+
+    def test_an_unreadable_decision_main_carries_stays_unresolved(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        _git(checkout, "update-ref", "refs/remotes/origin/main", subject["merge"])
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=self._unreadable_github()
+        )
+        self.assertEqual(verdict.status, "UNRESOLVED", verdict)
+
+    def test_readable_evidence_decides_whatever_the_checkouts_main_holds(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        _git(checkout, "update-ref", "refs/remotes/origin/main", subject["commit"])
+        verdict = rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+        self.assertEqual(verdict.status, "ADMITTED", verdict)
+
     def test_checkout_without_the_subject_commit_is_not_admitted(self) -> None:
         rt = runtime()
         subject = _subject()
