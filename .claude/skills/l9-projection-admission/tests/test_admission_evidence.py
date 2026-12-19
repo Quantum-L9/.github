@@ -1826,3 +1826,34 @@ from _invocation import load_tests  # noqa: F401  one invocation per test
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RealHistoryCandidateFirstAdmission(unittest.TestCase):
+    """v3.61.0 was admitted candidate-first: its semantics reached main in #425 with v3.62.0
+    stacked into the same merge, so its admission commit (the merge of #432) also carries
+    v3.62.0's unadmitted files. Its release record is inventoried against the subject the
+    owner approved, not against that merge's tree. Reads the repository's own history."""
+
+    def test_the_release_record_is_proven_against_the_approved_subject(self):
+        main = cac.Tree(REPO_ROOT, "HEAD")
+        self.assertIn("v3.61.0", cac.release_versions(main))
+        proof = vae.release_admission(REPO_ROOT, main, "v3.61.0")
+        self.assertEqual(proof["status"], "pass", proof["gaps"])
+        self.assertEqual(
+            proof["subject_commit"], "f1fec711258a6ae96342bf62823ab464441a84c1"
+        )
+        self.assertNotEqual(proof["subject_commit"], proof["admission_commit"])
+        self.assertEqual(
+            proof["admitted_semantics_tree"],
+            "35c11222edf24ab3407a56178f44a068c4c48fe8",
+        )
+        # The admission commit's own tree is not the approved one: inventoried there, the
+        # record would name v3.62.0's files as gaps.
+        merged = cac.git_out(
+            REPO_ROOT, "rev-parse", f"{proof['admission_commit']}:semantics"
+        )
+        self.assertNotEqual(merged, proof["admitted_semantics_tree"])
+        direct = cac.release_inventory(
+            cac.Tree(REPO_ROOT, proof["admission_commit"]), "v3.61.0"
+        )
+        self.assertNotEqual(direct["status"], "pass")
