@@ -1068,17 +1068,62 @@ def merge_evidence_problems(number: int, github: GitHub) -> list[str]:
     return [reason]
 
 
-def binding_problems(checkout: Path, tree: str, merge_sha: str) -> list[str]:
-    """The merged ``semantics/`` must be exactly the approved tree."""
+def binding_problems(
+    checkout: Path,
+    tree: str,
+    merge_sha: str,
+    *,
+    version: str | None = None,
+    commit: str | None = None,
+) -> list[str]:
+    """The owner's decision admits exactly the approved tree, and main must carry it.
+
+    The plain case: the decision's merge commit carries exactly the approved ``semantics/``
+    tree. That is every release admitted by the pull request that introduced its semantics.
+
+    The candidate-first case: a release whose semantics were merged to main as a candidate
+    before the decision, with a later candidate merged on top of it. Main then carries more
+    than this release, and no merge can carry the approved tree again. The decision still
+    binds when all of these hold, and nothing else does:
+
+    - the approved subject commit (*commit*) is an ancestor of the decision's merge, so main
+      contains the approved subject;
+    - the decision's merge changes no ``semantics/`` (its tree is its first parent's), so the
+      decision brings in nothing the owner did not see;
+    - a release above *version* was already recorded on main before the merge (at its first
+      parent). The semantics main holds beyond the approved tree belong to that release,
+      which needs its own decision: until then it is pending and is never read as admitted.
+
+    The approved tree stays the tree of the subject commit, and the subject is still derived
+    from the admitted predecessor to that commit, so the owner's line is unchanged.
+    """
     merged = semantics_tree(checkout, merge_sha)
     if merged is None:
         return [f"merge commit {merge_sha} has no semantics/ tree in the checkout"]
-    if merged != tree:
+    if merged == tree:
+        return []
+    mismatch = (
+        f"merge commit {merge_sha} carries semantics/ tree {merged}, "
+        f"not the approved tree {tree}"
+    )
+    if version is None or commit is None:
+        return [mismatch]
+    parent = _commit_of(checkout, f"{merge_sha}^1")
+    if parent is None:
+        return [mismatch + f": merge commit {merge_sha} has no parent in the checkout"]
+    if not _is_ancestor(checkout, commit, merge_sha):
+        return [mismatch + f": the approved subject {commit} is not in its history"]
+    if semantics_tree(checkout, parent) != merged:
+        return [mismatch + ": the decision's own merge changed semantics/"]
+    try:
+        later = [v for v in _versions_at(checkout, parent) if _key(v) > _key(version)]
+    except RuntimeInputError:
+        later = []
+    if not later:
         return [
-            (
-                f"merge commit {merge_sha} carries semantics/ tree {merged}, "
-                f"not the approved tree {tree}"
-            )
+            mismatch
+            + f": no release above {version} was recorded on main before the merge, "
+            "so nothing accounts for the difference"
         ]
     return []
 
@@ -1584,7 +1629,9 @@ def _evaluate_release(
             if order and failure is None:
                 failure = OWNER_APPROVAL_ABSENT
             if merge_sha is not None:
-                bound_problems = binding_problems(checkout, tree, merge_sha)
+                bound_problems = binding_problems(
+                    checkout, tree, merge_sha, version=version, commit=commit
+                )
                 problems += bound_problems
                 if bound_problems and failure is None:
                     failure = SUBJECT_MISMATCH

@@ -665,6 +665,109 @@ class SubjectBinding(_Case):
         self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
         self.assertTrue(any("approved tree" in r for r in verdict.reasons), verdict)
 
+    def _candidate_first(
+        self,
+        subject: dict[str, str],
+        *,
+        later_release: bool = True,
+        later_lands_in_the_decision: bool = False,
+        decision_edits_semantics: bool = False,
+        subject_in_history: bool = True,
+    ) -> Path:
+        """Main as the candidate-first flow leaves it.
+
+        The approved subject is the root commit. A later candidate then lands on main on
+        top of it (its ``semantics/`` and, with *later_release*, its release record). The
+        decision's merge adds this release's record and packet and nothing else, unless a
+        flag says otherwise.
+        """
+        root = self.root
+        _subject_commit(root)
+        objects = Path(
+            _git(REPO, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        )
+        (root / ".git" / "objects" / "info" / "alternates").write_text(
+            f"{objects / 'objects'}\n", encoding="utf-8"
+        )
+        releases = root / "docs" / "semantic-foundation"
+
+        def record_later() -> None:
+            (releases / "v9.1.0").mkdir(parents=True)
+            (releases / "v9.1.0" / "README.md").write_text(
+                "Status: **ADDITIVE SUCCESSOR CANDIDATE**\n", encoding="utf-8"
+            )
+
+        (root / "semantics" / "later.yaml").write_text("fixture: later candidate\n")
+        if later_release and not later_lands_in_the_decision:
+            record_later()
+        parent = subject["commit"] if subject_in_history else None
+        on_main = _commit(root, "a later candidate lands on main", parent=parent)
+        if later_release and later_lands_in_the_decision:
+            record_later()
+        if decision_edits_semantics:
+            (root / "semantics" / "later.yaml").write_text("fixture: slipped in\n")
+        rel = releases / subject["version"]
+        rel.mkdir(parents=True)
+        (rel / "README.md").write_text(
+            "Release status: **admitted additive successor**\n", encoding="utf-8"
+        )
+        (rel / "admission-decision.json").write_text(
+            json.dumps(_packet(subject)), encoding="utf-8"
+        )
+        subject["merge"] = _commit(root, "admission", parent=on_main)
+        return root
+
+    def _verdict(self, checkout: Path, subject: dict[str, str]) -> Any:
+        rt = runtime()
+        return rt.evaluate_release(
+            checkout, subject["version"], github=_github(rt, subject)
+        )
+
+    def test_a_release_under_a_later_candidate_on_main_is_admitted(self) -> None:
+        """Candidate-first: main carries a later candidate on top of the approved subject,
+        so no merge can carry the approved tree. The decision binds the subject commit."""
+        subject = _subject()
+        verdict = self._verdict(self._candidate_first(subject), subject)
+        self.assertEqual(verdict.status, "ADMITTED", verdict)
+        self.assertEqual(verdict.approved_tree, subject["tree"], verdict)
+        self.assertEqual(verdict.subject_commit, subject["commit"], verdict)
+
+    def test_extra_semantics_no_later_release_accounts_for_are_not_admitted(
+        self,
+    ) -> None:
+        subject = _subject()
+        checkout = self._candidate_first(subject, later_release=False)
+        verdict = self._verdict(checkout, subject)
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        self.assertTrue(any("no release above" in r for r in verdict.reasons), verdict)
+
+    def test_a_later_release_recorded_only_by_the_decision_does_not_count(self) -> None:
+        subject = _subject()
+        checkout = self._candidate_first(subject, later_lands_in_the_decision=True)
+        verdict = self._verdict(checkout, subject)
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        self.assertTrue(any("no release above" in r for r in verdict.reasons), verdict)
+
+    def test_a_decision_that_changes_semantics_under_a_later_candidate_is_not_admitted(
+        self,
+    ) -> None:
+        subject = _subject()
+        checkout = self._candidate_first(subject, decision_edits_semantics=True)
+        verdict = self._verdict(checkout, subject)
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        self.assertTrue(
+            any("changed semantics/" in r for r in verdict.reasons), verdict
+        )
+
+    def test_an_approved_subject_outside_mains_history_is_not_admitted(self) -> None:
+        subject = _subject()
+        checkout = self._candidate_first(subject, subject_in_history=False)
+        verdict = self._verdict(checkout, subject)
+        self.assertEqual(verdict.status, "NOT_ADMITTED", verdict)
+        self.assertTrue(
+            any("not in its history" in r for r in verdict.reasons), verdict
+        )
+
     def test_checkout_without_the_subject_commit_is_not_admitted(self) -> None:
         rt = runtime()
         subject = _subject()
