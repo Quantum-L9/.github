@@ -1,0 +1,15 @@
+{
+  "version": "v3.61.0",
+  "candidate_commit": "f1fec711258a6ae96342bf62823ab464441a84c1",
+  "approved_semantics_tree": "35c11222edf24ab3407a56178f44a068c4c48fe8",
+  "admitted_predecessor": "v3.60.0",
+  "subject_digest": "sha256:4f5a1bc84fd47e279f01b50b31647cd211ccf7c7a23ac5d6c9f12e4341393dbb",
+  "refusal": null,
+  "main_at_measurement": "d75ff1d97f174bf9ea82d4b3ac4cec883b8fb870",
+  "main_semantics_tree": "1643885ea5e6631ed9df2609b305f8ea23a5de87",
+  "owner_line": "ADMIT-SUBJECT v3.61.0 35c11222edf24ab3407a56178f44a068c4c48fe8 sha256:4f5a1bc84fd47e279f01b50b31647cd211ccf7c7a23ac5d6c9f12e4341393dbb verify=PASS",
+  "binding_against_main": [],
+  "binding_against_main_before_430": [
+    "merge commit d75ff1d97f174bf9ea82d4b3ac4cec883b8fb870 carries semantics/ tree 1643885ea5e6631ed9df2609b305f8ea23a5de87, not the approved tree 35c11222edf24ab3407a56178f44a068c4c48fe8"
+  ]
+}

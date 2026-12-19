@@ -1257,6 +1257,30 @@ def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[
     return []
 
 
+def decision_not_on_main(checkout: Path, version: str) -> str | None:
+    """Why the packet being evaluated cannot be effective yet, or None.
+
+    A decision takes effect only when its pull request merges and that merge puts the packet
+    on main (``effectiveness_problems``, ``packet_merge_problems``). So when the checkout
+    knows main (``MAIN_REF``) and main holds no packet for *version*, the packet under
+    evaluation is a decision that has not merged: pending, never admitted. That is read
+    from git alone. It can only ever say "not yet": a checkout whose main is stale reports a
+    merged decision as pending until it fetches, never the reverse. A checkout that does not
+    know main (no ``MAIN_REF``) is not judged here.
+
+    Consulted only when the GitHub evidence could not be read. Evidence that can be read
+    decides the release, whatever this checkout's main holds.
+    """
+    if not _resolves(checkout, MAIN_REF):
+        return None
+    if _packet_texts(checkout, version, MAIN_REF):
+        return None
+    return (
+        f"{version}: its decision packet is not on {MAIN_REF}: "
+        "the pull request holding the decision is not merged"
+    )
+
+
 def decision_order_problems(
     packet: dict[str, Any], number: int, github: GitHub
 ) -> list[str]:
@@ -1603,11 +1627,27 @@ def _evaluate_release(
         approved_tree=tree,
         authority_ref=packet["authority_ref"],
     )
+
+    def unmerged_or(unresolved: Verdict) -> Verdict:
+        # The owner record and the merge could not be read (Core's run has no GitHub token).
+        # One thing is still known from git alone: a packet main does not carry cannot have
+        # taken effect. That is the decision's own pull request before it merges: pending,
+        # never unresolved. A packet main does carry stays unresolved until it can be read.
+        try:
+            waiting = decision_not_on_main(checkout, version)
+        except RuntimeInputError:
+            return unresolved
+        if waiting is None:
+            return unresolved
+        return verdict(NOT_ADMITTED, [waiting, *unresolved.reasons], UNMERGED)
+
     if github is None:
-        return verdict(
-            UNRESOLVED,
-            ["no GitHub reader: the owner record cannot be read"],
-            EVIDENCE_UNAVAILABLE,
+        return unmerged_or(
+            verdict(
+                UNRESOLVED,
+                ["no GitHub reader: the owner record cannot be read"],
+                EVIDENCE_UNAVAILABLE,
+            )
         )
     # Every GitHub and git read of the owner record, the merge and its binding is inside
     # one typed boundary: evidence that cannot be read is UNRESOLVED, evidence that is read
@@ -1646,7 +1686,8 @@ def _evaluate_release(
                     failure = SUBJECT_MISMATCH
                 bound["merge_commit"] = merge_sha
     except RuntimeInputError as exc:
-        return unreadable("admission evidence unreadable", exc)
+        unread = unreadable("admission evidence unreadable", exc)
+        return unmerged_or(unread) if unread.status == UNRESOLVED else unread
     if refusals:
         return verdict(REFUSED, refusals + problems, ADMISSION_REFUSED)
     if problems:
