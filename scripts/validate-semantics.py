@@ -842,6 +842,191 @@ def check_derivation_sources(
         )
 
 
+# RC-050 (v3.61.0, ADR-053, Quantum-L9/.github#425 F-425-3): evidence reuse in
+# the receipt catalog is pinned by a semantic check, not only by HASHES drift.
+# Once the catalog declares any part of reuse (reuse_basis, reuse_rule,
+# reuse_is_authority or the reusable_as_current_for relation), every part must be
+# present: reuse_basis stays optional (outside required_semantics), reuse confers
+# no authority, the relation binds receipt to reuse_basis, the specialization rule
+# is declared, and the global verification rule stays true. A catalog that
+# declares no reuse (every release before v3.61.0) passes unchanged.
+RECEIPT_CATALOG_PATH = "semantics/receipt_catalog.yaml"
+RC050_SPECIALIZATION_RULE = (
+    "specialization_declaring_reuse_must_name_its_reuse_basis_fields"
+)
+
+
+def _evaluate_rc050(docs: dict[str, dict], report: Report) -> bool:
+    """Return True when the catalog declares reuse (and was checked)."""
+    catalog = docs.get(RECEIPT_CATALOG_PATH)
+    if not isinstance(catalog, dict):
+        report.fail(
+            "RC-050", RECEIPT_CATALOG_PATH, "document", None, "receipt catalog missing"
+        )
+        return True
+    kernel = catalog.get("receipt_kernel") or {}
+    fields = kernel.get("field_semantics") or {}
+    currentness = kernel.get("currentness") or {}
+    relations = catalog.get("receipt_relations") or {}
+    declared = (
+        "reuse_basis" in fields
+        or "reuse_rule" in currentness
+        or "reuse_is_authority" in currentness
+        or "reusable_as_current_for" in relations
+    )
+    if not declared:
+        return False
+    path = RECEIPT_CATALOG_PATH
+    if not str(fields.get("reuse_basis") or "").strip():
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.field_semantics.reuse_basis",
+            fields.get("reuse_basis"),
+            "reuse is declared but reuse_basis is not defined",
+        )
+    if "reuse_basis" in (kernel.get("required_semantics") or []):
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.required_semantics",
+            "reuse_basis",
+            "reuse_basis must stay optional (outside required_semantics)",
+        )
+    if not str(currentness.get("reuse_rule") or "").strip():
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.currentness.reuse_rule",
+            currentness.get("reuse_rule"),
+            "reuse is declared but reuse_rule is not defined",
+        )
+    if currentness.get("reuse_is_authority") is not False:
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_kernel.currentness.reuse_is_authority",
+            currentness.get("reuse_is_authority"),
+            "reuse must confer no authority (must be false)",
+        )
+    relation = relations.get("reusable_as_current_for")
+    if (
+        not isinstance(relation, dict)
+        or relation.get("subject") != "receipt"
+        or relation.get("object") != "reuse_basis"
+    ):
+        report.fail(
+            "RC-050",
+            path,
+            "receipt_relations.reusable_as_current_for",
+            relation,
+            "relation must bind subject receipt to object reuse_basis",
+        )
+    rules = (catalog.get("specialization_contract") or {}).get("rules") or []
+    if RC050_SPECIALIZATION_RULE not in rules:
+        report.fail(
+            "RC-050",
+            path,
+            "specialization_contract.rules",
+            RC050_SPECIALIZATION_RULE,
+            "a reuse-declaring specialization must be required to name its reuse_basis fields",
+        )
+    global_rules = catalog.get("global_rules") or {}
+    if (
+        global_rules.get("verification_must_not_depend_only_on_the_recorded_verdict")
+        is not True
+    ):
+        report.fail(
+            "RC-050",
+            path,
+            "global_rules.verification_must_not_depend_only_on_the_recorded_verdict",
+            global_rules.get(
+                "verification_must_not_depend_only_on_the_recorded_verdict"
+            ),
+            "declaring reuse must not relax the global verification rule",
+        )
+    return True
+
+
+def check_rc050(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    declared = _evaluate_rc050(docs, report)
+    if len(report.failures) != before:
+        return
+    if not declared:
+        report.ok(
+            "RC-050", "receipt catalog declares no evidence reuse; nothing to pin"
+        )
+        return
+
+    def m(fn):
+        d = copy.deepcopy(docs)
+        fn(d[RECEIPT_CATALOG_PATH])
+        return d
+
+    def kernel(c: dict) -> dict:
+        return c["receipt_kernel"]
+
+    cases = [
+        (
+            "reuse_is_authority true",
+            lambda c: kernel(c)["currentness"].update(reuse_is_authority=True),
+        ),
+        (
+            "reuse_is_authority removed",
+            lambda c: kernel(c)["currentness"].pop("reuse_is_authority"),
+        ),
+        (
+            "reuse_basis made required",
+            lambda c: kernel(c)["required_semantics"].append("reuse_basis"),
+        ),
+        (
+            "reuse_basis removed",
+            lambda c: kernel(c)["field_semantics"].pop("reuse_basis"),
+        ),
+        ("reuse_rule removed", lambda c: kernel(c)["currentness"].pop("reuse_rule")),
+        (
+            "relation retargeted",
+            lambda c: c["receipt_relations"]["reusable_as_current_for"].update(
+                object="claim"
+            ),
+        ),
+        (
+            "specialization rule removed",
+            lambda c: c["specialization_contract"]["rules"].remove(
+                RC050_SPECIALIZATION_RULE
+            ),
+        ),
+        (
+            "global verification rule relaxed",
+            lambda c: c["global_rules"].update(
+                verification_must_not_depend_only_on_the_recorded_verdict=False
+            ),
+        ),
+    ]
+    rejected = 0
+    for label, fn in cases:
+        probe = Report()
+        _evaluate_rc050(m(fn), probe)
+        if probe.failures:
+            rejected += 1
+        else:
+            report.fail(
+                "RC-050",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-050",
+            "receipt-catalog evidence reuse is complete: reuse_basis optional, reuse_is_authority false, "
+            "reusable_as_current_for binds receipt to reuse_basis, specialization rule declared, global "
+            f"verification rule true; {rejected} negative cases rejected",
+        )
+
+
 def check_rc004(docs: dict[str, dict], report: Report) -> None:
     profiles_path = "semantics/projection_profiles.yaml"
     catalog = docs.get(profiles_path)
@@ -21572,6 +21757,466 @@ def check_rc048(docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-049 (cg-drain-12-16 lane LAW-IR-ADMIT; Founder answers MC-A-MI-D1 = 1 and
+# MC-A-MI-D2 = 1; candidate Quantum-L9/.github#418). l9.schema/law-ir@1 completes the
+# declared l9.law-ir/v1 (ir_catalog.yaml). It is a canonical profile-less IR schema
+# listed once under requires.artifact_schemas, whose const is that IR id and whose
+# semantic rules are enforced by logic-sat/v1, the Stage 7 (laws) solver. That solver
+# is realized only through one validation binding of family LocalSATBinding, and no
+# required capability of it may claim a value without a recorded fact basis, so the
+# binding stays incompatible_until_resolved until cited and qualified. The reference
+# suite scripts/law_ir.py runs over ops/fixtures/law-ir/ and every case must pass.
+RC049_SCHEMA = "semantics/law_ir.schema.yaml"
+RC049_ARTIFACT = "l9.schema/law-ir@1"
+RC049_IR = "l9.law-ir/v1"
+RC049_SOLVER = "logic-sat/v1"
+RC049_STAGE = "laws"
+RC049_FAMILY = "LocalSATBinding"
+RC049_FIXTURES = "ops/fixtures/law-ir"
+RC049_NARROWABLE = ("PASS", "FAIL")
+RC049_GUARD_RULE = "the_binding_may_only_narrow_a_law_ir_result_to_unknown_and_never_reinterprets_sat_unsat_or_a_verdict"
+# Keys through which a binding would restate the meaning law_ir.schema.yaml fixes.
+RC049_REINTERPRETING_KEYS = frozenset(
+    {
+        "sat_means",
+        "unsat_means",
+        "verdicts",
+        "query_kinds",
+        "law_result",
+        "result_overrides",
+    }
+)
+
+
+def _rc049_reinterpretations(node: object, where: str, out: list[str]) -> None:
+    """Collect every location where a binding restates SAT, UNSAT or verdict meaning."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{where}.{key}"
+            if key in RC049_REINTERPRETING_KEYS:
+                out.append(here)
+            _rc049_reinterpretations(value, here, out)
+    elif isinstance(node, list):
+        for i, item in enumerate(node):
+            _rc049_reinterpretations(item, f"{where}[{i}]", out)
+
+
+def _rc049_problems(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """Registration problems as (path, field, value, message); empty when closed."""
+    out: list[tuple[str, str, object, str]] = []
+    schema = _mapping(docs.get(RC049_SCHEMA))
+    if not schema:
+        return [(RC049_SCHEMA, "file", None, "law-IR schema missing or unparsable")]
+    for field, want in (
+        ("schema", "l9.schema-definition/v1"),
+        ("canonical", True),
+        ("artifact_id", RC049_ARTIFACT),
+    ):
+        if schema.get(field) != want:
+            out.append((RC049_SCHEMA, field, schema.get(field), f"expected {want!r}"))
+    if _mapping(schema.get("authority")).get("authority_class") != "canonical":
+        out.append(
+            (
+                RC049_SCHEMA,
+                "authority.authority_class",
+                _mapping(schema.get("authority")).get("authority_class"),
+                "expected 'canonical'",
+            )
+        )
+    if "candidate" in schema:
+        out.append(
+            (
+                RC049_SCHEMA,
+                "candidate",
+                "present",
+                "an admitted schema carries no candidate block",
+            )
+        )
+    const = _mapping(_mapping(_mapping(schema.get("properties")).get("schema"))).get(
+        "const"
+    )
+    if const != RC049_IR:
+        out.append(
+            (RC049_SCHEMA, "properties.schema.const", const, f"expected {RC049_IR}")
+        )
+    governed = _mapping(schema.get("governed_by"))
+    if "projection_profile_ref" in governed or "composition_profile_ref" in governed:
+        out.append(
+            (
+                RC049_SCHEMA,
+                "governed_by",
+                governed,
+                "an IR schema names no governing profile",
+            )
+        )
+    contracts = {
+        _mapping(e).get("id")
+        for e in _list(_mapping(docs.get("semantics/contracts.yaml")).get("contracts"))
+    }
+    refs = _list(governed.get("contracts"))
+    if not refs or any(r not in contracts for r in refs):
+        out.append(
+            (
+                RC049_SCHEMA,
+                "governed_by.contracts",
+                refs,
+                "missing or undefined contract",
+            )
+        )
+    enforcement = str(_mapping(schema.get("enforcement")).get("semantic_rules") or "")
+    if not enforcement.startswith(RC049_SOLVER):
+        out.append(
+            (
+                RC049_SCHEMA,
+                "enforcement.semantic_rules",
+                enforcement[:60],
+                f"must name {RC049_SOLVER}",
+            )
+        )
+
+    irs = [
+        _mapping(e)
+        for e in _list(_mapping(docs.get("semantics/ir_catalog.yaml")).get("irs"))
+        if _mapping(e).get("id") == RC049_IR
+    ]
+    if (
+        len(irs) != 1
+        or irs[0].get("schema") != RC049_ARTIFACT
+        or irs[0].get("semantic_class") != "law_ir"
+    ):
+        out.append(
+            (
+                "semantics/ir_catalog.yaml",
+                "irs[l9.law-ir/v1].schema",
+                [e.get("schema") for e in irs],
+                f"exactly one {RC049_IR} entry with semantic_class law_ir and schema {RC049_ARTIFACT}",
+            )
+        )
+
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    if listed.count("law_ir.schema.yaml") != 1:
+        out.append(
+            (
+                "semantics/generic_compiler_manifest.yaml",
+                "requires.artifact_schemas",
+                listed.count("law_ir.schema.yaml"),
+                "law_ir.schema.yaml not listed exactly once",
+            )
+        )
+
+    solvers = [
+        _mapping(e)
+        for e in _list(
+            _mapping(docs.get("semantics/solver_catalog.yaml")).get("solvers")
+        )
+        if _mapping(e).get("id") == RC049_SOLVER
+    ]
+    if (
+        len(solvers) != 1
+        or solvers[0].get("stage") != RC049_STAGE
+        or "law_ir" not in _list(solvers[0].get("handles"))
+    ):
+        out.append(
+            (
+                "semantics/solver_catalog.yaml",
+                "solvers[logic-sat/v1]",
+                len(solvers),
+                f"exactly one {RC049_SOLVER} at stage {RC049_STAGE} handling law_ir",
+            )
+        )
+
+    catalog = _mapping(docs.get("semantics/binding_catalog.yaml"))
+    if RC049_FAMILY not in _list(catalog.get("validation_binding_families")):
+        out.append(
+            (
+                "semantics/binding_catalog.yaml",
+                "validation_binding_families",
+                RC049_FAMILY,
+                "family not declared",
+            )
+        )
+    if (
+        _mapping(catalog.get("compatibility")).get("unknown_capability")
+        != "incompatible_until_resolved"
+    ):
+        out.append(
+            (
+                "semantics/binding_catalog.yaml",
+                "compatibility.unknown_capability",
+                _mapping(catalog.get("compatibility")).get("unknown_capability"),
+                "expected incompatible_until_resolved",
+            )
+        )
+    sat = [
+        _mapping(b)
+        for b in _list(catalog.get("bindings"))
+        if _mapping(b).get("solver_ref") == RC049_SOLVER
+    ]
+    path = "semantics/binding_catalog.yaml#bindings"
+    if len(sat) != 1:
+        out.append(
+            (
+                path,
+                "solver_ref",
+                len(sat),
+                f"exactly one binding realizes {RC049_SOLVER}",
+            )
+        )
+        return out
+    b = sat[0]
+    for field, want in (
+        ("class", "validation"),
+        ("family", RC049_FAMILY),
+        ("stage", RC049_STAGE),
+        ("source_ir", "law_ir"),
+        ("schema_ref", RC049_ARTIFACT),
+    ):
+        if b.get(field) != want:
+            out.append(
+                (path, f"{b.get('id')}.{field}", b.get(field), f"expected {want!r}")
+            )
+    if (
+        _mapping(_mapping(b.get("provider")).get("semantic_ownership")).get("implied")
+        is not False
+    ):
+        out.append(
+            (
+                path,
+                f"{b.get('id')}.provider.semantic_ownership.implied",
+                None,
+                "must be false",
+            )
+        )
+    # Q4 guard (law_ir.schema.yaml result_mapping.binding_guard): the binding takes the
+    # result mapping by reference and may only narrow a result to UNKNOWN.
+    encoding = _mapping(b.get("encoding"))
+    if not str(encoding.get("result_mapping") or "").startswith(
+        "law_ir.schema.yaml#result_mapping"
+    ):
+        out.append(
+            (
+                path,
+                f"{b.get('id')}.encoding.result_mapping",
+                encoding.get("result_mapping"),
+                "must take law_ir.schema.yaml#result_mapping by reference",
+            )
+        )
+    narrowing = encoding.get("result_narrowing", [])
+    if not isinstance(narrowing, list):
+        out.append(
+            (path, f"{b.get('id')}.encoding.result_narrowing", narrowing, "not a list")
+        )
+        narrowing = []
+    for entry in narrowing:
+        entry = _mapping(entry)
+        if entry.get("to") != "UNKNOWN" or entry.get("from") not in RC049_NARROWABLE:
+            out.append(
+                (
+                    path,
+                    f"{b.get('id')}.encoding.result_narrowing",
+                    entry,
+                    (
+                        "a binding may only narrow PASS or FAIL to UNKNOWN; it never upgrades "
+                        "UNKNOWN or flips a verdict"
+                    ),
+                )
+            )
+    found: list[str] = []
+    _rc049_reinterpretations(b, "", found)
+    for where in found:
+        out.append(
+            (
+                path,
+                f"{b.get('id')}{where}",
+                where.rsplit(".", 1)[-1],
+                "a binding never states its own SAT, UNSAT or verdict meanings",
+            )
+        )
+    if RC049_GUARD_RULE not in _list(b.get("rules")):
+        out.append((path, f"{b.get('id')}.rules", None, f"{RC049_GUARD_RULE} missing"))
+    caps = _mapping(b.get("required_capabilities"))
+    if not caps:
+        out.append(
+            (
+                path,
+                f"{b.get('id')}.required_capabilities",
+                None,
+                "no required capability declared",
+            )
+        )
+    for name, cap in caps.items():
+        cap = _mapping(cap)
+        if cap.get("status") != "unknown" and cap.get("fact_basis") in (None, "none"):
+            out.append(
+                (
+                    path,
+                    f"{b.get('id')}.required_capabilities.{name}",
+                    cap.get("status"),
+                    "a capability value needs a recorded fact basis; uncited it stays unknown",
+                )
+            )
+    if "provider_does_not_become_semantic_owner" not in _list(b.get("rules")):
+        out.append(
+            (
+                path,
+                f"{b.get('id')}.rules",
+                None,
+                "provider_does_not_become_semantic_owner missing",
+            )
+        )
+
+    stage = [
+        _mapping(s)
+        for p in _list(
+            _mapping(docs.get("semantics/compilation_profiles.yaml")).get("profiles")
+        )
+        if _mapping(p).get("id") == "l9.compilation/product-build@1"
+        for s in _list(_mapping(p).get("stages"))
+        if _mapping(s).get("id") == RC049_STAGE
+    ]
+    if (
+        len(stage) != 1
+        or _mapping(stage[0].get("validation")).get("solver_ref") != RC049_SOLVER
+    ):
+        out.append(
+            (
+                "semantics/compilation_profiles.yaml",
+                "l9.compilation/product-build@1.stages[laws].validation.solver_ref",
+                len(stage),
+                f"Stage 7 must declare {RC049_SOLVER}",
+            )
+        )
+    return out
+
+
+def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    for path, field, value, message in _rc049_problems(docs):
+        report.fail("RC-049", path, field, value, message)
+    if len(report.failures) != before:
+        return
+
+    # Negative controls: each mutation of an otherwise closed registration must be rejected.
+    def first_sat_binding(d: dict) -> dict:
+        return next(
+            b
+            for b in d["semantics/binding_catalog.yaml"]["bindings"]
+            if b.get("solver_ref") == RC049_SOLVER
+        )
+
+    mutations = {
+        "schema not canonical": lambda d: d[RC049_SCHEMA].__setitem__(
+            "canonical", False
+        ),
+        "candidate authority class": lambda d: d[RC049_SCHEMA]["authority"].__setitem__(
+            "authority_class", "candidate"
+        ),
+        "ir_catalog schema dropped": lambda d: next(
+            e for e in d["semantics/ir_catalog.yaml"]["irs"] if e.get("id") == RC049_IR
+        ).pop("schema"),
+        "manifest omits schema": lambda d: d[
+            "semantics/generic_compiler_manifest.yaml"
+        ]["requires"]["artifact_schemas"].remove("law_ir.schema.yaml"),
+        "uncited capability claimed": lambda d: first_sat_binding(d)[
+            "required_capabilities"
+        ]["decides_qf_lia_bounded"].__setitem__("status", "supported"),
+        "binding class target": lambda d: first_sat_binding(d).__setitem__(
+            "class", "target"
+        ),
+        "provider owns semantics": lambda d: first_sat_binding(d)["provider"][
+            "semantic_ownership"
+        ].__setitem__("implied", True),
+        # Q4 guard (F-418-7): a binding that upgrades UNKNOWN or flips a verdict is refused.
+        "binding upgrades UNKNOWN to PASS": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_narrowing", [{"from": "UNKNOWN", "to": "PASS"}]),
+        "binding flips FAIL to PASS": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_narrowing", [{"from": "FAIL", "to": "PASS"}]),
+        "binding flips PASS to FAIL": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_narrowing", [{"from": "PASS", "to": "FAIL"}]),
+        "binding restates UNSAT meaning": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("unsat_means", "UNSAT is PASS for bounded_reachability"),
+        "binding replaces the result mapping": lambda d: first_sat_binding(d)[
+            "encoding"
+        ].__setitem__("result_mapping", "SAT is PASS for every query kind"),
+        "binding drops the guard rule": lambda d: first_sat_binding(d)["rules"].remove(
+            RC049_GUARD_RULE
+        ),
+    }
+    rejected = 0
+    for label, mutate in mutations.items():
+        d = copy.deepcopy(docs)
+        try:
+            mutate(d)
+        except (KeyError, StopIteration, ValueError) as exc:
+            report.fail(
+                "RC-049",
+                RC049_SCHEMA,
+                "negative case",
+                label,
+                f"mutation could not apply: {exc}",
+            )
+            continue
+        if _rc049_problems(d):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-049", RC049_SCHEMA, "negative case", label, "mutation was accepted"
+            )
+    # Positive control: narrowing PASS or FAIL to UNKNOWN is the one permitted change.
+    d = copy.deepcopy(docs)
+    first_sat_binding(d)["encoding"]["result_narrowing"] = [
+        {"from": "PASS", "to": "UNKNOWN"},
+        {"from": "FAIL", "to": "UNKNOWN"},
+    ]
+    if _rc049_problems(d):
+        report.fail(
+            "RC-049",
+            RC049_SCHEMA,
+            "positive case",
+            "narrow to UNKNOWN",
+            "a narrowing to UNKNOWN was refused",
+        )
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import law_ir
+    finally:
+        sys.path.pop(0)
+    try:
+        passes, failures = law_ir.run_suite(root / RC049_FIXTURES, root / RC049_SCHEMA)
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        report.fail(
+            "RC-049",
+            RC049_FIXTURES,
+            "suite",
+            type(exc).__name__,
+            f"suite could not run: {exc}",
+        )
+        return
+    for line in failures:
+        report.fail("RC-049", RC049_FIXTURES, "suite", line[:80], line)
+    if not passes:
+        report.fail("RC-049", RC049_FIXTURES, "suite", 0, "suite reported no case")
+    if len(report.failures) == before:
+        report.ok(
+            "RC-049",
+            f"{RC049_ARTIFACT} is a canonical profile-less IR schema for {RC049_IR}, listed once under "
+            f"artifact_schemas and named by ir_catalog; {RC049_SOLVER} (stage {RC049_STAGE}) is realized only "
+            f"through one validation binding of family {RC049_FAMILY} whose capabilities claim nothing uncited; "
+            f"{rejected} negative registration cases rejected; law-IR suite {len(passes)} passed, 0 failed",
+        )
+
+
 # RC-042 (scu-2026-12, Quantum-L9/.github#307, decision OWN-1 #307 (a); lifecycle
 # phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
 # seed (payload id l9.repository-semantics/v1) by the owner-governed grammar alone:
@@ -24133,6 +24778,7 @@ def main(argv: list[str]) -> int:
     check_derivation_sources(
         "RC-011", "semantics/receipt_catalog.yaml", root, docs, report
     )
+    check_rc050(docs, report)
     check_rc003(docs, report)
     check_rc004(docs, report)
     check_rc005(docs, report)
@@ -24171,6 +24817,7 @@ def main(argv: list[str]) -> int:
     check_rc040_composition_root(root, docs, report)
     check_rc041(docs, report)
     check_rc048(docs, report)
+    check_rc049(root, docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)
     check_rc044(docs, report)
