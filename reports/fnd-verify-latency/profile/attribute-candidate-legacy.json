@@ -1,0 +1,368 @@
+{
+  "root": "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency",
+  "start": ".claude/skills/l9-projection-admission/tests",
+  "wall_seconds": 1214.484,
+  "tests_run": 725,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 1,
+  "was_successful": true,
+  "counts": {
+    "git:rev-parse": 48100,
+    "git:clone": 120,
+    "git:update-ref": 4424,
+    "git:show": 65248,
+    "git:ls-tree": 35984,
+    "git:read-tree": 30,
+    "git:hash-object": 40,
+    "git:update-index": 34,
+    "git:write-tree": 3824,
+    "git:commit-tree": 768,
+    "python": 2016,
+    "git:init": 2884,
+    "git:add": 8196,
+    "git:log": 11808,
+    "call:evaluate_release": 194,
+    "call:admitted_predecessor": 23,
+    "git:merge-base": 496,
+    "legacy": 240,
+    "call:legacy_evidence": 118,
+    "git:cat-file": 102035,
+    "call:derive_subject": 20,
+    "git:rev-list": 8,
+    "call:successor_verdict": 41,
+    "call:release_admission": 910,
+    "call:_admission_proof": 1034,
+    "git:config": 5208,
+    "git:commit": 4416,
+    "git:merge-tree": 268,
+    "git:diff": 640,
+    "git:checkout": 168,
+    "proc:make": 2040,
+    "gh": 260,
+    "git:symbolic-ref": 16,
+    "git:merge": 12,
+    "git:status": 136,
+    "git:rm": 8
+  },
+  "times": {
+    "git:rev-parse": 514.742,
+    "git:clone": 3.492,
+    "git:update-ref": 50.384,
+    "git:show": 700.077,
+    "git:ls-tree": 391.513,
+    "git:read-tree": 0.412,
+    "git:hash-object": 0.443,
+    "git:update-index": 0.352,
+    "git:write-tree": 44.884,
+    "git:commit-tree": 8.355,
+    "python": 176.508,
+    "git:init": 40.973,
+    "git:add": 113.68,
+    "git:log": 128.782,
+    "call:evaluate_release": 258.055,
+    "call:admitted_predecessor": 66.043,
+    "git:merge-base": 5.301,
+    "legacy": 492.157,
+    "call:legacy_evidence": 117.33,
+    "git:cat-file": 1097.676,
+    "call:derive_subject": 122.619,
+    "git:rev-list": 0.143,
+    "call:successor_verdict": 105.258,
+    "call:release_admission": 421.206,
+    "call:_admission_proof": 274.108,
+    "git:config": 56.015,
+    "git:commit": 80.093,
+    "git:merge-tree": 3.014,
+    "git:diff": 6.716,
+    "git:checkout": 2.0,
+    "proc:make": 21.263,
+    "gh": 118.953,
+    "git:symbolic-ref": 0.176,
+    "git:merge": 0.23,
+    "git:status": 1.614,
+    "git:rm": 0.096
+  },
+  "evaluate_release_calls": 194,
+  "evaluate_release_unique_keys": 152,
+  "evaluate_release_repeated_keys": 19,
+  "evaluate_release_repeat_extra_calls": 42,
+  "evaluate_release_top_repeats": [
+    [
+      "<local-tmp>/tmp88t60b7_|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      8
+    ],
+    [
+      "<local-tmp>/tmp_z92xzok|v9.0.0|2ff97639bfb5d8444534cac4723db640147cc6a3|2ff97639bfb5d8444534cac4723db640147cc6a3",
+      8
+    ],
+    [
+      "<local-tmp>/tmprn4ytona|v9.0.0|01e4e4f04f308a1f179e287b224f6fce4df95357|01e4e4f04f308a1f179e287b224f6fce4df95357",
+      6
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.56.0|origin/main|origin/main",
+      3
+    ],
+    [
+      "<local-tmp>/tmptaoao73r|v9.0.0|None|HEAD",
+      3
+    ],
+    [
+      "<local-tmp>/tmp53u0pdb2|v9.0.0|None|HEAD",
+      3
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      3
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.1|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      3
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.58.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      3
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.59.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      3
+    ],
+    [
+      "<local-tmp>/tmptba3vixe/tmpa6tvjaw_/clone|v3.57.0|None|0984c4950cf1967ff58c66a68412dd8dd91579db",
+      2
+    ],
+    [
+      "<local-tmp>/tmpmqa429gq|v9.0.0|None|HEAD",
+      2
+    ],
+    [
+      "<local-tmp>/tmpkhlta0hz|v9.0.0|None|None",
+      2
+    ],
+    [
+      "<local-tmp>/tmpknq48_mg|v9.0.0|None|HEAD",
+      2
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.56.0|None|None",
+      2
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.60.0|a30491ef6619ab0b2d629d494e86c475b3e0ff59|a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+      2
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.0|origin/main|origin/main",
+      2
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.57.1|origin/main|origin/main",
+      2
+    ],
+    [
+      "<local>/.l9/gov-worktrees/cursor__fnd-verify-latency|v3.58.0|origin/main|origin/main",
+      2
+    ],
+    [
+      "<local-tmp>/tmp_n5vh82o|v9.0.0|None|HEAD",
+      1
+    ]
+  ],
+  "func_totals": {
+    "evaluate_release": {
+      "calls": 194,
+      "seconds": 258.055
+    },
+    "admitted_predecessor": {
+      "calls": 23,
+      "seconds": 66.043
+    },
+    "legacy_evidence": {
+      "calls": 118,
+      "seconds": 117.33
+    },
+    "derive_subject": {
+      "calls": 20,
+      "seconds": 122.619
+    },
+    "successor_verdict": {
+      "calls": 41,
+      "seconds": 105.258
+    },
+    "release_admission": {
+      "calls": 910,
+      "seconds": 421.206
+    },
+    "_admission_proof": {
+      "calls": 1034,
+      "seconds": 274.108
+    }
+  },
+  "top_tests": [
+    {
+      "id": "test_admission_evidence.RealHistoryCriterionIII.test_only_the_never_admitted_identity_is_reclassified",
+      "seconds": 171.745611
+    },
+    {
+      "id": "runtime.test_admission_runtime.T4ToT7Runtime.test_t6_history_is_byte_identical_through_the_pinned_legacy_reader",
+      "seconds": 66.662056
+    },
+    {
+      "id": "test_admission_evidence.RealHistoryDecisionLayouts.test_adr029_eleven_vocabulary_terms_are_named",
+      "seconds": 38.279991
+    },
+    {
+      "id": "test_release_status.RealTree.test_every_release_record_resolves",
+      "seconds": 33.377946
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_either_individual_subject_digest_is_not_admitted",
+      "seconds": 32.446443
+    },
+    {
+      "id": "test_admission_evidence.RealHistoryDecisionLayouts.test_adr030_g_layout_names_its_exact_ids",
+      "seconds": 27.780008
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_predecessor_is_not_taken_from_the_packet_or_main_head",
+      "seconds": 16.500751
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_union_digest_admits",
+      "seconds": 16.448041
+    },
+    {
+      "id": "runtime.test_admission_runtime.AdmittedMachinery.test_stale_working_copy_catalog_is_not_read",
+      "seconds": 16.397697
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_incorrect_digest_is_not_admitted",
+      "seconds": 16.392607
+    },
+    {
+      "id": "runtime.test_admission_runtime.CompleteSubjectDigest.test_incomplete_discovery_refuses",
+      "seconds": 15.13003
+    },
+    {
+      "id": "test_ci_evidence_obligation.SuiteArtifactEvidence.test_seeded_fuzz_of_600_corrupted_archives",
+      "seconds": 13.312828
+    },
+    {
+      "id": "test_ci_evidence_obligation.CoreReceiptConsumption.test_mistyped_fields_are_unresolved_not_crashes",
+      "seconds": 13.275053
+    },
+    {
+      "id": "test_release_status.RealApprovedSubjectBase.test_named_and_automatic_bases_measure_from_the_approved_subject",
+      "seconds": 9.985283
+    },
+    {
+      "id": "test_ci_evidence_obligation.SuiteArtifactEvidence.test_bypass_forms_without_an_artifact_are_unresolved",
+      "seconds": 8.410855
+    },
+    {
+      "id": "runtime.test_admission_runtime.AdmittedMachinery.test_candidate_altered_criteria_do_not_admit_an_extra_field",
+      "seconds": 7.592243
+    },
+    {
+      "id": "runtime.test_admission_runtime.AdmittedMachinery.test_unadmitted_intermediate_release_is_not_the_verifier_base",
+      "seconds": 7.521012
+    },
+    {
+      "id": "runtime.test_admission_runtime.T4ToT7Runtime.test_w3_v3_56_0_replays_byte_identically_against_the_admitting_reader",
+      "seconds": 7.27886
+    },
+    {
+      "id": "test_admission_correction.AdmissionCorrection.test_pointer_relocation_never_exposes_a_denial",
+      "seconds": 6.591742
+    },
+    {
+      "id": "test_admission_evidence.DiscoveryFromApprovedSubject.test_closure_gate_requires_the_successor_identity_in_the_subject",
+      "seconds": 5.981539
+    }
+  ],
+  "top_classes": [
+    {
+      "class": "test_admission_evidence.RealHistoryCriterionIII",
+      "seconds": 171.746
+    },
+    {
+      "class": "test_ci_evidence_obligation.SuiteArtifactEvidence",
+      "seconds": 105.741
+    },
+    {
+      "class": "test_ci_evidence_obligation.CoreReceiptConsumption",
+      "seconds": 100.469
+    },
+    {
+      "class": "runtime.test_admission_runtime.CompleteSubjectDigest",
+      "seconds": 97.107
+    },
+    {
+      "class": "runtime.test_admission_runtime.T4ToT7Runtime",
+      "seconds": 74.392
+    },
+    {
+      "class": "test_admission_evidence.RealHistoryDecisionLayouts",
+      "seconds": 70.637
+    },
+    {
+      "class": "test_admission_evidence.DecisionLayouts",
+      "seconds": 63.545
+    },
+    {
+      "class": "test_admission_correction.AdmissionCorrection",
+      "seconds": 62.175
+    },
+    {
+      "class": "test_ci_evidence_obligation.NegativeWitnesses",
+      "seconds": 46.462
+    },
+    {
+      "class": "test_release_status.RealTree",
+      "seconds": 35.3
+    },
+    {
+      "class": "runtime.test_admission_runtime.AdmittedMachinery",
+      "seconds": 31.511
+    },
+    {
+      "class": "test_check_admission_closure.SecondReview",
+      "seconds": 22.047
+    },
+    {
+      "class": "test_subject_closure.CompilerArtifacts",
+      "seconds": 20.572
+    },
+    {
+      "class": "test_subject_closure.NamedBase",
+      "seconds": 20.428
+    },
+    {
+      "class": "test_admission_evidence.PredecessorApprovedSubject",
+      "seconds": 18.502
+    },
+    {
+      "class": "test_subject_closure.CommandLine",
+      "seconds": 15.295
+    },
+    {
+      "class": "test_check_admission_closure.Ladder",
+      "seconds": 14.864
+    },
+    {
+      "class": "test_check_admission_closure.ReviewRegressions",
+      "seconds": 14.491
+    },
+    {
+      "class": "test_subject_closure.Scope",
+      "seconds": 14.206
+    },
+    {
+      "class": "test_admission_evidence.DiscoveryFromApprovedSubject",
+      "seconds": 13.824
+    }
+  ],
+  "failure_ids": [],
+  "error_ids": []
+}

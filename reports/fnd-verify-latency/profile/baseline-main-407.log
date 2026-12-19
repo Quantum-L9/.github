@@ -1,0 +1,4754 @@
+...admission +   36.6s v9.0.0: evaluating at HEAD
+admission +   36.7s v9.0.0: resolving the admitted predecessor
+admission +   36.7s v9.0.0: reading the owner record and the admission merge
+admission +   36.8s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +   36.9s v9.0.0: evaluating at HEAD
+admission +   37.0s v9.0.0: REFUSED (refused_admission)
+.admission +   37.2s v9.0.0: evaluating at HEAD
+admission +   37.2s v9.0.0: REFUSED (refused_admission)
+.admission +   37.4s v9.0.0: evaluating at HEAD
+admission +   37.4s v9.0.0: resolving the admitted predecessor
+admission +   37.4s v9.0.0: REFUSED (evidence_malformed)
+.admission +   37.6s v9.0.0: evaluating at HEAD
+admission +   37.6s v9.0.0: resolving the admitted predecessor
+admission +   37.6s v9.0.0: reading the owner record and the admission merge
+admission +   37.7s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +   37.7s v9.0.0: ADMITTED
+.admission +   37.9s v9.0.0: evaluating at HEAD
+admission +   37.9s v9.0.0: resolving the admitted predecessor
+admission +   37.9s v9.0.0: reading the owner record and the admission merge
+admission +   38.0s v9.0.0: REFUSED (refused_admission)
+.admission +   38.2s v9.0.0: evaluating at HEAD
+admission +   38.3s v9.0.0: resolving the admitted predecessor
+admission +   38.3s v9.0.0: reading the owner record and the admission merge
+admission +   38.3s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +   38.5s v9.0.0: evaluating at HEAD
+admission +   38.6s v9.0.0: REFUSED (refused_admission)
+.admission +   38.7s v9.0.0: evaluating at HEAD
+admission +   38.8s v9.0.0: REFUSED (refused_admission)
+.admission +   39.0s v9.0.0: evaluating at HEAD
+admission +   39.0s v9.0.0: REFUSED (refused_admission)
+.admission +   39.2s v9.0.0: evaluating at HEAD
+admission +   39.2s v9.0.0: resolving the admitted predecessor
+admission +   39.2s v9.0.0: reading the owner record and the admission merge
+admission +   39.3s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +   39.4s v9.0.0: evaluating at HEAD
+admission +   39.5s v9.0.0: resolving the admitted predecessor
+admission +   39.5s v9.0.0: reading the owner record and the admission merge
+admission +   39.6s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +   39.7s v9.0.0: evaluating at HEAD
+admission +   39.8s v9.0.0: resolving the admitted predecessor
+admission +   39.8s v9.0.0: reading the owner record and the admission merge
+admission +   39.9s v9.0.0: NOT_ADMITTED (subject_mismatch)
+.admission +   40.0s v3.57.0: evaluating at 6827616ff4f241b32c4a9329cbb465d47be3a0f8
+admission +   40.1s v3.57.0: resolving the admitted predecessor
+admission +   40.1s v3.56.0: evaluating at origin/main
+admission +   47.3s slow operation 7.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp6g4h8f4i <local-tmp>/tmp2stl_xff/tmpfif9fbwa/clone origin/main v3.56.0
+admission +   47.3s v3.56.0: ADMITTED
+admission +   47.3s v3.57.0: reading the owner record and the admission merge
+admission +   47.4s v3.57.0: deriving the complete subject from v3.56.0
+admission +   61.3s v3.57.0: NOT_ADMITTED (subject_mismatch)
+admission +   61.4s v3.57.0: evaluating at f3bf1386adaf1dc0b07fa1f3153ebcb06e5c001f
+admission +   61.4s v3.57.0: resolving the admitted predecessor
+admission +   61.5s v3.56.0: evaluating at origin/main
+admission +   68.6s slow operation 7.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpqhajxyvh <local-tmp>/tmp2stl_xff/tmpen4dyz71/clone origin/main v3.56.0
+admission +   68.6s v3.56.0: ADMITTED
+admission +   68.7s v3.57.0: reading the owner record and the admission merge
+admission +   68.7s v3.57.0: deriving the complete subject from v3.56.0
+admission +   82.7s v3.57.0: NOT_ADMITTED (subject_mismatch)
+.admission +   82.7s v3.56.0: evaluating at origin/main
+admission +   89.9s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpv6a7qfw9 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +   89.9s v3.56.0: ADMITTED
+.admission +  101.2s v3.57.0: evaluating at 1484c5bdb15c3827b506893e5ba92b05fd3ccbd6
+admission +  101.2s v3.57.0: resolving the admitted predecessor
+admission +  101.3s v3.56.0: evaluating at origin/main
+admission +  108.5s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp8btjigsm <local-tmp>/tmpd0vuecry/tmploq9inc8/clone origin/main v3.56.0
+admission +  108.5s v3.56.0: ADMITTED
+admission +  108.5s v3.57.0: reading the owner record and the admission merge
+admission +  108.6s v3.57.0: deriving the complete subject from v3.56.0
+admission +  122.7s v3.57.0: NOT_ADMITTED (subject_mismatch)
+.admission +  122.8s v3.57.0: evaluating at 0984c4950cf1967ff58c66a68412dd8dd91579db
+admission +  122.8s v3.57.0: resolving the admitted predecessor
+admission +  122.9s v3.56.0: evaluating at origin/main
+admission +  130.1s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpi7oiq347 <local-tmp>/tmphbqo3w8c/tmp2f7u60us/clone origin/main v3.56.0
+admission +  130.1s v3.56.0: ADMITTED
+admission +  130.1s v3.57.0: reading the owner record and the admission merge
+admission +  130.2s v3.57.0: deriving the complete subject from v3.56.0
+admission +  144.3s v3.57.0: ADMITTED
+.admission +  144.5s v3.57.0: evaluating at 0984c4950cf1967ff58c66a68412dd8dd91579db
+admission +  144.5s v3.57.0: resolving the admitted predecessor
+admission +  144.5s v3.56.0: evaluating at origin/main
+admission +  151.8s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp8qqge7kg <local-tmp>/tmp20yeyqf6/tmphejlo485/clone origin/main v3.56.0
+admission +  151.8s v3.56.0: ADMITTED
+admission +  151.9s v3.57.0: reading the owner record and the admission merge
+admission +  151.9s v3.57.0: deriving the complete subject from v3.56.0
+admission +  166.2s v3.57.0: ADMITTED
+.admission +  166.3s v3.57.0: evaluating at 0984c4950cf1967ff58c66a68412dd8dd91579db
+admission +  166.4s v3.57.0: resolving the admitted predecessor
+admission +  166.4s v3.57.0: REFUSED (refused_admission)
+.admission +  166.5s v9.0.0: evaluating at the working copy
+admission +  166.5s v9.0.0: resolving the admitted predecessor
+admission +  166.5s v9.0.0: reading the owner record and the admission merge
+admission +  166.6s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +  166.7s v9.0.0: evaluating at the working copy
+admission +  166.7s v9.0.0: resolving the admitted predecessor
+admission +  166.7s v9.0.0: reading the owner record and the admission merge
+admission +  166.8s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +  166.9s v9.0.0: evaluating at the working copy
+admission +  166.9s v9.0.0: resolving the admitted predecessor
+admission +  167.0s v9.0.0: reading the owner record and the admission merge
+admission +  167.0s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  167.0s v9.0.0: ADMITTED
+.admission +  167.1s v9.0.0: evaluating at the working copy
+admission +  167.1s v9.0.0: resolving the admitted predecessor
+admission +  167.2s v9.0.0: reading the owner record and the admission merge
+admission +  167.2s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +  167.4s v9.0.0: evaluating at the working copy
+admission +  167.4s v9.0.0: resolving the admitted predecessor
+admission +  167.4s v9.0.0: reading the owner record and the admission merge
+admission +  167.5s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  167.5s v9.0.0: ADMITTED
+.admission +  167.6s v9.0.0: evaluating at the working copy
+admission +  167.6s v9.0.0: resolving the admitted predecessor
+admission +  167.6s v9.0.0: reading the owner record and the admission merge
+admission +  167.7s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +  167.8s v9.0.0: evaluating at the working copy
+admission +  167.8s v9.0.0: resolving the admitted predecessor
+admission +  167.8s v9.0.0: reading the owner record and the admission merge
+admission +  167.9s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  168.0s v9.0.0: evaluating at the working copy
+admission +  168.0s v9.0.0: resolving the admitted predecessor
+admission +  168.0s v9.0.0: reading the owner record and the admission merge
+admission +  168.1s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +  168.2s v9.0.0: evaluating at the working copy
+admission +  168.2s v9.0.0: resolving the admitted predecessor
+admission +  168.3s v9.0.0: reading the owner record and the admission merge
+admission +  168.3s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  168.3s v9.0.0: ADMITTED
+.admission +  168.4s v9.0.0: evaluating at the working copy
+admission +  168.4s v9.0.0: resolving the admitted predecessor
+admission +  168.5s v9.0.0: reading the owner record and the admission merge
+admission +  168.5s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  168.5s v9.0.0: ADMITTED
+.admission +  168.7s v9.0.0: evaluating at 2ff97639bfb5d8444534cac4723db640147cc6a3
+admission +  168.8s v9.0.0: resolving the admitted predecessor
+admission +  168.8s v9.0.0: reading the owner record and the admission merge
+admission +  168.9s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  168.9s v9.0.0: ADMITTED
+.admission +  169.6s v9.0.0: evaluating at 2ff97639bfb5d8444534cac4723db640147cc6a3
+admission +  169.6s v9.0.0: resolving the admitted predecessor
+admission +  169.7s v9.0.0: reading the owner record and the admission merge
+admission +  169.7s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  169.7s v9.0.0: ADMITTED
+.admission +  170.5s v9.0.0: evaluating at 2ff97639bfb5d8444534cac4723db640147cc6a3
+admission +  170.5s v9.0.0: resolving the admitted predecessor
+admission +  170.5s v9.0.0: reading the owner record and the admission merge
+admission +  170.6s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  170.6s v9.0.0: ADMITTED
+.admission +  170.8s v9.0.0: evaluating at 01e4e4f04f308a1f179e287b224f6fce4df95357
+admission +  170.8s v9.0.0: NOT_ADMITTED (missing_packet)
+................admission +  173.3s v9.0.0: evaluating at HEAD
+admission +  173.3s v9.0.0: resolving the admitted predecessor
+admission +  173.3s v9.0.0: reading the owner record and the admission merge
+admission +  173.4s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  173.4s v9.0.0: ADMITTED
+admission +  173.4s v9.0.0: evaluating at HEAD
+admission +  173.5s v9.0.0: resolving the admitted predecessor
+admission +  173.5s v9.0.0: reading the owner record and the admission merge
+admission +  173.6s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  173.6s v9.0.0: ADMITTED
+.admission +  173.7s v9.0.0: evaluating at HEAD
+admission +  173.8s v9.0.0: resolving the admitted predecessor
+admission +  173.8s v9.0.0: reading the owner record and the admission merge
+admission +  173.9s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  173.9s v9.0.0: ADMITTED
+.admission +  174.0s v9.0.0: evaluating at the working copy
+admission +  174.0s v9.0.0: resolving the admitted predecessor
+admission +  174.0s v9.0.0: reading the owner record and the admission merge
+admission +  174.1s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  174.1s v9.0.0: ADMITTED
+admission +  174.1s v9.0.0: evaluating at the working copy
+admission +  174.1s v9.0.0: resolving the admitted predecessor
+admission +  174.1s v9.0.0: reading the owner record and the admission merge
+admission +  174.2s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  174.2s v9.0.0: ADMITTED
+.admission +  174.3s v9.0.0: evaluating at the working copy
+admission +  174.4s v9.0.0: resolving the admitted predecessor
+admission +  174.4s v9.0.0: reading the owner record and the admission merge
+admission +  174.4s v9.0.0: REFUSED (evidence_malformed)
+.admission +  174.5s v9.0.0: evaluating at the working copy
+admission +  174.5s v9.0.0: resolving the admitted predecessor
+admission +  174.5s v9.0.0: reading the owner record and the admission merge
+admission +  174.6s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  174.6s v9.0.0: ADMITTED
+.admission +  174.7s v9.0.0: evaluating at the working copy
+admission +  174.7s v9.0.0: resolving the admitted predecessor
+admission +  174.8s v9.0.0: reading the owner record and the admission merge
+admission +  174.8s v9.0.0: REFUSED (evidence_malformed)
+.admission +  174.9s v9.0.0: evaluating at the working copy
+admission +  174.9s v9.0.0: resolving the admitted predecessor
+admission +  174.9s v9.0.0: reading the owner record and the admission merge
+admission +  174.9s v9.0.0: REFUSED (evidence_malformed)
+.admission +  175.0s v9.0.0: evaluating at the working copy
+admission +  175.0s v9.0.0: resolving the admitted predecessor
+admission +  175.0s v9.0.0: reading the owner record and the admission merge
+admission +  175.0s v9.0.0: REFUSED (evidence_malformed)
+...admission +  175.2s v9.0.0: evaluating at the working copy
+admission +  175.2s v9.0.0: resolving the admitted predecessor
+admission +  175.2s v9.0.0: reading the owner record and the admission merge
+admission +  175.2s v9.0.0: UNRESOLVED (timeout)
+.admission +  175.3s v9.0.0: evaluating at the working copy
+admission +  175.3s v9.0.0: resolving the admitted predecessor
+admission +  175.3s v9.0.0: reading the owner record and the admission merge
+admission +  175.3s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +  175.5s v9.0.0: evaluating at the working copy
+admission +  175.5s v9.0.0: resolving the admitted predecessor
+admission +  175.5s v9.0.0: reading the owner record and the admission merge
+admission +  175.6s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  175.7s v9.0.0: evaluating at the working copy
+admission +  175.7s v9.0.0: resolving the admitted predecessor
+admission +  175.7s v9.0.0: reading the owner record and the admission merge
+admission +  175.8s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  175.8s v9.0.0: ADMITTED
+.admission +  175.9s v9.0.0: evaluating at the working copy
+admission +  175.9s v9.0.0: NOT_ADMITTED (missing_packet)
+.admission +  176.0s v9.0.0: evaluating at the working copy
+admission +  176.0s v9.0.0: resolving the admitted predecessor
+admission +  176.0s v9.0.0: UNRESOLVED (evidence_unavailable)
+................admission +  176.2s v9.0.0: evaluating at the working copy
+admission +  176.2s v9.0.0: NOT_ADMITTED (missing_packet)
+admission +  176.2s v9.0.0: evaluating at HEAD
+admission +  176.2s v9.0.0: resolving the admitted predecessor
+admission +  176.2s v9.0.0: reading the owner record and the admission merge
+admission +  176.3s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  176.3s v9.0.0: ADMITTED
+..........admission +  176.4s v9.0.0: evaluating at the working copy
+admission +  176.4s v9.0.0: resolving the admitted predecessor
+admission +  176.5s v9.0.0: NOT_ADMITTED (subject_mismatch)
+.admission +  176.6s v9.0.0: evaluating at the working copy
+admission +  176.6s v9.0.0: resolving the admitted predecessor
+admission +  176.6s v9.0.0: reading the owner record and the admission merge
+admission +  176.7s v9.0.0: NOT_ADMITTED (subject_mismatch)
+.admission +  176.8s v9.0.0: evaluating at the working copy
+admission +  176.8s v9.0.0: resolving the admitted predecessor
+admission +  176.8s v9.0.0: REFUSED (evidence_malformed)
+.admission +  176.9s v9.0.0: evaluating at the working copy
+admission +  176.9s v9.0.0: resolving the admitted predecessor
+admission +  177.0s v9.0.0: reading the owner record and the admission merge
+admission +  177.0s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  177.0s v9.0.0: ADMITTED
+.admission +  177.1s v9.0.0: evaluating at the working copy
+admission +  177.2s v9.0.0: resolving the admitted predecessor
+admission +  177.2s v9.0.0: reading the owner record and the admission merge
+admission +  177.3s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  177.3s v9.0.0: ADMITTED
+.admission +  177.4s v9.0.0: evaluating at the working copy
+admission +  177.4s v9.0.0: resolving the admitted predecessor
+admission +  177.4s v9.0.0: reading the owner record and the admission merge
+admission +  177.5s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  177.5s v9.0.0: ADMITTED
+.admission +  177.6s v9.0.0: evaluating at the working copy
+admission +  177.6s v9.0.0: resolving the admitted predecessor
+admission +  177.6s v9.0.0: reading the owner record and the admission merge
+admission +  177.7s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  177.7s v9.0.0: ADMITTED
+.admission +  177.8s v9.0.0: evaluating at the working copy
+admission +  177.8s v9.0.0: resolving the admitted predecessor
+admission +  177.8s v9.0.0: reading the owner record and the admission merge
+admission +  177.9s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  177.9s v9.0.0: ADMITTED
+.admission +  178.0s v9.0.0: evaluating at the working copy
+admission +  178.0s v9.0.0: resolving the admitted predecessor
+admission +  178.0s v9.0.0: reading the owner record and the admission merge
+admission +  178.1s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  178.1s v9.0.0: ADMITTED
+.admission +  178.2s v9.0.0: evaluating at the working copy
+admission +  178.2s v9.0.0: resolving the admitted predecessor
+admission +  178.3s v9.0.0: NOT_ADMITTED (subject_mismatch)
+.admission +  178.4s v9.0.0: evaluating at the working copy
+admission +  178.4s v9.0.0: resolving the admitted predecessor
+admission +  178.4s v9.0.0: reading the owner record and the admission merge
+admission +  178.5s v9.0.0: NOT_ADMITTED (refused_admission)
+.admission +  178.6s v9.0.0: evaluating at the working copy
+admission +  178.6s v9.0.0: resolving the admitted predecessor
+admission +  178.6s v9.0.0: reading the owner record and the admission merge
+admission +  178.7s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  178.8s v9.0.0: evaluating at the working copy
+admission +  178.8s v9.0.0: resolving the admitted predecessor
+admission +  178.8s v9.0.0: REFUSED (evidence_malformed)
+.admission +  179.0s v9.0.0: evaluating at the working copy
+admission +  179.0s v9.0.0: REFUSED (refused_admission)
+.admission +  179.1s v9.0.0: evaluating at the working copy
+admission +  179.1s v9.0.0: resolving the admitted predecessor
+admission +  179.1s v9.0.0: REFUSED (evidence_malformed)
+.admission +  179.2s v9.0.0: evaluating at the working copy
+admission +  179.2s v9.0.0: resolving the admitted predecessor
+admission +  179.2s v9.0.0: reading the owner record and the admission merge
+admission +  179.3s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  179.4s v9.0.0: evaluating at the working copy
+admission +  179.4s v9.0.0: resolving the admitted predecessor
+admission +  179.5s v9.0.0: reading the owner record and the admission merge
+admission +  179.5s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  179.6s v9.0.0: evaluating at the working copy
+admission +  179.6s v9.0.0: resolving the admitted predecessor
+admission +  179.7s v9.0.0: reading the owner record and the admission merge
+admission +  179.7s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  179.9s v9.0.0: evaluating at the working copy
+admission +  179.9s v9.0.0: resolving the admitted predecessor
+admission +  179.9s v9.0.0: reading the owner record and the admission merge
+admission +  179.9s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  180.0s v9.0.0: evaluating at the working copy
+admission +  180.0s v9.0.0: resolving the admitted predecessor
+admission +  180.0s v9.0.0: REFUSED (evidence_malformed)
+.admission +  180.2s v9.0.0: evaluating at the working copy
+admission +  180.2s v9.0.0: NOT_ADMITTED (missing_packet)
+.admission +  180.3s v3.5.0: evaluating at the working copy
+admission +  180.5s v3.5.0: NOT_ADMITTED (refused_admission)
+admission +  180.7s v3.6.0: evaluating at the working copy
+admission +  180.8s v3.6.0: NOT_ADMITTED (refused_admission)
+admission +  181.0s v3.7.0: evaluating at the working copy
+admission +  181.1s v3.7.0: NOT_ADMITTED (refused_admission)
+admission +  181.3s v3.8.0: evaluating at the working copy
+admission +  181.4s v3.8.0: NOT_ADMITTED (refused_admission)
+admission +  181.6s v3.9.0: evaluating at the working copy
+admission +  181.8s v3.9.0: NOT_ADMITTED (refused_admission)
+admission +  181.9s v3.10.0: evaluating at the working copy
+admission +  182.1s v3.10.0: NOT_ADMITTED (refused_admission)
+admission +  182.2s v3.11.0: evaluating at the working copy
+admission +  182.4s v3.11.0: NOT_ADMITTED (refused_admission)
+admission +  182.5s v3.12.0: evaluating at the working copy
+admission +  182.7s v3.12.0: NOT_ADMITTED (refused_admission)
+admission +  182.9s v3.13.0: evaluating at the working copy
+admission +  183.0s v3.13.0: NOT_ADMITTED (refused_admission)
+admission +  183.2s v3.14.0: evaluating at the working copy
+admission +  183.3s v3.14.0: NOT_ADMITTED (refused_admission)
+admission +  183.5s v3.15.0: evaluating at the working copy
+admission +  183.7s v3.15.0: NOT_ADMITTED (refused_admission)
+admission +  183.8s v3.16.0: evaluating at the working copy
+admission +  184.0s v3.16.0: NOT_ADMITTED (refused_admission)
+admission +  184.1s v3.17.0: evaluating at the working copy
+admission +  184.3s v3.17.0: NOT_ADMITTED (refused_admission)
+admission +  184.4s v3.18.0: evaluating at the working copy
+admission +  184.6s v3.18.0: NOT_ADMITTED (refused_admission)
+admission +  184.8s v3.19.0: evaluating at the working copy
+admission +  184.9s v3.19.0: NOT_ADMITTED (refused_admission)
+admission +  185.1s v3.20.0: evaluating at the working copy
+admission +  185.2s v3.20.0: NOT_ADMITTED (refused_admission)
+admission +  185.4s v3.21.0: evaluating at the working copy
+admission +  185.5s v3.21.0: NOT_ADMITTED (refused_admission)
+admission +  185.7s v3.22.0: evaluating at the working copy
+admission +  185.9s v3.22.0: NOT_ADMITTED (refused_admission)
+admission +  186.0s v3.23.0: evaluating at the working copy
+admission +  186.2s v3.23.0: NOT_ADMITTED (refused_admission)
+admission +  186.3s v3.24.0: evaluating at the working copy
+admission +  186.5s v3.24.0: NOT_ADMITTED (refused_admission)
+admission +  186.6s v3.25.0: evaluating at the working copy
+admission +  186.8s v3.25.0: NOT_ADMITTED (refused_admission)
+admission +  187.0s v3.26.0: evaluating at the working copy
+admission +  187.1s v3.26.0: NOT_ADMITTED (refused_admission)
+admission +  187.3s v3.27.0: evaluating at the working copy
+admission +  187.4s v3.27.0: NOT_ADMITTED (refused_admission)
+admission +  190.6s v3.28.0: evaluating at the working copy
+admission +  193.7s v3.28.0: ADMITTED
+admission +  193.9s v3.29.0: evaluating at the working copy
+admission +  194.1s v3.29.0: NOT_ADMITTED (refused_admission)
+admission +  194.2s v3.30.0: evaluating at the working copy
+admission +  194.4s v3.30.0: NOT_ADMITTED (refused_admission)
+admission +  194.5s v3.31.0: evaluating at the working copy
+admission +  194.7s v3.31.0: NOT_ADMITTED (refused_admission)
+admission +  198.0s v3.32.0: evaluating at the working copy
+admission +  201.4s v3.32.0: ADMITTED
+admission +  204.8s v3.33.0: evaluating at the working copy
+admission +  208.2s v3.33.0: ADMITTED
+admission +  211.7s v3.34.0: evaluating at the working copy
+admission +  215.2s v3.34.0: NOT_ADMITTED (refused_admission)
+admission +  218.8s v3.35.0: evaluating at the working copy
+admission +  222.4s v3.35.0: ADMITTED
+admission +  226.5s v3.36.0: evaluating at the working copy
+admission +  230.7s v3.36.0: ADMITTED
+admission +  234.8s v3.37.0: evaluating at the working copy
+admission +  238.9s v3.37.0: ADMITTED
+admission +  243.0s v3.38.0: evaluating at the working copy
+admission +  247.1s v3.38.0: ADMITTED
+admission +  251.4s v3.39.0: evaluating at the working copy
+admission +  255.6s v3.39.0: ADMITTED
+admission +  255.7s v3.40.0: evaluating at the working copy
+admission +  255.9s v3.40.0: NOT_ADMITTED (refused_admission)
+admission +  256.0s v3.41.0: evaluating at the working copy
+admission +  256.2s v3.41.0: NOT_ADMITTED (refused_admission)
+admission +  256.4s v3.42.0: evaluating at the working copy
+admission +  256.5s v3.42.0: NOT_ADMITTED (refused_admission)
+admission +  256.7s v3.42.1: evaluating at the working copy
+admission +  256.8s v3.42.1: NOT_ADMITTED (refused_admission)
+admission +  257.0s v3.43.0: evaluating at the working copy
+admission +  257.1s v3.43.0: NOT_ADMITTED (refused_admission)
+admission +  261.6s v3.44.0: evaluating at the working copy
+admission +  266.1s v3.44.0: ADMITTED
+admission +  270.6s v3.45.0: evaluating at the working copy
+admission +  275.1s v3.45.0: NOT_ADMITTED (refused_admission)
+admission +  279.7s v3.46.0: evaluating at the working copy
+admission +  284.3s v3.46.0: ADMITTED
+admission +  289.1s v3.47.0: evaluating at the working copy
+admission +  293.9s v3.47.0: ADMITTED
+admission +  299.0s slow operation 5.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpg1x225jp <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.48.0
+admission +  299.0s v3.48.0: evaluating at the working copy
+admission +  304.1s slow operation 5.1s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpcmp7c5qs <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.48.0
+admission +  304.1s v3.48.0: ADMITTED
+admission +  304.2s v3.49.0: evaluating at the working copy
+admission +  304.4s v3.49.0: NOT_ADMITTED (refused_admission)
+admission +  304.6s v3.50.0: evaluating at the working copy
+admission +  304.7s v3.50.0: NOT_ADMITTED (refused_admission)
+admission +  304.9s v3.51.0: evaluating at the working copy
+admission +  305.0s v3.51.0: NOT_ADMITTED (refused_admission)
+admission +  305.2s v3.52.0: evaluating at the working copy
+admission +  305.3s v3.52.0: NOT_ADMITTED (refused_admission)
+admission +  305.5s v3.53.0: evaluating at the working copy
+admission +  305.6s v3.53.0: NOT_ADMITTED (refused_admission)
+admission +  305.8s v3.54.0: evaluating at the working copy
+admission +  306.0s v3.54.0: NOT_ADMITTED (refused_admission)
+admission +  310.9s v3.55.0: evaluating at the working copy
+admission +  315.9s v3.55.0: ADMITTED
+admission +  323.2s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpritslgf9 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +  323.2s v3.56.0: evaluating at the working copy
+admission +  330.5s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp56esxq7x <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +  330.5s v3.56.0: ADMITTED
+.admission +  330.6s v9.0.0: evaluating at the working copy
+admission +  330.6s v9.0.0: resolving the admitted predecessor
+admission +  330.7s v9.0.0: reading the owner record and the admission merge
+admission +  330.7s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  330.7s v9.0.0: ADMITTED
+.admission +  338.0s v3.56.0: evaluating at the working copy
+admission +  345.3s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpo3yk2ygs <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main origin/main v3.56.0
+admission +  345.3s v3.56.0: ADMITTED
+..admission +  345.5s v9.0.0: evaluating at the working copy
+admission +  345.5s v9.0.0: resolving the admitted predecessor
+admission +  345.5s v9.0.0: reading the owner record and the admission merge
+admission +  345.6s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  345.7s v9.0.0: evaluating at the working copy
+admission +  345.7s v9.0.0: resolving the admitted predecessor
+admission +  345.7s v9.0.0: reading the owner record and the admission merge
+admission +  345.8s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  345.9s v9.0.0: evaluating at the working copy
+admission +  345.9s v9.0.0: resolving the admitted predecessor
+admission +  345.9s v9.0.0: reading the owner record and the admission merge
+admission +  345.9s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.admission +  346.0s v9.0.0: evaluating at the working copy
+admission +  346.0s v9.0.0: resolving the admitted predecessor
+admission +  346.1s v9.0.0: reading the owner record and the admission merge
+admission +  346.1s v9.0.0: NOT_ADMITTED (unmerged_pull_request)
+.......admission +  346.9s v9.0.0: evaluating at the working copy
+admission +  346.9s v9.0.0: resolving the admitted predecessor
+admission +  347.0s v9.0.0: reading the owner record and the admission merge
+admission +  347.0s v9.0.0: REFUSED (refused_admission)
+admission +  347.1s v9.0.0: evaluating at the working copy
+admission +  347.1s v9.0.0: resolving the admitted predecessor
+admission +  347.1s v9.0.0: reading the owner record and the admission merge
+admission +  347.2s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  347.2s v9.0.0: ADMITTED
+.................admission +  348.1s v9.0.0: evaluating at HEAD
+admission +  348.1s v9.0.0: UNRESOLVED (evidence_malformed)
+.admission +  348.3s v9.0.0: evaluating at HEAD
+admission +  348.3s v9.0.0: UNRESOLVED (evidence_malformed)
+.admission +  348.4s v3.57.0: evaluating at HEAD
+admission +  348.4s v3.57.0: resolving the admitted predecessor
+admission +  348.5s v3.56.0: evaluating at HEAD
+admission +  355.7s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp0vcql235 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  355.7s v3.56.0: ADMITTED
+admission +  355.8s v3.57.0: reading the owner record and the admission merge
+admission +  356.0s v3.57.0: deriving the complete subject from v3.56.0
+admission +  370.2s v3.57.0: ADMITTED
+admission +  370.2s v3.57.1: evaluating at HEAD
+admission +  370.3s v3.57.1: resolving the admitted predecessor
+admission +  370.3s v3.57.0: evaluating at HEAD
+admission +  370.4s v3.57.0: resolving the admitted predecessor
+admission +  370.4s v3.56.0: evaluating at HEAD
+admission +  377.7s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpahp6ul0k <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  377.7s v3.56.0: ADMITTED
+admission +  377.7s v3.57.0: reading the owner record and the admission merge
+admission +  377.9s v3.57.0: deriving the complete subject from v3.56.0
+admission +  392.2s v3.57.0: ADMITTED
+admission +  392.2s v3.57.1: reading the owner record and the admission merge
+admission +  392.4s v3.57.1: deriving the complete subject from v3.57.0
+admission +  406.8s v3.57.1: ADMITTED
+admission +  406.8s v3.58.0: evaluating at HEAD
+admission +  406.8s v3.58.0: resolving the admitted predecessor
+admission +  406.9s v3.57.1: evaluating at HEAD
+admission +  406.9s v3.57.1: resolving the admitted predecessor
+admission +  407.0s v3.57.0: evaluating at HEAD
+admission +  407.1s v3.57.0: resolving the admitted predecessor
+admission +  407.1s v3.56.0: evaluating at HEAD
+admission +  414.4s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpl7j5pt17 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  414.4s v3.56.0: ADMITTED
+admission +  414.4s v3.57.0: reading the owner record and the admission merge
+admission +  414.6s v3.57.0: deriving the complete subject from v3.56.0
+admission +  428.9s v3.57.0: ADMITTED
+admission +  429.0s v3.57.1: reading the owner record and the admission merge
+admission +  429.1s v3.57.1: deriving the complete subject from v3.57.0
+admission +  443.5s v3.57.1: ADMITTED
+admission +  443.5s v3.58.0: reading the owner record and the admission merge
+admission +  443.7s v3.58.0: deriving the complete subject from v3.57.1
+admission +  458.1s v3.58.0: ADMITTED
+admission +  458.1s v3.59.0: evaluating at HEAD
+admission +  458.2s v3.59.0: resolving the admitted predecessor
+admission +  458.2s v3.58.0: evaluating at HEAD
+admission +  458.3s v3.58.0: resolving the admitted predecessor
+admission +  458.3s v3.57.1: evaluating at HEAD
+admission +  458.4s v3.57.1: resolving the admitted predecessor
+admission +  458.4s v3.57.0: evaluating at HEAD
+admission +  458.5s v3.57.0: resolving the admitted predecessor
+admission +  458.5s v3.56.0: evaluating at HEAD
+admission +  465.9s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp1gfscywf <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  465.9s v3.56.0: ADMITTED
+admission +  465.9s v3.57.0: reading the owner record and the admission merge
+admission +  466.1s v3.57.0: deriving the complete subject from v3.56.0
+admission +  480.5s v3.57.0: ADMITTED
+admission +  480.5s v3.57.1: reading the owner record and the admission merge
+admission +  480.7s v3.57.1: deriving the complete subject from v3.57.0
+admission +  495.1s v3.57.1: ADMITTED
+admission +  495.1s v3.58.0: reading the owner record and the admission merge
+admission +  495.3s v3.58.0: deriving the complete subject from v3.57.1
+admission +  509.8s v3.58.0: ADMITTED
+admission +  509.8s v3.59.0: reading the owner record and the admission merge
+admission +  510.0s v3.59.0: deriving the complete subject from v3.58.0
+admission +  525.3s v3.59.0: ADMITTED
+admission +  525.4s v3.60.0: evaluating at HEAD
+admission +  525.4s v3.60.0: resolving the admitted predecessor
+admission +  525.5s v3.59.0: evaluating at HEAD
+admission +  525.5s v3.59.0: resolving the admitted predecessor
+admission +  525.6s v3.58.0: evaluating at HEAD
+admission +  525.6s v3.58.0: resolving the admitted predecessor
+admission +  525.7s v3.57.1: evaluating at HEAD
+admission +  525.7s v3.57.1: resolving the admitted predecessor
+admission +  525.8s v3.57.0: evaluating at HEAD
+admission +  525.9s v3.57.0: resolving the admitted predecessor
+admission +  525.9s v3.56.0: evaluating at HEAD
+admission +  533.1s slow operation 7.2s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmp7gk2mpse <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main HEAD v3.56.0
+admission +  533.1s v3.56.0: ADMITTED
+admission +  533.2s v3.57.0: reading the owner record and the admission merge
+admission +  533.4s v3.57.0: deriving the complete subject from v3.56.0
+admission +  547.9s v3.57.0: ADMITTED
+admission +  547.9s v3.57.1: reading the owner record and the admission merge
+admission +  548.1s v3.57.1: deriving the complete subject from v3.57.0
+admission +  562.5s v3.57.1: ADMITTED
+admission +  562.6s v3.58.0: reading the owner record and the admission merge
+admission +  562.8s v3.58.0: deriving the complete subject from v3.57.1
+admission +  577.2s v3.58.0: ADMITTED
+admission +  577.2s v3.59.0: reading the owner record and the admission merge
+admission +  577.4s v3.59.0: deriving the complete subject from v3.58.0
+admission +  592.8s v3.59.0: ADMITTED
+admission +  592.8s v3.60.0: reading the owner record and the admission merge
+admission +  593.0s v3.60.0: deriving the complete subject from v3.59.0
+admission +  607.9s v3.60.0: ADMITTED
+.admission +  608.0s v9.0.0: evaluating at HEAD
+admission +  608.1s v9.0.0: resolving the admitted predecessor
+admission +  608.1s v9.0.0: reading the owner record and the admission merge
+admission +  608.2s v9.0.0: deriving the complete subject from fixture-predecessor
+admission +  608.2s v9.0.0: ADMITTED
+.admission +  608.4s v9.0.0: evaluating at HEAD
+admission +  608.4s v9.0.0: resolving the admitted predecessor
+admission +  608.4s v9.0.0: NOT_ADMITTED (subject_mismatch)
+.admission +  608.6s v9.0.0: evaluating at HEAD
+admission +  608.6s v9.0.0: resolving the admitted predecessor
+admission +  608.7s v9.0.0: reading the owner record and the admission merge
+admission +  608.7s v9.0.0: NOT_ADMITTED (owner_approval_absent)
+.admission +  608.9s v9.0.0: evaluating at HEAD
+admission +  608.9s v9.0.0: NOT_ADMITTED (missing_packet)
+.admission +  609.1s v9.0.0: evaluating at HEAD
+admission +  609.1s v9.0.0: resolving the admitted predecessor
+admission +  609.2s v9.0.0: reading the owner record and the admission merge
+admission +  609.2s v9.0.0: UNRESOLVED (evidence_unavailable)
+..............................................................................................................................admission + 1089.9s v3.57.0: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+admission + 1089.9s v3.57.0: resolving the admitted predecessor
+admission + 1090.0s v3.56.0: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+admission + 1097.3s slow operation 7.3s: /opt/homebrew/opt/python@3.12/bin/python3.12 <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main/.claude/skills/l9-projection-admission/scripts/legacy_reader_driver.py <local-tmp>/tmpsuic9odm <local>/.l9/gov-worktrees/cursor__fnd-verify-latency-profile-main 56e0bb2570e32f45c9df3828348212e1e48f4dcd v3.56.0
+admission + 1097.3s v3.56.0: ADMITTED
+admission + 1097.3s v3.57.0: reading the owner record and the admission merge
+admission + 1097.5s v3.57.0: deriving the complete subject from v3.56.0
+admission + 1112.0s v3.57.0: ADMITTED
+admission + 1112.1s v3.57.1: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+admission + 1112.1s v3.57.1: resolving the admitted predecessor
+admission + 1112.2s v3.57.1: reading the owner record and the admission merge
+admission + 1112.4s v3.57.1: deriving the complete subject from v3.57.0
+admission + 1126.9s v3.57.1: ADMITTED
+admission + 1127.0s v3.58.0: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+admission + 1127.1s v3.58.0: resolving the admitted predecessor
+admission + 1127.1s v3.58.0: reading the owner record and the admission merge
+admission + 1127.3s v3.58.0: deriving the complete subject from v3.57.1
+admission + 1141.8s v3.58.0: ADMITTED
+admission + 1141.9s v3.59.0: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+admission + 1142.0s v3.59.0: resolving the admitted predecessor
+admission + 1142.0s v3.59.0: reading the owner record and the admission merge
+admission + 1142.2s v3.59.0: deriving the complete subject from v3.58.0
+admission + 1157.7s v3.59.0: ADMITTED
+admission + 1157.7s v3.60.0: evaluating at 56e0bb2570e32f45c9df3828348212e1e48f4dcd
+admission + 1157.8s v3.60.0: resolving the admitted predecessor
+admission + 1157.9s v3.60.0: reading the owner record and the admission merge
+admission + 1158.1s v3.60.0: deriving the complete subject from v3.59.0
+admission + 1173.1s v3.60.0: ADMITTED
+......................................................{
+  "admission_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "admission_release": "v9.0.0",
+  "admitted_semantics_tree": "73c185284e9e17b686a69dc7e1546d79b41b4789",
+  "adr": null,
+  "authorized_decision_ref": [
+    {
+      "id": 1,
+      "kind": "issue_comment",
+      "repository": "Quantum-L9/.github"
+    }
+  ],
+  "candidate_commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+  "candidate_revision": [
+    {
+      "commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+      "resolved": true
+    }
+  ],
+  "decision_basis": "AdmissionDecisionPacket",
+  "decision_packet": "docs/semantic-foundation/v9.0.0/admission-decision.json",
+  "decision_verdict": "ADMITTED",
+  "gaps": [
+    "at admission commit: v9.0.0: MANIFEST.md or HASHES.sha256 missing"
+  ],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "fail",
+  "subject_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "target_authority_class": "canonical_global_semantics",
+  "verifier_base": "fixture-predecessor"
+}
+{
+  "admission_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "admission_release": "v9.0.0",
+  "admitted_semantics_tree": "73c185284e9e17b686a69dc7e1546d79b41b4789",
+  "adr": null,
+  "authorized_decision_ref": [
+    {
+      "id": 1,
+      "kind": "issue_comment",
+      "repository": "Quantum-L9/.github"
+    }
+  ],
+  "candidate_commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+  "candidate_revision": [
+    {
+      "commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+      "resolved": true
+    }
+  ],
+  "decision_basis": "AdmissionDecisionPacket",
+  "decision_packet": "docs/semantic-foundation/v9.0.0/admission-decision.json",
+  "decision_verdict": "ADMITTED",
+  "gaps": [
+    "at admission commit: v9.0.0: MANIFEST.md or HASHES.sha256 missing"
+  ],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "fail",
+  "subject_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "target_authority_class": "canonical_global_semantics",
+  "verifier_base": "fixture-predecessor"
+}
+{
+  "admission_commit": null,
+  "admission_release": "v9.0.0",
+  "admitted_semantics_tree": null,
+  "adr": null,
+  "authorized_decision_ref": [],
+  "candidate_commit": null,
+  "candidate_revision": [],
+  "decision_basis": "AdmissionDecisionPacket",
+  "decision_packet": null,
+  "decision_verdict": "NOT_ADMITTED",
+  "gaps": [
+    "v9.0.0: v9.0.0 carries no AdmissionDecisionPacket"
+  ],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "fail",
+  "subject_commit": null,
+  "target_authority_class": null,
+  "verifier_base": null
+}
+{
+  "admission_commit": "50cb8934e26c3976fdc8203a3bb766dbedbda977",
+  "admission_release": "v1.0.0",
+  "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+  "adr": "ADR-001-admit-v1.0.0.md",
+  "authorized_decision_ref": [
+    "Quantum-L9/.github#1",
+    "session_fixture000001"
+  ],
+  "candidate_revision": [],
+  "decision_scope": {
+    "criterion_iii": "applied",
+    "decision_scope": [
+      "L9-X-001",
+      "l9.compose/x@1",
+      "l9.contract/x@1",
+      "l9.projection/x@1",
+      "l9.source/x-model@1",
+      "x_composition.schema.yaml",
+      "x_model",
+      "x_projection.schema.yaml",
+      "x_term"
+    ],
+    "gaps": [],
+    "introduced": [
+      "composition profile:l9.compose/x@1",
+      "contract:l9.contract/x@1",
+      "invariant:L9-X-001",
+      "projection profile:l9.projection/x@1",
+      "schema:x_composition.schema.yaml",
+      "schema:x_projection.schema.yaml",
+      "source:l9.source/x-model@1",
+      "source_class:x_model",
+      "source_class_file:x_model",
+      "source_file:l9.source/x-model@1",
+      "term:x_term"
+    ],
+    "predecessor_admission_commit": null,
+    "predecessor_findings": [],
+    "predecessor_release": null,
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "unadmitted_in_predecessor": []
+  },
+  "gaps": [],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "pass",
+  "subject_commit": "50cb8934e26c3976fdc8203a3bb766dbedbda977",
+  "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+  "target_authority_class": "canonical_global_semantics"
+}
+{
+  "admission_commit": "b949d5526cc2a93d80c0ead5e1460a38d9da4d1b",
+  "admission_release": "v1.0.0",
+  "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+  "adr": "ADR-001-admit-v1.0.0.md",
+  "authorized_decision_ref": [
+    "Quantum-L9/.github#1",
+    "session_fixture000001"
+  ],
+  "candidate_revision": [],
+  "gaps": [
+    "the subject is not registered at the admission commit"
+  ],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "fail",
+  "subject_commit": "b949d5526cc2a93d80c0ead5e1460a38d9da4d1b",
+  "target_authority_class": "canonical_global_semantics"
+}
+{"schema": "l9.projection-admission-evidence/v1", "status": "UNRESOLVED", "reason": "v9.9.9 is not a release on origin/main"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "--require downstream needs --compiler-src"}
+{
+  "admission": {
+    "admission_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+    "tried": []
+  },
+  "ci_suite_obligations": {},
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [],
+        "commands": null,
+        "scripts": [],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:fa6e5890436a4977c2fb2415fba5c7f84c5ab366847008f48599d3e6f51d88c9",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+      "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "candidate_ref": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+      "claim": "the CI run's executed scope passed for the exact candidate: None",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+        "candidate_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+        "event": "push",
+        "tested_revision": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+        "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [],
+          "commands": null,
+          "scripts": [],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:71888ad20c3c48fe3270236dbff673d0e7a0c03b0d96ce8f3b73b184f5ba6c8f",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:fa6e5890436a4977c2fb2415fba5c7f84c5ab366847008f48599d3e6f51d88c9",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+      "main_revision": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+    }
+  },
+  "head": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "fail"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "86b9a5c1f4a3e4878da5e565b6a580260296abd3",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [],
+  "validator": {
+    "exit": 1,
+    "fail_lines": [],
+    "status": "fail"
+  },
+  "verdict": "REGISTERED"
+}.
+{
+  "admission": {
+    "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "bf81197aed727accf992f21742add503510b50d8",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "bf81197aed727accf992f21742add503510b50d8",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "bf81197aed727accf992f21742add503510b50d8",
+    "tried": []
+  },
+  "ci_suite_obligations": {},
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [],
+        "commands": null,
+        "scripts": [],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "bf81197aed727accf992f21742add503510b50d8",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:74040695fa414104123715edec2d435d044bae3128d2960ff2dc49bdd11a470b",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "bf81197aed727accf992f21742add503510b50d8",
+      "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "candidate_ref": "bf81197aed727accf992f21742add503510b50d8",
+      "claim": "the CI run's executed scope passed for the exact candidate: None",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "bf81197aed727accf992f21742add503510b50d8",
+        "candidate_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+        "event": "push",
+        "tested_revision": "bf81197aed727accf992f21742add503510b50d8",
+        "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [],
+          "commands": null,
+          "scripts": [],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:bef159b7d31318243d595c7a114e060c789bbfc69247a8d0b7e9f343c94ba690",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:74040695fa414104123715edec2d435d044bae3128d2960ff2dc49bdd11a470b",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "bf81197aed727accf992f21742add503510b50d8",
+      "main_revision": "bf81197aed727accf992f21742add503510b50d8",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+    }
+  },
+  "head": "bf81197aed727accf992f21742add503510b50d8",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "bf81197aed727accf992f21742add503510b50d8",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "ADMITTED"
+}
+{
+  "admission": {
+    "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "bf81197aed727accf992f21742add503510b50d8",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "bf81197aed727accf992f21742add503510b50d8",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "bf81197aed727accf992f21742add503510b50d8",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "bf81197aed727accf992f21742add503510b50d8",
+    "tried": []
+  },
+  "ci_suite_obligations": {},
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [],
+        "commands": null,
+        "scripts": [],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "bf81197aed727accf992f21742add503510b50d8",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:74040695fa414104123715edec2d435d044bae3128d2960ff2dc49bdd11a470b",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "bf81197aed727accf992f21742add503510b50d8",
+      "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "candidate_ref": "bf81197aed727accf992f21742add503510b50d8",
+      "claim": "the CI run's executed scope passed for the exact candidate: None",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "bf81197aed727accf992f21742add503510b50d8",
+        "candidate_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+        "event": "push",
+        "tested_revision": "bf81197aed727accf992f21742add503510b50d8",
+        "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [],
+          "commands": null,
+          "scripts": [],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:bef159b7d31318243d595c7a114e060c789bbfc69247a8d0b7e9f343c94ba690",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:74040695fa414104123715edec2d435d044bae3128d2960ff2dc49bdd11a470b",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "bf81197aed727accf992f21742add503510b50d8",
+      "main_revision": "bf81197aed727accf992f21742add503510b50d8",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+    }
+  },
+  "head": "bf81197aed727accf992f21742add503510b50d8",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "bf81197aed727accf992f21742add503510b50d8",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "ADMITTED"
+}.........................s..............................................................................................................
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "subject must declare schema l9.projection-admission-subject/v1"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "subject names no items"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "subject.invariants repeats an item"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "subject has unknown keys ['profiles']"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "subject.invariants must be a list of non-empty strings"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "subject.revisions entry A is not <kind>:<id>"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "subject.revisions entry invariants:B is not also listed in subject.invariants"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "origin/nope does not resolve to a commit; fetch it first"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "the checkout has no Makefile; its gates cannot run"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "scripts/validate-semantics.py is missing from the checkout"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "compiler projection-coordinates output is not YAML: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 11:\n    not yaml: [unbalanced\n              ^\nexpected ',' or ']', but got '<stream end>'\n  in \"<unicode string>\", line 2, column 1:\n    \n    ^"}
+{"schema": "l9.projection-admission-closure/v1", "verdict": "UNRESOLVED", "reason": "<local-tmp>/tmpl74avi0y/nonexistent-engine is not an l9-semantic-compiler-engine checkout"}
+{
+  "admission": {
+    "admission_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+    "tried": []
+  },
+  "ci_suite_obligations": {
+    "l9-projection-admission": {
+      "artifact_evidence": {
+        "artifacts": [],
+        "core_receipt_verdicts": [],
+        "core_receipts": [],
+        "declared_failures": [],
+        "defects": [],
+        "reports": []
+      },
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "log_evidence": {
+        "nodes": {},
+        "results": {},
+        "summaries": []
+      },
+      "reasons": [
+        "not executed in any CI"
+      ],
+      "status": "unresolved",
+      "suite": ".claude/skills/l9-projection-admission/tests"
+    }
+  },
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "edb2b0ed4eeacb1b39df68f6dcf178f823e82e32",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:81f2be0fc1023988a8381be7621bc9d1cb85786a8806ad0f0198dbe6880d0756",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "edb2b0ed4eeacb1b39df68f6dcf178f823e82e32",
+      "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "candidate_ref": "edb2b0ed4eeacb1b39df68f6dcf178f823e82e32",
+      "claim": "the CI run's executed scope passed for the exact candidate: ['@bash ops/validate-starters.sh']",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "edb2b0ed4eeacb1b39df68f6dcf178f823e82e32",
+        "candidate_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+        "event": "push",
+        "tested_revision": "edb2b0ed4eeacb1b39df68f6dcf178f823e82e32",
+        "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [
+            [
+              "bash",
+              "ops/validate-starters.sh"
+            ]
+          ],
+          "commands": [
+            "@bash ops/validate-starters.sh"
+          ],
+          "scripts": [
+            "ops/validate-starters.sh"
+          ],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:f4c089ca550fda00c9f18313afa4a19a55ac8bd9391b161e172a988b2b23e32a",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:81f2be0fc1023988a8381be7621bc9d1cb85786a8806ad0f0198dbe6880d0756",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "edb2b0ed4eeacb1b39df68f6dcf178f823e82e32",
+      "main_revision": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+    }
+  },
+  "head": "edb2b0ed4eeacb1b39df68f6dcf178f823e82e32",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "b8f12ca06c72fc5cf83719779e5782c34d4176b8",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [
+    "ci_suite:l9-projection-admission"
+  ],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "REGISTERED"
+}.................................................
+{
+  "admission": {
+    "admission_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+    "tried": []
+  },
+  "ci_suite_obligations": {},
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [],
+        "commands": null,
+        "scripts": [],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:5a717c7d44e464f8d176df8f80b71c604e2107c69ae8741be17bd4778abdbae5",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+      "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+      "candidate_ref": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+      "claim": "the CI run's executed scope passed for the exact candidate: None",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+        "candidate_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21",
+        "event": "push",
+        "tested_revision": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+        "tested_tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [],
+          "commands": null,
+          "scripts": [],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:8a4f602693f4a268f615dcba9844c3fb705faa3907639e1c46db93ed7f32033b",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:5a717c7d44e464f8d176df8f80b71c604e2107c69ae8741be17bd4778abdbae5",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+      "main_revision": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+      "tree": "11d1cf43e4f509125029dd52c8303eb5502b4e21"
+    }
+  },
+  "head": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "49348bdca053fb2c6dbbb9c4ed012bcb93f9b9ff",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "ADMITTED"
+}..............................
+{
+  "admission": {
+    "admission_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+    "tried": []
+  },
+  "ci_suite_obligations": {
+    "l9-projection-admission": {
+      "artifact_evidence": {
+        "artifacts": [
+          {
+            "digest": "sha256:2913b720bd5842c69a857a9742b8b6e43f792e3765d908aa17ad2f589aec043a",
+            "id": 15754014322,
+            "name": "admission-suite-report",
+            "rejected": "the archive of artifact 15754014322 is corrupt (ValueError: negative seek value -100)",
+            "reports": [],
+            "unrelated": false
+          }
+        ],
+        "core_receipt_verdicts": [],
+        "core_receipts": [],
+        "declared_failures": [],
+        "defects": [
+          "the archive of artifact 15754014322 is corrupt (ValueError: negative seek value -100)"
+        ],
+        "reports": []
+      },
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "log_evidence": {
+        "nodes": {},
+        "results": {},
+        "summaries": []
+      },
+      "reasons": [
+        "not executed in any CI",
+        "the archive of artifact 15754014322 is corrupt (ValueError: negative seek value -100)"
+      ],
+      "status": "unresolved",
+      "suite": ".claude/skills/l9-projection-admission/tests"
+    }
+  },
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "5f67514df3f583dd01186f24e4eec0fef2e00dbd",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:928988122e8762b8813604ea6d45b45dd4ebb5d6f3d4c57cc473eb332b6e9b19",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "5f67514df3f583dd01186f24e4eec0fef2e00dbd",
+      "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "candidate_ref": "5f67514df3f583dd01186f24e4eec0fef2e00dbd",
+      "claim": "the CI run's executed scope passed for the exact candidate: ['@bash ops/validate-starters.sh']",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "5f67514df3f583dd01186f24e4eec0fef2e00dbd",
+        "candidate_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+        "event": "push",
+        "tested_revision": "5f67514df3f583dd01186f24e4eec0fef2e00dbd",
+        "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [
+            [
+              "bash",
+              "ops/validate-starters.sh"
+            ]
+          ],
+          "commands": [
+            "@bash ops/validate-starters.sh"
+          ],
+          "scripts": [
+            "ops/validate-starters.sh"
+          ],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:c8aa1992ed61d8ea72bc88cc46383d9a45484bfb79652044141ac0edc47b9d44",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:928988122e8762b8813604ea6d45b45dd4ebb5d6f3d4c57cc473eb332b6e9b19",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "5f67514df3f583dd01186f24e4eec0fef2e00dbd",
+      "main_revision": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+    }
+  },
+  "head": "5f67514df3f583dd01186f24e4eec0fef2e00dbd",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "f985e1ced1b8aa005a1a2c65af45b45f7fca7180",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [
+    "ci_suite:l9-projection-admission"
+  ],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "REGISTERED"
+}...................................................
+{
+  "admission": {
+    "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "tried": []
+  },
+  "ci_suite_obligations": {
+    "l9-projection-admission": {
+      "artifact_evidence": {
+        "artifacts": [
+          {
+            "digest": "sha256:35ed613b81a64f77efa476149a9971956aac175a1c959413fa98a446bf212565",
+            "id": 15754014322,
+            "name": "admission-suite-report",
+            "rejected": "the archive of artifact 15754014322 is corrupt (error: Error -3 while decompressing data: invalid block type)",
+            "reports": [],
+            "unrelated": false
+          }
+        ],
+        "core_receipt_verdicts": [],
+        "core_receipts": [],
+        "declared_failures": [],
+        "defects": [
+          "the archive of artifact 15754014322 is corrupt (error: Error -3 while decompressing data: invalid block type)"
+        ],
+        "reports": []
+      },
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "log_evidence": {
+        "nodes": {},
+        "results": {},
+        "summaries": []
+      },
+      "reasons": [
+        "not executed in any CI",
+        "the archive of artifact 15754014322 is corrupt (error: Error -3 while decompressing data: invalid block type)"
+      ],
+      "status": "unresolved",
+      "suite": ".claude/skills/l9-projection-admission/tests"
+    }
+  },
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:1ce00fb4733649fda95135d1c4603584ece1a566a7356586e29d4f0b077a0751",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "candidate_ref": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "claim": "the CI run's executed scope passed for the exact candidate: ['@bash ops/validate-starters.sh']",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+        "candidate_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+        "event": "push",
+        "tested_revision": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+        "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [
+            [
+              "bash",
+              "ops/validate-starters.sh"
+            ]
+          ],
+          "commands": [
+            "@bash ops/validate-starters.sh"
+          ],
+          "scripts": [
+            "ops/validate-starters.sh"
+          ],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:675b5c5168903dc009a9dd4d5981862edb717d260d22a997defc4762f4fc93b9",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:1ce00fb4733649fda95135d1c4603584ece1a566a7356586e29d4f0b077a0751",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "main_revision": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+    }
+  },
+  "head": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "907e9feec67a7707769ff079e624dbc8ef574640",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [
+    "ci_suite:l9-projection-admission"
+  ],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "REGISTERED"
+}
+{
+  "admission": {
+    "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "tried": []
+  },
+  "ci_suite_obligations": {
+    "l9-projection-admission": {
+      "artifact_evidence": {
+        "artifacts": [
+          {
+            "digest": "sha256:cc2c35357337c850b2fdfd45f0457592b0962945ad012a5c8459cd5a60437b4b",
+            "id": 15754014322,
+            "name": "admission-suite-report",
+            "rejected": "the archive of artifact 15754014322 is unreadable (RuntimeError: File <ZipInfo filename='report.json' filemode='?rw-------' file_size=615> is encrypted, password required for extraction)",
+            "reports": [],
+            "unrelated": false
+          }
+        ],
+        "core_receipt_verdicts": [],
+        "core_receipts": [],
+        "declared_failures": [],
+        "defects": [
+          "the archive of artifact 15754014322 is unreadable (RuntimeError: File <ZipInfo filename='report.json' filemode='?rw-------' file_size=615> is encrypted, password required for extraction)"
+        ],
+        "reports": []
+      },
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "log_evidence": {
+        "nodes": {},
+        "results": {},
+        "summaries": []
+      },
+      "reasons": [
+        "not executed in any CI",
+        "the archive of artifact 15754014322 is unreadable (RuntimeError: File <ZipInfo filename='report.json' filemode='?rw-------' file_size=615> is encrypted, password required for extraction)"
+      ],
+      "status": "unresolved",
+      "suite": ".claude/skills/l9-projection-admission/tests"
+    }
+  },
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:1ce00fb4733649fda95135d1c4603584ece1a566a7356586e29d4f0b077a0751",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "candidate_ref": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "claim": "the CI run's executed scope passed for the exact candidate: ['@bash ops/validate-starters.sh']",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+        "candidate_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+        "event": "push",
+        "tested_revision": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+        "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [
+            [
+              "bash",
+              "ops/validate-starters.sh"
+            ]
+          ],
+          "commands": [
+            "@bash ops/validate-starters.sh"
+          ],
+          "scripts": [
+            "ops/validate-starters.sh"
+          ],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:675b5c5168903dc009a9dd4d5981862edb717d260d22a997defc4762f4fc93b9",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:1ce00fb4733649fda95135d1c4603584ece1a566a7356586e29d4f0b077a0751",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "main_revision": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+    }
+  },
+  "head": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "907e9feec67a7707769ff079e624dbc8ef574640",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [
+    "ci_suite:l9-projection-admission"
+  ],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "REGISTERED"
+}
+{
+  "admission": {
+    "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "changed_at_head_since_admission": [],
+    "changed_on_main_since_admission": [],
+    "current": true,
+    "decision_scope": {
+      "criterion_iii": "applied",
+      "decision_scope": [
+        "L9-X-001",
+        "l9.compose/x@1",
+        "l9.contract/x@1",
+        "l9.projection/x@1",
+        "l9.source/x-model@1",
+        "x_composition.schema.yaml",
+        "x_model",
+        "x_projection.schema.yaml",
+        "x_term"
+      ],
+      "gaps": [],
+      "introduced": [
+        "composition profile:l9.compose/x@1",
+        "contract:l9.contract/x@1",
+        "invariant:L9-X-001",
+        "projection profile:l9.projection/x@1",
+        "schema:x_composition.schema.yaml",
+        "schema:x_projection.schema.yaml",
+        "source:l9.source/x-model@1",
+        "source_class:x_model",
+        "source_class_file:x_model",
+        "source_file:l9.source/x-model@1",
+        "term:x_term"
+      ],
+      "predecessor_admission_commit": null,
+      "predecessor_findings": [],
+      "predecessor_release": null,
+      "status": "pass",
+      "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+      "unadmitted_in_predecessor": []
+    },
+    "evidence": {
+      "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "admission_release": "v1.0.0",
+      "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+      "adr": "ADR-001-admit-v1.0.0.md",
+      "authorized_decision_ref": [
+        "Quantum-L9/.github#1",
+        "session_fixture000001"
+      ],
+      "candidate_revision": [],
+      "gaps": [],
+      "schema": "l9.projection-admission-evidence/v1",
+      "status": "pass",
+      "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "target_authority_class": "canonical_global_semantics"
+    },
+    "release": "v1.0.0",
+    "release_coverage": {
+      "gaps": [],
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "status": "pass",
+    "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+    "tried": [
+      {
+        "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+        "adr": "ADR-001-admit-v1.0.0.md",
+        "changed_at_head_since_admission": [],
+        "changed_on_main_since_admission": [],
+        "current": true,
+        "decision_scope": {
+          "criterion_iii": "applied",
+          "decision_scope": [
+            "L9-X-001",
+            "l9.compose/x@1",
+            "l9.contract/x@1",
+            "l9.projection/x@1",
+            "l9.source/x-model@1",
+            "x_composition.schema.yaml",
+            "x_model",
+            "x_projection.schema.yaml",
+            "x_term"
+          ],
+          "gaps": [],
+          "introduced": [
+            "composition profile:l9.compose/x@1",
+            "contract:l9.contract/x@1",
+            "invariant:L9-X-001",
+            "projection profile:l9.projection/x@1",
+            "schema:x_composition.schema.yaml",
+            "schema:x_projection.schema.yaml",
+            "source:l9.source/x-model@1",
+            "source_class:x_model",
+            "source_class_file:x_model",
+            "source_file:l9.source/x-model@1",
+            "term:x_term"
+          ],
+          "predecessor_admission_commit": null,
+          "predecessor_findings": [],
+          "predecessor_release": null,
+          "status": "pass",
+          "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb",
+          "unadmitted_in_predecessor": []
+        },
+        "evidence": {
+          "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+          "admission_release": "v1.0.0",
+          "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+          "adr": "ADR-001-admit-v1.0.0.md",
+          "authorized_decision_ref": [
+            "Quantum-L9/.github#1",
+            "session_fixture000001"
+          ],
+          "candidate_revision": [],
+          "gaps": [],
+          "schema": "l9.projection-admission-evidence/v1",
+          "status": "pass",
+          "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+          "target_authority_class": "canonical_global_semantics"
+        },
+        "release": "v1.0.0",
+        "release_coverage": {
+          "gaps": [],
+          "status": "pass"
+        },
+        "release_status": "ADMITTED",
+        "subject_digest": "sha256:08a0718cb98a20acd4667395530ef00200823c46db544866e61c1204c4c99ffb"
+      }
+    ]
+  },
+  "admitted_base": {
+    "admission_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "907e9feec67a7707769ff079e624dbc8ef574640",
+    "tried": []
+  },
+  "ci_suite_obligations": {
+    "l9-projection-admission": {
+      "artifact_evidence": {
+        "artifacts": [
+          {
+            "digest": "sha256:58df483be4c0bba3c5e874524b171e7476e14fb6a86fc3855ce4bf1bc9221d03",
+            "id": 15754014322,
+            "name": "admission-suite-report",
+            "rejected": "the archive of artifact 15754014322 is unsupported (NotImplementedError: That compression method is not supported)",
+            "reports": [],
+            "unrelated": false
+          }
+        ],
+        "core_receipt_verdicts": [],
+        "core_receipts": [],
+        "declared_failures": [],
+        "defects": [
+          "the archive of artifact 15754014322 is unsupported (NotImplementedError: That compression method is not supported)"
+        ],
+        "reports": []
+      },
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "log_evidence": {
+        "nodes": {},
+        "results": {},
+        "summaries": []
+      },
+      "reasons": [
+        "not executed in any CI",
+        "the archive of artifact 15754014322 is unsupported (NotImplementedError: That compression method is not supported)"
+      ],
+      "status": "unresolved",
+      "suite": ".claude/skills/l9-projection-admission/tests"
+    }
+  },
+  "ci_verification": {
+    "binding": {
+      "conclusions": {
+        "job": "success",
+        "run": "success",
+        "step": "success"
+      },
+      "event": "push",
+      "executed_scope": {
+        "argv": [
+          [
+            "bash",
+            "ops/validate-starters.sh"
+          ]
+        ],
+        "commands": [
+          "@bash ops/validate-starters.sh"
+        ],
+        "scripts": [
+          "ops/validate-starters.sh"
+        ],
+        "source": "Repo.mk repo-test (make test)"
+      },
+      "head_sha": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "job_id": 146307590193,
+      "log_sha256": "sha256:1ce00fb4733649fda95135d1c4603584ece1a566a7356586e29d4f0b077a0751",
+      "run_attempt": 1,
+      "run_id": 47720747346,
+      "test_scope": {
+        "contract": "v2",
+        "mode": "required",
+        "phases": [
+          "setup",
+          "validate",
+          "check",
+          "test"
+        ]
+      },
+      "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+      "tested_revision": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core",
+      "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+    },
+    "obligation": "make test (full suite) in CI",
+    "reasons": [],
+    "receipt": {
+      "applicable_constraint_refs": [
+        "make test"
+      ],
+      "candidate_digest": "12df391205c37cafca714779bb3a6a30b059ac2a",
+      "candidate_ref": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "claim": "the CI run's executed scope passed for the exact candidate: ['@bash ops/validate-starters.sh']",
+      "evidence": [],
+      "exact_subject_ref": {
+        "base_revision": null,
+        "candidate_commit": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+        "candidate_tree": "12df391205c37cafca714779bb3a6a30b059ac2a",
+        "event": "push",
+        "tested_revision": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+        "tested_tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+      },
+      "governing_coordinates": {
+        "executed_scope": {
+          "argv": [
+            [
+              "bash",
+              "ops/validate-starters.sh"
+            ]
+          ],
+          "commands": [
+            "@bash ops/validate-starters.sh"
+          ],
+          "scripts": [
+            "ops/validate-starters.sh"
+          ],
+          "source": "Repo.mk repo-test (make test)"
+        },
+        "required_job": "Analyze (central Core)",
+        "required_step": "Run repository verification contract",
+        "test_scope": {
+          "contract": "v2",
+          "mode": "required",
+          "phases": [
+            "setup",
+            "validate",
+            "check",
+            "test"
+          ]
+        },
+        "test_scope_digest": "sha256:6b7f07ae4a3d73de790e5c59fb9f000f58952767e7dc9098b9a3aaf85a1b5599",
+        "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+        "workflow_path": ".github/workflows/org-ci.yml",
+        "workflow_repository": "Quantum-L9/l9-ci-core",
+        "workflow_sha": "186a2f95e13fb92535b8285621fea77e13af54cc"
+      },
+      "observation_or_outcome": {
+        "obligation": "satisfied",
+        "reasons": []
+      },
+      "producer_identity": "check_admission_closure.py ci_verification",
+      "receipt_digest": "sha256:675b5c5168903dc009a9dd4d5981862edb717d260d22a997defc4762f4fc93b9",
+      "receipt_identity": "ci:Quantum-L9/.github/run/47720747346/attempt/1/job/146307590193",
+      "receipt_type": "l9.receipt/validation@1",
+      "result": "PASS",
+      "validation_profile_or_ruleset_digest": "sha256:2faaeddb5cfcbf5dba6516236de9ba96b9ed63a8cd8db68f3b55ccbba86ddf4a",
+      "validator_or_solver_ref": ".github/workflows/org-ci.yml",
+      "validator_or_solver_version": "186a2f95e13fb92535b8285621fea77e13af54cc",
+      "verification_basis": {
+        "conclusions": {
+          "job": "success",
+          "run": "success",
+          "step": "success"
+        },
+        "job_id": 146307590193,
+        "log_sha256": "sha256:1ce00fb4733649fda95135d1c4603584ece1a566a7356586e29d4f0b077a0751",
+        "recorded": false,
+        "run_attempt": 1,
+        "run_id": 47720747346
+      }
+    },
+    "recorded": false,
+    "requirement": {
+      "job": "Analyze (central Core)",
+      "log_scope": "core-repository-verification",
+      "step": "Run repository verification contract",
+      "workflow_blob": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      "workflow_path": ".github/workflows/org-ci.yml",
+      "workflow_repository": "Quantum-L9/l9-ci-core"
+    },
+    "status": "satisfied",
+    "subject": {
+      "commit": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+      "main_revision": "907e9feec67a7707769ff079e624dbc8ef574640",
+      "tree": "12df391205c37cafca714779bb3a6a30b059ac2a"
+    }
+  },
+  "head": "6984b4b6f032d99a497fd2a1bec69c00e6c49106",
+  "local_validation": {
+    "gates": [
+      "validate-semantics.py",
+      "make check"
+    ],
+    "status": "pass"
+  },
+  "main_ref": "origin/main",
+  "main_revision": "907e9feec67a7707769ff079e624dbc8ef574640",
+  "make": {
+    "check": {
+      "exit": 0,
+      "tail": []
+    },
+    "status": "pass"
+  },
+  "registration": {
+    "gaps": [],
+    "status": "pass",
+    "unresolvable_declarations": []
+  },
+  "release": {
+    "gaps": [],
+    "inventory": {
+      "hashed_files": 15,
+      "semantic_files": 10,
+      "status": "pass"
+    },
+    "release_status": "ADMITTED",
+    "sequence": {
+      "new_releases": [],
+      "open_candidate_on_main": null,
+      "status": "pass"
+    },
+    "status": "pass",
+    "version": "v1.0.0"
+  },
+  "repository": "Quantum-L9/.github",
+  "schema": "l9.projection-admission-closure/v1",
+  "subject": {
+    "canonical_sources": [
+      "l9.source/x-model@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [
+      "l9.compose/x@1"
+    ],
+    "contracts": [
+      "l9.contract/x@1"
+    ],
+    "invariants": [
+      "L9-X-001"
+    ],
+    "projection_profiles": [
+      "l9.projection/x@1"
+    ],
+    "revisions": [],
+    "schemas": [
+      "x_projection.schema.yaml",
+      "x_composition.schema.yaml"
+    ],
+    "source_classes": [
+      "x_model"
+    ],
+    "vocabulary_terms": [
+      "x_term"
+    ]
+  },
+  "unresolved_obligations": [
+    "ci_suite:l9-projection-admission"
+  ],
+  "validator": {
+    "exit": 0,
+    "fail_lines": [],
+    "status": "pass"
+  },
+  "verdict": "REGISTERED"
+}.............................................admission + 3783.8s v3.57.0: evaluating at the working copy
+admission + 3783.8s v3.57.0: resolving the admitted predecessor
+admission + 3783.9s v3.57.0: reading the owner record and the admission merge
+admission + 3784.1s v3.57.0: deriving the complete subject from v3.56.0
+admission + 3800.4s v3.57.0: ADMITTED
+admission + 3800.4s v3.57.1: evaluating at the working copy
+admission + 3800.5s v3.57.1: resolving the admitted predecessor
+admission + 3800.5s v3.57.1: reading the owner record and the admission merge
+admission + 3800.8s v3.57.1: deriving the complete subject from v3.57.0
+admission + 3817.5s v3.57.1: ADMITTED
+admission + 3817.5s v3.58.0: evaluating at the working copy
+admission + 3817.5s v3.58.0: resolving the admitted predecessor
+admission + 3817.6s v3.58.0: reading the owner record and the admission merge
+admission + 3817.8s v3.58.0: deriving the complete subject from v3.57.1
+admission + 3834.2s v3.58.0: ADMITTED
+admission + 3834.2s v3.59.0: evaluating at the working copy
+admission + 3834.2s v3.59.0: resolving the admitted predecessor
+admission + 3834.3s v3.59.0: reading the owner record and the admission merge
+admission + 3834.6s v3.59.0: deriving the complete subject from v3.58.0
+admission + 3852.4s v3.59.0: ADMITTED
+admission + 3852.4s v3.60.0: evaluating at the working copy
+admission + 3852.4s v3.60.0: resolving the admitted predecessor
+admission + 3852.5s v3.60.0: reading the owner record and the admission merge
+admission + 3852.7s v3.60.0: deriving the complete subject from v3.59.0
+admission + 3869.8s v3.60.0: ADMITTED
+............................................
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [
+      "L9-X-002"
+    ],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "44af890e741a3974dfdd41a039a5a5c55d98c07e",
+    "release": null
+  },
+  "base": "44af890e741a3974dfdd41a039a5a5c55d98c07e",
+  "base_semantics": "44af890e741a3974dfdd41a039a5a5c55d98c07e",
+  "candidate": "fa977f1117b2f33f25459444dc70b57009a7e888",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 5
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 0
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "invariants": {
+      "changed": [],
+      "new": [
+        "L9-X-002"
+      ],
+      "removed": [],
+      "unchanged": 1
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 2
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [
+      "L9-X-002",
+      "L9-X-003"
+    ],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "47716066aaf57005315c6754051c1e6cbcdc13fa",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "47716066aaf57005315c6754051c1e6cbcdc13fa",
+    "tried": []
+  },
+  "base": "47716066aaf57005315c6754051c1e6cbcdc13fa",
+  "base_semantics": "47716066aaf57005315c6754051c1e6cbcdc13fa",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 5
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 0
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "invariants": {
+      "changed": [],
+      "new": [
+        "L9-X-002",
+        "L9-X-003"
+      ],
+      "removed": [],
+      "unchanged": 1
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 2
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "scope": {
+    "declared_already_admitted": [],
+    "gaps": [
+      "scope closure: invariants:L9-X-003 is new or changed since the admitted base but omitted from the subject"
+    ],
+    "omitted": [
+      "invariants:L9-X-003"
+    ],
+    "status": "fail",
+    "undeclared_revisions": []
+  },
+  "status": "fail",
+  "superseded": [],
+  "unclassified_changes": []
+}
+{"schema": "l9.projection-admission-subject-closure/v1", "status": "UNRESOLVED", "reason": "nothing changed since the base; no subject to write"}
+{"schema": "l9.projection-admission-subject-closure/v1", "status": "UNRESOLVED", "reason": "no-such-ref does not resolve to a commit; fetch it first"}
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "dd13303f878198f56ef1d4d0f6dac244f2d0cbb2",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "dd13303f878198f56ef1d4d0f6dac244f2d0cbb2",
+    "tried": []
+  },
+  "base": "dd13303f878198f56ef1d4d0f6dac244f2d0cbb2",
+  "base_semantics": "dd13303f878198f56ef1d4d0f6dac244f2d0cbb2",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 5
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 0
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "invariants": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 2
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "scope": {
+    "declared_already_admitted": [
+      "canonical_sources:l9.source/x-model@1",
+      "composition_profiles:l9.compose/x@1",
+      "contracts:l9.contract/x@1",
+      "invariants:L9-X-001",
+      "projection_profiles:l9.projection/x@1",
+      "schemas:x_composition.schema.yaml",
+      "schemas:x_projection.schema.yaml",
+      "source_classes:x_model",
+      "vocabulary_terms:x_term"
+    ],
+    "gaps": [],
+    "omitted": [],
+    "status": "pass",
+    "undeclared_revisions": []
+  },
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [
+      "L9-X-002"
+    ],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+    "tried": []
+  },
+  "base": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+  "base_semantics": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 5
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 0
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "invariants": {
+      "changed": [],
+      "new": [
+        "L9-X-002"
+      ],
+      "removed": [],
+      "unchanged": 1
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 2
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}..........................................................................
+----------------------------------------------------------------------
+Ran 760 tests in 4233.556s
+
+OK (skipped=1)
+
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [
+      "L9-X-002"
+    ],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+    "admitted_semantics_tree": "f7dbaf435b0f7d3bc375e63e4733b641e032f9a3",
+    "adr": "ADR-001-admit-v1.0.0.md",
+    "release": "v1.0.0",
+    "subject_commit": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+    "tried": []
+  },
+  "base": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+  "base_semantics": "a237e5995e7f5c365a0b1dacf10969e4b6cc010d",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 5
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 0
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "invariants": {
+      "changed": [],
+      "new": [
+        "L9-X-002"
+      ],
+      "removed": [],
+      "unchanged": 1
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 2
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "scope": {
+    "declared_already_admitted": [],
+    "gaps": [],
+    "omitted": [],
+    "status": "pass",
+    "undeclared_revisions": []
+  },
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "0f38f71af3b7e801ab17f1c5a91cf83103c4580d",
+    "admitted_semantics_tree": "0bfb5d2b96b8f3ed3dc49606162071987c089f61",
+    "adr": "ADR-002-admit-v1.1.0.md",
+    "named": true,
+    "release": "v1.1.0",
+    "subject_commit": "0f38f71af3b7e801ab17f1c5a91cf83103c4580d",
+    "verification_gaps": [
+      "ADR-002-admit-v1.1.0.md: the subject table does not name the target authority class"
+    ],
+    "verified_base": "v1.0.0"
+  },
+  "base": "0f38f71af3b7e801ab17f1c5a91cf83103c4580d",
+  "base_semantics": "0f38f71af3b7e801ab17f1c5a91cf83103c4580d",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 5
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 0
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "invariants": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 2
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 2
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 1
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}
+{"schema": "l9.projection-admission-subject-closure/v1", "status": "UNRESOLVED", "reason": "--admitted-base and --base are exclusive"}

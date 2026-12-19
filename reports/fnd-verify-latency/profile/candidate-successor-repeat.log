@@ -1,0 +1,7 @@
+ref a30491ef6619ab0b2d629d494e86c475b3e0ff59
+candidate first v3.60.0 ADMITTED 78.527 counts {'git:rev-parse': 56, 'git:ls-tree': 35, 'git:show': 840, 'git:log': 5, 'legacy': 1, 'gh': 65, 'git:clone': 5, 'git:update-ref': 5, 'git:merge-tree': 5, 'git:cat-file': 832} times {'git:rev-parse': 0.682, 'git:ls-tree': 0.416, 'git:show': 9.983, 'git:log': 0.076, 'legacy': 9.543, 'gh': 29.694, 'git:clone': 0.129, 'git:update-ref': 0.062, 'git:merge-tree': 0.063, 'git:cat-file': 9.867}
+candidate second v3.60.0 ADMITTED 0.026 counts {'git:rev-parse': 2} times {'git:rev-parse': 0.026}
+candidate v3.57.0 ADMITTED 0.024 counts {'git:rev-parse': 2} times {'git:rev-parse': 0.024}
+candidate v3.59.0 ADMITTED 0.023 counts {'git:rev-parse': 2} times {'git:rev-parse': 0.023}
+total counts {'git:rev-parse': 63, 'git:ls-tree': 35, 'git:show': 840, 'git:log': 5, 'legacy': 1, 'gh': 65, 'git:clone': 5, 'git:update-ref': 5, 'git:merge-tree': 5, 'git:cat-file': 832}
+total times {'git:rev-parse': 0.767, 'git:ls-tree': 0.416, 'git:show': 9.983, 'git:log': 0.076, 'legacy': 9.543, 'gh': 29.694, 'git:clone': 0.129, 'git:update-ref': 0.062, 'git:merge-tree': 0.063, 'git:cat-file': 9.867}
