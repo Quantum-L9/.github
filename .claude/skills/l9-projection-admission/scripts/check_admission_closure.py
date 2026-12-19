@@ -57,7 +57,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import copy
+import functools
 import hashlib
 import io
 import json
@@ -70,6 +72,8 @@ import subprocess
 import sys
 import zipfile
 import zlib
+from collections.abc import Callable, Iterator
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -350,6 +354,61 @@ DEEP_MERGE = {
 # --------------------------------------------------------------------------- git and trees
 
 
+# Reuse of committed reads is bounded by one invocation (`reuse_scope`). Inside a scope a
+# committed blob, a committed directory listing, and a committed absence are reused for the
+# same resolved repository, commit, and path; outside any scope nothing is reused, so an
+# independent evaluation or test always reads git afresh. Working-copy reads are never
+# stored, a read failure is never stored, and an absence is stored only once the commit's
+# own tree has been read and names no such entry. The store holds bytes, never verdicts.
+class ReuseStore:
+    """Immutable committed results produced inside one invocation."""
+
+    def __init__(self) -> None:
+        self.reads: dict[tuple[str, str, str], bytes | None] = {}
+        self.listings: dict[tuple[str, str, str], tuple[str, ...]] = {}
+        # Owner-named tables for other immutable results of the same invocation
+        # (admission_runtime: legacy evidence and digest-checked pin bytes).
+        self.tables: dict[str, dict[Any, Any]] = {}
+
+    def table(self, name: str) -> dict[Any, Any]:
+        return self.tables.setdefault(name, {})
+
+
+_REUSE: ContextVar[ReuseStore | None] = ContextVar("l9_admission_reuse", default=None)
+_MISSING = object()
+
+
+def current_reuse() -> ReuseStore | None:
+    """The active invocation's store, or None when no invocation scope is open."""
+    return _REUSE.get()
+
+
+@contextlib.contextmanager
+def reuse_scope() -> Iterator[ReuseStore]:
+    """Open one invocation's reuse scope; a nested call joins the scope already open."""
+    active = _REUSE.get()
+    if active is not None:
+        yield active
+        return
+    store = ReuseStore()
+    token = _REUSE.set(store)
+    try:
+        yield store
+    finally:
+        _REUSE.reset(token)
+
+
+def reuse_invocation(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Run *fn* as one invocation: its committed reads share one scope, then are dropped."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        with reuse_scope():
+            return fn(*args, **kwargs)
+
+    return wrapper
+
+
 def run_git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
@@ -375,6 +434,14 @@ class Tree:
     """Read files from the working tree (ref None) or from a resolved git commit.
 
     A path that does not exist reads as None; any other read failure is UNRESOLVED.
+
+    At a commit, absence is decided only by the commit's own tree (``_entry``). A path git
+    cannot look up in that tree at all -- one that leaves the repository (``../outside``),
+    an absolute path (``/etc/passwd``), a submodule (gitlink) entry whose object is not
+    a readable blob, or the empty path ``""`` given to ``listdir`` -- is therefore
+    UNRESOLVED (``InputError``), not absent or empty. This is a
+    deliberate fail-closed change from the earlier ``cat-file -e`` probe, which reported
+    such paths as absent; it never turns a refusal into a pass.
     """
 
     def __init__(self, repo: Path, ref: str | None = None) -> None:
@@ -384,8 +451,38 @@ class Tree:
     def label(self) -> str:
         return self.ref[:12] if self.ref else "WORKTREE"
 
-    def _exists(self, rel: str) -> bool:
-        return run_git(self.repo, "cat-file", "-e", f"{self.ref}:{rel}").returncode == 0
+    def _entry(self, rel: str) -> str | None:
+        """The object type the commit's tree names at *rel*, or None when it names nothing.
+
+        Only the commit's tree objects are read, so an entry whose own object is unavailable
+        is still reported. A tree that cannot be read is UNRESOLVED, never an absence.
+        """
+        target = rel.rstrip("/")
+        done = subprocess.run(
+            [
+                "git",
+                "--literal-pathspecs",
+                "-C",
+                str(self.repo),
+                "ls-tree",
+                "-z",
+                self.ref,
+                "--",
+                target,
+            ],
+            capture_output=True,
+            check=False,
+        )
+        if done.returncode != 0:
+            raise InputError(
+                f"git ls-tree {self.label()} -- {target} failed: "
+                f"{done.stderr.decode(errors='replace').strip()[:200]}"
+            )
+        for record in done.stdout.split(b"\0"):
+            meta, sep, name = record.partition(b"\t")
+            if sep and name.decode("utf-8", errors="surrogateescape") == target:
+                return meta.split()[1].decode()
+        return None
 
     def read(self, rel: str) -> bytes | None:
         if self.ref is None:
@@ -396,26 +493,69 @@ class Tree:
                 return path.read_bytes()
             except OSError as exc:
                 raise InputError(f"cannot read {rel}: {exc}") from exc
-        if not self._exists(rel):
-            return None
+        store = current_reuse()
+        key = (str(Path(self.repo).resolve()), self.ref, rel)
+        if store is not None:
+            cached = store.reads.get(key, _MISSING)
+            if cached is not _MISSING:
+                return None if cached is None else bytes(cached)  # type: ignore[arg-type]
+        # A successful show proves the committed path. After a failed show the commit's
+        # tree decides: no entry is a genuine absence; an entry whose object cannot be
+        # read is UNRESOLVED and is never stored, so a later read retries.
+        # The trailing "--" is load-bearing: without it, git show retries an
+        # unresolvable "<commit>:<rel>" whose rel holds a glob character (* ? [) as a
+        # pathspec and exits 0 with empty output, so an absent path would read as an
+        # empty file (and be stored as one). With "--" the argument is a revision only:
+        # an absent path fails and falls through to the tree check below, while a
+        # genuinely empty committed file still reads as b"".
         done = subprocess.run(
-            ["git", "-C", str(self.repo), "show", f"{self.ref}:{rel}"],
+            ["git", "-C", str(self.repo), "show", f"{self.ref}:{rel}", "--"],
             capture_output=True,
             check=False,
         )
         if done.returncode != 0:
-            raise InputError(f"git show {self.label()}:{rel} failed")
-        return done.stdout
+            if self._entry(rel) is None:
+                if store is not None:
+                    store.reads[key] = None
+                return None
+            raise InputError(
+                f"git show {self.label()}:{rel} failed: the committed object is unavailable"
+            )
+        data = bytes(done.stdout)
+        if store is not None:
+            store.reads[key] = data
+        return bytes(data)
+
+    def is_dir(self, rel: str) -> bool:
+        if self.ref is None:
+            return (self.repo / rel).is_dir()
+        done = run_git(self.repo, "cat-file", "-t", f"{self.ref}:{rel}")
+        return done.returncode == 0 and done.stdout.strip() == "tree"
 
     def listdir(self, rel: str) -> list[str]:
         if self.ref is None:
             path = self.repo / rel
             return sorted(p.name for p in path.iterdir()) if path.is_dir() else []
-        if not self._exists(rel):
+        store = current_reuse()
+        key = (str(Path(self.repo).resolve()), self.ref, rel)
+        if store is not None:
+            cached = store.listings.get(key)
+            if cached is not None:
+                return list(cached)
+        if self._entry(rel) is None:
+            if store is not None:
+                store.listings[key] = ()
             return []
-        return sorted(
-            git_out(self.repo, "ls-tree", "--name-only", f"{self.ref}:{rel}").split()
+        listed = tuple(
+            sorted(
+                git_out(
+                    self.repo, "ls-tree", "--name-only", f"{self.ref}:{rel}"
+                ).split()
+            )
         )
+        if store is not None:
+            store.listings[key] = listed
+        return list(listed)
 
     def yaml(self, rel: str) -> dict[str, Any]:
         data = self.read(rel)
@@ -1759,6 +1899,48 @@ def _release_files(tree: Tree, version: str) -> dict[str, str | None]:
     return files
 
 
+EVIDENCE_ENVELOPE = re.compile(r"^v\d+\.\d+\.\d+\.json$")
+
+
+def _evidence_sequence(head: Tree, main: Tree, entry: str) -> list[str]:
+    """The evidence entry is exempt only as a directory of v<semver>.json envelopes.
+
+    Envelopes on main are append-only, like releases: each survives at HEAD byte for
+    byte. A new envelope may appear at HEAD (the runtime commits the captured envelope
+    on the candidate before it reaches main).
+    """
+    ev = runtime.EVIDENCE_DIR
+    gaps: list[str] = []
+    for tree, where in ((main, "main"), (head, "HEAD")):
+        if entry not in tree.listdir(RELEASES):
+            continue
+        if not tree.is_dir(ev):
+            gaps.append(f"{ev} on {where} is not a directory")
+            continue
+        odd = [n for n in tree.listdir(ev) if not EVIDENCE_ENVELOPE.match(n)]
+        odd += [
+            n
+            for n in tree.listdir(ev)
+            if EVIDENCE_ENVELOPE.match(n) and tree.is_dir(f"{ev}/{n}")
+        ]
+        if odd:
+            gaps.append(f"{ev} on {where} holds non-envelope entries {sorted(odd)}")
+    if not main.is_dir(ev):
+        return gaps
+    for name in main.listdir(ev):
+        if not EVIDENCE_ENVELOPE.match(name):
+            continue
+        on_main = main.read(f"{ev}/{name}")
+        at_head = head.read(f"{ev}/{name}")
+        if at_head is None:
+            gaps.append(f"admission evidence {name} exists on main but not at HEAD")
+        elif on_main is not None and sha_bytes(at_head) != sha_bytes(on_main):
+            gaps.append(
+                f"admission evidence {name} is immutable on main but differs at HEAD"
+            )
+    return gaps
+
+
 def release_sequence(head: Tree, main: Tree) -> dict[str, Any]:
     """Release history is append-only and a new release is the next one in sequence.
 
@@ -1782,10 +1964,18 @@ def release_sequence(head: Tree, main: Tree) -> dict[str, Any]:
             continue
         if _release_files(main, version) != _release_files(head, version):
             gaps.append(f"release {version} is immutable on main but differs at HEAD")
+    # The admission runtime keeps captured evidence beside the releases
+    # (runtime.EVIDENCE_DIR); that one directory is not a release entry.
+    evidence_entry = runtime.EVIDENCE_DIR.rsplit("/", 1)[-1]
     for tree, where in ((main, "main"), (head, "HEAD")):
-        odd = [n for n in tree.listdir(RELEASES) if not VERSION_DIR.match(n)]
+        odd = [
+            n
+            for n in tree.listdir(RELEASES)
+            if not VERSION_DIR.match(n) and n != evidence_entry
+        ]
         if odd:
             gaps.append(f"{RELEASES} on {where} holds non-version entries {odd}")
+    gaps.extend(_evidence_sequence(head, main, evidence_entry))
     new = [v for v in at_head if v not in on_main]
     if len(new) > 1:
         gaps.append(
@@ -4156,6 +4346,7 @@ def evaluate(
     return report
 
 
+@reuse_invocation
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, required=True)

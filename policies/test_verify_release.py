@@ -289,3 +289,35 @@ def _admitted_history(
     head = _git(repo, "rev-parse", "HEAD")
     keys = [{"principal": "owner", "public_key": public}]
     return source, head, digest, admission, keys
+
+
+class ReleaseWorkflowTokenTests(unittest.TestCase):
+    """The release step's gh call needs a token; without one gh exits 4 in Actions."""
+
+    def test_release_step_passes_a_token_to_gh(self) -> None:
+        import yaml
+
+        workflow = ROOT.parent / ".github" / "workflows" / "policy-provenance.yml"
+        document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+        steps = document["jobs"]["release"]["steps"]
+        verifying = [
+            step for step in steps if "verify_release.py" in str(step.get("run", ""))
+        ]
+        self.assertEqual(len(verifying), 1)
+        self.assertEqual(
+            verifying[0].get("env", {}).get("GH_TOKEN"), "${{ github.token }}"
+        )
+
+    def test_release_install_step_has_no_token(self) -> None:
+        import yaml
+
+        workflow = ROOT.parent / ".github" / "workflows" / "policy-provenance.yml"
+        document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+        steps = document["jobs"]["release"]["steps"]
+        installing = [
+            step for step in steps if "pip install" in str(step.get("run", ""))
+        ]
+        self.assertTrue(installing)
+        for step in installing:
+            self.assertNotIn("verify_release.py", str(step.get("run", "")))
+            self.assertNotIn("GH_TOKEN", step.get("env", {}) or {})

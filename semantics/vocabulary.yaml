@@ -2009,9 +2009,16 @@ stage_rules:
       transport: Gate
       packet: TransportPacket
       compiler_dependency: validation_binding_only
+    local_validation_provider:
+      allowed: true
+      requires: a_registered_validation_binding_of_the_stage_solver_declared_by_the_canonical_compilation_profile
+      placement: compiler_local_pinned
+      is_reasoning_plane_capability: false
     rule: 'Semantic Compiler MUST remain independent of the Reasoning Plane. Future Reasoning Plane capabilities
       may be reached through Gate via an applicable validation or synthesis binding without changing compiler semantic
-      ownership.
+      ownership. A pinned provider that runs inside the compiler to realize a stage solver through a registered
+      validation binding is a validation dependency of the compiler, not a Reasoning Plane capability: it confers no
+      semantic ownership, reaches no participant through Gate, and an unknown result from it remains UNKNOWN.
 
       '
 fixture_admission_results:

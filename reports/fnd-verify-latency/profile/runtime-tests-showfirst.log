@@ -1,0 +1,245 @@
+test_candidate_altered_criteria_do_not_admit_an_extra_field (runtime.test_admission_runtime.AdmittedMachinery.test_candidate_altered_criteria_do_not_admit_an_extra_field) ... ok
+test_stale_working_copy_catalog_is_not_read (runtime.test_admission_runtime.AdmittedMachinery.test_stale_working_copy_catalog_is_not_read) ... ok
+test_unadmitted_intermediate_release_is_not_the_verifier_base (runtime.test_admission_runtime.AdmittedMachinery.test_unadmitted_intermediate_release_is_not_the_verifier_base) ... ok
+test_approval_edited_after_the_merge_is_refused (runtime.test_admission_runtime.ChainBinding.test_approval_edited_after_the_merge_is_refused) ... ok
+test_authority_ref_rewritten_stops_every_later_release (runtime.test_admission_runtime.ChainBinding.test_authority_ref_rewritten_stops_every_later_release) ... ok
+test_authority_ref_rewritten_to_no_record_is_refused (runtime.test_admission_runtime.ChainBinding.test_authority_ref_rewritten_to_no_record_is_refused) ... ok
+test_authority_ref_with_another_field_is_refused (runtime.test_admission_runtime.ChainBinding.test_authority_ref_with_another_field_is_refused) ... ok
+test_chain_baseline_admits (runtime.test_admission_runtime.ChainBinding.test_chain_baseline_admits) ... ok
+test_packet_added_after_the_merge_is_refused (runtime.test_admission_runtime.ChainBinding.test_packet_added_after_the_merge_is_refused) ... ok
+test_packet_amended_on_an_unmerged_branch_is_not_refused (runtime.test_admission_runtime.ChainBinding.test_packet_amended_on_an_unmerged_branch_is_not_refused)
+Case A': a lane amends its packet before merge; main has neither commit. ... ok
+test_packet_changed_after_landing_on_main_is_refused (runtime.test_admission_runtime.ChainBinding.test_packet_changed_after_landing_on_main_is_refused)
+The main-side counterpart of case A': both packet commits are on main. ... ok
+test_packet_changed_after_the_merge_is_refused (runtime.test_admission_runtime.ChainBinding.test_packet_changed_after_the_merge_is_refused) ... ok
+test_packet_edited_after_admission_stops_every_later_release (runtime.test_admission_runtime.ChainBinding.test_packet_edited_after_admission_stops_every_later_release)
+Tampered history fails closed: it is never skipped as a predecessor. ... ok
+test_retrospective_approval_is_refused (runtime.test_admission_runtime.ChainBinding.test_retrospective_approval_is_refused) ... ok
+test_unordered_approval_is_refused (runtime.test_admission_runtime.ChainBinding.test_unordered_approval_is_refused) ... ok
+test_unrelated_merged_pull_request_is_refused (runtime.test_admission_runtime.ChainBinding.test_unrelated_merged_pull_request_is_refused) ... ok
+test_either_individual_subject_digest_is_not_admitted (runtime.test_admission_runtime.CompleteSubjectDigest.test_either_individual_subject_digest_is_not_admitted) ... ok
+test_incomplete_discovery_refuses (runtime.test_admission_runtime.CompleteSubjectDigest.test_incomplete_discovery_refuses) ... ok
+test_incorrect_digest_is_not_admitted (runtime.test_admission_runtime.CompleteSubjectDigest.test_incorrect_digest_is_not_admitted) ... ok
+test_predecessor_is_not_taken_from_the_packet_or_main_head (runtime.test_admission_runtime.CompleteSubjectDigest.test_predecessor_is_not_taken_from_the_packet_or_main_head)
+Negative control: moving the checkout's HEAD and main's tip changes nothing. ... ok
+test_union_digest_admits (runtime.test_admission_runtime.CompleteSubjectDigest.test_union_digest_admits) ... ok
+test_unresolved_predecessor_refuses (runtime.test_admission_runtime.CompleteSubjectDigest.test_unresolved_predecessor_refuses) ... ok
+test_active_queue_ignores_green_checks_without_queue_evidence (runtime.test_admission_runtime.ConditionalMergeEvidence.test_active_queue_ignores_green_checks_without_queue_evidence) ... ok
+test_active_queue_requires_its_merge_group_evidence (runtime.test_admission_runtime.ConditionalMergeEvidence.test_active_queue_requires_its_merge_group_evidence) ... ok
+test_active_queue_with_its_evidence_is_admitted (runtime.test_admission_runtime.ConditionalMergeEvidence.test_active_queue_with_its_evidence_is_admitted) ... ok
+test_no_queue_and_a_required_check_red_is_not_admitted (runtime.test_admission_runtime.ConditionalMergeEvidence.test_no_queue_and_a_required_check_red_is_not_admitted) ... ok
+test_no_queue_and_required_checks_green_is_admitted (runtime.test_admission_runtime.ConditionalMergeEvidence.test_no_queue_and_required_checks_green_is_admitted) ... ok
+test_no_queue_ignores_queue_evidence_without_green_checks (runtime.test_admission_runtime.ConditionalMergeEvidence.test_no_queue_ignores_queue_evidence_without_green_checks) ... ok
+test_no_queue_merge_still_needs_the_owner_record (runtime.test_admission_runtime.ConditionalMergeEvidence.test_no_queue_merge_still_needs_the_owner_record) ... ok
+test_unknown_state_with_neither_evidence_is_not_admitted (runtime.test_admission_runtime.ConditionalMergeEvidence.test_unknown_state_with_neither_evidence_is_not_admitted) ... ok
+test_unknown_state_with_queue_evidence_is_admitted (runtime.test_admission_runtime.ConditionalMergeEvidence.test_unknown_state_with_queue_evidence_is_admitted) ... ok
+test_unknown_state_with_required_checks_green_is_admitted (runtime.test_admission_runtime.ConditionalMergeEvidence.test_unknown_state_with_required_checks_green_is_admitted) ... ok
+test_admitted_successor_is_decided_by_the_runtime_only (runtime.test_admission_runtime.EntryPointsUseThePacketRuntime.test_admitted_successor_is_decided_by_the_runtime_only) ... ok
+test_entry_points_bind_the_core_reader_to_the_checkout (runtime.test_admission_runtime.EntryPointsUseThePacketRuntime.test_entry_points_bind_the_core_reader_to_the_checkout)
+F02: the reader judging "Analyze (central Core)" clones the checkout under test. ... ok
+test_entry_points_read_packet_and_predecessor_at_one_main (runtime.test_admission_runtime.EntryPointsUseThePacketRuntime.test_entry_points_read_packet_and_predecessor_at_one_main)
+The predecessor is resolved on the same main the packet is read at. ... ok
+test_prose_alone_never_admits_a_successor (runtime.test_admission_runtime.EntryPointsUseThePacketRuntime.test_prose_alone_never_admits_a_successor) ... ok
+test_the_trap_catches_the_old_path (runtime.test_admission_runtime.EntryPointsUseThePacketRuntime.test_the_trap_catches_the_old_path)
+Control: the sentinel fires when the legacy grammar reads a successor. ... ok
+test_ci_binding_that_fails_is_not_passed (runtime.test_admission_runtime.F02CoreEvidenceReuse.test_ci_binding_that_fails_is_not_passed) ... ok
+test_core_check_from_another_repository_is_not_passed (runtime.test_admission_runtime.F02CoreEvidenceReuse.test_core_check_from_another_repository_is_not_passed) ... ok
+test_no_receipt_is_not_passed (runtime.test_admission_runtime.F02CoreEvidenceReuse.test_no_receipt_is_not_passed) ... ok
+test_receipt_that_fails_is_not_passed (runtime.test_admission_runtime.F02CoreEvidenceReuse.test_receipt_that_fails_is_not_passed) ... ok
+test_satisfied_suites_without_a_satisfied_receipt_verdict_are_refused (runtime.test_admission_runtime.F02CoreEvidenceReuse.test_satisfied_suites_without_a_satisfied_receipt_verdict_are_refused)
+Gap 1: a green Core check needs a satisfied Core receipt verdict, always. ... ok
+test_verified_receipt_is_passed_on_its_evidence (runtime.test_admission_runtime.F02CoreEvidenceReuse.test_verified_receipt_is_passed_on_its_evidence) ... ok
+test_check_from_another_app_is_not_passed (runtime.test_admission_runtime.F02RequiredCheckBinding.test_check_from_another_app_is_not_passed) ... ok
+test_check_run_on_another_revision_is_not_passed (runtime.test_admission_runtime.F02RequiredCheckBinding.test_check_run_on_another_revision_is_not_passed) ... ok
+test_control_duplicate_required_context_with_one_app_is_passed (runtime.test_admission_runtime.F02RequiredCheckBinding.test_control_duplicate_required_context_with_one_app_is_passed) ... ok
+test_control_latest_bound_success_is_passed (runtime.test_admission_runtime.F02RequiredCheckBinding.test_control_latest_bound_success_is_passed) ... ok
+test_duplicate_required_context_with_different_apps_is_a_conflict (runtime.test_admission_runtime.F02RequiredCheckBinding.test_duplicate_required_context_with_different_apps_is_a_conflict)
+Gap 2: main naming one context under two apps is refused, never resolved. ... ok
+test_incomplete_listing_is_unreadable (runtime.test_admission_runtime.F02RequiredCheckBinding.test_incomplete_listing_is_unreadable) ... ok
+test_success_beside_a_later_failed_run_is_not_passed (runtime.test_admission_runtime.F02RequiredCheckBinding.test_success_beside_a_later_failed_run_is_not_passed) ... ok
+test_success_beside_a_later_pending_run_is_not_passed (runtime.test_admission_runtime.F02RequiredCheckBinding.test_success_beside_a_later_pending_run_is_not_passed) ... ok
+test_check_evidence_failure_is_refused (runtime.test_admission_runtime.F04TypedRefusal.test_check_evidence_failure_is_refused) ... ok
+test_control_no_failure_is_admitted (runtime.test_admission_runtime.F04TypedRefusal.test_control_no_failure_is_admitted) ... ok
+test_inaccessible_comment_is_refused (runtime.test_admission_runtime.F04TypedRefusal.test_inaccessible_comment_is_refused) ... ok
+test_permission_read_failure_is_refused (runtime.test_admission_runtime.F04TypedRefusal.test_permission_read_failure_is_refused) ... ok
+test_ruleset_read_failure_is_refused (runtime.test_admission_runtime.F04TypedRefusal.test_ruleset_read_failure_is_refused) ... ok
+test_g1_missing_source_invariants_is_unresolved_not_keyerror (runtime.test_admission_runtime.G1MembershipKeyError.test_g1_missing_source_invariants_is_unresolved_not_keyerror) ... ok
+test_g2_duplicate_class_source_fails_closed_contracts (runtime.test_admission_runtime.G2DuplicateClass.test_g2_duplicate_class_source_fails_closed_contracts)
+FND-L7 G2 ... ok
+test_g2_duplicate_class_source_fails_closed_invariants (runtime.test_admission_runtime.G2DuplicateClass.test_g2_duplicate_class_source_fails_closed_invariants)
+FND-L7 G2 ... ok
+test_g3_malformed_closure_input_is_unresolved_document_is_list (runtime.test_admission_runtime.G3MalformedClosureInput.test_g3_malformed_closure_input_is_unresolved_document_is_list)
+FND-L7 review .github#381 ... ok
+test_g3_malformed_closure_input_is_unresolved_empty_profile (runtime.test_admission_runtime.G3MalformedClosureInput.test_g3_malformed_closure_input_is_unresolved_empty_profile)
+FND-L7 review .github#381 ... ok
+test_g3_malformed_closure_input_is_unresolved_profile_not_mapping (runtime.test_admission_runtime.G3MalformedClosureInput.test_g3_malformed_closure_input_is_unresolved_profile_not_mapping)
+FND-L7 review .github#381 ... ok
+test_g3_malformed_closure_input_is_unresolved_selectors_not_list (runtime.test_admission_runtime.G3MalformedClosureInput.test_g3_malformed_closure_input_is_unresolved_selectors_not_list)
+FND-L7 review .github#381 ... ok
+test_g3_malformed_closure_input_is_unresolved_source_not_mapping (runtime.test_admission_runtime.G3MalformedClosureInput.test_g3_malformed_closure_input_is_unresolved_source_not_mapping)
+FND-L7 review .github#381 ... ok
+test_g3_malformed_closure_input_is_unresolved_sources_not_list (runtime.test_admission_runtime.G3MalformedClosureInput.test_g3_malformed_closure_input_is_unresolved_sources_not_list)
+FND-L7 review .github#381 ... ok
+test_changed_owner_record_is_not_a_cache_hit (runtime.test_admission_runtime.InvocationLocalReuse.test_changed_owner_record_is_not_a_cache_hit) ... ok
+test_committed_blob_reuse_does_not_hide_a_working_copy_change (runtime.test_admission_runtime.InvocationLocalReuse.test_committed_blob_reuse_does_not_hide_a_working_copy_change) ... ok
+test_committed_listdir_reuse_does_not_hide_a_working_copy_change (runtime.test_admission_runtime.InvocationLocalReuse.test_committed_listdir_reuse_does_not_hide_a_working_copy_change) ... ok
+test_default_github_reuses_one_reader_per_checkout (runtime.test_admission_runtime.InvocationLocalReuse.test_default_github_reuses_one_reader_per_checkout) ... ok
+test_different_readers_and_repositories_do_not_alias (runtime.test_admission_runtime.InvocationLocalReuse.test_different_readers_and_repositories_do_not_alias) ... ok
+test_different_ref_is_evaluated_again (runtime.test_admission_runtime.InvocationLocalReuse.test_different_ref_is_evaluated_again) ... ok
+test_missing_committed_path_reads_as_absent (runtime.test_admission_runtime.InvocationLocalReuse.test_missing_committed_path_reads_as_absent) ... ok
+test_repeated_identical_call_reuses_the_committed_verdict (runtime.test_admission_runtime.InvocationLocalReuse.test_repeated_identical_call_reuses_the_committed_verdict) ... ok
+test_repeated_legacy_evidence_reuses_identical_bytes (runtime.test_admission_runtime.InvocationLocalReuse.test_repeated_legacy_evidence_reuses_identical_bytes) ... ok
+test_working_copy_change_is_never_reused (runtime.test_admission_runtime.InvocationLocalReuse.test_working_copy_change_is_never_reused) ... ok
+test_wrong_digest_and_unmerged_decision_stay_rejected (runtime.test_admission_runtime.InvocationLocalReuse.test_wrong_digest_and_unmerged_decision_stay_rejected) ... ok
+test_a_failed_group_is_not_proof (runtime.test_admission_runtime.MergeQueueEvidence.test_a_failed_group_is_not_proof) ... ok
+test_a_group_on_another_commit_is_not_proof (runtime.test_admission_runtime.MergeQueueEvidence.test_a_group_on_another_commit_is_not_proof) ... ok
+test_another_prs_merge_group_is_not_proof (runtime.test_admission_runtime.MergeQueueEvidence.test_another_prs_merge_group_is_not_proof) ... ok
+test_no_merge_group_run_is_not_proof (runtime.test_admission_runtime.MergeQueueEvidence.test_no_merge_group_run_is_not_proof) ... ok
+test_this_prs_successful_merge_group_is_proof (runtime.test_admission_runtime.MergeQueueEvidence.test_this_prs_successful_merge_group_is_proof) ... ok
+test_packet_is_read_at_the_named_revision (runtime.test_admission_runtime.PacketAtRef.test_packet_is_read_at_the_named_revision) ... ok
+test_no_queue_ruleset_is_inactive (runtime.test_admission_runtime.RestQueueState.test_no_queue_ruleset_is_inactive) ... ok
+test_queue_disabled_before_the_merge_is_inactive (runtime.test_admission_runtime.RestQueueState.test_queue_disabled_before_the_merge_is_inactive) ... ok
+test_queue_enabled_before_the_merge_is_active (runtime.test_admission_runtime.RestQueueState.test_queue_enabled_before_the_merge_is_active) ... ok
+test_queue_on_another_branch_does_not_govern_main (runtime.test_admission_runtime.RestQueueState.test_queue_on_another_branch_does_not_govern_main) ... ok
+test_queue_ruleset_changed_after_the_merge_is_unknown (runtime.test_admission_runtime.RestQueueState.test_queue_ruleset_changed_after_the_merge_is_unknown) ... ok
+test_a_failed_required_check (runtime.test_admission_runtime.RestRequiredChecks.test_a_failed_required_check) ... ok
+test_a_missing_required_check (runtime.test_admission_runtime.RestRequiredChecks.test_a_missing_required_check) ... ok
+test_every_required_check_succeeded (runtime.test_admission_runtime.RestRequiredChecks.test_every_required_check_succeeded) ... ok
+test_no_required_check_proves_nothing (runtime.test_admission_runtime.RestRequiredChecks.test_no_required_check_proves_nothing) ... ok
+test_checkout_without_the_subject_commit_is_not_admitted (runtime.test_admission_runtime.SubjectBinding.test_checkout_without_the_subject_commit_is_not_admitted) ... ok
+test_merge_carrying_other_semantics_is_not_admitted (runtime.test_admission_runtime.SubjectBinding.test_merge_carrying_other_semantics_is_not_admitted) ... ok
+test_non_git_checkout_is_never_admitted (runtime.test_admission_runtime.SubjectBinding.test_non_git_checkout_is_never_admitted) ... ok
+test_t1_prose_immunity_adr047_literal (runtime.test_admission_runtime.T1ProseImmunity.test_t1_prose_immunity_adr047_literal)
+FND-L7 M1+M5 ... ok
+test_t1_prose_immunity_homoglyph_withdrawn (runtime.test_admission_runtime.T1ProseImmunity.test_t1_prose_immunity_homoglyph_withdrawn)
+FND-L7 M1+M5 ... ok
+test_t1_prose_immunity_not_admitted (runtime.test_admission_runtime.T1ProseImmunity.test_t1_prose_immunity_not_admitted)
+FND-L7 M1+M5 ... ok
+test_t1_prose_immunity_quoted_pending (runtime.test_admission_runtime.T1ProseImmunity.test_t1_prose_immunity_quoted_pending)
+FND-L7 M1+M5 ... ok
+test_t1_prose_immunity_relocated_sentence (runtime.test_admission_runtime.T1ProseImmunity.test_t1_prose_immunity_relocated_sentence)
+FND-L7 M1+M5 ... ok
+test_t1_prose_immunity_trailing_candidate (runtime.test_admission_runtime.T1ProseImmunity.test_t1_prose_immunity_trailing_candidate)
+FND-L7 M1+M5 ... ok
+test_t2_packet_binding_commit (runtime.test_admission_runtime.T2PacketBinding.test_t2_packet_binding_commit)
+FND-L7 M1 ... ok
+test_t2_packet_binding_decision (runtime.test_admission_runtime.T2PacketBinding.test_t2_packet_binding_decision)
+FND-L7 M1 ... ok
+test_t2_packet_binding_digest (runtime.test_admission_runtime.T2PacketBinding.test_t2_packet_binding_digest)
+FND-L7 M1 ... ok
+test_t2_packet_binding_schema (runtime.test_admission_runtime.T2PacketBinding.test_t2_packet_binding_schema)
+FND-L7 M1 ... ok
+test_t2_packet_binding_two_packets (runtime.test_admission_runtime.T2PacketBinding.test_t2_packet_binding_two_packets)
+FND-L7 M1 ... ok
+test_t2_packet_binding_version (runtime.test_admission_runtime.T2PacketBinding.test_t2_packet_binding_version)
+FND-L7 M1 ... ok
+test_t3_authority_agent_author (runtime.test_admission_runtime.T3Authority.test_t3_authority_agent_author)
+FND-L7 M1 ... ok
+test_t3_authority_app_mediated (runtime.test_admission_runtime.T3Authority.test_t3_authority_app_mediated)
+FND-L7 M1 ... ok
+test_t3_authority_no_record (runtime.test_admission_runtime.T3Authority.test_t3_authority_no_record)
+FND-L7 M1 ... ok
+test_t3_authority_wrong_digest (runtime.test_admission_runtime.T3Authority.test_t3_authority_wrong_digest)
+FND-L7 M1 ... ok
+test_t4_bootstrap_uses_base_machinery (runtime.test_admission_runtime.T4ToT7Runtime.test_t4_bootstrap_uses_base_machinery) ... ok
+test_t5_no_fallback_above_cutover (runtime.test_admission_runtime.T4ToT7Runtime.test_t5_no_fallback_above_cutover) ... ok
+test_t6_history_is_byte_identical_through_the_pinned_legacy_reader (runtime.test_admission_runtime.T4ToT7Runtime.test_t6_history_is_byte_identical_through_the_pinned_legacy_reader) ... ok
+test_t7_adr047_replay_is_admitted_without_correction (runtime.test_admission_runtime.T4ToT7Runtime.test_t7_adr047_replay_is_admitted_without_correction) ... ok
+test_w3_v3_56_0_replays_byte_identically_against_the_admitting_reader (runtime.test_admission_runtime.T4ToT7Runtime.test_w3_v3_56_0_replays_byte_identically_against_the_admitting_reader)
+W3: the wired pipeline reproduces v3.56.0 exactly as main's reader at its admission. ... ok
+test_t8_single_implementation (runtime.test_admission_runtime.T8SingleImplementation.test_t8_single_implementation) ... ok
+test_t9_effectiveness_merged_by_only (runtime.test_admission_runtime.T9Effectiveness.test_t9_effectiveness_merged_by_only)
+FND-L7 M1 ... ok
+test_t9_effectiveness_no_owner_record (runtime.test_admission_runtime.T9Effectiveness.test_t9_effectiveness_no_owner_record)
+FND-L7 M1 ... ok
+test_t9_effectiveness_not_merged (runtime.test_admission_runtime.T9Effectiveness.test_t9_effectiveness_not_merged)
+FND-L7 M1 ... ok
+test_t9_effectiveness_not_via_queue (runtime.test_admission_runtime.T9Effectiveness.test_t9_effectiveness_not_via_queue)
+FND-L7 M1 ... ok
+
+----------------------------------------------------------------------
+Ran 120 tests in 239.547s
+
+OK
+{
+  "admission_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "admission_release": "v9.0.0",
+  "admitted_semantics_tree": "73c185284e9e17b686a69dc7e1546d79b41b4789",
+  "adr": null,
+  "authorized_decision_ref": [
+    {
+      "id": 1,
+      "kind": "issue_comment",
+      "repository": "Quantum-L9/.github"
+    }
+  ],
+  "candidate_commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+  "candidate_revision": [
+    {
+      "commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+      "resolved": true
+    }
+  ],
+  "decision_basis": "AdmissionDecisionPacket",
+  "decision_packet": "docs/semantic-foundation/v9.0.0/admission-decision.json",
+  "decision_verdict": "ADMITTED",
+  "gaps": [
+    "at admission commit: v9.0.0: MANIFEST.md or HASHES.sha256 missing"
+  ],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "fail",
+  "subject_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "target_authority_class": "canonical_global_semantics",
+  "verifier_base": "fixture-predecessor"
+}
+{
+  "admission_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "admission_release": "v9.0.0",
+  "admitted_semantics_tree": "73c185284e9e17b686a69dc7e1546d79b41b4789",
+  "adr": null,
+  "authorized_decision_ref": [
+    {
+      "id": 1,
+      "kind": "issue_comment",
+      "repository": "Quantum-L9/.github"
+    }
+  ],
+  "candidate_commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+  "candidate_revision": [
+    {
+      "commit": "adb24d1639bf45d1e4f60e4b431cbff4b1dafbe5",
+      "resolved": true
+    }
+  ],
+  "decision_basis": "AdmissionDecisionPacket",
+  "decision_packet": "docs/semantic-foundation/v9.0.0/admission-decision.json",
+  "decision_verdict": "ADMITTED",
+  "gaps": [
+    "at admission commit: v9.0.0: MANIFEST.md or HASHES.sha256 missing"
+  ],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "fail",
+  "subject_commit": "2ff97639bfb5d8444534cac4723db640147cc6a3",
+  "target_authority_class": "canonical_global_semantics",
+  "verifier_base": "fixture-predecessor"
+}
+{
+  "admission_commit": null,
+  "admission_release": "v9.0.0",
+  "admitted_semantics_tree": null,
+  "adr": null,
+  "authorized_decision_ref": [],
+  "candidate_commit": null,
+  "candidate_revision": [],
+  "decision_basis": "AdmissionDecisionPacket",
+  "decision_packet": null,
+  "decision_verdict": "NOT_ADMITTED",
+  "gaps": [
+    "v9.0.0: v9.0.0 carries no AdmissionDecisionPacket"
+  ],
+  "schema": "l9.projection-admission-evidence/v1",
+  "status": "fail",
+  "subject_commit": null,
+  "target_authority_class": null,
+  "verifier_base": null
+}

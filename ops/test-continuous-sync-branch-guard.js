@@ -86,6 +86,8 @@ const SYNC_COMMIT = {
  * @param {object} [o.atBase]     files committed at the pinned base (`base-sha`)
  *   that an unpinned read — one made before the pin, against an older tip —
  *   does not see
+ * @param {object[]} [o.teams]    repos.listTeams rows (default: platform/push)
+ * @param {number} [o.teamsError] HTTP status repos.listTeams throws
  */
 function makeGithub({
 	branch = null,
@@ -100,6 +102,8 @@ function makeGithub({
 	repoName = "consumer-repo",
 	baseError,
 	atBase = {},
+	teams = [{ slug: "platform", permission: "push" }],
+	teamsError,
 } = {}) {
 	const calls = [];
 	const state = { sha: branch ? branch.sha : null };
@@ -185,6 +189,16 @@ function makeGithub({
 			},
 			repos: {
 				listForOrg: () => {},
+				listTeams: async (args) => {
+					calls.push({ name: "repos.listTeams", args });
+					if (teamsError)
+						throw errorWith(
+							new Error(`HTTP ${teamsError}`),
+							"status",
+							teamsError,
+						);
+					return { data: teams };
+				},
 				getContent: async (args) => {
 					calls.push({ name: "repos.getContent", args });
 					if (errors[args.path])
@@ -200,6 +214,28 @@ function makeGithub({
 						args.ref === "base-sha" ? { ...files, ...atBase } : files;
 					// A repository root always lists: what the fixture holds, by its top-level names.
 					if (args.path === "") return { data: rootEntries(visible) };
+					if (
+						args.path !== "" &&
+						!(args.path in visible) &&
+						!(args.path in dirs)
+					) {
+						const prefix = `${args.path}/`;
+						const kids = Object.keys(visible).filter((p) =>
+							p.startsWith(prefix),
+						);
+						if (kids.length) {
+							const top = new Map();
+							for (const p of kids) {
+								const rest = p.slice(prefix.length);
+								const [head, ...tail] = rest.split("/");
+								if (top.get(head) !== "dir")
+									top.set(head, tail.length ? "dir" : "file");
+							}
+							return {
+								data: [...top].map(([name, type]) => ({ name, type })),
+							};
+						}
+					}
 					if (args.path in visible)
 						return {
 							data: {
@@ -570,6 +606,7 @@ async function classScenarios() {
 /** The only calls a Preview may make: reads. Everything else writes. */
 const READS = new Set([
 	"repos.getContent",
+	"repos.listTeams",
 	"pulls.list",
 	"pulls.listFiles",
 	"git.getRef",
@@ -1310,6 +1347,78 @@ async function dependabotShapeScenarios() {
 	);
 }
 
+/**
+ * The managed .github/CODEOWNERS restore (ADR 0019, revision 2026-12-16):
+ * repository lines kept ahead of the org rows when the platform team's access
+ * is known; nothing written for CODEOWNERS when the team lookup fails.
+ */
+async function codeownersTeamScenarios() {
+	const label = "continuous-sync (CODEOWNERS team lookup)";
+	const org = managedOk[".github/CODEOWNERS"];
+	const drifted = {
+		...managedOk,
+		".github/CODEOWNERS": "* @repo-team\n/.github/ @evil\n",
+	};
+	const decoded = (w) => Buffer.from(w.args.content, "base64").toString("utf8");
+
+	// Team resolves: the restore keeps the repository line ahead of the org
+	// rows and drops the line that re-owned an org path.
+	let r = await runClass({ files: drifted });
+	let own = r.writes.find((w) => w.args.path === ".github/CODEOWNERS");
+	assert.ok(own, `${label}: drifted CODEOWNERS was not restored`);
+	assert.strictEqual(decoded(own), `* @repo-team\n${org}`);
+	assert.deepStrictEqual(r.failures, []);
+
+	// A listTeams error is not an answer: no CODEOWNERS write, a named note,
+	// a failed run, and the other managed file still restored.
+	for (const status of [403, 500]) {
+		r = await runClass({
+			files: {
+				...drifted,
+				".github/dependabot.yml": "version: 2\nupdates: []\n",
+			},
+			teamsError: status,
+		});
+		assert.ok(
+			!r.writes.some((w) => w.args.path === ".github/CODEOWNERS"),
+			`${label}: listTeams ${status} still wrote .github/CODEOWNERS`,
+		);
+		assert.ok(
+			r.writes.some((w) => w.args.path === ".github/dependabot.yml"),
+			`${label}: listTeams ${status} stopped the dependabot restore`,
+		);
+		assert.match(
+			r.detail,
+			new RegExp(
+				`TEAM_LOOKUP_FAILED: @Quantum-L9/platform lookup failed \\(${status} `,
+			),
+		);
+		assert.ok(
+			r.failures.some((f) => /lookup failed/.test(f)),
+			`${label}: listTeams ${status} did not fail the run`,
+		);
+	}
+
+	// A complete listing without the team: omitted, remaining owner kept, run fails.
+	r = await runClass({
+		files: drifted,
+		teams: [{ slug: "platform", permission: "pull" }],
+	});
+	own = r.writes.find((w) => w.args.path === ".github/CODEOWNERS");
+	assert.ok(own, `${label}: absent team still restores CODEOWNERS`);
+	const rules = decoded(own)
+		.split("\n")
+		.filter((l) => l.trim() && !l.startsWith("#"));
+	assert.ok(rules.includes("* @repo-team"));
+	assert.ok(!rules.some((l) => /@Quantum-L9\/platform(\s|$)/.test(l)));
+	assert.ok(!rules.some((l) => /@evil/.test(l)));
+	assert.match(r.detail, /UNRESOLVED_OWNER: @Quantum-L9\/platform/);
+	assert.ok(r.failures.some((f) => /does not resolve/.test(f)));
+	console.log(
+		`ok: ${label} — repository lines kept ahead of org rows; a listTeams error writes no CODEOWNERS and fails; an absent team is omitted and fails`,
+	);
+}
+
 (async () => {
 	const label = path.basename(WORKFLOW);
 
@@ -1463,6 +1572,7 @@ async function dependabotShapeScenarios() {
 	await manualModeScenarios();
 	await ownershipScenarios();
 	await dependabotShapeScenarios();
+	await codeownersTeamScenarios();
 	console.log("\nall continuous-sync branch-guard scenarios passed");
 })().catch((e) => {
 	console.error(e);
