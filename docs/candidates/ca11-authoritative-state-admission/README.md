@@ -1,5 +1,12 @@
 # CA11 admission packet: four authoritative-state fixture profiles
 
+> **SUPERSEDED (2026-12-19).** The v3.60.1 candidate this packet describes can no longer be admitted and
+> was removed from this branch: main has since recorded v3.61.0 and v3.62.0, and the four digests below
+> are those of l9-conformance `58215d23`, whose profiles bound a State fixture set State no longer
+> declares. The current candidate is v3.62.1, described in
+> [`../g8-authoritative-state-admission-v3.62.1/README.md`](../g8-authoritative-state-admission-v3.62.1/README.md).
+> Everything below is kept as the record of the earlier packet and binds nothing on this head.
+
 Status: **packet, not admitted, not to be merged by an agent.**
 
 > **MERGE HOLD.** The four `admitted_profiles` entries are already in `semantics/projection_profiles.yaml` on this
