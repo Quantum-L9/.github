@@ -22,8 +22,10 @@
 # reviewable PR on this repository. See the job's comment.
 #
 # Managed seed files (MANAGED_SEED_PATHS in ops/build-seed-payload.js):
-# `.github/CODEOWNERS` (the org policies/CODEOWNERS, seeded into every class,
-# whether or not a root CODEOWNERS exists) and `.github/dependabot.yml`
+# `.github/CODEOWNERS` (the org policies/CODEOWNERS rows with the repository's
+# own lines kept ahead of them, ADR 0019 revision 2026-12-16; seeded into every
+# class, whether or not a root CODEOWNERS exists, and not at all when the
+# platform-team lookup fails) and `.github/dependabot.yml`
 # (rendered per repository root, ADR docs/adr/0019-dependabot-managed-rendered.md).
 # A sweep adds each when missing AND replaces it when it differs from the org
 # version, through the same advisory PR. A repository opts out of the
@@ -122,6 +124,9 @@ jobs:
             const {
               buildSeedPayload,
               selectSeedWrites,
+              decideManagedCodeowners,
+              codeownersKept,
+              lookupPlatformTeam,
               classSeedPaths,
               MANAGED_SEED_PATHS,
               seedNeedsRepoShape,
@@ -205,6 +210,13 @@ jobs:
                 return entries;
               },
               readText: (p) => readFile(owner, repo, p, ref),
+              listDir: async (dir) => {
+                const res = await github.rest.repos.getContent({ owner, repo, path: dir, ref });
+                if (!Array.isArray(res.data)) {
+                  throw Object.assign(new Error(`${dir} is not a directory listing`), { status: 'NOT_A_DIR' });
+                }
+                return res.data;
+              },
             });
             const SOURCE_SHA = process.env.GITHUB_SHA || 'unknown';
             // An empty repository has nothing to seed onto (shared check).
@@ -293,7 +305,30 @@ jobs:
                   }
                   existingByPath[p] = managed.includes(p) ? text : true;
                 }
+                // Only a complete team listing answers whether the platform
+                // team resolves; a failed lookup writes no CODEOWNERS for this
+                // repository and fails it (decideManagedCodeowners).
+                const teamLookup = await lookupPlatformTeam(
+                  (q) => github.rest.repos.listTeams({ owner: o, repo: n, ...q }),
+                  // Outside the org the team can never resolve: a declared outcome
+                  // (outside_org), not a failure (audit F-411-1).
+                  { repository: `${o}/${n}` },
+                );
+                const existingOwners = typeof existingByPath['.github/CODEOWNERS'] === 'string'
+                  ? existingByPath['.github/CODEOWNERS']
+                  : null;
+                const { unresolvedOwners, lookupFailure } = decideManagedCodeowners(payload, existingOwners, teamLookup, {
+                  kept: codeownersKept(existingByPath, managed),
+                });
                 const { writes, replaced } = selectSeedWrites(payload, existingByPath, { managed });
+                if (lookupFailure) {
+                  failed.push(n);
+                  rows.push([n, profile.name, `TEAM_LOOKUP_FAILED: ${lookupFailure}`]);
+                }
+                if (unresolvedOwners.length) {
+                  failed.push(n);
+                  rows.push([n, profile.name, `UNRESOLVED_OWNER: ${unresolvedOwners.join(', ')}`]);
+                }
                 if (!writes.length) {
                   rows.push([n, profile.name, 'already seeded']);
                   continue;

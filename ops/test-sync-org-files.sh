@@ -5,8 +5,10 @@
 # manually synced consumer gets the same decisions as the Actions seeders:
 # repo class (marker > override > default, malformed fails closed), FORBID
 # refused, INHERIT dropped, MATERIALIZE missing-only, advisory links rewritten
-# to the consumer, managed .github/CODEOWNERS seeded and kept equal to the org
-# version even beside a root CODEOWNERS (GitHub reads .github/ first).
+# to the consumer, managed .github/CODEOWNERS seeded as the org rows with the
+# consumer's own lines kept ahead of them (ADR 0019, revision 2026-12-16), even
+# beside a root CODEOWNERS (GitHub reads .github/ first), and NOT written when
+# the platform-team lookup fails.
 # Run from the root of the Quantum-L9/.github repo:
 #   bash ops/test-sync-org-files.sh
 set -euo pipefail
@@ -14,6 +16,23 @@ set -euo pipefail
 ORG_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+
+# A stand-in `gh` on PATH answers the team lookup the script makes
+# (`gh api --paginate repos/<o>/<n>/teams --jq ...` -> `<slug>\t<permission>`).
+# FAKE_GH_TEAMS: resolves (platform has push) | absent (no platform) | fail.
+mkdir -p "$WORK/bin"
+cat > "$WORK/bin/gh" <<'GH'
+#!/usr/bin/env bash
+[[ "$1 $2" == "api --paginate" && "$3" == repos/*/teams* ]] || { echo "fake gh: unexpected: $*" >&2; exit 64; }
+case "${FAKE_GH_TEAMS:-resolves}" in
+  resolves) printf 'platform\tpush\nother\tpull\n' ;;
+  absent) printf 'other\tpush\n' ;;
+  *) echo "HTTP 500: Server Error" >&2; exit 1 ;;
+esac
+GH
+chmod +x "$WORK/bin/gh"
+export PATH="$WORK/bin:$PATH"
+export FAKE_GH_TEAMS=resolves
 
 CATEGORIES=(--include codeowners community-health issue-templates pr-templates)
 
@@ -87,12 +106,45 @@ make_consumer "$NO_ROOT"
   fail ".github/CODEOWNERS not seeded when no root CODEOWNERS exists"
 echo "✅ .github/CODEOWNERS still seeded when the consumer has no root file"
 
-# ── 2b. managed: an older .github/CODEOWNERS is replaced; .l9/no-sync keeps it ─
-printf '* @someone-old\n' > "$NO_ROOT/.github/CODEOWNERS"
+# ── 2b. managed: a drifted .github/CODEOWNERS is restored; .l9/no-sync keeps it ─
+# The repository's own line is kept ahead of the org rows (last match wins, so
+# the org rows still own every path they name); an edited org row is restored.
+printf '* @someone-old\n/.github/ @someone-else\n' > "$NO_ROOT/.github/CODEOWNERS"
 (cd "$ORG_ROOT" && bash ops/sync-org-files.sh "$NO_ROOT" --include codeowners) > /dev/null
-cmp -s "$ORG_ROOT/policies/CODEOWNERS" "$NO_ROOT/.github/CODEOWNERS" || \
-  fail "a drifted .github/CODEOWNERS was not replaced with the org version"
-echo "✅ a drifted .github/CODEOWNERS is replaced with the org version"
+cmp -s <(printf '* @someone-old\n'; cat "$ORG_ROOT/policies/CODEOWNERS") "$NO_ROOT/.github/CODEOWNERS" || \
+  fail "a drifted .github/CODEOWNERS was not restored to its repository line + the org rows"
+echo "✅ a drifted .github/CODEOWNERS is restored: repository line kept ahead of the org rows, edited org row restored"
+
+# ── 2c. a failed team lookup writes no CODEOWNERS and fails the run ───────────
+LOOKUP_FAIL="$WORK/lookup-fail"
+make_consumer "$LOOKUP_FAIL"
+if (cd "$ORG_ROOT" && FAKE_GH_TEAMS=fail bash ops/sync-org-files.sh "$LOOKUP_FAIL" --include codeowners community-health) \
+    > "$WORK/lookup-fail.out" 2>&1; then
+  fail "a failed team lookup reported a clean sync"
+fi
+grep -q '@Quantum-L9/platform lookup failed' "$WORK/lookup-fail.out" || fail "lookup failure was not named"
+[[ -e "$LOOKUP_FAIL/.github/CODEOWNERS" ]] && fail "a failed team lookup still wrote .github/CODEOWNERS"
+[[ -f "$LOOKUP_FAIL/SECURITY.md" ]] || fail "a failed team lookup stopped the other seed files"
+mkdir -p "$LOOKUP_FAIL/.github"
+printf '* @keep-me\n' > "$LOOKUP_FAIL/.github/CODEOWNERS"
+if (cd "$ORG_ROOT" && FAKE_GH_TEAMS=fail bash ops/sync-org-files.sh "$LOOKUP_FAIL" --include codeowners) > /dev/null 2>&1; then
+  fail "a failed team lookup reported a clean sync over an existing CODEOWNERS"
+fi
+[[ "$(cat "$LOOKUP_FAIL/.github/CODEOWNERS")" == "* @keep-me" ]] || \
+  fail "a failed team lookup rewrote an existing .github/CODEOWNERS"
+echo "✅ a failed team lookup writes no .github/CODEOWNERS, names the failure, exits non-zero"
+
+# ── 2d. a team that genuinely lacks access: owner omitted, run fails ─────────
+ABSENT="$WORK/team-absent"
+make_consumer "$ABSENT"
+if (cd "$ORG_ROOT" && FAKE_GH_TEAMS=absent bash ops/sync-org-files.sh "$ABSENT" --include codeowners) \
+    > "$WORK/absent.out" 2>&1; then
+  fail "an unresolved platform team reported a clean sync"
+fi
+grep -q 'seeded owner does not resolve: @Quantum-L9/platform' "$WORK/absent.out" || fail "unresolved owner not named"
+grep -v '^#' "$ABSENT/.github/CODEOWNERS" | grep -q '@Quantum-L9/platform' && fail "unresolved team still seeded as an owner"
+grep -q '^/.github/ .*@cryptoxdog' "$ABSENT/.github/CODEOWNERS" || fail "the remaining org owner was not kept"
+echo "✅ a platform team without access is omitted (other owners kept) and the run fails"
 mkdir -p "$NO_ROOT/.l9" && : > "$NO_ROOT/.l9/no-sync"
 printf '* @someone-local\n' > "$NO_ROOT/.github/CODEOWNERS"
 (cd "$ORG_ROOT" && bash ops/sync-org-files.sh "$NO_ROOT" --include codeowners) > /dev/null

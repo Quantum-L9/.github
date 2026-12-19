@@ -2811,6 +2811,7 @@ def compare_runs(first: Path, second: Path) -> dict[str, Any]:
 # --------------------------------------------------------------------------- CLI
 
 
+@cac.reuse_invocation
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, required=True)
