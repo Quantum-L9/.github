@@ -297,3 +297,6 @@ class RealEvidence(TestCase):
                     ref="HEAD",
                 )
                 self.assertEqual(verdict.status, rt.ADMITTED, (version, verdict))
+
+
+from _invocation import load_tests  # noqa: F401  one invocation per test

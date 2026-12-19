@@ -73,8 +73,9 @@ ProductTopology
 - ADR-050: Admission of v3.58.0: implementation-ir@2 consumer_owned composition root (Proposed)
 - ADR-051: Admission of v3.59.0: autonomy@1 and technical-coordination@3 (Proposed)
 - ADR-052: Admission of v3.60.0: gar@2 and strategic-planner@2 consumer bindings (Proposed)
+- ADR-053: Admission of v3.61.0: evidence reuse in the receipt catalog (Proposed)
 
-ADR-001 through ADR-052 are the global semantic decisions. They live in this
+ADR-001 through ADR-053 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions

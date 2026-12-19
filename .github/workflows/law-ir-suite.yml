@@ -1,0 +1,62 @@
+# Law-IR reference suite (l9.schema/law-ir@1, l9.law-ir/v1) on every PR that can
+# change its bytes. Closes F-ra418-8: before this job no workflow ran
+# scripts/law_ir.py, so the suite's result was author-run only.
+#
+# The same suite also runs inside the required Analyze (central Core) check, as
+# RC-049 of scripts/validate-semantics.py (make validate). This job runs the suite
+# alone, so its own pass/fail is visible on every pull request and on stacked bases,
+# where Core's closure may not run. It does not invoke validate-semantics.py
+# (ops/test-phase-partition.js keeps that closure single-run).
+#
+# Observational only (L9-VALIDATION-001): it reads the checked-out tree and writes
+# nothing. Triggers are pull_request and push only; the checkout is the event's own
+# ref, never a caller-chosen or PR-head ref under pull_request_target or workflow_run.
+# Campaign cg-drain-12-16, lane LAW-IR-ADMIT.
+name: Law-IR suite
+
+on:
+  pull_request:
+    paths:
+      - "semantics/law_ir.schema.yaml"
+      - "scripts/law_ir.py"
+      - "scripts/fixture_conformance_ir.py"
+      - "ops/fixtures/law-ir/**"
+      - ".github/workflows/law-ir-suite.yml"
+  push:
+    branches: [main]
+    paths:
+      - "semantics/law_ir.schema.yaml"
+      - "scripts/law_ir.py"
+      - "scripts/fixture_conformance_ir.py"
+      - "ops/fixtures/law-ir/**"
+      - ".github/workflows/law-ir-suite.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: law-ir-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  law-ir-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # The interpreter Repo.mk repo-setup provides: PyYAML, pinned.
+      - name: Install the pinned parser
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2"
+
+      # Exit 0 only when every positive, negative and ceiling case passes.
+      - name: Run the law-IR suite
+        run: |
+          python3 scripts/law_ir.py suite --fixtures ops/fixtures/law-ir --schema semantics/law_ir.schema.yaml

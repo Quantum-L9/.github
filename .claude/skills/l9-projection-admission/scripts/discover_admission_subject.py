@@ -634,6 +634,7 @@ def subject_document(discovery: dict[str, Any]) -> dict[str, Any]:
     return doc
 
 
+@cac.reuse_invocation
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, required=True)

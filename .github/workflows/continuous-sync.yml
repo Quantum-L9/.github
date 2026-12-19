@@ -17,9 +17,12 @@
 # and a path is eligible only when the class-filtered seed payload
 # (ops/build-seed-payload.js) carries it. A malformed marker plans nothing.
 # Managed (overwrite, not missing-only — docs/DISTRIBUTION.md):
-#   .github/CODEOWNERS, .github/dependabot.yml   exact bytes, where the class
-#     materializes them. Every class materializes CODEOWNERS, and a root
-#     CODEOWNERS does not stop it (GitHub reads .github/CODEOWNERS first);
+#   .github/CODEOWNERS, .github/dependabot.yml   the managed bytes, where the
+#     class materializes them. CODEOWNERS is the org rows with the repository's
+#     own lines kept ahead of them (ADR 0019, revision 2026-12-16); a failed
+#     platform-team lookup plans no CODEOWNERS and fails the run. Every class
+#     materializes CODEOWNERS, and a root CODEOWNERS does not stop it (GitHub
+#     reads .github/CODEOWNERS first);
 #     self_governed does not receive dependabot.yml.
 #     dependabot.yml is RENDERED per repository root by
 #     ops/render-dependabot.js (ADR docs/adr/0019-dependabot-managed-rendered.md):
@@ -113,7 +116,7 @@ jobs:
             const {
               SYNC_COMMIT_SUBJECT, assessSeedBranch, assessOpenPrOverlap, moveSeedBranch, isEmptyRepoError,
             } = require('./ops/seed-branch-safety.js');
-            const { buildSeedPayload, seedNeedsRepoShape, probeRepoShape, MANAGED_SEED_PATHS } = require('./ops/build-seed-payload.js');
+            const { buildSeedPayload, seedNeedsRepoShape, probeRepoShape, MANAGED_SEED_PATHS, decideManagedCodeowners, lookupPlatformTeam } = require('./ops/build-seed-payload.js');
             const {
               seedCommitMessage, syncNarrative, renderSeedPrBody,
             } = require('./ops/seed-pr-body.js');
@@ -250,6 +253,12 @@ jobs:
                         if (r.state === 'dir') throw new Error(`${p} is a directory`);
                         return r.state === 'present' ? r.text : null;
                       },
+                      listDir: async (dir) => {
+                        const r = await read(o, n, dir, baseSha);
+                        if (r.state === 'absent') return [];
+                        if (r.state !== 'dir') throw new Error(`${dir} is not a directory listing`);
+                        return r.entries;
+                      },
                     });
                   } catch (e) {
                     throw Object.assign(e, { phase: 'read' });
@@ -259,6 +268,29 @@ jobs:
                 const eligible = buildSeedPayload({
                   fs, profile, repository: `${o}/${n}`, repoShape,
                 });
+                // Only a complete team listing answers whether the platform
+                // team resolves. A failed lookup drops .github/CODEOWNERS from
+                // the plan (decideManagedCodeowners) and fails the run.
+                const teamLookup = await lookupPlatformTeam(
+                  (q) => github.rest.repos.listTeams({ owner: o, repo: n, ...q }),
+                  // Outside the org the team can never resolve: a declared outcome
+                  // (outside_org), not a failure (audit F-411-1).
+                  { repository: `${o}/${n}` },
+                );
+                const currentOwners = await read(o, n, '.github/CODEOWNERS', baseSha);
+                const { unresolvedOwners, lookupFailure } = decideManagedCodeowners(
+                  eligible,
+                  currentOwners.state === 'present' ? currentOwners.text : null,
+                  teamLookup,
+                );
+                if (lookupFailure) {
+                  notes.push(`TEAM_LOOKUP_FAILED: ${lookupFailure}`);
+                  core.setFailed(`${n}: ${lookupFailure}`);
+                }
+                if (unresolvedOwners.length) {
+                  notes.push(`UNRESOLVED_OWNER: ${unresolvedOwners.join(', ')}`);
+                  core.setFailed(`${n}: seeded owner does not resolve: ${unresolvedOwners.join(', ')}`);
+                }
 
                 // What this repository should carry: path -> {action, content, why, existed}.
                 const plan = [];

@@ -9,7 +9,14 @@
 # INHERIT destinations are never copied, a FORBID destination refuses the
 # run, and MATERIALIZE is missing-only: an existing consumer file is kept
 # byte-for-byte and reported, except the managed files (.github/CODEOWNERS,
-# .github/dependabot.yml), replaced with the org version unless .l9/no-sync. CI is NOT seeded from this repository.
+# .github/dependabot.yml), replaced with the managed version unless .l9/no-sync.
+# The managed .github/CODEOWNERS is the org rows with the consumer's own lines
+# kept ahead of them (ADR 0019, revision 2026-12-16), exactly as the Actions
+# seeders build it. That needs the consumer's team listing, fetched with
+# `gh api --paginate repos/<owner>/<name>/teams`; when it cannot be read (no gh,
+# no auth, no origin remote) .github/CODEOWNERS is NOT written and the run exits
+# non-zero after the other files — the owner is never stripped on a guess.
+# CI is NOT seeded from this repository.
 # The on-org-update / l9-ci-pack categories are RETIRED and fail closed.
 # Canonical CI is l9-ci-core.
 #
@@ -133,6 +140,21 @@ echo "Categories: ${CATEGORY_ARG}"
 echo ""
 
 NODE_ARGS=(--consumer "$CONSUMER_ROOT" --repository "$CONSUMER_REPO" --categories "$CATEGORY_ARG")
+
+# The platform-team answer for the managed .github/CODEOWNERS. Only a complete,
+# successful listing is passed on; build-seed-payload.js decides from it.
+TEAMS_TSV="$(mktemp)"
+trap 'rm -f "$TEAMS_TSV"' EXIT
+if [[ -z "$CONSUMER_REPO" ]]; then
+  NODE_ARGS+=(--teams-unavailable "the consumer has no origin remote to look its teams up")
+elif ! command -v gh >/dev/null 2>&1; then
+  NODE_ARGS+=(--teams-unavailable "gh is not installed")
+elif TEAMS_ERR="$(gh api --paginate "repos/${CONSUMER_REPO}/teams?per_page=100" \
+    --jq '.[] | [.slug, .permission] | @tsv' 2>&1 >"$TEAMS_TSV")"; then
+  NODE_ARGS+=(--teams-tsv "$TEAMS_TSV")
+else
+  NODE_ARGS+=(--teams-unavailable "gh api repos/${CONSUMER_REPO}/teams failed: $(printf '%s' "$TEAMS_ERR" | head -c 200 | tr '\n' ' ')")
+fi
 if [[ "$DRY_RUN" -eq 1 ]]; then
   NODE_ARGS+=(--dry-run)
 fi

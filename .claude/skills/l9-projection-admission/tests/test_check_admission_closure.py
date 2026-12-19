@@ -1782,6 +1782,65 @@ class PlausibleHardening(_Fixture):
         report = self.verdict()
         self.assertIn("non-version entries", "\n".join(report["release"]["gaps"]))
 
+    def test_admission_evidence_directory_is_not_a_release_entry(self):
+        self.repo.write(
+            "docs/semantic-foundation/admission-evidence/v1.0.0.json", "{}\n"
+        )
+        report = self.verdict()
+        self.assertNotIn("non-version entries", "\n".join(report["release"]["gaps"]))
+
+    def _release_gaps(self):
+        return "\n".join(self.verdict()["release"]["gaps"])
+
+    def test_admission_evidence_regular_file_fails_the_sequence(self):
+        self.repo.write("docs/semantic-foundation/admission-evidence", "x\n")
+        self.assertIn(
+            "docs/semantic-foundation/admission-evidence on HEAD is not a directory",
+            self._release_gaps(),
+        )
+
+    def test_admission_evidence_non_envelope_entries_fail_the_sequence(self):
+        self.repo.write("docs/semantic-foundation/admission-evidence/payload.sh", "x\n")
+        self.repo.write(
+            "docs/semantic-foundation/admission-evidence/v9.9.9/README.md", "x\n"
+        )
+        gaps = self._release_gaps()
+        self.assertIn("non-envelope entries", gaps)
+        self.assertIn("payload.sh", gaps)
+        self.assertIn("v9.9.9", gaps)
+
+    def test_admission_evidence_envelope_directory_named_like_json_fails(self):
+        self.repo.write(
+            "docs/semantic-foundation/admission-evidence/v1.0.0.json/x", "{}\n"
+        )
+        self.assertIn("non-envelope entries", self._release_gaps())
+
+    def test_editing_admission_evidence_on_main_fails_the_sequence(self):
+        path = "docs/semantic-foundation/admission-evidence/v1.0.0.json"
+        self.repo.write(path, "{}\n")
+        self.repo.commit("evidence on main")
+        self.repo.write(path, '{"edited": true}\n')
+        self.assertIn(
+            "admission evidence v1.0.0.json is immutable on main but differs at HEAD",
+            self._release_gaps(),
+        )
+
+    def test_deleting_admission_evidence_on_main_fails_the_sequence(self):
+        path = "docs/semantic-foundation/admission-evidence/v1.0.0.json"
+        self.repo.write(path, "{}\n")
+        self.repo.commit("evidence on main")
+        (self.repo.root / path).unlink()
+        self.assertIn(
+            "admission evidence v1.0.0.json exists on main but not at HEAD",
+            self._release_gaps(),
+        )
+
+    def test_unchanged_admission_evidence_on_main_passes_the_sequence(self):
+        path = "docs/semantic-foundation/admission-evidence/v1.0.0.json"
+        self.repo.write(path, "{}\n")
+        self.repo.commit("evidence on main")
+        self.assertNotIn("admission evidence", self._release_gaps())
+
     def test_untracked_file_in_the_compiler_is_not_an_exact_revision(self):
         engine = fake_compiler(self.tmp, "pass")
         (engine / "src" / "json.py").write_text("raise SystemExit('shadowed')\n")
@@ -1791,6 +1850,8 @@ class PlausibleHardening(_Fixture):
         self.assertEqual(result["status"], "fail")
         self.assertTrue(result["compiler"]["dirty"])
 
+
+from _invocation import load_tests  # noqa: F401  one invocation per test
 
 if __name__ == "__main__":
     unittest.main()

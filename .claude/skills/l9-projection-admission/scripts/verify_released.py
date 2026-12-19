@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import admission_runtime as rt
+import check_admission_closure as cac
 
 
 def evaluate(checkout: Path, main_ref: str, github: rt.GitHub | None) -> dict[str, Any]:
@@ -125,6 +126,7 @@ def capture_missing(
     return results
 
 
+@cac.reuse_invocation
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
