@@ -704,11 +704,14 @@ try {
 
 		// marker beats override; the class payload and nothing forbidden.
 		const ncpDir = consumer("ncp", "profile: non_constellation_python\n");
+		// A known platform-team answer: the managed CODEOWNERS is planned.
+		const RESOLVES = { state: "resolves" };
 		const ncpPlan = planConsumerSeed({
 			fs,
 			path,
 			consumerRoot: ncpDir,
 			repository: "Quantum-L9/ncp",
+			teamLookup: RESOLVES,
 		});
 		assert.strictEqual(ncpPlan.profile.name, "non_constellation_python");
 		assert.strictEqual(ncpPlan.profile.resolved_from, "marker");
@@ -763,6 +766,7 @@ try {
 			path,
 			consumerRoot: seeded,
 			repository: "Quantum-L9/seeded",
+			teamLookup: RESOLVES,
 		});
 		assert.deepStrictEqual(seededPlan.kept.sort(byName), [
 			".github/pull_request_template.md",
@@ -783,10 +787,37 @@ try {
 			path,
 			consumerRoot: consumer("sg", "profile: self_governed\n"),
 			repository: "Quantum-L9/sg",
+			teamLookup: RESOLVES,
 		});
 		assert.deepStrictEqual(sgPlan.writes, [".github/CODEOWNERS"]);
 		assert.deepStrictEqual(sgPlan.kept, []);
 		assert.deepStrictEqual(Object.keys(sgPlan.payload), [".github/CODEOWNERS"]);
+		assert.strictEqual(sgPlan.codeownersFailure, null);
+
+		// No platform-team answer (no lookup, or a failed one): the manual path
+		// fails closed exactly as the seeders do — no managed CODEOWNERS is
+		// planned, and the failure is named. It never strips the owner on a guess.
+		for (const teamLookup of [
+			undefined,
+			{ state: "unknown", error: "500 boom" },
+		]) {
+			const unknownPlan = planConsumerSeed({
+				fs,
+				path,
+				consumerRoot: consumer(
+					`sg-unknown-${teamLookup ? "err" : "none"}`,
+					"profile: self_governed\n",
+				),
+				repository: "Quantum-L9/sg",
+				teamLookup,
+			});
+			assert.deepStrictEqual(unknownPlan.writes, []);
+			assert.ok(!(".github/CODEOWNERS" in unknownPlan.payload));
+			assert.match(
+				unknownPlan.codeownersFailure,
+				/@Quantum-L9\/platform lookup failed .*CODEOWNERS not written/,
+			);
+		}
 
 		// org override classifies an unmarked repo by name.
 		const ovrPlan = planConsumerSeed({
@@ -794,6 +825,7 @@ try {
 			path,
 			consumerRoot: consumer("l9-ci-core", null),
 			repository: "Quantum-L9/l9-ci-core",
+			teamLookup: RESOLVES,
 		});
 		assert.strictEqual(ovrPlan.profile.name, "self_governed");
 		assert.strictEqual(ovrPlan.profile.resolved_from, "org override");

@@ -53,7 +53,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fail unless the default-branch signature and owner admission verify
+      - name: Install the verifier dependency
+        # No token here: the job token is scoped to the verify step alone.
         run: |
           python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==50.0.2'
-          python3 policies/verify_release.py --subject policies/ORG_INVARIANTS.yaml --require-release
+      - name: Fail unless the default-branch signature and owner admission verify
+        # verify_release.py runs `gh attestation verify`; in Actions gh exits 4
+        # without a token, which the verifier reports as an unverified signature.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 policies/verify_release.py --subject policies/ORG_INVARIANTS.yaml --require-release
