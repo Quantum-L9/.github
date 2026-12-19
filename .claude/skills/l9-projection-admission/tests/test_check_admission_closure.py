@@ -1851,5 +1851,7 @@ class PlausibleHardening(_Fixture):
         self.assertTrue(result["compiler"]["dirty"])
 
 
+from _invocation import load_tests  # noqa: F401  one invocation per test
+
 if __name__ == "__main__":
     unittest.main()

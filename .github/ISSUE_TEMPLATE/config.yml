@@ -10,9 +10,12 @@ contact_links:
   - name: Security Vulnerability Report
     url: https://github.com/Quantum-L9/.github/security/advisories/new
     about: Do not open a public issue for security vulnerabilities. Follow SECURITY.md instead.
-  - name: Governance / CANONICAL_LAW Question
+  - name: Organization Policy Question
+    url: https://github.com/Quantum-L9/.github/blob/main/policies/ORG_INVARIANTS.yaml
+    about: Organization policy lives in Quantum-L9/.github policies/ORG_INVARIANTS.yaml. Read it before asking a policy question.
+  - name: Local Operating Law (CANONICAL_LAW) Question
     url: https://github.com/Quantum-L9/Cursor-Governance/blob/main/CANONICAL_LAW.md
-    about: For questions about governance policy, symlink contracts, or CANONICAL_LAW.md, read the policy source of truth first.
+    about: CANONICAL_LAW.md is local operating law (symlink contracts, workspace conduct), not the organization policy source.
   - name: Canonical CI
     url: https://github.com/Quantum-L9/l9-ci-core/blob/main/.github/workflows/org-ci.yml
     about: CI runs from l9-ci-core .github/workflows/org-ci.yml. This repository does not copy that workflow.
