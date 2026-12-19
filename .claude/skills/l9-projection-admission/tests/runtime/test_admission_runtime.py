@@ -2586,39 +2586,6 @@ class InvocationLocalReuse(_Case):
         self.assertNotEqual(before, after)
         self.assertEqual(committed.read(path), first)
 
-    def test_repeated_legacy_evidence_reuses_identical_bytes(self) -> None:
-        import check_admission_closure as cac
-
-        rt = runtime()
-        versions = rt.admitted_versions_at_or_below_cutover(REPO)
-        self.assertTrue(versions)
-        version = versions[0]
-        calls = [0]
-        real = subprocess.run
-
-        def wrapped(*args: Any, **kwargs: Any) -> Any:
-            cmd = args[0] if args else kwargs.get("args")
-            if isinstance(cmd, (list, tuple)) and any(
-                "legacy_reader_driver.py" in str(part) for part in cmd
-            ):
-                calls[0] += 1
-            return real(*args, **kwargs)
-
-        with cac.reuse_scope():
-            first = rt.legacy_evidence(REPO, version, reader="pinned")
-            with mock.patch("subprocess.run", side_effect=wrapped):
-                second = rt.legacy_evidence(REPO, version, reader="pinned")
-            self.assertEqual(first, second)
-            self.assertEqual(calls[0], 0)
-            if len(versions) > 1:
-                other = rt.legacy_evidence(REPO, versions[1], reader="pinned")
-                self.assertNotEqual(other, first)
-        # A later, independent invocation computes its own evidence.
-        with mock.patch("subprocess.run", side_effect=wrapped):
-            third = rt.legacy_evidence(REPO, version, reader="pinned")
-        self.assertEqual(third, first)
-        self.assertEqual(calls[0], 1)
-
 
 def _hide_object(case: unittest.TestCase, repo: Path, rev: str) -> Callable[[], None]:
     """Make the loose object *rev* names unavailable; return the call that restores it.
@@ -2645,6 +2612,9 @@ class CommittedReadAvailability(_Case):
     Absence is decided by the commit's own tree. An object the tree names but git cannot
     read is UNRESOLVED, is never stored as an absence, and is read once it is available.
     """
+
+    # These tests are about the invocation boundary itself: they open their own scopes.
+    PER_TEST_INVOCATION = False
 
     def test_unavailable_object_is_unresolved_then_read_when_available(self) -> None:
         import check_admission_closure as cac
@@ -2860,6 +2830,42 @@ class CommittedReadGlobAbsence(unittest.TestCase):
 
 class LegacyEvidenceBinding(unittest.TestCase):
     """Legacy evidence runs at exactly the commit that keys its reuse (PR 412)."""
+
+    # These tests are about the invocation boundary itself: they open their own scopes.
+    PER_TEST_INVOCATION = False
+
+    def test_repeated_legacy_evidence_reuses_identical_bytes(self) -> None:
+        import check_admission_closure as cac
+
+        rt = runtime()
+        versions = rt.admitted_versions_at_or_below_cutover(REPO)
+        self.assertTrue(versions)
+        version = versions[0]
+        calls = [0]
+        real = subprocess.run
+
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            cmd = args[0] if args else kwargs.get("args")
+            if isinstance(cmd, (list, tuple)) and any(
+                "legacy_reader_driver.py" in str(part) for part in cmd
+            ):
+                calls[0] += 1
+            return real(*args, **kwargs)
+
+        with cac.reuse_scope():
+            first = rt.legacy_evidence(REPO, version, reader="pinned")
+            with mock.patch("subprocess.run", side_effect=wrapped):
+                second = rt.legacy_evidence(REPO, version, reader="pinned")
+            self.assertEqual(first, second)
+            self.assertEqual(calls[0], 0)
+            if len(versions) > 1:
+                other = rt.legacy_evidence(REPO, versions[1], reader="pinned")
+                self.assertNotEqual(other, first)
+        # A later, independent invocation computes its own evidence.
+        with mock.patch("subprocess.run", side_effect=wrapped):
+            third = rt.legacy_evidence(REPO, version, reader="pinned")
+        self.assertEqual(third, first)
+        self.assertEqual(calls[0], 1)
 
     def test_reader_runs_at_the_resolved_main_commit(self) -> None:
         import check_admission_closure as cac
@@ -3119,3 +3125,85 @@ class F04InvocationReuse(_Case):
             for _ in range(2):
                 rt.evaluate_release(checkout, subject["version"], github=github)
         self.assertEqual(len(calls), 2)
+
+
+class PerTestInvocation(unittest.TestCase):
+    """Each test method is one invocation: reuse inside a test, nothing across tests."""
+
+    PER_TEST_INVOCATION = False
+
+    def test_each_test_runs_in_its_own_scope_and_opt_out_runs_in_none(self) -> None:
+        import _invocation
+        import check_admission_closure as cac
+
+        seen: list[Any] = []
+
+        class Probe(unittest.TestCase):
+            def test_a(self) -> None:
+                seen.append(cac.current_reuse())
+
+            def test_b(self) -> None:
+                seen.append(cac.current_reuse())
+
+        class OptedOut(Probe):
+            PER_TEST_INVOCATION = False
+
+        loader = unittest.TestLoader()
+        for case in (Probe, OptedOut):
+            suite = _invocation.load_tests(
+                loader, loader.loadTestsFromTestCase(case), None
+            )
+            self.assertTrue(suite.run(unittest.TestResult()).wasSuccessful())
+        scoped, opted = seen[:2], seen[2:]
+        self.assertTrue(all(isinstance(s, cac.ReuseStore) for s in scoped), scoped)
+        self.assertIsNot(scoped[0], scoped[1])
+        self.assertEqual(opted, [None, None])
+        self.assertIsNone(cac.current_reuse())
+
+
+class CliMainsAreOneInvocation(unittest.TestCase):
+    """Each CLI ``main`` opens its own invocation scope (``@cac.reuse_invocation``).
+
+    Opted out of the per-test scope: ``reuse_scope`` joins a scope already open, so a
+    probe inside a scoped test would see a store even with a decorator removed.
+    """
+
+    PER_TEST_INVOCATION = False
+
+    def test_each_cli_main_runs_inside_one_reuse_scope(self) -> None:
+        import argparse
+
+        import check_admission_closure as cac
+
+        class _Probed(Exception):
+            pass
+
+        seen: list[Any] = []
+
+        def probe(*_args: Any, **_kwargs: Any) -> Any:
+            seen.append(cac.current_reuse())
+            raise _Probed
+
+        for name in (
+            "discover_admission_subject",
+            "materialize_packet",
+            "verify_admission_evidence",
+            "verify_released",
+        ):
+            with self.subTest(module=name):
+                mod = importlib.import_module(name)
+                seen.clear()
+                self.assertIsNone(cac.current_reuse())
+                with (
+                    mock.patch.object(
+                        argparse.ArgumentParser, "parse_args", side_effect=probe
+                    ),
+                    self.assertRaises(_Probed),
+                ):
+                    mod.main([])
+                self.assertEqual(len(seen), 1)
+                self.assertIsInstance(seen[0], cac.ReuseStore)
+                self.assertIsNone(cac.current_reuse())
+
+
+from _invocation import load_tests  # noqa: F401  one invocation per test
