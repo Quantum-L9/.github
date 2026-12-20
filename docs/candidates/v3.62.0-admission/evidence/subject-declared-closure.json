@@ -1,0 +1,107 @@
+{
+  "admission_subjects": {
+    "canonical_sources": [
+      "l9.source/binding-catalog@1",
+      "l9.source/ir-catalog@1",
+      "l9.source/vocabulary@1"
+    ],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "schemas": [
+      "law_ir.schema.yaml"
+    ],
+    "source_classes": [],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "0b122799c228c95e5445b0c651be527e7b7bcc78",
+    "admitted_semantics_tree": "35c11222edf24ab3407a56178f44a068c4c48fe8",
+    "adr": null,
+    "release": "v3.61.0",
+    "subject_commit": "f1fec711258a6ae96342bf62823ab464441a84c1",
+    "tried": []
+  },
+  "base": "0b122799c228c95e5445b0c651be527e7b7bcc78",
+  "base_semantics": "f1fec711258a6ae96342bf62823ab464441a84c1",
+  "candidate": "d16b0a6f0a933ebc92b0ddafa821c8192fab06f9",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [
+        "l9.source/binding-catalog@1",
+        "l9.source/ir-catalog@1",
+        "l9.source/vocabulary@1"
+      ],
+      "new": [],
+      "removed": [],
+      "unchanged": 47
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 9
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 33
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 32
+    },
+    "invariants": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 45
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 64
+    },
+    "schemas": {
+      "changed": [],
+      "new": [
+        "law_ir.schema.yaml"
+      ],
+      "removed": [],
+      "unchanged": 79
+    },
+    "source_classes": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 43
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 183
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "scope": {
+    "declared_already_admitted": [],
+    "gaps": [],
+    "omitted": [],
+    "status": "pass",
+    "undeclared_revisions": []
+  },
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}

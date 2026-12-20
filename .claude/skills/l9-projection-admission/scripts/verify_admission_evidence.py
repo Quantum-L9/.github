@@ -1240,8 +1240,13 @@ def _successor_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, 
     The decision is the release's AdmissionDecisionPacket, the owner record bound to its
     digest and the evidenced merge (``admission_runtime.evaluate_release``). No ADR or
     README prose is read. The admission commit is the admission pull request's merge
-    commit, whose ``semantics/`` the runtime proved is the approved tree, so it is also the
-    subject commit; the candidate commit the owner approved is kept beside it.
+    commit. Its ``semantics/`` is normally the approved tree, and it is then also the subject
+    commit. For a candidate-first release (``admission_runtime.binding_problems``) main had
+    already moved past the approved tree when the decision merged: the subject commit is
+    then the candidate commit the owner approved, and the release record is inventoried
+    against that subject (``_SubjectTree``: ``semantics/`` of the subject commit, everything
+    else of the admission commit), as for an ADR-era release whose approved tree is not its
+    admission commit's.
     """
     verdict = cac.successor_verdict(main, version)
     gaps = [f"{version}: {reason}" for reason in verdict.reasons]
@@ -1277,8 +1282,18 @@ def _successor_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, 
                 gaps.append(
                     f"{version}: release record edited after admission: {later}"
                 )
-        inventory = cac.release_inventory(cac.Tree(repo, commit), version)
-        gaps += [f"at admission commit: {g}" for g in inventory["gaps"][:10]]
+        at: cac.Tree = cac.Tree(repo, commit)
+        where = "at admission commit"
+        merged_tree = cac.git_out(repo, "rev-parse", f"{commit}:semantics")
+        if verdict.subject_commit and verdict.approved_tree != merged_tree:
+            # Candidate-first: the runtime bound the approved subject, not the merge's tree.
+            proof["subject_commit"] = verdict.subject_commit
+            at = _SubjectTree(repo, commit, verdict.subject_commit)
+            where = (
+                f"at admission commit with semantics/ of {verdict.subject_commit[:12]}"
+            )
+        inventory = cac.release_inventory(at, version)
+        gaps += [f"{where}: {g}" for g in inventory["gaps"][:10]]
     elif not gaps:
         gaps.append(f"{version}: the packet runtime did not admit this release")
     proof["status"] = "pass" if not gaps else "fail"
