@@ -16,18 +16,32 @@
 # (scripts/validate-semantics.py) runs once per PR, inside the required
 # Analyze (central Core) check (Repo.mk repo-validate; ops/test-phase-partition.js
 # forbids a second run in any workflow). Core's org-ci.yml also runs on
-# merge_group, but this repository has no merge queue (operator ruling
-# 2026-12-11), so that trigger never fires here: a candidate release record is
-# closed against the base its last run saw, and a branch updated with the
-# current main gets a fresh run. No job here duplicates it.
+# merge_group. The default branch has had a merge queue since ruleset
+# "merge-que" (29021788) became active; #434 merged through it, evidenced by
+# its merge_group run. That supersedes the 2026-12-11 "no merge queue" ruling
+# this header used to cite. The queue builds the commit that lands on main and
+# Core's required check runs on it, so a release record is closed against the
+# main it actually merges into. No job here duplicates it.
 #
 # M-DIR-FND-315: the released-successors job evaluates every release above the
 # cutover on main with the packet runtime in every context (route (b)). It runs
 # no suite and no semantic closure.
 #
-# Observational only: it reads the tree and the full history and writes
-# nothing (L9-VALIDATION-001). Campaign foundation-12-10, lane FND-L6,
-# master audits M-ASN-FND-04 and M-BLK-FND-16.
+# The suite and the released-successors job are observational only: they read
+# the tree and the full history and write nothing (L9-VALIDATION-001).
+# Campaign foundation-12-10, lane FND-L6, master audits M-ASN-FND-04 and
+# M-BLK-FND-16.
+#
+# Admission evidence delivery (founder decision 2026-12-20, after v3.62.0):
+# proof of an admission merge cannot exist before the merge, so the evidence
+# every reader without a token replays is captured on the push that lands the
+# admission. It used to be uploaded as an artifact and left for a person to
+# notice (#434, then #435 hours later, with downstream verification red in
+# between). Now released-successors requires it (--require-evidence), the
+# deliver-evidence job opens and queues the one pull request that adds it, and
+# that pull request's own run corroborates the envelope against GitHub
+# (--corroborate) and checks it changes nothing else (--guard). Delivery is a
+# separate job with its own credential; no validation step writes anything.
 name: Projection admission tests
 
 on:
@@ -97,6 +111,8 @@ jobs:
   released-successors:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      captured: ${{ steps.captured.outputs.captured }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -117,11 +133,33 @@ jobs:
         run: |
           python3 .claude/skills/l9-projection-admission/scripts/verify_released.py \
             --checkout "$GITHUB_WORKSPACE" --main-ref origin/main \
-            --capture-missing "$RUNNER_TEMP/admission-evidence"
+            --capture-missing "$RUNNER_TEMP/admission-evidence" \
+            --require-evidence --corroborate
+
+      # An evidence branch adds its release's envelope and changes nothing else.
+      # Any other branch is not judged.
+      - name: Check the shape of an evidence pull request
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          python3 .claude/skills/l9-projection-admission/scripts/deliver_evidence.py \
+            --checkout "$GITHUB_WORKSPACE" --main-ref origin/main --guard "$HEAD_BRANCH"
+
+      - name: Note whether evidence was captured
+        id: captured
+        if: always()
+        run: |
+          if compgen -G "$RUNNER_TEMP/admission-evidence/v*.json" > /dev/null; then
+            echo "captured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "captured=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # F06: --capture-missing above records the admission evidence of each ADMITTED
       # released successor that has none in the tree yet
-      # (l9.projection-admission-ci-evidence/v2). It is uploaded, never committed by CI.
+      # (l9.projection-admission-ci-evidence/v2). This job never commits it; the
+      # deliver-evidence job below delivers it.
       - name: Upload captured admission evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -130,3 +168,71 @@ jobs:
           path: ${{ runner.temp }}/admission-evidence/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Deliver the evidence captured above to main: one pull request per release, queued.
+  # Runs only on the push that lands an admission, never on a pull request, so the
+  # delivery credential is never in reach of pull-request code. The default token stays
+  # read-only: a pull request it opened would get no required checks, so delivery uses a
+  # GitHub App installation token narrowed to contents and pull requests on this
+  # repository. Without that credential the job fails and names it; nothing is skipped.
+  deliver-evidence:
+    needs: released-successors
+    if: >-
+      always() && github.event_name == 'push' &&
+      needs.released-successors.outputs.captured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: admission-evidence
+    permissions:
+      contents: read
+    concurrency:
+      group: admission-evidence-delivery
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned parsers
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: admission-evidence
+          path: ${{ runner.temp }}/admission-evidence
+
+      - name: Require the delivery credential
+        env:
+          APP_ID: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
+          HAS_KEY: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$APP_ID" ] || [ "$HAS_KEY" != "true" ]; then
+            echo "::error::Admission evidence was captured and cannot be delivered: environment 'admission-evidence' needs variable ADMISSION_EVIDENCE_APP_ID and secret ADMISSION_EVIDENCE_APP_PRIVATE_KEY (a GitHub App with contents and pull-requests write on this repository). Until it is delivered, readers without a token report the release UNRESOLVED (evidence_pending). The captured envelope is this run's 'admission-evidence' artifact."
+            exit 1
+          fi
+
+      - name: Mint the delivery token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
+          private-key: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Deliver the captured evidence
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          python3 .claude/skills/l9-projection-admission/scripts/deliver_evidence.py \
+            --checkout "$GITHUB_WORKSPACE" --main-ref origin/main \
+            --captured "$RUNNER_TEMP/admission-evidence" \
+            --repository "$GITHUB_REPOSITORY"

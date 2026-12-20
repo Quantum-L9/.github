@@ -1045,12 +1045,13 @@ def effectiveness_problems(number: int, github: GitHub) -> tuple[list[str], str 
 def merge_evidence_problems(number: int, github: GitHub) -> list[str]:
     """How the admission merge must be evidenced, by the queue state on main at the merge.
 
-    .github has no merge queue (operator ruling, M-DIR-FND-118), so the no-queue path is
-    the admission path: every required check passed on the commit GitHub tested for the
-    pull request. A queue that was demonstrably active at the merge must have built it
-    (its ``merge_group`` evidence). A state that cannot be established (a disabled queue
-    ruleset edited after the merge) depends on no queue: either evidence proves the
-    merge. ``merged_by`` is never read.
+    The path is read from the rulesets as they stood at the merge, never assumed. A queue
+    that was demonstrably active at the merge must have built it (its ``merge_group``
+    evidence): that is main since ruleset ``merge-que`` became active (#434). With no queue
+    active at the merge (the releases merged under M-DIR-FND-118), every required check
+    passed on the commit GitHub tested for the pull request. A state that cannot be
+    established (a disabled queue ruleset edited after the merge) depends on no queue:
+    either evidence proves the merge. ``merged_by`` is never read.
     """
     state = github.queue_state(number)
     where = f"pull request #{number}"
