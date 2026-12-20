@@ -1,0 +1,12 @@
+{
+  "version": "v3.62.0",
+  "candidate_commit": "d16b0a6f0a933ebc92b0ddafa821c8192fab06f9",
+  "approved_semantics_tree": "1643885ea5e6631ed9df2609b305f8ea23a5de87",
+  "admitted_predecessor": "v3.61.0",
+  "subject_digest": "sha256:9bbf7006cddef9cdbe691b6439f10c463c4d143dbbd4c302550d2db95a0e2b10",
+  "refusal": null,
+  "main_at_measurement": "560b72ac023cf1b6e400a5cc0537cff689ba4fc1",
+  "main_semantics_tree": "1643885ea5e6631ed9df2609b305f8ea23a5de87",
+  "owner_line": "ADMIT-SUBJECT v3.62.0 1643885ea5e6631ed9df2609b305f8ea23a5de87 sha256:9bbf7006cddef9cdbe691b6439f10c463c4d143dbbd4c302550d2db95a0e2b10 verify=PASS",
+  "binding_against_main": []
+}
