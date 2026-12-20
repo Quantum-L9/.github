@@ -128,6 +128,10 @@ UNMERGED = "unmerged_pull_request"
 ADMISSION_REFUSED = "refused_admission"
 DEPENDENCY_HOLD = "dependency_hold"
 EVIDENCE_UNAVAILABLE = "evidence_unavailable"
+# The decision packet is on main and no admission evidence can be read: no recorded envelope
+# in the tree and no live reader. The release is unresolved, never admitted and never a
+# candidate; it is the gap between an admission merge and its evidence reaching main.
+EVIDENCE_PENDING = "evidence_pending"
 TIMEOUT = "timeout"
 SUBJECT_MISMATCH = "subject_mismatch"
 
@@ -755,6 +759,11 @@ def evidence_envelope(
         raw = _envelope_raw(Path(checkout), path, None)
     if raw is None:
         return None
+    return checked_envelope(raw, version, path)
+
+
+def checked_envelope(raw: bytes, version: str, path: str) -> dict[str, Any]:
+    """*raw* as the v2 admission evidence of *version*; EvidenceUnavailable when it is not."""
 
     def malformed(why: str) -> EvidenceUnavailable:
         return EvidenceUnavailable(EVIDENCE_MALFORMED, f"{path}: {why}")
@@ -1638,8 +1647,39 @@ def _evaluate_release(
         except RuntimeInputError:
             return unresolved
         if waiting is None:
-            return unresolved
+            return evidence_pending_or(unresolved)
         return verdict(NOT_ADMITTED, [waiting, *unresolved.reasons], UNMERGED)
+
+    def evidence_pending_or(unresolved: Verdict) -> Verdict:
+        # Main carries the packet, the records could not be read, and the tree holds no
+        # recorded evidence for this release: its evidence has not been delivered yet. Typed,
+        # so a consumer can tell this gap from any other unreadable evidence. Still UNRESOLVED.
+        if unresolved.failure != EVIDENCE_UNAVAILABLE:
+            return unresolved
+        try:
+            # "Main carries it" is read from git, never assumed: a checkout that does not
+            # know main proves nothing about where the packet is.
+            carried = main_ref or MAIN_REF
+            if not _resolves(checkout, carried) or not _packet_texts(
+                checkout, version, carried
+            ):
+                return unresolved
+            if evidence_envelope(checkout, version, ref) is not None:
+                return unresolved
+        except RuntimeInputError:
+            return unresolved
+        return verdict(
+            UNRESOLVED,
+            [
+                (
+                    f"{version}: main carries the decision packet and its admission "
+                    f"evidence is not in the tree ({EVIDENCE_DIR}/{version}.json) and "
+                    "could not be read live: evidence delivery is pending"
+                ),
+                *unresolved.reasons,
+            ],
+            EVIDENCE_PENDING,
+        )
 
     if github is None:
         return unmerged_or(
@@ -1820,6 +1860,61 @@ def pending_between(
         if verdict.status != ADMITTED and verdict.failure in PENDING_FAILURES:
             held.append((prior, str(verdict.failure)))
     return held
+
+
+def admitted_head(
+    checkout: Path,
+    *,
+    github: GitHub | None,
+    main_ref: str | None = None,
+    strict: bool = False,
+) -> dict[str, Any]:
+    """The admitted release consumers may bind to on *main_ref*, and what waits above it.
+
+    Three states are kept apart: an admission is *effective* once its decision packet is on
+    main; it is *evidence-ready* once this runtime verifies it ADMITTED (live, or offline from
+    its recorded evidence); a consumer *activates* it only then. The result names the newest
+    evidence-ready release as ``release`` with its admission ``commit`` and approved
+    ``subject_commit``, and lists in ``activation_pending`` every newer release whose packet
+    main carries while its evidence is pending delivery (``EVIDENCE_PENDING``). Those are
+    never reported admitted, and the older release is never reported as the newest: the
+    caller sees both. A newer release that is unresolved for any other reason, or any
+    unresolved release with *strict*, raises ``EvidenceUnavailable``: nothing is passed over
+    silently. A release that is decided and not admitted, or has no packet yet, is a
+    candidate and is passed over, as every entry point does.
+    """
+    main = main_ref or MAIN_REF
+    pending: list[str] = []
+    for version in reversed(_versions_at(Path(checkout), main)):
+        verdict = evaluate_release(
+            checkout, version, github=github, main_ref=main, ref=main
+        )
+        if verdict.status == UNRESOLVED:
+            if verdict.failure == EVIDENCE_PENDING and not strict:
+                pending.append(version)
+                continue
+            raise EvidenceUnavailable(
+                verdict.failure or EVIDENCE_UNAVAILABLE,
+                f"{version} is unresolved: {'; '.join(verdict.reasons)}",
+            )
+        if verdict.status != ADMITTED:
+            continue
+        if verdict.legacy_reader_consulted:
+            proof = json.loads(verdict.evidence_bytes)
+            commit, subject = proof.get("admission_commit"), proof.get("subject_commit")
+        else:
+            commit, subject = verdict.merge_commit, verdict.subject_commit
+        if not commit or not subject:
+            raise RuntimeInputError(
+                f"{version} is admitted but its admission or subject commit is not bound"
+            )
+        return {
+            "release": version,
+            "commit": commit,
+            "subject_commit": subject,
+            "activation_pending": sorted(pending, key=_key),
+        }
+    raise RuntimeInputError(f"no release is admitted on {main}")
 
 
 def derive_subject(

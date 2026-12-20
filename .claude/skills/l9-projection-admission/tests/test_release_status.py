@@ -241,12 +241,17 @@ class RealTree(unittest.TestCase):
     def test_every_release_record_resolves(self) -> None:
         # The working tree, not the pin: a release record added later must also resolve.
         tree = cac.Tree(REPO)
+        # One more state is a resolution, not an error: a release whose decision packet main
+        # carries while its admission evidence is pending delivery (no envelope in the tree,
+        # no live reader). It is reported typed, UNRESOLVED (evidence_pending), and only for
+        # that release. Any other unresolved release still fails here.
         for version in cac.release_versions(tree):
-            self.assertIn(
-                cac.release_status(tree, version),
-                ("ADMITTED", "CANDIDATE", "NOT_ADMITTED"),
-                version,
-            )
+            try:
+                status = cac.release_status(tree, version)
+            except cac.InputError as exc:
+                self.assertIn(f"UNRESOLVED {version} (evidence_pending)", str(exc))
+                continue
+            self.assertIn(status, ("ADMITTED", "CANDIDATE", "NOT_ADMITTED"), version)
 
     def test_named_admitted_base_resolves_to_v3_45_0(self) -> None:
         base = das.named_admitted_base(REPO, _pinned_tree(), "v3.45.0")
