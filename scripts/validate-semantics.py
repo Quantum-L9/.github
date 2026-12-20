@@ -15697,6 +15697,10 @@ DOMAIN_BINDING_IDS = tuple(
     # host has exactly the surfaces claude-code-cli and claude-code-web. The
     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
     "l9.domain-consumer-binding/claude-code@2",
+    "l9.domain-consumer-binding/pr-audit@1",
+    "l9.domain-consumer-binding/coding-agent@2",
+    "l9.domain-consumer-binding/claude-code@3",
+    "l9.domain-consumer-binding/cursor@2",
     # Successor of strategic-planner@1 (FND-L3 candidate): the same consumer identity,
     # now carried by skills/l9-strategic-plan/SKILL.md in cursor-governance.
     "l9.domain-consumer-binding/strategic-planner@2",
