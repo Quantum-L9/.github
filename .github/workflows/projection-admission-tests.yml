@@ -213,7 +213,7 @@ jobs:
           HAS_KEY: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY != '' }}
         run: |
           if [ -z "$APP_ID" ] || [ "$HAS_KEY" != "true" ]; then
-            echo "::error::Admission evidence was captured and cannot be delivered: environment 'admission-evidence' needs variable ADMISSION_EVIDENCE_APP_ID and secret ADMISSION_EVIDENCE_APP_PRIVATE_KEY (a GitHub App with contents and pull-requests write on this repository). Until it is delivered, readers without a token report the release UNRESOLVED (evidence_pending). The captured envelope is this run's 'admission-evidence' artifact."
+            echo "::error::Admission evidence was captured and cannot be delivered: environment 'admission-evidence' needs variable ADMISSION_EVIDENCE_APP_ID (the App client ID) and secret ADMISSION_EVIDENCE_APP_PRIVATE_KEY (a GitHub App with contents and pull-requests write on this repository). Until it is delivered, readers without a token report the release UNRESOLVED (evidence_pending). The captured envelope is this run's 'admission-evidence' artifact."
             exit 1
           fi
 
@@ -221,7 +221,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
-          app-id: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
+          client-id: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
           private-key: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
