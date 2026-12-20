@@ -299,4 +299,356 @@ class RealEvidence(TestCase):
                 self.assertEqual(verdict.status, rt.ADMITTED, (version, verdict))
 
 
+def _unreadable(rt: Any, reader: Any, comment_id: int, failure: str) -> Any:
+    """*reader*, except that the owner record *comment_id* cannot be read."""
+    served = reader.comment
+
+    def comment(asked: int) -> Any:
+        if asked == comment_id:
+            raise rt.EvidenceUnavailable(failure, f"comment {asked}: unreadable")
+        return served(asked)
+
+    reader.comment = comment
+    return reader
+
+
+class EvidencePending(_Case):
+    """A packet main carries, with no evidence in the tree and none readable, is typed.
+
+    It is the gap between an admission merge and its evidence reaching main: UNRESOLVED
+    (evidence_pending), never ADMITTED and never a candidate.
+    """
+
+    def _checkout(self) -> tuple[Path, dict[str, str]]:
+        subject = _subject()
+        return _release(self.root, subject, packets=[_packet(subject)]), subject
+
+    def _verdict(self, checkout: Path, github: Any) -> Any:
+        return runtime().evaluate_release(
+            checkout, "v9.0.0", github=github, main_ref="HEAD", ref="HEAD"
+        )
+
+    def test_no_reader_and_no_envelope_is_evidence_pending(self) -> None:
+        rt = runtime()
+        checkout, _ = self._checkout()
+        verdict = self._verdict(checkout, None)
+        self.assertEqual(
+            (verdict.status, verdict.failure), (rt.UNRESOLVED, rt.EVIDENCE_PENDING)
+        )
+        self.assertIn("evidence delivery is pending", verdict.reasons[0])
+
+    def test_unreadable_live_record_is_evidence_pending(self) -> None:
+        rt = runtime()
+        checkout, subject = self._checkout()
+        reader = _unreadable(rt, _github(rt, subject), 1, rt.EVIDENCE_UNAVAILABLE)
+        verdict = self._verdict(checkout, reader)
+        self.assertEqual(
+            (verdict.status, verdict.failure), (rt.UNRESOLVED, rt.EVIDENCE_PENDING)
+        )
+
+    def test_pending_is_never_admitted_and_never_passes(self) -> None:
+        checkout, _ = self._checkout()
+        report = released().evaluate(checkout, "HEAD", None)
+        self.assertEqual(report["status"], "unresolved", report)
+        self.assertEqual(report["unresolved"], ["v9.0.0"])
+        self.assertEqual(released().exit_status(report), 3)
+
+    def test_another_unreadable_cause_keeps_its_own_failure(self) -> None:
+        # Only missing evidence is pending delivery. A timeout stays a timeout.
+        rt = runtime()
+        checkout, subject = self._checkout()
+        reader = _unreadable(rt, _github(rt, subject), 1, rt.TIMEOUT)
+        verdict = self._verdict(checkout, reader)
+        self.assertEqual((verdict.status, verdict.failure), (rt.UNRESOLVED, rt.TIMEOUT))
+
+    def test_an_envelope_in_the_tree_is_never_pending(self) -> None:
+        # Evidence that is present and lacks a record is unavailable, not pending delivery.
+        rt = runtime()
+        checkout, subject = self._checkout()
+        path = checkout / rt.EVIDENCE_DIR / "v9.0.0.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        bodies = {COMMENT: _bodies()[COMMENT]}
+        path.write_text(json.dumps(_envelope(rt, bodies)), encoding="utf-8")
+        _commit(checkout, "admission evidence", parent=subject["merge"])
+        verdict = self._verdict(checkout, None)
+        self.assertEqual(verdict.status, rt.UNRESOLVED)
+        self.assertNotEqual(verdict.failure, rt.EVIDENCE_PENDING)
+
+    def test_a_packet_main_does_not_carry_is_never_pending(self) -> None:
+        # The working copy holds the packet; the main named does not.
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject)
+        packet = checkout / rt.RELEASES / "v9.0.0" / "admission-decision.json"
+        packet.write_text(json.dumps(_packet(subject)), encoding="utf-8")
+        verdict = rt.evaluate_release(
+            checkout, "v9.0.0", github=None, main_ref="HEAD", ref=None
+        )
+        self.assertNotEqual(verdict.failure, rt.EVIDENCE_PENDING)
+        self.assertNotEqual(verdict.status, rt.ADMITTED)
+
+
+class AdmittedHead(_Case):
+    """Consumers bind to the newest evidence-ready release; what waits above it is named."""
+
+    def _two(self, *, newer_packet: bool = True) -> tuple[Path, Any]:
+        rt = runtime()
+        older = _subject()
+        checkout = _release(self.root, older, packets=[_packet(older)])
+        newer = _subject("v9.1.0")
+        rel = checkout / rt.RELEASES / "v9.1.0"
+        rel.mkdir(parents=True)
+        (rel / "README.md").write_text("Release status: candidate\n", encoding="utf-8")
+        if newer_packet:
+            packet = _packet(newer)
+            packet["authority_ref"]["id"] = 2
+            (rel / "admission-decision.json").write_text(
+                json.dumps(packet), encoding="utf-8"
+            )
+        _commit(checkout, "the next admission", parent=older["merge"])
+        return checkout, _github(rt, older)
+
+    def test_newer_pending_release_is_named_and_older_head_is_bound(self) -> None:
+        rt = runtime()
+        checkout, reader = self._two()
+        _unreadable(rt, reader, 2, rt.EVIDENCE_UNAVAILABLE)
+        head = rt.admitted_head(checkout, github=reader, main_ref="HEAD")
+        self.assertEqual(head["release"], "v9.0.0")
+        self.assertEqual(head["activation_pending"], ["v9.1.0"])
+        self.assertEqual(head["subject_commit"], _subject()["commit"])
+        self.assertTrue(head["commit"])
+
+    def test_strict_blocks_on_a_pending_release(self) -> None:
+        rt = runtime()
+        checkout, reader = self._two()
+        _unreadable(rt, reader, 2, rt.EVIDENCE_UNAVAILABLE)
+        with self.assertRaises(rt.EvidenceUnavailable) as caught:
+            rt.admitted_head(checkout, github=reader, main_ref="HEAD", strict=True)
+        self.assertEqual(caught.exception.failure, rt.EVIDENCE_PENDING)
+
+    def test_any_other_unresolved_release_is_never_passed_over(self) -> None:
+        rt = runtime()
+        checkout, reader = self._two()
+        _unreadable(rt, reader, 2, rt.TIMEOUT)
+        with self.assertRaises(rt.EvidenceUnavailable) as caught:
+            rt.admitted_head(checkout, github=reader, main_ref="HEAD")
+        self.assertEqual(caught.exception.failure, rt.TIMEOUT)
+
+    def test_a_packetless_candidate_is_passed_over_and_not_pending(self) -> None:
+        rt = runtime()
+        checkout, reader = self._two(newer_packet=False)
+        head = rt.admitted_head(checkout, github=reader, main_ref="HEAD")
+        self.assertEqual((head["release"], head["activation_pending"]), ("v9.0.0", []))
+
+    def test_newest_admitted_release_has_nothing_pending(self) -> None:
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        head = rt.admitted_head(checkout, github=_github(rt, subject), main_ref="HEAD")
+        self.assertEqual((head["release"], head["activation_pending"]), ("v9.0.0", []))
+        self.assertEqual(head["commit"], subject["merge"])
+
+
+def _full_bodies() -> dict[str, bytes]:
+    return {
+        COMMENT: json.dumps(
+            {
+                "id": 1,
+                "issue_url": "https://api.github.com/repos/Quantum-L9/.github/issues/7",
+                "body": "ADMIT-SUBJECT v9.0.0",
+                "user": {"login": "cryptoxdog", "id": 5, "type": "User"},
+                "created_at": "2026-12-11T11:00:00Z",
+                "updated_at": "2026-12-11T11:00:00Z",
+            }
+        ).encode(),
+        PULL: json.dumps(
+            {
+                "number": 7,
+                "merged": True,
+                "merged_at": "2026-12-11T12:00:00Z",
+                "merge_commit_sha": MERGE,
+                "head": {"sha": "3" * 40, "repo": {"open_issues": 14}},
+                "base": {"ref": "main", "repo": {"open_issues": 14}},
+            }
+        ).encode(),
+    }
+
+
+def _mutated(bodies: dict[str, bytes], path: str, **change: Any) -> dict[str, bytes]:
+    doc = json.loads(bodies[path])
+    for key, value in change.items():
+        target = doc
+        *parents, leaf = key.split("__")
+        for parent in parents:
+            target = target[parent]
+        target[leaf] = value
+    return {**bodies, path: json.dumps(doc).encode()}
+
+
+class Corroboration(_Case):
+    """An envelope's digests prove integrity, not origin: GitHub itself must agree."""
+
+    def test_the_evidence_github_serves_agrees(self) -> None:
+        rt = runtime()
+        doc = _envelope(rt, _full_bodies())
+        self.assertEqual(released().envelope_disagreements(doc, doc), [])
+
+    def test_repository_counters_that_move_are_not_a_disagreement(self) -> None:
+        rt = runtime()
+        later = _mutated(_full_bodies(), PULL, base__repo__open_issues=15)
+        self.assertEqual(
+            released().envelope_disagreements(
+                _envelope(rt, _full_bodies()), _envelope(rt, later)
+            ),
+            [],
+        )
+
+    def test_a_fabricated_owner_record_is_a_disagreement(self) -> None:
+        # Self-consistent digests, an owner line GitHub never served.
+        rt = runtime()
+        forged = _mutated(_full_bodies(), COMMENT, body="ADMIT-SUBJECT v9.0.0 forged")
+        problems = released().envelope_disagreements(
+            _envelope(rt, forged), _envelope(rt, _full_bodies())
+        )
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("body", problems[0])
+
+    def test_another_author_or_merge_is_a_disagreement(self) -> None:
+        rt = runtime()
+        live = _envelope(rt, _full_bodies())
+        author = _mutated(_full_bodies(), COMMENT, user__login="an-agent")
+        self.assertTrue(released().envelope_disagreements(_envelope(rt, author), live))
+        merge = _mutated(_full_bodies(), PULL, merge_commit_sha="4" * 40)
+        self.assertTrue(released().envelope_disagreements(_envelope(rt, merge), live))
+        self.assertTrue(
+            released().envelope_disagreements(
+                _envelope(rt, _full_bodies(), merge_commit_sha="4" * 40), live
+            )
+        )
+
+    def test_a_missing_or_extra_record_is_a_disagreement(self) -> None:
+        rt = runtime()
+        live = _envelope(rt, _full_bodies())
+        fewer = _envelope(rt, {COMMENT: _full_bodies()[COMMENT]})
+        self.assertTrue(released().envelope_disagreements(fewer, live))
+        self.assertTrue(released().envelope_disagreements(live, fewer))
+
+    def test_an_uncompared_record_must_be_byte_identical(self) -> None:
+        rt = runtime()
+        ruleset = "repos/Quantum-L9/.github/rulesets/1?includes_parents=true"
+        ours = {**_full_bodies(), ruleset: b'{"enforcement": "disabled"}'}
+        theirs = {**_full_bodies(), ruleset: b'{"enforcement": "active"}'}
+        problems = released().envelope_disagreements(
+            _envelope(rt, ours), _envelope(rt, theirs)
+        )
+        self.assertEqual(len(problems), 1, problems)
+
+    def _added(self, bodies: dict[str, bytes]) -> tuple[Path, dict[str, Any]]:
+        """A checkout whose working copy adds an envelope its main does not carry."""
+        rt = runtime()
+        subject = _subject()
+        checkout = _release(self.root, subject, packets=[_packet(subject)])
+        path = checkout / rt.EVIDENCE_DIR / "v9.0.0.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(_envelope(rt, bodies)), encoding="utf-8")
+        report = {
+            "status": "pass",
+            "releases": [{"version": "v9.0.0", "status": rt.ADMITTED}],
+        }
+        return checkout, report
+
+    def _corroborated(self, live: Any, bodies: dict[str, bytes] | None = None) -> Any:
+        checkout, report = self._added(bodies or _full_bodies())
+        report["corroboration"] = released().corroborate(checkout, "HEAD", report, live)
+        return report
+
+    def test_added_envelope_that_github_confirms_is_corroborated(self) -> None:
+        rt = runtime()
+        report = self._corroborated(lambda *_: (0, _envelope(rt, _full_bodies())))
+        self.assertEqual(
+            [c["status"] for c in report["corroboration"]], ["CORROBORATED"]
+        )
+        self.assertEqual(released().exit_status(report), 0)
+
+    def test_added_envelope_github_contradicts_fails(self) -> None:
+        rt = runtime()
+        forged = _mutated(_full_bodies(), COMMENT, body="ADMIT-SUBJECT v9.0.0 forged")
+        report = self._corroborated(
+            lambda *_: (0, _envelope(rt, _full_bodies())), forged
+        )
+        self.assertEqual([c["status"] for c in report["corroboration"]], ["MISMATCH"])
+        self.assertEqual(released().exit_status(report), 1)
+
+    def test_envelope_for_a_release_github_does_not_admit_fails(self) -> None:
+        report = self._corroborated(
+            lambda *_: (1, {"status": "NOT_ADMITTED", "reasons": ["no owner record"]})
+        )
+        self.assertEqual([c["status"] for c in report["corroboration"]], ["MISMATCH"])
+        self.assertEqual(released().exit_status(report), 1)
+
+    def test_unreadable_github_is_unresolved_never_corroborated(self) -> None:
+        report = self._corroborated(
+            lambda *_: (3, {"status": "UNRESOLVED", "reasons": ["HTTP 403"]})
+        )
+        self.assertEqual([c["status"] for c in report["corroboration"]], ["UNRESOLVED"])
+        self.assertEqual(released().exit_status(report), 3)
+
+    def test_envelope_main_already_carries_is_not_read_again(self) -> None:
+        rt = runtime()
+        checkout, report = self._added(_full_bodies())
+        _commit(checkout, "admission evidence", parent=_git_head(checkout))
+
+        def never(*_: Any) -> Any:
+            raise AssertionError("an envelope main carries was read live again")
+
+        self.assertEqual(released().corroborate(checkout, "HEAD", report, never), [])
+        self.assertTrue(rt.EVIDENCE_DIR)
+
+
+def _git_head(checkout: Path) -> str:
+    from .test_admission_runtime import _git
+
+    return _git(checkout, "rev-parse", "HEAD")
+
+
+class EvidenceIsACompletionObligation(_Case):
+    """An ADMITTED release with no durable and no captured evidence is not complete."""
+
+    def _report(self, **extra: Any) -> dict[str, Any]:
+        rt = runtime()
+        rows = [{"version": "v9.0.0", "status": rt.ADMITTED}]
+        return {"status": "pass", "releases": rows, **extra}
+
+    def test_no_envelope_and_no_capture_is_incomplete(self) -> None:
+        report = self._report(captures=[{"version": "v9.0.0", "status": "UNRESOLVED"}])
+        report["evidence_delivery"] = released().evidence_delivery(self.root, report)
+        self.assertEqual(report["evidence_delivery"]["status"], "INCOMPLETE")
+        self.assertEqual(report["evidence_delivery"]["missing"], ["v9.0.0"])
+        self.assertEqual(released().exit_status(report), 3)
+
+    def test_a_capture_this_run_wrote_awaits_delivery(self) -> None:
+        report = self._report(captures=[{"version": "v9.0.0", "status": "CAPTURED"}])
+        report["evidence_delivery"] = released().evidence_delivery(self.root, report)
+        self.assertEqual(report["evidence_delivery"]["status"], "CAPTURED_UNDELIVERED")
+        self.assertEqual(released().exit_status(report), 0)
+
+    def test_evidence_in_the_checkout_is_complete(self) -> None:
+        rt = runtime()
+        path = self.root / rt.EVIDENCE_DIR / "v9.0.0.json"
+        path.parent.mkdir(parents=True)
+        path.write_text("{}", encoding="utf-8")
+        report = self._report()
+        report["evidence_delivery"] = released().evidence_delivery(self.root, report)
+        self.assertEqual(report["evidence_delivery"]["status"], "COMPLETE")
+
+    def test_a_release_not_admitted_owes_no_evidence(self) -> None:
+        rt = runtime()
+        report = {
+            "status": "pass",
+            "releases": [{"version": "v9.0.0", "status": rt.NOT_ADMITTED}],
+        }
+        delivery = released().evidence_delivery(self.root, report)
+        self.assertEqual(delivery["status"], "COMPLETE")
+
+
 from _invocation import load_tests  # noqa: F401  one invocation per test
