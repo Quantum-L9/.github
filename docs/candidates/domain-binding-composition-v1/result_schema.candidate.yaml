@@ -1,0 +1,97 @@
+# CANDIDATE — not admitted, not registered. Shape copied from semantics/composed_projection.schema.yaml.
+schema: l9.schema-definition/v1
+artifact_id: l9.schema/domain-composition-result@1
+canonical: true
+type: object
+required:
+  - schema
+  - binding
+  - governing_revision
+  - members
+  - not_activated
+  - contracts
+  - criteria
+  - outcome
+  - unresolved
+  - result_digest
+properties:
+  schema:
+    const: l9.domain-composition-result/v1
+  binding:
+    # the_domain_consumer_binding_id_and_binding_digest_are_recorded
+    type: object
+    required:
+      - ref
+      - digest
+  governing_revision:
+    # source_repository_and_source_commit_are_recorded;
+    # every_member_resolves_against_one_governing_revision_...
+    type: object
+    required:
+      - repository
+      - commit
+  members:
+    # every_member_names_an_exact_domain_profile_id_profile_digest_canonical_source_coordinates
+    # _source_digests_and_output_schema. One entry per required domain and per conditional
+    # domain whose activation was requested, in the binding's declared order.
+    type: array
+    min_items: 1
+    items:
+      required:
+        - profile_ref
+        - profile_digest
+        - composition_profile_ref
+        - composition_profile_digest
+        - composition_digest
+        - output_schema
+        - sources
+        - activation
+  not_activated:
+    # conditional_domains_activate_only_under_a_declared_activation_condition: a conditional
+    # domain whose condition was not requested is listed here and is not a member.
+    type: array
+    items:
+      required:
+        - profile_ref
+        - activation_condition
+  contracts:
+    # each_governing_composition_contract_id_and_its_catalog_digest_are_recorded
+    type: array
+    min_items: 2
+    items:
+      required:
+        - ref
+        - catalog_digest
+  criteria:
+    # One entry per `requires` item of l9.contract/domain-composition-compatibility@1, in the
+    # contract's order. `result` is one of: satisfied, violated, unresolved.
+    type: array
+    min_items: 1
+    items:
+      required:
+        - requirement
+        - result
+        - evidence
+  outcome:
+    # outcomes of l9.contract/domain-composition-compatibility@1, read from the contract.
+    enum:
+      - compatible
+      - incompatible
+      - unresolved
+  unresolved:
+    # every_material_unresolved_input_of_any_member_remains_unresolved_in_the_result
+    type: array
+    items:
+      required:
+        - coordinate
+        - reason
+  result_digest:
+    type: semantic_digest
+rules:
+  # Proposed, each restating a guarantee the contracts already give.
+  - compatible_requires_every_criterion_to_be_satisfied
+  - any_violated_criterion_makes_the_outcome_incompatible
+  - any_unresolved_criterion_without_a_violated_one_makes_the_outcome_unresolved
+  - the_result_carries_no_member_payload
+  - the_result_is_derived_and_noncanonical
+  - the_result_grants_no_permission_or_action_authority

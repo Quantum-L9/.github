@@ -1,0 +1,35 @@
+# CANDIDATE — not admitted. Would extend the binding_conventions of the engine contract in
+# engine_pipeline.candidate.yaml. Shape copied from semantics/composition_engine_contract.yaml
+# binding_conventions.
+binding_conventions:
+  rule: The result and its receipt use the canonical_json, semantic_digest, receipt_identity and
+    receipt_digest conventions declared in l9.compiler/projection-engine@1 binding_conventions
+    (ADR-021).
+  result_digest:
+    over: the result envelope with its result_digest field removed
+  subject:
+    exact_subject_ref: <domain_consumer_binding_ref>
+    output_ref: <domain_consumer_binding_ref>
+    output_digest: the result's result_digest
+  components:
+    composition_ref: <composition_profile_ref>#<projection_profile_ref>
+    recorded_with: [profile_ref, profile_digest, composition_digest]
+receipt:
+  # semantics/compiler_receipt.schema.yaml as admitted: no new enum value.
+  receipt_type: l9.receipt/compilation@1
+  operation: composition
+  profile:
+    ref: <domain_consumer_binding_ref>
+    digest: <binding digest, BINDING-005>
+    open_question: >-
+      The receipt's `profile` field has carried a projection or composition profile so far. Whether
+      it may carry a binding ref, or the receipt needs a successor with a `binding` field, is owner
+      decision D3.
+  inputs: one entry per member, ref = its composition_ref, digest = its composition_digest
+  result_mapping:
+    compatible: pass
+    incompatible: fail
+    unresolved: unknown
+  never_emitted:
+    - unsat
+    - invalid_for_a_well_formed_request

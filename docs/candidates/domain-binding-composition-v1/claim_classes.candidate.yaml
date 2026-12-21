@@ -1,0 +1,22 @@
+# CANDIDATE — not admitted. Owner decision D5: exactly one alternative, or neither.
+requirement: members_carrying_different_claim_classes_are_kept_distinct
+source: l9.contract/domain-composition-compatibility@1 (semantics/contracts.yaml:1392)
+observed: no domain profile, composed projection, receipt or model carries a claim class
+alternatives:
+  A_rule_unresolved:
+    proposal: >-
+      Until a claim-class carrier is admitted, the criterion's result is `unresolved` for every
+      evaluation that has more than one member.
+    reuses: L9-UNKNOWN-001; a_missing_required_rule_coordinate_or_evidence_is_unresolved_never_compatible
+    consequence: no binding with two or more members reaches `compatible` under v1
+    new_semantics: none
+  B_admit_a_carrier:
+    proposal: >-
+      Each domain declares the claim class of what it exposes, in
+      semantics/domain_projection_model.yaml, from a closed vocabulary.
+    consequence: the criterion becomes evaluable and `compatible` becomes reachable
+    new_semantics: a claim-class vocabulary and one field per domain; its values are not proposed here
+    unknown: which classes exist and which domain carries which; this needs the owner of each domain
+not_proposed:
+  - inferring a claim class from a domain's name or sources
+  - treating the criterion as satisfied because no carrier exists
