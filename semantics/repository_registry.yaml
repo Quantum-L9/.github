@@ -603,6 +603,23 @@ repositories:
       org_policy_sha: c63d2f29eb40a94693f3b99f8b11e0cbe89eb2d6
       birth_profile: non_constellation_python
       born_at: "2026-12-19T20:54:14+00:00"
+  - id: l9-command-center
+    coordinate:
+      provider: github
+      organization: Quantum-L9
+      repository: l9-command-center
+    lifecycle: current
+    class_ref: l9.repository-class/l9@1
+    birth_provenance:
+      factory: Quantum-L9/l9-repo-template
+      receipt_schema: l9.birth-receipt/v1
+      receipt_digest: sha256:19191d1091f90508f1667d2104eba5c69b595a3aa82ee5f127c8e259756f1deb
+      root_commit: a9abc5dd30cf1d67bdaa7c9df6e8c7b938560d08
+      template_sha: caede276db5335540a65b74eb01e93896398ca92
+      template_version: 2.3.0
+      org_policy_sha: 1eeddcc0544e926acde7c81e6c2cc8c0c8ee4a3e
+      birth_profile: non_constellation_python
+      born_at: "2026-12-22T20:20:09+00:00"
 aliases: []
 downstream_obligations:
   resolve_repository_class_against: l9.repository-classes/global@1
