@@ -161,8 +161,8 @@ One subject: `l9.requirement-model/global@2`. No admitted record changes meaning
 
 ## Lineage
 
-- Assumed base: v3.62.1 (registered on `main` at `1eeddcc0`, not yet admitted; assumed for this measurement).
+- Assumed base: v3.62.2 (registered on `main` at `5d5f78c9`, not yet admitted; assumed for this measurement).
 
 ## Replacement basis
 
-Immediate predecessor on `main` at this measurement: `docs/semantic-foundation/v3.62.1/`, preserved unchanged. v3.63.0 (Quantum-L9/.github#437) is to land between them; this record is then measured again.
+Immediate predecessor on `main` at this measurement: `docs/semantic-foundation/v3.62.2/`, preserved unchanged. v3.63.0 (Quantum-L9/.github#437) is to land between them; this record is then measured again.

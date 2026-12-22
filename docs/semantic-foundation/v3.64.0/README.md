@@ -10,7 +10,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the rep
 
 ## Order
 
-v3.62.1 is decided first, then v3.63.0 (Quantum-L9/.github#437). The subject commit, tree and digest recorded here are measured again after that (`RELEASE_VALIDATION.md`).
+v3.62.1 is decided first, then v3.62.2, then v3.63.0 (Quantum-L9/.github#437). The subject commit, tree and digest recorded here are measured again after that (`RELEASE_VALIDATION.md`).
 
 ## Outstanding unknowns
 

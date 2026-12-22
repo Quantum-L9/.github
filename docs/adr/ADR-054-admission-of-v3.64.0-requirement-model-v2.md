@@ -38,13 +38,13 @@ That contract requires `satisfaction_semantics`. This record reads the @2 criter
 | Item | Value |
 |---|---|
 | Release | v3.64.0 |
-| Candidate subject commit | `c0b8c1715dbda987d05d605ef3912b367f7d9c8b` |
-| Approved `semantics/` tree | `208ffe3e8e867dc3285637131ba297b5a76388c7` |
-| Assumed predecessor | v3.62.1 (registered on `main` at `1eeddcc0`, not yet admitted; assumed for this measurement) |
+| Candidate subject commit | `ebeddc63a57a9828b05bea8d4f973de2c2b841df` |
+| Approved `semantics/` tree | `933d1b9f3f37110ed17f30504705cea6af1f2390` |
+| Assumed predecessor | v3.62.2 (registered on `main` at `5d5f78c9`, not yet admitted; assumed for this measurement) |
 | Subject digest | `sha256:f6864179e14e76ed0e2b1e254c4249ead5cd006a68ce769f9e80d7e865af1d32` |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
-The tree and digest are measured on `main` at `1eeddcc0` with v3.62.1 assumed admitted. They are measured again after v3.62.1 and v3.63.0 (Quantum-L9/.github#437) are decided, and the owner's record names the values measured then.
+The tree and digest are measured on `main` at `5d5f78c9` with v3.62.2 assumed admitted. They are measured again after v3.62.1, v3.62.2 and v3.63.0 (Quantum-L9/.github#437) are decided, and the owner's record names the values measured then.
 
 ## Evidence
 

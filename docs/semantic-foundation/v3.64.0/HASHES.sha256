@@ -1,6 +1,6 @@
-104397eda63feebfd148e6fbb0884af4d511ea3907c0baec91fdf33287e866a5  ./MANIFEST.md
-076022535000a09080bb3de5e5d8ad11cb795a92ba02e0c0a524df3ae92511fc  ./README.md
-63b8be500d3b7c7a1746f9af7cd4f2b4bdcd30000fbdac872a3b6ac02682adf4  ./RELEASE_VALIDATION.md
+0e4a89620ccda009709fd11ef54d4f7f837d8caf4dda35bcee55780ade3a4954  ./MANIFEST.md
+883aa5c41af0cabebe091ef5ebb0543013f17c5264f67c9c479f0e935bca5f0a  ./README.md
+c14cb80ef51fee9c4574bdab4f24311ccb160298c88517e2b19d0ea8c1d64ccc  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -54,7 +54,7 @@ ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR
 c0d9963c2a86627c1ec97af9dec68591bcc68e55b48041c63a51000d528f6d7d  ./docs/adr/ADR-051-admission-of-v3.59.0-autonomy-v1-and-technical-coordination-v3.md
 48249d9fe8ddf1cd7ce698698a5b5a33a0b4deea959fc9b6613e847e5197b485  ./docs/adr/ADR-052-admission-of-v3.60.0-gar-v2-and-strategic-planner-v2.md
 7b2b43677b1b66705ccffa8c81af2a6a1e31e0a4864bfefd74fc5350840780c4  ./docs/adr/ADR-053-admission-of-v3.61.0-receipt-evidence-reuse.md
-6c0222454182641a34344255a1dd858c408a6ef466fbd492c2e3ba5c26a83861  ./docs/adr/ADR-054-admission-of-v3.64.0-requirement-model-v2.md
+ba62a1d9ff120751a10a9dcb7b5c602e2b9ca536012f6450db479bd9075c62c8  ./docs/adr/ADR-054-admission-of-v3.64.0-requirement-model-v2.md
 1197f5275abeca31c74cdbfce6836635074209727458463507adb4ab771b8fa4  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
@@ -150,7 +150,7 @@ fabe78189f47e7463b99da27b58da1b3d72561b8a8d3913ede06dd821f88e5f1  ./semantics/pr
 3d307c69dbdc5f6cb8dd6109f3baeb8f134eddfd2e1d9cd1c549f61a2f28f4cf  ./semantics/projection_profiles.yaml
 e1657065076147bd0b39529bfab5e22115b80572b3379c8517d45f2550cb206d  ./semantics/receipt_catalog.yaml
 1ba62a3e03423a35a55fd08dcc53bd8ce377d5c2406da32cc741ee7a385b7cdd  ./semantics/repository_classes.yaml
-4fa0560ea627ce0100c7ab491a17bc08746db53a34244fe10b494c4fd802e61c  ./semantics/repository_registry.yaml
+03940d0a5a8ee23d1e4e0351f7bcf11a52528c39ff8b46aba9357f5e3d873eaa  ./semantics/repository_registry.yaml
 7698e46383424af87063dcb1c126c451b0e2b51c91c8482380cb222c16e794c5  ./semantics/repository_spec.schema.yaml
 7865723e78b7f02817db9d5f54aedb1350cb08b45d42759c8bdafeba1320c7c2  ./semantics/requirement_model.yaml
 f46b31d382dbc33cdc58f0b383eeebed314f2417a77fce96c152617c0992e81c  ./semantics/requirement_model_v2.yaml
