@@ -5,36 +5,72 @@ Two kinds of ruleset live here, and the difference is the whole point.
 ## The canonical CI ruleset — `active`
 
 `l9-canonical-ci-required.json` is **L9 canonical CI required** (org ruleset
-id `21895545`, active since 2026-08-31). It binds the default branch of every
-non-archived repository except `.github` to the required workflow
-`Quantum-L9/l9-ci-core` / `refs/heads/main` / `.github/workflows/org-ci.yml`
-and requires the status check `Analyze (central Core)` with
+id `21895545`, created 2026-08-31). As recorded, it binds the default branch of
+every non-archived repository to the required workflow
+`Quantum-L9/l9-ci-core` / `refs/heads/main` / `.github/workflows/org-ci.yml`,
+requires the status check `Analyze (central Core)` with
 `strict_required_status_checks_policy: true`, so a green check only counts
 when it evaluated the head against the current base
-(`l9-ci-core/.l9/release-plane.yaml` `admission_freshness`).
+(`l9-ci-core/.l9/release-plane.yaml` `admission_freshness`), and requires a
+pull request (no approval count).
 
 It is recorded here so that a change to it is a reviewed PR, not a UI click.
 `scripts/apply-rulesets.sh` applies it exactly as recorded and refuses it in
 any state but `active`; `scripts/verify-pack.sh` asserts the binding, the
-strict policy, the check context and the declared bypass set. `.github` is excluded because
-`org-ci.yml` rejects the repository name `.github` in
-`build-artifact-manifest`.
+strict policy, the check context, the pull-request rule, the targets and the
+declared bypass set.
 
-Bypass actors: **none** (`"bypass_actors": []`). No person, team or App
+### Recorded and live, 2026-12-22
+
+The operator removed the required workflow and the required check from the live
+ruleset on 2026-12-21. The founder decided on 2026-12-22 to require them again
+on every repository. This file records that decision. **Live does not enforce it
+until the operator applies this file.** Live was read on 2026-12-22 through
+`GET /repos/{owner}/{repo}/rulesets/21895545` (`updated_at`
+2026-12-21T10:45:07Z):
+
+| Field | Live | Recorded here |
+| --- | --- | --- |
+| `workflows` rule | absent | `org-ci.yml` at `l9-ci-core` `main` |
+| Required checks | none (the rule is present and empty) | `Analyze (central Core)` |
+| `pull_request` rule | present, no approval count | the same; without it, applying this file would remove the rule |
+| `.github` | targeted | targeted |
+| Bypass actors | `OrganizationAdmin`, `always` | none: **drift, needs an owner decision (below)** |
+
+`.github` used to be excluded because `org-ci.yml` rejected that repository
+name in `build-artifact-manifest`. `org-ci.yml` no longer calls that action,
+and its `Analyze` job passed on this repository's pull requests on 2026-12-21
+(run 50707687157).
+
+### Bypass actors
+
+Recorded: **none** (`"bypass_actors": []`). No person, team or App
 may bypass this ruleset as a standing entry: org law denies standing bypass of
 required CI (`policies/ORG_INVARIANTS.yaml` L9-ORG-013 and `bypass_policy`:
 break-glass only, at most PT4H, incident-linked, held by `break-glass-admins`;
 `agent_may_bypass: false`). Adding an entry needs a recorded owner
 authorization (L9-ORG-007) and a break-glass entry or a scoped, expiring
 exemption (L9-ORG-012), and must change the declared set that
-`scripts/verify-pack.sh` asserts in the same PR. If live ever carries an entry
-this file does not, live has drifted from the reviewed source of truth.
+`scripts/verify-pack.sh` asserts in the same PR.
 
-What it blocks: a merge whose head has no current passing
-`Analyze (central Core)`. What that check contains is decided in
-`l9-ci-core` (`docs/ACTIVATION.md` there): Semgrep technical gate, Core's
-Biome check, and the repository's own `make setup/validate/check/test` once
-it declares the Repository Execution V2 contract.
+Live carries `OrganizationAdmin` with `bypass_mode: always`, which this file
+does not. **Applying this file removes that entry.** An owner who wants to keep
+an administrator bypass must record it by the route above before applying.
+
+### What it blocks
+
+A merge whose head has no current passing `Analyze (central Core)`, or whose
+`org-ci.yml` run failed in any job. What those jobs contain is decided in
+`l9-ci-core`. On a pull request and in the merge queue they are test-free
+(`l9-ci-core` `docs/test-phase-nightly.md`): the scanners and CodeQL on what
+the change brings in, and the repository's own `make setup`, `make validate`
+and `make check`. The test phase runs nightly.
+
+A repository that Core lists in `contract-policy.json` `required_repositories`
+and that has no `.l9/repo-workflow.json` fails `Analyze` on every pull request.
+The list of those repositories, and the steps to apply this file, are in
+`l9-ci-core`
+`docs/campaigns/ci-selective-reuse-01/lanes/P2-LK-REQUIRE-CORE-CHECK.md`.
 
 ## The advisory rulesets — `evaluate`
 

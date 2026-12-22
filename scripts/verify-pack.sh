@@ -33,6 +33,11 @@ assert wf["path"] == ".github/workflows/org-ci.yml" and wf["ref"] == "refs/heads
 assert rules["required_status_checks"]["strict_required_status_checks_policy"] is True, "strict required status checks"
 assert [c["context"] for c in rules["required_status_checks"]["required_status_checks"]] == ["Analyze (central Core)"], "required check context"
 assert doc["conditions"]["ref_name"]["include"] == ["~DEFAULT_BRANCH"], "default-branch target"
+# Every repository, .github included, and the pull-request rule live carries:
+# applying the file replaces every rule, so a rule missing here is removed.
+names = doc["conditions"]["repository_name"]
+assert names["include"] == ["~ALL"] and names["exclude"] == [], "every repository is targeted"
+assert "pull_request" in rules, "pull-request rule"
 # Declared bypass set (rulesets/README.md): none. A standing bypass of required
 # CI is denied by L9-ORG-013 / bypass_policy; adding one needs a recorded owner
 # authorization (L9-ORG-007) and a break-glass entry or scoped, expiring
