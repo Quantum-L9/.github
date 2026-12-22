@@ -1,0 +1,23 @@
+{
+  "version": "v3.62.1",
+  "candidate_commit": "1eeddcc0544e926acde7c81e6c2cc8c0c8ee4a3e",
+  "approved_semantics_tree": "bf9d6ccd48ed790d883089972841a9fdb76fe368",
+  "admitted_predecessor": "v3.62.0",
+  "subject_digest": "sha256:e5258d8a37cf7c820f4af8e7e2e192e88b9d0a06fb469c24caa31ac2ccb8276b",
+  "refusal": null,
+  "main_at_measurement": "1eeddcc0544e926acde7c81e6c2cc8c0c8ee4a3e",
+  "main_semantics_tree": "bf9d6ccd48ed790d883089972841a9fdb76fe368",
+  "owner_line": "ADMIT-SUBJECT v3.62.1 bf9d6ccd48ed790d883089972841a9fdb76fe368 sha256:e5258d8a37cf7c820f4af8e7e2e192e88b9d0a06fb469c24caa31ac2ccb8276b verify=PASS",
+  "binding_against_main": [],
+  "evaluate_release_on_main": {
+    "status": "NOT_ADMITTED",
+    "failure": "missing_packet"
+  },
+  "merge_evidence_problems": {
+    "434": [],
+    "436": [],
+    "438": ["no merge_group run of this pull request built the merge commit"],
+    "440": ["no merge_group run of this pull request built the merge commit"],
+    "431": ["no merge_group run of this pull request built the merge commit"]
+  }
+}
