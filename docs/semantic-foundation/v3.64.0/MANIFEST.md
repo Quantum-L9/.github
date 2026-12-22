@@ -161,7 +161,7 @@ One subject: `l9.requirement-model/global@2`. No admitted record changes meaning
 
 ## Lineage
 
-- Admitted base: v3.62.1 (registered on `main` at `1eeddcc0`, not yet admitted; assumed for this measurement).
+- Assumed base: v3.62.1 (registered on `main` at `1eeddcc0`, not yet admitted; assumed for this measurement).
 
 ## Replacement basis
 

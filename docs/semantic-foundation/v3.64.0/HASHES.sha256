@@ -1,4 +1,4 @@
-b3363f1a3a4eb05c9c8b998ee4c08b8815fd54ffec9e75218b22c7c99aa0ea2e  ./MANIFEST.md
+104397eda63feebfd148e6fbb0884af4d511ea3907c0baec91fdf33287e866a5  ./MANIFEST.md
 076022535000a09080bb3de5e5d8ad11cb795a92ba02e0c0a524df3ae92511fc  ./README.md
 63b8be500d3b7c7a1746f9af7cd4f2b4bdcd30000fbdac872a3b6ac02682adf4  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
@@ -54,7 +54,7 @@ ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR
 c0d9963c2a86627c1ec97af9dec68591bcc68e55b48041c63a51000d528f6d7d  ./docs/adr/ADR-051-admission-of-v3.59.0-autonomy-v1-and-technical-coordination-v3.md
 48249d9fe8ddf1cd7ce698698a5b5a33a0b4deea959fc9b6613e847e5197b485  ./docs/adr/ADR-052-admission-of-v3.60.0-gar-v2-and-strategic-planner-v2.md
 7b2b43677b1b66705ccffa8c81af2a6a1e31e0a4864bfefd74fc5350840780c4  ./docs/adr/ADR-053-admission-of-v3.61.0-receipt-evidence-reuse.md
-5918cc5b054e6b7c9537a6b8ea7373bd8e91b145b083d782e9a6c95fab608f0d  ./docs/adr/ADR-054-admission-of-v3.64.0-requirement-model-v2.md
+6c0222454182641a34344255a1dd858c408a6ef466fbd492c2e3ba5c26a83861  ./docs/adr/ADR-054-admission-of-v3.64.0-requirement-model-v2.md
 1197f5275abeca31c74cdbfce6836635074209727458463507adb4ab771b8fa4  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml

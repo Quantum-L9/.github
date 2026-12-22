@@ -40,7 +40,7 @@ That contract requires `satisfaction_semantics`. This record reads the @2 criter
 | Release | v3.64.0 |
 | Candidate subject commit | `c0b8c1715dbda987d05d605ef3912b367f7d9c8b` |
 | Approved `semantics/` tree | `208ffe3e8e867dc3285637131ba297b5a76388c7` |
-| Admitted predecessor | v3.62.1 (registered on `main` at `1eeddcc0`, not yet admitted; assumed for this measurement) |
+| Assumed predecessor | v3.62.1 (registered on `main` at `1eeddcc0`, not yet admitted; assumed for this measurement) |
 | Subject digest | `sha256:f6864179e14e76ed0e2b1e254c4249ead5cd006a68ce769f9e80d7e865af1d32` |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
