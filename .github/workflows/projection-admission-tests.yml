@@ -3,11 +3,12 @@
 # #368 changed an admitted decision record (docs/adr/ADR-047) and merged with
 # every check green while .claude/skills/l9-projection-admission/tests failed
 # on main (RealHistoryCriterionIII): no pull_request workflow ran that suite.
-# Hosted Core runs that suite inside `make validate` on a pull request whose
-# base is the default branch. This job runs the same unittest discovery for
-# the paths whose bytes the suite reads when that Core run is absent: a push
-# to main (Core's default-branch push does not execute repo-validate here),
-# and a pull request whose base is not the default branch.
+# Hosted Core runs that suite inside `make validate`: every night, and on a pull
+# request to the default branch that changes one of the `pull_request` paths below
+# (ops/admission_suite_scope.py reads them from this file, so there is one list).
+# This job runs the same unittest discovery for the same paths when that Core run
+# is absent: a push to main (Core's default-branch push does not execute
+# repo-validate here), and a pull request whose base is not the default branch.
 #
 # #369 then merged at a head cut before #368 and #371 changed ADR-047 and
 # docs/adr/README.md, so its v3.57.0 HASHES.sha256 named stale bytes and main
@@ -53,6 +54,9 @@ on:
       - "scripts/validate-semantics.py"
       - ".claude/skills/l9-projection-admission/**"
       - ".github/workflows/projection-admission-tests.yml"
+      # What decides and launches the suite in `make validate`.
+      - "ops/admission_suite_scope.py"
+      - "Repo.mk"
   push:
     branches: [main]
     paths:
@@ -62,6 +66,9 @@ on:
       - "scripts/validate-semantics.py"
       - ".claude/skills/l9-projection-admission/**"
       - ".github/workflows/projection-admission-tests.yml"
+      # What decides and launches the suite in `make validate`.
+      - "ops/admission_suite_scope.py"
+      - "Repo.mk"
 
 permissions:
   contents: read
@@ -78,8 +85,8 @@ concurrency:
 
 jobs:
   admission-suite:
-    # Default-branch pull requests already run this suite inside Analyze
-    # (central Core). Keep the job for pushes to main and for stacked bases.
+    # Default-branch pull requests that change these paths run this suite inside
+    # Analyze (central Core). Keep the job for pushes to main and for stacked bases.
     if: github.event_name == 'push' || github.base_ref != github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
