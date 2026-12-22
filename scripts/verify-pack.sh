@@ -38,11 +38,13 @@ assert doc["conditions"]["ref_name"]["include"] == ["~DEFAULT_BRANCH"], "default
 names = doc["conditions"]["repository_name"]
 assert names["include"] == ["~ALL"] and names["exclude"] == [], "every repository is targeted"
 assert "pull_request" in rules, "pull-request rule"
-# Declared bypass set (rulesets/README.md): none. A standing bypass of required
-# CI is denied by L9-ORG-013 / bypass_policy; adding one needs a recorded owner
-# authorization (L9-ORG-007) and a break-glass entry or scoped, expiring
-# exemption (L9-ORG-012), and this declared set changes in the same PR.
-DECLARED_BYPASS = []
+# Declared bypass set (rulesets/README.md): the live administrator entry, kept by
+# founder decision 2026-12-22. L9-ORG-013 does not admit it and is not exemptible;
+# that conflict is open and recorded there. Nothing else may bypass required CI,
+# and this declared set changes in the same PR as the ruleset.
+DECLARED_BYPASS = [
+    {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+]
 assert doc["bypass_actors"] == DECLARED_BYPASS, f"undeclared bypass actors on the canonical CI ruleset: {doc['bypass_actors']}"
 print("OK  l9-canonical-ci-required.json binds org-ci.yml@main with strict Analyze (central Core), declared bypass set only")
 PYJ

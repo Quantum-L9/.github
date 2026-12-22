@@ -35,7 +35,7 @@ until the operator applies this file.** Live was read on 2026-12-22 through
 | Required checks | none (the rule is present and empty) | `Analyze (central Core)` |
 | `pull_request` rule | present, no approval count | the same; without it, applying this file would remove the rule |
 | `.github` | targeted | targeted |
-| Bypass actors | `OrganizationAdmin`, `always` | none: **drift, needs an owner decision (below)** |
+| Bypass actors | `OrganizationAdmin`, `always` | the same (founder decision 2026-12-22, below) |
 
 `.github` used to be excluded because `org-ci.yml` rejected that repository
 name in `build-artifact-manifest`. `org-ci.yml` no longer calls that action,
@@ -44,18 +44,23 @@ and its `Analyze` job passed on this repository's pull requests on 2026-12-21
 
 ### Bypass actors
 
-Recorded: **none** (`"bypass_actors": []`). No person, team or App
-may bypass this ruleset as a standing entry: org law denies standing bypass of
-required CI (`policies/ORG_INVARIANTS.yaml` L9-ORG-013 and `bypass_policy`:
-break-glass only, at most PT4H, incident-linked, held by `break-glass-admins`;
-`agent_may_bypass: false`). Adding an entry needs a recorded owner
-authorization (L9-ORG-007) and a break-glass entry or a scoped, expiring
-exemption (L9-ORG-012), and must change the declared set that
-`scripts/verify-pack.sh` asserts in the same PR.
+Recorded: **`OrganizationAdmin`, `bypass_mode: always`**, exactly as live. The
+founder decided on 2026-12-22 to keep it, so applying this file does not remove it.
+An organization administrator can therefore merge without a passing
+`Analyze (central Core)`. No team and no App may.
 
-Live carries `OrganizationAdmin` with `bypass_mode: always`, which this file
-does not. **Applying this file removes that entry.** An owner who wants to keep
-an administrator bypass must record it by the route above before applying.
+**This conflicts with org law as written, and this file does not resolve that.**
+`policies/ORG_INVARIANTS.yaml` L9-ORG-013 allows a bypass only as break-glass: at
+most PT4H, incident-linked, held by `break-glass-admins`. It is a critical
+invariant, and `exemption_policy.critical_invariants_exemptible` is `false`, so no
+exemption record can cover this entry. The open owner decision is one of:
+
+- amend L9-ORG-013 to admit a standing administrator bypass; or
+- remove this entry later, here and live.
+
+`agent_may_bypass: false` is unchanged: an agent acting with an administrator's
+credentials must not use it. Any other change to this entry must change the
+declared set that `scripts/verify-pack.sh` asserts in the same PR.
 
 ### What it blocks
 
