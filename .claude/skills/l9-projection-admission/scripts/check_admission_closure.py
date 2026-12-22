@@ -4127,7 +4127,7 @@ def ci_suite_obligations(
             ]
             found["core_receipt_verdicts"] = [
                 {"artifact": e["artifact"].get("name"), "status": v[0], "reasons": v[1]}
-                for e, v in zip(found["core_receipts"], receipts)
+                for e, v in zip(found["core_receipts"], receipts, strict=True)
             ]
             found["core_receipts"] = [e["artifact"] for e in found["core_receipts"]]
             if receipts:
