@@ -554,14 +554,28 @@ def _definition_problems(doc: dict) -> Iterator[Violation]:
             yield R_CYCLE, f"$.definitions.{name}", "returns to the same value"
 
 
-def structural_requirements_violations(doc: Any, schema: dict) -> list[Violation]:
+def _undigestible(doc: Any) -> list[Violation]:
+    """Why ``doc`` has no digest. The bounds come first, so that nothing walks a document past them."""
     if document_depth(doc) > MAX_DEPTH:
         return [(R_DEPTH, "$", f"document nests deeper than {MAX_DEPTH} levels")]
     if document_nodes(doc) > MAX_NODES:
         return [(R_SIZE, "$", f"document holds more than {MAX_NODES} nodes")]
-    not_json = list(_json_problems(doc, "$"))
-    if not_json:
-        return not_json
+    return list(_json_problems(doc, "$"))
+
+
+def digest_of(raw: bytes) -> tuple[str | None, list[Violation]]:
+    """The normalized digest of a file, or why it has none; every guard of the validator applies."""
+    doc, found = read_document(raw)
+    found = found or _undigestible(doc)
+    if not found and not isinstance(doc, dict):
+        found = [(STRUCTURAL, "$", "not a mapping")]
+    return (None, found) if found else (structural_requirements_digest(doc), [])
+
+
+def structural_requirements_violations(doc: Any, schema: dict) -> list[Violation]:
+    undigestible = _undigestible(doc)
+    if undigestible:
+        return undigestible
     descriptor = {
         k: schema[k] for k in ("type", "required", "properties") if k in schema
     }
@@ -701,6 +715,27 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
         nested += {k for k, _ in set(stated) - set(want)} >= {"all_of", "any_of"}
     judge(nested >= 1, "a rendered specimen nests an all_of and an any_of", nested)
 
+    # The digest command must refuse, in bounded time, what the validator refuses to walk.
+    for name, rule, text in (
+        ("one level too deep", R_DEPTH, "{a: " * MAX_DEPTH + "[]" + "}" * MAX_DEPTH),
+        ("one node too many", R_SIZE, "[" + "0, " * MAX_NODES + "]"),
+        (
+            "an alias fan-out of a few hundred bytes",
+            R_SIZE,
+            "a0: &a0 [1]\n"
+            + "".join(f"a{n}: &a{n} [{f'*a{n - 1}, ' * 10}]\n" for n in range(1, 13)),
+        ),
+    ):
+        digest, found = digest_of(text.encode("utf-8"))
+        judge([v[0] for v in found] == [rule], f"no digest for {name}", found or digest)
+    inner = MAX_DEPTH - 1
+    for name, text in (
+        ("the depth limit", "{a: " * inner + "[]" + "}" * inner),
+        ("the node limit", "{a: [" + "0, " * (MAX_NODES - 2) + "]}"),
+    ):
+        digest, found = digest_of(text.encode("utf-8"))
+        judge(digest is not None, f"a digest at {name}", found)
+
     declared = set(schema.get("semantic_rules") or [])
     code_rules = {v for k, v in globals().items() if k.startswith("R_")}
     judge(declared == code_rules, "rule-catalog parity", sorted(declared ^ code_rules))
@@ -727,7 +762,7 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
             doc = _apply(
                 positives[spec.get("document", group["document"])], spec["mutation"]
             )
-            if spec.get("redigest", True) and not list(_json_problems(doc, "$")):
+            if spec.get("redigest", True) and not _undigestible(doc):
                 doc["structural_requirements_digest"] = structural_requirements_digest(
                     doc
                 )
@@ -750,17 +785,9 @@ def main(argv: list[str]) -> int:
     sub.add_parser("digest").add_argument("path", type=Path)
     args = parser.parse_args(argv)
     if args.cmd == "digest":
-        try:
-            doc, found = read_document(args.path.read_bytes())
-            if found:
-                raise ValueError(" ".join(found[0]))
-            if not isinstance(doc, dict) or list(_json_problems(doc, "$")):
-                raise ValueError("not a mapping of JSON values")
-            print(structural_requirements_digest(doc))
-        except (OSError, ValueError, RecursionError) as exc:
-            print(f"INVALID: {exc}")
-            return 1
-        return 0
+        digest, found = digest_of(args.path.read_bytes())
+        print(digest or f"INVALID: {' '.join(found[0])}")
+        return 0 if digest else 1
     passes, failures = run_suite(args.fixtures, args.schema)
     for line in passes:
         print("PASS", line)
