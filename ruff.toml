@@ -16,7 +16,7 @@ select = ["E", "F", "B", "I", "UP"]
 ignore = ["E501"]
 
 [lint.per-file-ignores]
-# These import a sibling module after putting its directory on sys.path, and the
+# A script imports its siblings after putting scripts/ on sys.path, and the
 # suite's modules bind `load_tests` last, for unittest.
-"scripts/law_ir.py" = ["E402"]
+"scripts/*.py" = ["E402"]
 ".claude/skills/l9-projection-admission/tests/**" = ["E402"]
