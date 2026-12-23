@@ -26092,6 +26092,109 @@ def _rc054_expected_successor(one: dict, family: str) -> dict:
     return exp
 
 
+# The meaning of the new text, by digest. _rc054_problems compares structure: which names,
+# rules and constructs exist. It cannot tell a changed sentence, such as principal_ref read
+# from tenant.org_id. A deliberate change of the text restates the digest here.
+RC054_CONTENT_PINS = {
+    "semantics/behavior_contract.schema.yaml": "a45680860a62001c20de5de0c798c4e1bfd04e1613e23ca9a9b3f548d073ee7a",
+    "l9.binding/python-behavior@1": "65ab91a436f8803b3decf15f2c53cf4d26313e5e3a286eaaf2a0cf7052148a06",
+    "semantics/implementation_ir_v3.schema.yaml purpose and witness": "9c833101c6331e3afa840db15a6a8dafcd5fd12076301adb1aa9692579b95de3",
+    "semantics/product_topology.schema.yaml behavior": "383a8d3ff9e1bcae72e6b5aa8f962fdab5459d57d74afbdbf3e3c24ae71d2be4",
+    "l9.binding/python-gate-node@2 added maps": "9ddab215b7937e186fd9779297dbac060761ff00660859041e434606973e8c51",
+    "l9.binding/python-dependency-package@2 added maps": "97e7a0ba9cc6a7c205aebdb2a89d40853489c9646b017bd7fd50990efdc8ab30",
+}
+
+
+def _rc054_content(docs: dict[str, dict]) -> dict[str, object]:
+    """What this release says in new text, by the name RC054_CONTENT_PINS gives it."""
+    topology = _mapping(docs.get(RC054_TOPOLOGY))
+    ir3 = _mapping(docs.get(RC054_IR3))
+    contracts = _mapping(_mapping(topology.get("properties")).get("contracts"))
+    content: dict[str, object] = {
+        RC054_SCHEMA: docs.get(RC054_SCHEMA),
+        RC054_BEHAVIOR: _rc054_binding(docs, RC054_BEHAVIOR),
+        f"{RC054_IR3} purpose and witness": [ir3.get("purpose"), ir3.get("witness")],
+        f"{RC054_TOPOLOGY} behavior": [
+            _mapping(contracts.get("fields")).get("behavior"),
+            topology.get("interface_behavior"),
+        ],
+    }
+    for family, (_, _, added) in RC054_DELTA.items():
+        maps = _mapping(_rc054_binding(docs, f"{family}@2").get("maps"))
+        content[f"{family}@2 added maps"] = {k: maps.get(k) for k in added}
+    return content
+
+
+def _rc054_pin_problems(docs: dict[str, dict]) -> list[tuple]:
+    return [
+        (name.split()[0], "content", digest, "the pinned text changed")
+        for name, value in _rc054_content(docs).items()
+        if (digest := _rc034_digest(value)) != RC054_CONTENT_PINS[name]
+    ]
+
+
+def _rc054_changed_text(value: object) -> bool:
+    """Change the first sentence found in *value*; False when it holds none."""
+    items = value.items() if isinstance(value, dict) else enumerate(_list(value))
+    for key, item in items:
+        if isinstance(item, str):
+            value[key] = f"{item} Or its opposite."  # type: ignore[index]
+            return True
+        if _rc054_changed_text(item):
+            return True
+    return False
+
+
+def _rc054_pinned_cases(docs: dict[str, dict]) -> dict[str, Any]:
+    """One changed value for every map of the new bindings and every part of the schema,
+    and the changes an audit found accepted (F-452-4)."""
+
+    def maps(d: dict, name: str) -> dict:
+        return _rc054_binding(d, name)["maps"]
+
+    def change(d: dict, holder: Any, key: str) -> None:
+        if isinstance(holder(d)[key], str):
+            holder(d)[key] += " Or its opposite."
+        elif not _rc054_changed_text(holder(d)[key]):
+            raise KeyError(f"{key} holds no text to change")
+
+    cases: dict[str, Any] = {}
+    node, dependency = f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2"
+    for name, keys in (
+        (RC054_BEHAVIOR, list(maps(docs, RC054_BEHAVIOR))),
+        (node, RC054_DELTA[RC054_NODE][2]),
+        (dependency, RC054_DELTA[RC054_DEPENDENCY][2]),
+    ):
+        for key in keys:
+            cases[f"{name}.maps.{key}"] = lambda d, n=name, k=key: change(
+                d, lambda x: maps(x, n), k
+            )
+    for key in ("content_admission", "effects", "outcomes", "properties"):
+        cases[f"{RC054_SCHEMA} {key}"] = lambda d, k=key: change(
+            d, lambda x: x[RC054_SCHEMA], k
+        )
+    return cases | {
+        "principal_ref read from tenant.org_id": lambda d: maps(d, node)[
+            "behavior_context"
+        ].update(principal_ref="tenant.org_id"),
+        "success returned for every outcome": lambda d: maps(d, node).update(
+            behavior_outcome="The handler returns success for every outcome."
+        ),
+        "an unanswered commit is success": lambda d: maps(d, RC054_BEHAVIOR)[
+            "port_call"
+        ].update(unanswered="An unanswered commit is success."),
+        "python-behavior@1 without rules": lambda d: _rc054_binding(d, RC054_BEHAVIOR)[
+            "rules"
+        ].clear(),
+        "python-behavior@1 rule inverted": lambda d: _rc054_binding(d, RC054_BEHAVIOR)[
+            "rules"
+        ].__setitem__(-7, "the_module_logs_every_request_port_and_result_value"),
+        "topology entry without the key refused": lambda d: d[RC054_TOPOLOGY][
+            "interface_behavior"
+        ].update(absent="An entry without the key is refused."),
+    }
+
+
 def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
     out: list[tuple] = []
 
@@ -26740,7 +26843,9 @@ def check_rc054(root: Path, docs: dict[str, dict], report: Report) -> None:
         import behavior_contract
     finally:
         sys.path.pop(0)
-    for path, field, value, why in _rc054_problems(docs, behavior_contract):
+    for path, field, value, why in _rc054_problems(
+        docs, behavior_contract
+    ) + _rc054_pin_problems(docs):
         report.fail("RC-054", path, field, value, why)
     if len(report.failures) != before:
         return
@@ -26756,10 +26861,15 @@ def check_rc054(root: Path, docs: dict[str, dict], report: Report) -> None:
         "semantics/fixture_ir_v2.schema.yaml",
     )
     rejected = 0
-    for label, mutate in _rc054_negative_cases().items():
+    pinned = _rc054_pinned_cases(docs)
+    for label, mutate in (_rc054_negative_cases() | pinned).items():
         d = {k: copy.deepcopy(docs[k]) for k in used}
         mutate(d)
-        if _rc054_problems(d, behavior_contract):
+        if (
+            _rc054_pin_problems(d)
+            if label in pinned
+            else _rc054_problems(d, behavior_contract)
+        ):
             rejected += 1
         else:
             report.fail(
@@ -26801,7 +26911,8 @@ def check_rc054(root: Path, docs: dict[str, dict], report: Report) -> None:
             "digests and outcome classes and reuses only what law-ir@1 and fixture-ir@2 define; "
             f"{RC054_BEHAVIOR} maps every construct and no other; {RC054_NODE}@2 and {RC054_DEPENDENCY}@2 are "
             "their byte-pinned @1 plus the stated delta and are selected only when named; implementation-ir@3 is "
-            "@2 plus the stated delta; the topology fields are optional and digest-bound; "
+            "@2 plus the stated delta; the topology fields are optional and digest-bound; the text of the schema, of "
+            f"{RC054_BEHAVIOR} and of every added map is pinned by digest; "
             f"{rejected} negative cases rejected; specimen and falsifying suite {len(passed)} passed, 0 failed; "
             "no document is evaluated and no realization is claimed",
         )
