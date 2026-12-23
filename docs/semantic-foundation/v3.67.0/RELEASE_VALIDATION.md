@@ -4,10 +4,10 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 
 ## Subject
 
-- Candidate subject commit: `40b7ef94499a93eb5cf9422d107346a7708201fe`.
-- Approved `semantics/` tree: `ae9651c88cbb6b8ea140afae40d338c8fefbc8ac`. The release-record commit changes no `semantics/` file.
+- Candidate subject commit: `85cfb0eb2618edc77dd60425d4ad14168ac19218`.
+- Approved `semantics/` tree: `fde61c6cb82dc7529b32375374fbc5e05dd17164`. The release-record commit changes no `semantics/` file.
 - Items: schemas `behavior_contract.schema.yaml` and `implementation_ir_v3.schema.yaml` (new); canonical sources `l9.source/binding-catalog@1`, `l9.source/ir-catalog@1` and `l9.source/product-topology-schema@1` (changed, additive).
-- Subject digest: `sha256:cc80f23e99af09130fc1e60a4a0f7ff60230d836e4d6d7b145cecc3c8c8dcbf0`, derived by `admission_runtime.derive_subject` with v3.66.0 assumed admitted.
+- Subject digest: `sha256:4c80d198c9459f51169254bd4d3ec57e22ff7bbdf17686f59e5cd09c36d943f4`, derived by `admission_runtime.derive_subject` with v3.66.0 assumed admitted.
 
 ## Coordinates that are not final
 
