@@ -26248,7 +26248,8 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
     limits = _mapping(schema.get("enforcement"))
     need(
         f" {checker.MAX_DEPTH} " in str(limits.get("max_depth"))
-        and f" {checker.MAX_NODES} " in str(limits.get("max_nodes")),
+        and f" {checker.MAX_NODES} " in str(limits.get("max_nodes"))
+        and "A mapping key is not counted" in str(limits.get("max_nodes")),
         RC054_SCHEMA,
         "enforcement.max_depth",
         None,
@@ -26276,7 +26277,10 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
     need(
         checker.CONTROL.pattern == "[\x00-\x1f\x7f]"
         and "U+0000 to U+001F or U+007F" in str(enforcement.get("structural") or "")
-        and "holds a lone surrogate" in str(enforcement.get("structural") or ""),
+        and "holds a lone surrogate" in str(enforcement.get("structural") or "")
+        and "white space only"
+        in str(_mapping(schema.get("names")).get("free_text") or "")
+        and "white space only" in str(enforcement.get("structural") or ""),
         RC054_SCHEMA,
         "enforcement.structural",
         checker.CONTROL.pattern,
@@ -26607,6 +26611,12 @@ def _rc054_negative_cases() -> dict[str, Any]:
         ].update(structural="This schema."),
         "lone surrogates allowed": lambda d: schema(d)["enforcement"].update(
             structural=schema(d)["enforcement"]["structural"].split(" No text of")[0]
+        ),
+        "keys left open in the node limit": lambda d: schema(d)["enforcement"].update(
+            max_nodes="A document holding more than 50000 nodes is invalid."
+        ),
+        "white space left open in free text": lambda d: schema(d)["names"].update(
+            free_text="Any non-empty text."
         ),
         "parameter self allowed": lambda d: schema(d)["names"].update(
             unique="No parameter is called writes."

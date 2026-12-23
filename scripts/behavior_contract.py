@@ -1206,6 +1206,27 @@ class _Checker:
         return self.out
 
 
+def _without_blank_text(document: Any) -> Any:
+    """*document* for the structural pass: that interpreter refuses text that is only
+    white space, which an enum value and a segment of an input path may be."""
+    if not isinstance(document, dict):
+        return document
+    view = dict(document)
+    for block, field in (("enums", "values"), ("inputs", "path")):
+        if isinstance(items := document.get(block), list):
+            view[block] = [
+                {**item, field: ["x" if _is_blank(t) else t for t in item[field]]}
+                if isinstance(item, dict) and isinstance(item.get(field), list)
+                else item
+                for item in items
+            ]
+    return view
+
+
+def _is_blank(value: Any) -> bool:
+    return isinstance(value, str) and value != "" and not value.strip()
+
+
 def problems(
     document: Any, schema: Mapping[str, Any], *, generable: bool = False
 ) -> list[Problem]:
@@ -1218,7 +1239,7 @@ def problems(
     if found:
         return found
     descriptor = {k: schema[k] for k in ("type", "required", "properties")}
-    shape = schema_violations(document, descriptor)
+    shape = schema_violations(_without_blank_text(document), descriptor)
     if shape:
         path, _, value = shape[0].partition(": ")
         return [Problem(STRUCTURAL, path, value)]
@@ -1630,6 +1651,12 @@ def run_pack(
         )
         covered.add(case["rule"])
         ids.append(case["id"])
+    accepted = list(materialized(pack / "accepted"))
+    for case, text in accepted:
+        found = check_bytes(encoded(case, text), schema, generable=True)
+        record(f"case {case['id']} accepted", [tuple(p) for p in found])
+        ids.append(case["id"])
+    record("an accepted case exists", () if accepted else "none")
     record("case ids are unique", len(ids) - len(set(ids)))
     documents = [
         read_document(path.read_text(encoding="utf-8"))[0]

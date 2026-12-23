@@ -13,6 +13,8 @@ Not canonical, and not a release record. The change is in `semantics/`; the deci
 - `generable: true` asks whether the document's own content may support a generable disposition. Those documents are valid without the question.
 - Judge the text, not a parsed copy. A file is UTF-8 without a byte order mark; `check_bytes` decides that too, and a case with an `encoding` is judged on `encoded(case, text)`. Read the text with PyYAML's pure Python `SafeLoader`, never the C loader; a text that reader refuses is `structural`. A repeated mapping key, an ambiguous plain scalar, an explicit tag and a raw U+0085, U+2028 or U+2029 are decided on the text alone, and a text that fails there is not read further.
 
+`accepted/cases.yaml` lists valid documents that a reader could wrongly refuse, in the same form without a `rule`. `materialized` reads that directory too. An implementation accepts each of them, with `generable` asked.
+
 `specimens/index.yaml` lists the six specimens with both digests. `semantic_digest` is recorded in ImplementationIR provenance, `file_digest` in a topology's `contracts.behavior`.
 
 ## The examples

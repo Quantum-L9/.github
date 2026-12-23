@@ -1081,3 +1081,13 @@ cases:
   change: The file is the base document in UTF-16.
   encoding: utf-16
   edits: []
+- id: enum-value-without-text
+  rule: structural
+  base: base.atomic.yaml
+  change: An enum value is the empty text.
+  edits: [{set: [enums, 0, values, 1], value: ""}]
+- id: input-path-segment-without-text
+  rule: structural
+  base: base.atomic.yaml
+  change: A segment of an input path is the empty text.
+  edits: [{set: [inputs, 1, path, 0], value: ""}]
