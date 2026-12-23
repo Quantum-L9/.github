@@ -22525,7 +22525,7 @@ RC052_RULES = frozenset(
         "a_format_outside_format_map_is_refused_as_format_not_exactly_enforceable",
         "provenance_is_a_digest_reference_and_never_an_equivalence_input",
         "an_observed_schema_is_judged_only_by_its_enforcing_keywords",
-        "a_source_with_unresolved_entries_never_yields_a_result_better_than_unresolved_for_its_contract",
+        "a_source_with_unresolved_entries_is_refused_and_never_rendered_because_its_schema_would_be_weaker_than_its_contract",
         "one_source_has_exactly_one_rendering",
     }
 )
