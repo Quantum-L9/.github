@@ -150,4 +150,4 @@ The release contains **142** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **56** accepted ADRs plus the ADR index under `docs/adr/`.
+The release contains **56** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-054, ADR-055 and ADR-056, which are Proposed.
