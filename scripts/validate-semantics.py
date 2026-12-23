@@ -19265,6 +19265,24 @@ TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
             ],
         },
     },
+    {
+        "release": "v3.67.0",
+        "digest": "a90c579c575e6fe41d8e8a9a428c5364bdb2e00254a83bf6cd4c6c73a14c5b79",
+        "reworded": {},
+        "added": {
+            "": ["interface_behavior"],
+            "semantic_rules": [
+                "contracts_behavior_names_product_owned_l9_behavior_contract_documents_each_ref_once_and_each_bound_by_the_sha256_of_the_raw_bytes_of_its_file",
+                "every_behavior_contract_ref_of_an_interface_entry_equals_exactly_one_contracts_behavior_ref_and_every_contracts_behavior_ref_is_so_named",
+                "an_interface_entry_with_a_behavior_contract_ref_is_realized_by_generated_behavior_or_stays_unresolved_and_never_falls_back_to_a_bound_implementation",
+                "absent_contracts_behavior_and_behavior_contract_ref_change_no_existing_topology_obligation_digest_or_outcome",
+            ],
+            "properties.contracts.fields": ["behavior"],
+            "product_file_resolution.applies_to": [
+                "properties.contracts.fields.behavior"
+            ],
+        },
+    },
 )
 # Mutations that only the two content pins reject; every other one has its own check.
 RC053_PINNED_CASES = {
