@@ -1096,3 +1096,10 @@ cases:
   base: base.atomic.yaml
   change: A segment of an input path is the empty text.
   edits: [{set: [inputs, 1, path, 0], value: ""}]
+- id: name-that-ends-in-a-line-feed
+  rule: every_name_has_the_declared_form_and_is_declared_exactly_once_before_it_is_read_and_reserved_names_are_not_declared
+  base: base.atomic.yaml
+  change: An input is added whose name ends in a line feed.
+  edits:
+  - insert: [inputs, 0]
+    value: {name: "extra\n", from: request, path: [extra], sort: string, optional: true, nullable: false}

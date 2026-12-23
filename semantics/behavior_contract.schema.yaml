@@ -50,6 +50,8 @@ content_admission:
   candidate: contract.status candidate is representable so an owner can review a document. It never supports generable.
 names:
   form: '^[a-z][a-z0-9_]*$'
+  whole_name: The form covers the whole name. A name with a line feed after it does not have the form, although $ matches
+    before a final line feed in some pattern languages.
   applies_to: Enum ids, inputs, derived names, read steps, port operations, parameters, write records and their fields,
     operation outcomes and their fields, effects and outcomes.
   free_text: An enum value, a member of a record and a segment of an input path are any non-empty text, white space only

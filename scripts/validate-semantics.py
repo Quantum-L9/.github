@@ -26096,7 +26096,7 @@ def _rc054_expected_successor(one: dict, family: str) -> dict:
 # rules and constructs exist. It cannot tell a changed sentence, such as principal_ref read
 # from tenant.org_id. A deliberate change of the text restates the digest here.
 RC054_CONTENT_PINS = {
-    "semantics/behavior_contract.schema.yaml": "a45680860a62001c20de5de0c798c4e1bfd04e1613e23ca9a9b3f548d073ee7a",
+    "semantics/behavior_contract.schema.yaml": "41e8b09afaa36cb1aa6127069d2d645d8455d82ab4092935a746432324391923",
     "l9.binding/python-behavior@1": "65ab91a436f8803b3decf15f2c53cf4d26313e5e3a286eaaf2a0cf7052148a06",
     "semantics/implementation_ir_v3.schema.yaml purpose and witness": "9c833101c6331e3afa840db15a6a8dafcd5fd12076301adb1aa9692579b95de3",
     "semantics/product_topology.schema.yaml behavior": "383a8d3ff9e1bcae72e6b5aa8f962fdab5459d57d74afbdbf3e3c24ae71d2be4",
@@ -26335,7 +26335,9 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
             "differs from scripts/behavior_contract.py",
         )
     need(
-        _mapping(schema.get("names")).get("form") == f"^{checker.NAME.pattern}$",
+        _mapping(schema.get("names")).get("form") == f"^{checker.NAME.pattern}$"
+        and "covers the whole name"
+        in str(_mapping(schema.get("names")).get("whole_name") or ""),
         RC054_SCHEMA,
         "names.form",
         _mapping(schema.get("names")).get("form"),
@@ -26716,6 +26718,7 @@ def _rc054_negative_cases() -> dict[str, Any]:
         "lone surrogates allowed": lambda d: schema(d)["enforcement"].update(
             structural=schema(d)["enforcement"]["structural"].split(" No text of")[0]
         ),
+        "a name may end in a line feed": lambda d: schema(d)["names"].pop("whole_name"),
         "keys left open in the node limit": lambda d: schema(d)["enforcement"].update(
             max_nodes="A document holding more than 50000 nodes is invalid."
         ),
