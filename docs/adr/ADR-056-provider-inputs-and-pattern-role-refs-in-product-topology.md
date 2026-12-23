@@ -50,7 +50,7 @@ L9-REVISION-001 makes the semantic content of an admitted revision immutable. Th
 
 - **Precedent for this artifact.** The release inventories record four byte states of `product_topology.schema.yaml` under one id, `l9.schema/product-topology@1`: v3.5.0 `32b820e7`, v3.21.0 `5ecf2e7a` (`kind_exception_ref`), v3.29.0 `a2510f4f` (`entry_shapes`, `implementation_ref`) and v3.40.0 `2f3d9f8b` (`fixture_case_refs`, `harness_surface_ref`, `product_file_resolution`). Each added optional fields and rules. ADR-041 admitted the last one as the canonical source `l9.source/product-topology-schema@1` and declared no revision.
 - **Where the immutable revision lives.** ADR-049 states it for a ledger file: the admitted revisions are the release records and their approved trees, and a change creates a successor at release granularity. `v3.62.0` stays readable and unchanged.
-- **The gate agrees.** The schema is a registered canonical source, not an `artifact_schemas` entry. `discover_admission_subject.py` reports it as the one subject, with no gap and no required revision. PROJECTION-013 immutability covers profiles.
+- **The gate agrees.** The schema is a registered canonical source, not an `artifact_schemas` entry. `discover_admission_subject.py` reports it as a changed canonical source, with no gap and no required revision. PROJECTION-013 immutability covers profiles.
 - **Why not the IR precedent.** `implementation-ir@2`, `fixture-ir@2` and `harness-surface@2` each added one optional field as a successor. They are payload schemas whose `properties.schema.const` is an `ir_catalog` id that consumers dispatch on. A topology successor would make every product move to `l9.product-topology/v2` to keep the meaning it has today.
 - **Nothing prior is rewritten.** Compared leaf by leaf, one prior value changes: the `entry_shapes.purpose` sentence now also names the provider binding list. `required` and `properties` are identical. Listing a field that was descriptive can only matter to a document that already uses its name: of the 25 product topologies scanned in the workspace checkouts, one uses `adapter_ref` and `technology_ref`, none uses another, and all 25 produce no provider result and no refusal.
 
@@ -65,7 +65,7 @@ If the owner holds that an admitted schema never changes in place, the alternati
 | Insufficiency | `capabilities.*` names semantic capabilities of the product, not tokens of one port. `providers.*` and `provider` are free text with no version or deployment. The port catalog admits no port, and domain ports are not copied into it. `technology_profiles.yaml` is not product-scoped. A Port IR is derived, so it needs the same source. A string match is inference, which L9-COMPAT-001 forbids. |
 | Lost without it | No provider can be judged for any product, and the obligations of selected patterns cannot be attached to the element that carries them. |
 | Why reusable | It names no product and no provider. Any topology with a provider-realized port uses the same fields. The two-provider shape was already in use before this change. |
-| Smallest change | Optional fields on existing entry lists and one item shape for an existing list. No new artifact, ledger, IR, profile, solver or evaluation rule. |
+| Smallest change | Optional fields on existing entry lists, one item shape for an existing list, and three names in the dependency model. No new artifact, ledger, IR, profile, solver or evaluation rule. |
 | Witnesses | `ops/fixtures/topology-provider-inputs/`: positive cases for no provider, descriptive bindings, one provider, two providers on one port, and roles; a falsifying case for every typed code. |
 
 ## Put to the owner
@@ -79,7 +79,7 @@ If the owner holds that an admitted schema never changes in place, the alternati
 | Item | Value |
 |---|---|
 | Release | v3.66.0 |
-| Subject | canonical source `l9.source/product-topology-schema@1`; no declared revision |
+| Subject | canonical sources `l9.source/product-topology-schema@1` and `l9.source/semantic-dependency-model@1`; no declared revision |
 | Candidate subject commit, approved `semantics/` tree, subject digest | Measured after v3.65.0 is merged below this candidate. An owner record made before that would name a tree this release will not have. |
 | Assumed predecessor | v3.65.0 (not admitted) |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
@@ -92,5 +92,6 @@ If the owner holds that an admitted schema never changes in place, the alternati
 
 - If admitted: a product can declare the inputs of its provider compatibility, and a compiler can decide it. Products declare their own values; none is declared here.
 - Not claimed: that any product declares these fields, that any provider is compatible or qualified, or that any obligation is satisfied.
+- Staleness: a refusal reads `technology_capabilities.yaml`, `binding_catalog.yaml` and `architecture_patterns.yaml`, so a change to one of them can make a topology invalid. `semantic_dependency_model.yaml` now lists the three under `product_topology.depends_on`. None of them is a rule of that model, so it stays acyclic.
 - Not changed: `technology_capabilities.yaml`, `binding_catalog.yaml`, `compilation_profiles.yaml`, `architecture_patterns.yaml`, `port_obligation_ir.schema.yaml`, `product_manifest.schema.yaml`.
 - `providers.allowed` still has no item shape. This record reads a provider name from an entry's `provider` field or from a plain string, as the compiler does today. A topology that names its allowed providers another way gets `provider_not_permitted`, not a pass.

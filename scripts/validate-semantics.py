@@ -19207,6 +19207,9 @@ RC053_PROVIDER_FIELDS = {
     "server_version",
     "technology_ref",
 }
+# The ledgers the refusals read: tokens and deployment profiles, binding classes and
+# provider names, pattern items.
+RC053_LEDGERS = {"technology_capabilities", "binding_catalog", "architecture_patterns"}
 RC053_COORDINATE = ["pattern_ref", "source_field", "item"]
 RC053_SOURCE_FIELDS = {
     "structure.nodes": "structural_requirement",
@@ -19451,6 +19454,19 @@ def _rc053_problems(
         source_fields,
         "each source field has one admitted operator, and a forbidden use has none",
     )
+    listed = _list(
+        _mapping(
+            _mapping(
+                _mapping(docs.get(DEPENDENCY_MODEL_PATH)).get("dependency_rules")
+            ).get("product_topology")
+        ).get("depends_on")
+    )
+    need(
+        RC053_LEDGERS <= set(listed) and len(listed) == len(set(listed)),
+        "semantic_dependency_model.product_topology.depends_on",
+        sorted(RC053_LEDGERS - set(listed)),
+        "a ledger whose content can refuse a topology is listed once, so its change makes the topology stale",
+    )
     reporter = _mapping(roles.get("unplaced_obligation"))
     need(
         reporter.get("reported_in")
@@ -19633,6 +19649,9 @@ def _rc053_negative_cases() -> dict[str, Any]:
         "forbidden use placeable": lambda d: s(d)["pattern_role_resolution"][
             "source_fields"
         ].update(forbidden="forbidden_surface"),
+        "ledger missing from the dependency model": lambda d: d[DEPENDENCY_MODEL_PATH][
+            "dependency_rules"
+        ]["product_topology"]["depends_on"].remove("binding_catalog"),
         "unplaced obligation without a reporter": lambda d: s(d)[
             "pattern_role_resolution"
         ].pop("unplaced_obligation"),
@@ -19695,6 +19714,7 @@ def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
                 "semantics/architecture_patterns.yaml",
                 "semantics/port_obligation_ir.schema.yaml",
                 "semantics/technology_capabilities.yaml",
+                DEPENDENCY_MODEL_PATH,
             )
         }
         mutate(mutated)
