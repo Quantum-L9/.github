@@ -21096,7 +21096,13 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
         ),
         (
             "transition dropped",
-            lambda d: d["semantics/ir_catalog.yaml"]["allowed_transitions"].pop(),
+            lambda d: d["semantics/ir_catalog.yaml"]["allowed_transitions"].remove(
+                next(
+                    e
+                    for e in d["semantics/ir_catalog.yaml"]["allowed_transitions"]
+                    if e.get("from") == "l9.implementation-ir/v2"
+                )
+            ),
         ),
         (
             "grounded gate rule dropped",
