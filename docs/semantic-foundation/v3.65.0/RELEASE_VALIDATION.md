@@ -4,10 +4,10 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 
 ## Subject
 
-- Candidate subject commit: `adec4055655f8606009775d403882a17ca00f3f6`. The release-record commit changes no `semantics/` file.
-- Approved `semantics/` tree: `7bf68ddb9a91a40b8bd6b5b32589e12b0e662b45`.
+- Candidate subject commit: `79a3a8515933f0a9737d91efd34e7d18c64ad188`. The release-record commit changes no `semantics/` file.
+- Approved `semantics/` tree: `8f8a86770d6abf16dc0fcbd15de086811eefc989`.
 - Items: schema `structural_requirements_ir.schema.yaml` (new); canonical sources `l9.source/binding-catalog@1` and `l9.source/ir-catalog@1` (changed, additive). Discovery and registration report no gap.
-- Subject digest: `sha256:ac329d6a6c0ba8de4d72a5c212d0199630bae88211cb613e48cbe48425070f54`, derived by `admission_runtime.derive_subject` from v3.64.0 at `d79811d0` (Quantum-L9/.github#444, open and not admitted; assumed for this measurement).
+- Subject digest: `sha256:3cd55856f0b281d0014ce13813cb6ab964aa85e03ba5c965261e2858b2a6ccfd`, derived by `admission_runtime.derive_subject` from v3.64.0 at `d79811d0` (Quantum-L9/.github#444, open and not admitted; assumed for this measurement).
 
 ## Coordinates that are not final
 
