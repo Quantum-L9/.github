@@ -388,6 +388,7 @@ jobs:
           script: |
             const fs = require('fs');
             const { execFileSync } = require('child_process');
+            const { readBranch, registrationIsCurrent } = require('./ops/registry-branch.js');
             const result = JSON.parse(fs.readFileSync(process.env.RESULT_PATH, 'utf8'));
             const { owner, repo } = context.repo;
             const base = process.env.BASE_BRANCH;
@@ -414,14 +415,18 @@ jobs:
               if (e.status !== 404) throw e;
             }
             // Never discard work the registrar did not author: every commit the
-            // branch carries beyond the base must be a registration commit.
+            // branch carries beyond the base must be a registration commit or
+            // the owner's decision packet (ops/registry-branch.js).
+            let decided = false;
             if (branchSha) {
               const cmp = await github.rest.repos.compareCommitsWithBasehead({
                 owner, repo, basehead: `${baseSha}...${branchSha}`,
               });
-              const foreign = cmp.data.commits.filter(
-                (c) => !c.commit.message.startsWith(subject),
-              );
+              const carried = await readBranch(github, {
+                owner, repo, commits: cmp.data.commits, subject,
+              });
+              const { foreign } = carried;
+              decided = carried.decided;
               if (foreign.length) {
                 core.setFailed(
                   `${branch} carries ${foreign.length} commit(s) the registrar did not author; ` +
@@ -431,18 +436,21 @@ jobs:
               }
             }
 
+            const files = result.changed_paths.map((path) => ({
+              path, mode: '100644', type: 'blob',
+              content: fs.readFileSync(path, 'utf8'),
+            }));
             const tree = await github.rest.git.createTree({
-              owner, repo,
-              base_tree: baseCommit.data.tree.sha,
-              tree: result.changed_paths.map((path) => ({
-                path, mode: '100644', type: 'blob',
-                content: fs.readFileSync(path, 'utf8'),
-              })),
+              owner, repo, base_tree: baseCommit.data.tree.sha, tree: files,
             });
             let unchanged = false;
             if (branchSha) {
               const head = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
-              unchanged = head.data.tree.sha === tree.data.sha;
+              const headTree = head.data.tree.sha;
+              unchanged = headTree === tree.data.sha ||
+                (decided && await registrationIsCurrent(github, {
+                  owner, repo, headTree, tree: files,
+                }));
             }
             if (unchanged) {
               core.notice(`${branch} already carries this registration`);

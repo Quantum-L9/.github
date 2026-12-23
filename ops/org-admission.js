@@ -17,6 +17,8 @@
  * skipped here rather than proposed twice or wrongly.
  */
 
+const { readBranch, registrationIsCurrent } = require("./registry-branch.js");
+
 const ORG = "Quantum-L9";
 const BRANCH_PREFIX = "org-registry/";
 const BIRTH_RECEIPT = ".l9/birth-receipt.json";
@@ -82,7 +84,8 @@ async function classifyAdmissionTarget({ github, name }) {
  * Open or update the admission PR for an `apply` result of
  * ops/register-org-repository.py. Mirrors the birth registrar's branch
  * discipline: a branch carrying any commit this job did not author is left
- * alone, a stale branch is advanced by a merge commit over the current base
+ * alone (the owner's decision packet is not such a commit, ops/registry-branch.js),
+ * a stale branch is advanced by a merge commit over the current base
  * (never force-moved), and an up-to-date branch is not rewritten.
  *
  * @param {{github: object, core: object, context: object, result: object,
@@ -132,15 +135,21 @@ async function openAdmissionPr({
 	} catch (e) {
 		if (e.status !== 404) throw e;
 	}
+	let decided = false;
 	if (branchSha) {
 		const cmp = await github.rest.repos.compareCommitsWithBasehead({
 			owner,
 			repo,
 			basehead: `${baseSha}...${branchSha}`,
 		});
-		const foreign = cmp.data.commits.filter(
-			(c) => !c.commit.message.startsWith(subject),
-		);
+		const carried = await readBranch(github, {
+			owner,
+			repo,
+			commits: cmp.data.commits,
+			subject,
+		});
+		const { foreign } = carried;
+		decided = carried.decided;
 		if (foreign.length) {
 			core.setFailed(
 				`${branch} carries ${foreign.length} commit(s) the admission job did not author; ` +
@@ -150,16 +159,17 @@ async function openAdmissionPr({
 		}
 	}
 
+	const files = result.changed_paths.map((path) => ({
+		path,
+		mode: "100644",
+		type: "blob",
+		content: readFile(path),
+	}));
 	const tree = await github.rest.git.createTree({
 		owner,
 		repo,
 		base_tree: baseCommit.data.tree.sha,
-		tree: result.changed_paths.map((path) => ({
-			path,
-			mode: "100644",
-			type: "blob",
-			content: readFile(path),
-		})),
+		tree: files,
 	});
 	let unchanged = false;
 	if (branchSha) {
@@ -168,7 +178,16 @@ async function openAdmissionPr({
 			repo,
 			commit_sha: branchSha,
 		});
-		unchanged = head.data.tree.sha === tree.data.sha;
+		const headTree = head.data.tree.sha;
+		unchanged =
+			headTree === tree.data.sha ||
+			(decided &&
+				(await registrationIsCurrent(github, {
+					owner,
+					repo,
+					headTree,
+					tree: files,
+				})));
 	}
 	const marker = entry.organization_admission;
 	if (unchanged) {

@@ -6,7 +6,7 @@
 # exact name, or when an archived repository is registered current. It is
 # observational: it never writes the registry and never opens a PR. Admission
 # stays an explicit decision — auto-seed-new-repo.yml's `admit` job proposes
-# the entry, and the owner's merge admits it.
+# the entry, and the owner's ADMIT-SUBJECT record, made before the merge, admits it.
 #
 # An unreadable listing is UNKNOWN and fails the job too: it is never
 # reported as complete.

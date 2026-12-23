@@ -24,6 +24,8 @@ on:
       - "semantics/**"
       - "docs/**"
       - ".github/workflows/registration-e2e.yml"
+      - ".github/workflows/registry-admission.yml"
+      - ".github/workflows/registry-owner-line.yml"
   push:
     branches:
       - main

@@ -1,7 +1,8 @@
 name: Registry owner line
 
-# Shows the exact ADMIT-SUBJECT line that admits a registration pull request
-# (ops/registry-admission.py). It decides and writes nothing. The job name is read by
+# Shows the exact ADMIT-SUBJECT line that admits a registration pull request, and says whether
+# the decision is there yet (ops/registry-admission.py). It decides and writes nothing. The
+# name of the first job is read by
 # registry-admission.yml: a decision counts only if this ran on the exact head before it.
 #
 # Kept apart from registry-admission.yml on purpose. A pull request can rewrite a workflow
@@ -54,3 +55,36 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 ops/registry-admission.py line --head "$HEAD_SHA"
+
+  # Red until the pull request carries the owner's decision, so an undecided registration
+  # never looks ready. It is separate from the job above because the owner's comment needs that
+  # one to pass first. Nothing requires it, so it cannot stop a merge.
+  decision:
+    name: Registry decision
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (startsWith(github.head_ref, 'birth-registry/') || startsWith(github.head_ref, 'org-registry/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned parsers
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+
+      - name: Require the owner's decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 ops/registry-admission.py check --pull "$PULL" --head "$HEAD_SHA"

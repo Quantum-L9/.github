@@ -9,15 +9,20 @@ Nothing wrote that packet, so each registration landed undecided and held every 
     registry-admission.py line   --head SHA
     registry-admission.py decide --pull N --comment-id ID --out PLAN
     registry-admission.py record --plan PLAN
+    registry-admission.py check  --pull N --head SHA
 
 `line` prints the exact line the owner may post on the open registration pull request.
 `decide` checks that comment and writes the packet it determines to a plan file; it only
 reads GitHub. `record` adds that packet to the pull request's branch as one commit. They
-are separate so that only `record` runs with a credential that can write.
+are separate so that only `record` runs with a credential that can write. `check` passes only
+once the pull request carries the packet, and judges that packet and its comment again.
 
 `decide` refuses a comment that was edited, that says anything but the line, or that was
 posted before the line was shown for the exact current head: a push after the comment needs
-a new comment.
+a new comment. A comment on any other pull request is not this path's: nothing to do.
+
+`line` and `decide` also refuse while main's rules cannot produce the evidence the runtime
+reads after the merge: a decision merged then is never effective and cannot be changed.
 
 This decides nothing. The packet is built by the skill's own materializer from the owner's
 record, and the admission runtime still judges it, unchanged, after the merge. Both commands
@@ -152,8 +157,13 @@ def prove_registry_only(
     else:
         org = _load("l9_register_org", ROOT / "ops/register-org-repository.py")
         problems = validator.rc023_org_entry_problems(entry)
-        add = lambda text, item: org.add_entry(birth, text, item)
-        cut = lambda tree, item: org.cut_release(birth, tree, item)
+
+        def add(text: str, item: dict[str, Any]) -> tuple[str, str]:
+            return org.add_entry(birth, text, item)
+
+        def cut(tree: Path, item: dict[str, Any]) -> tuple[str, list[str]]:
+            return org.cut_release(birth, tree, item)
+
     classes = yaml.safe_load(git(root, "show", f"{base}:{CLASSES}"))
     if entry.get("lifecycle") != "current":
         problems = [*problems, f"lifecycle is {entry.get('lifecycle')!r}, not current"]
@@ -196,10 +206,39 @@ def prove_registry_only(
 # ─── the owner's line and the packet ─────────────────────────────────────────
 
 
+def require_merge_evidence(api: Callable[..., Any]) -> None:
+    """Refuse while no merge into main can carry the evidence the runtime requires.
+
+    With a merge queue it needs a merge_group run, which only a required workflow starts:
+    no workflow of this repository does. Without one it needs the required checks to pass.
+    """
+    rules = api("GET", "rules/branches/main?per_page=100")
+    types = {rule["type"] for rule in rules}
+    missing = []
+    if not any(
+        (rule.get("parameters") or {}).get("required_status_checks")
+        for rule in rules
+        if rule["type"] == "required_status_checks"
+    ):
+        missing.append("no status check is required")
+    if "merge_queue" in types and "workflows" not in types:
+        missing.append("the merge queue is on but no `workflows` rule runs in it")
+    if missing:
+        raise Refused(
+            f"main's rules cannot prove a merge: {'; '.join(missing)}. A decision merged "
+            "now would never be effective. Restore the rules, then run this job again"
+        )
+
+
 def owner_line(
-    root: Path, head: str, github: Any, main_ref: str = MAIN_REF
+    root: Path,
+    head: str,
+    github: Any,
+    api: Callable[..., Any],
+    main_ref: str = MAIN_REF,
 ) -> dict[str, Any]:
     """The exact line for *head*, refused while an earlier release is undecided."""
+    require_merge_evidence(api)
     proof = prove_registry_only(root, head, main_ref)
     rt = _skill("admission_runtime")
     version = proof["version"]
@@ -259,6 +298,8 @@ def decide(
     """The plan the owner's comment determines, or a refusal. Reads only."""
     pull = api("GET", f"pulls/{number}")
     head, branch = pull["head"]["sha"], pull["head"]["ref"]
+    if not branch.startswith(("birth-registry/", "org-registry/")):
+        return {"status": "nothing to do", "reason": f"#{number} is no registration"}
     if pull["state"] != "open" or pull["base"]["ref"] != "main":
         raise Refused(f"#{number} is not an open pull request into main")
     if (pull["head"].get("repo") or {}).get("full_name") != REPOSITORY:
@@ -271,12 +312,19 @@ def decide(
     comment = found[1]
     if comment.get("updated_at") != comment["created_at"]:
         raise Refused(f"comment {comment_id} was edited; post the line again")
-    stated = owner_line(root, head, github, main_ref)
+    # The owner decided the commit below the packet, so a packet already there is judged
+    # like a new one: everything about the comment, then every byte it determines.
+    carried = None
+    packet = prove_registry_only(root, head, main_ref)
+    if packet["decided"]:
+        carried = git(root, "show", f"{head}:{packet['packet']}")
+        parents = git(root, "rev-parse", f"{head}^@").decode().split()
+        if len(parents) != 1:
+            raise Refused("the packet is not in one commit of its own")
+        head = parents[0]
+    stated = owner_line(root, head, github, api, main_ref)
     if stated["decided"]:
-        packet = json.loads(git(root, "show", f"{head}:{stated['packet']}"))
-        if packet.get("authority_ref", {}).get("id") != comment_id:
-            raise Refused("the branch already carries a packet from another record")
-        return {"status": "present", "version": stated["version"]}
+        raise Refused("the packet is not in one commit of its own")
     if str(comment.get("body") or "").strip() != stated["line"]:
         raise Refused(
             f"comment {comment_id} is not exactly the line shown for this head"
@@ -300,6 +348,12 @@ def decide(
         if result["status"] != "MATERIALIZED":
             raise Refused(f"{result['status']}: {'; '.join(result.get('reasons', []))}")
         content = (candidate / stated["packet"]).read_text("utf-8")
+    if carried is not None:
+        if carried != content.encode("utf-8"):
+            raise Refused(
+                f"the branch carries a packet that comment {comment_id} does not determine"
+            )
+        return {"status": "present", "version": stated["version"]}
     return {
         "status": "planned",
         "version": stated["version"],
@@ -313,6 +367,31 @@ def decide(
             f"record (issue comment {comment_id})"
         ),
     }
+
+
+def check(
+    root: Path,
+    number: int,
+    head: str,
+    github: Any,
+    api: Callable[..., Any],
+    *,
+    main_ref: str = MAIN_REF,
+) -> dict[str, Any]:
+    """The decision *head* carries, judged again; a refusal while it carries none."""
+    proof = prove_registry_only(root, head, main_ref)
+    if not proof["decided"]:
+        raise Refused(
+            f"{proof['version']} has no decision: the owner posts the line that the "
+            f"check {LINE_CHECK!r} shows, before this merges"
+        )
+    if api("GET", f"pulls/{number}")["head"]["sha"] != head:
+        raise Refused(f"#{number} moved past {head[:12]}; its newer run judges it")
+    packet = json.loads(git(root, "show", f"{head}:{proof['packet']}"))
+    comment_id = packet["authority_ref"]["id"]
+    if type(comment_id) is not int:
+        raise Refused("the packet names no comment")
+    return decide(root, number, comment_id, github, api, main_ref=main_ref)
 
 
 def record(plan: dict[str, Any], api: Callable[..., Any]) -> dict[str, Any]:
@@ -367,6 +446,9 @@ def main(argv: list[str] | None = None) -> int:
     judge.add_argument("--out", type=Path, required=True)
     write = commands.add_parser("record")
     write.add_argument("--plan", type=Path, required=True)
+    state = commands.add_parser("check")
+    state.add_argument("--pull", type=int, required=True)
+    state.add_argument("--head", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "record":
@@ -374,10 +456,17 @@ def main(argv: list[str] | None = None) -> int:
         else:
             github = _skill("admission_runtime").default_github(ROOT)
             if args.command == "line":
-                result = owner_line(ROOT, args.head, github)
+                result = owner_line(ROOT, args.head, github, gh_api)
+            elif args.command == "check":
+                result = check(ROOT, args.pull, args.head, github, gh_api)
             else:
                 result = decide(ROOT, args.pull, args.comment_id, github, gh_api)
-                args.out.write_text(json.dumps(result), "utf-8")
+                if result["status"] == "planned":
+                    args.out.write_text(json.dumps(result), "utf-8")
+                    output = os.environ.get("GITHUB_OUTPUT")
+                    if output:
+                        with open(output, "a", encoding="utf-8") as handle:
+                            handle.write("planned=true\n")
     except Exception as exc:  # noqa: BLE001 - any failure refuses, none is a decision
         # Escaped: the text can quote the pull request, and Actions reads log lines.
         print(f"REFUSED: {type(exc).__name__}: {json.dumps(str(exc))}", file=sys.stderr)

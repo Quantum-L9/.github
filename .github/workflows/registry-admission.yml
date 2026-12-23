@@ -66,10 +66,14 @@ jobs:
           python3 ops/registry-admission.py decide --pull "$PULL" --comment-id "$COMMENT_ID" \
             --out "$RUNNER_TEMP/plan.json"
 
+      # The steps below run only for a new decision. A comment on another pull request, such
+      # as a release's own decision pull request, has nothing to do here and ends green.
+      #
       # The credential that delivers admission evidence (projection-admission-tests.yml).
       # The default token cannot do this: a commit it pushes starts no checks, and the
       # required check must run on the commit that carries the packet.
       - name: Require the write credential
+        if: steps.judge.outputs.planned == 'true'
         env:
           APP_ID: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
           HAS_KEY: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY != '' }}
@@ -80,6 +84,7 @@ jobs:
           fi
 
       - name: Mint a token for this one write
+        if: steps.judge.outputs.planned == 'true'
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
@@ -90,6 +95,7 @@ jobs:
           permission-contents: write
 
       - name: Add the packet to the pull request
+        if: steps.judge.outputs.planned == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
