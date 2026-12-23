@@ -53,19 +53,33 @@ It is quoted so the owner can copy it. It is not a decision.
 
 ## Required before this merges
 
-**The required CI check must be live again.** `main`'s effective rules list no required status
-check (`required_status_checks: []`, read 2026-12-22; #441 records the decision to restore it).
-The merge queue is active, and the runtime needs a `merge_group` run that built the merge
-commit. It finds one for #434 and #436 and none for #438, #440 and #431. A decision merged in
-that state would be read as not admitted, and a landed packet cannot be changed.
+**Both rules that produce the evidence must be live again.** The live organization ruleset
+`L9 canonical CI required` (id 21895545, changed 2026-12-21T10:45:07Z, read 2026-12-23) lost two
+things:
+
+- the `workflows` rule that runs Core's `.github/workflows/org-ci.yml` from
+  `Quantum-L9/l9-ci-core` at `refs/heads/main`;
+- the required check `Analyze (central Core)`: its list is empty.
+
+The first starts the run and the second makes the merge queue wait for it. No workflow in this
+repository runs on `merge_group`, so with only the check restored nothing would report it.
+#441 records both (`rulesets/l9-canonical-ci-required.json`); `main`'s copy of that file excludes
+this repository and must not be applied instead.
+
+The merge queue is active, and the runtime needs a `merge_group` run that built the merge commit.
+It finds one for #434 and #436 and none for #438, #440 and #431. A decision merged in that state
+would be read as not admitted, and a landed packet cannot be changed.
 
 ## What remains, in order
 
-1. The operator restores the required check `Analyze (central Core)` on the live ruleset.
+1. The operator applies #441's recorded ruleset, with both the `workflows` rule for Core's
+   `org-ci.yml` and the required check `Analyze (central Core)`. Confirm that
+   `GET /repos/Quantum-L9/.github/rules/branches/main` lists both before step 3.
 2. The owner's `ADMIT-SUBJECT` record as a comment on this pull request, from their own account.
 3. `materialize_packet.py --version v3.62.1 --commit 1eeddcc0544e926acde7c81e6c2cc8c0c8ee4a3e --comment-id <id> --write`,
    committed here.
-4. This pull request merges through the merge queue. It changes no `semantics/`.
+4. `Analyze (central Core)` runs and passes on the head that carries the packet. This pull request
+   then merges through the merge queue, never by an administrator bypass. It changes no `semantics/`.
 5. `evaluate_release` on `main` returns `ADMITTED`, and CI delivers the captured evidence.
 
 #437 (v3.63.0) and every later release are decided after this one. #442 (v3.62.2) changes the
