@@ -5,6 +5,12 @@
 #   at 59c0b3e0fae7418c67b7e3be76c4e3f412ad49dd.
 #   This revision is a candidate. It is not an owner admission.
 #
+# Successor 4.2.0:
+#   Adds one standing bypass entry, SBE-001, to bypass_policy and names it in
+#   L9-ORG-013. Every other bypass stays denied outside break-glass.
+#   Predecessor is 4.1.0 at ec3f5c6734530a3a90438a80827ebd8edd876734.
+#   This revision is a candidate. It is not an owner admission.
+#
 # =============================================================================
 # Quantum-L9 Organization Invariants
 # =============================================================================
@@ -49,7 +55,7 @@ metadata:
     name: Quantum-L9
     github_owner: Quantum-L9
 
-  policy_version: 4.1.0
+  policy_version: 4.2.0
   schema_version: 2
 
   owner:
@@ -61,10 +67,10 @@ metadata:
     path: policies/ORG_INVARIANTS.yaml
     branch: main
   predecessor:
-    repository: Quantum-L9/Cursor-Governance
-    path: ORG_INVARIANTS.yaml
-    revision: 59c0b3e0fae7418c67b7e3be76c4e3f412ad49dd
-    policy_version: 4.0.0
+    repository: Quantum-L9/.github
+    path: policies/ORG_INVARIANTS.yaml
+    revision: ec3f5c6734530a3a90438a80827ebd8edd876734
+    policy_version: 4.1.0
 
   classification:
     criticality: critical
@@ -1004,7 +1010,12 @@ invariants:
       statement: >-
         An enforcement bypass may occur only through the approved break-glass
         process and must be authorized, time-bound, incident-linked, logged,
-        notified, and retrospectively reviewed.
+        notified, and retrospectively reviewed. The only exception is a
+        standing entry listed in bypass_policy.standing_entries. A listed entry
+        covers exactly the ruleset, actor type and mode it names, for human use
+        only. It never covers a coding agent, including one that acts with an
+        administrator's credentials. A standing bypass that is not listed is a
+        violation. (Amended in policy 4.2.0.)
 
       enforcement_requirement: blocking
       fail_behavior: closed
@@ -1012,6 +1023,7 @@ invariants:
     assertion:
       type: authorized_bypass
       version: 1
+      evaluates: break_glass_bypass
 
     forbidden_actors:
       - coding_agent
@@ -1032,7 +1044,10 @@ invariants:
       assurance_state: insufficient_evidence
       reason: >-
         Approved break-glass actors, notification paths, and audit integrations
-        are not yet verified.
+        are not yet verified. GitHub applies a standing entry to the account,
+        not to the person: it cannot tell an agent that uses an administrator's
+        account from that administrator, so no platform control enforces the
+        human-only limit or the ban on direct pushes.
 
 control_registry:
   # Controls remain "planned" until executable and platform evidence exists.
@@ -1377,6 +1392,43 @@ bypass_policy:
     - duration_exceeds_limit
     - audit_event_missing
     - notification_missing
+
+  # Standing entries are the exception to the break-glass rules above. The list
+  # is closed: a bypass actor on a governance ruleset that is not listed here is
+  # denied. Adding, widening or removing an entry is a change to this policy and
+  # needs owner authorization under L9-ORG-007.
+  standing_entries:
+    - entry_id: SBE-001
+      ruleset_name: L9 canonical CI required
+      ruleset_id: 21895545
+      ruleset_record: rulesets/l9-canonical-ci-required.json
+      actor_type: OrganizationAdmin
+      bypass_mode: always
+      permits: >-
+        A human organization administrator may merge without a passing required
+        Core check, including on their own pull request.
+      does_not_permit: >-
+        A direct push to a default branch. GitHub's bypass covers every rule of
+        the ruleset, its pull-request rule included, but change_control still
+        forbids the push.
+      reason: >-
+        Merging stays possible when the required check itself is broken or
+        unavailable.
+      decided_by: organization founder
+      decided_on: "2026-12-22"
+      expires: never
+      agent_use: forbidden
+
+      # These break-glass conditions do not apply to a human using this entry.
+      waived_break_glass_conditions:
+        - maximum_duration
+        - authorized_actor_groups
+        - required_fields
+        - retrospective_review
+        - pull_request_author_self_bypass
+        - missing_incident_reference
+        - missing_expiration
+        - notification_missing
 
 validation_profiles:
   canonical_source:

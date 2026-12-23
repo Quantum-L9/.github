@@ -40,6 +40,21 @@ class PolicyValidationTests(unittest.TestCase):
         findings = validator.run_validation(ROOT)
         self.assertEqual([], findings)
 
+    def test_the_only_standing_bypass_is_the_recorded_one(self) -> None:
+        bypass = self.policy["bypass_policy"]
+        self.assertEqual("denied", bypass["default"])
+        self.assertEqual("PT4H", bypass["maximum_duration"])
+        self.assertIn("agent_actor", bypass["invalid_conditions"])
+        entries = [
+            (e["ruleset_id"], e["actor_type"], e["bypass_mode"], e["agent_use"])
+            for e in bypass["standing_entries"]
+        ]
+        self.assertEqual(
+            [(21895545, "OrganizationAdmin", "always", "forbidden")], entries
+        )
+        for entry in bypass["standing_entries"]:
+            self.assertNotIn("agent_actor", entry["waived_break_glass_conditions"])
+
     def test_duplicate_invariant_id_fails(self) -> None:
         policy = copy.deepcopy(self.policy)
         policy["invariants"].append(copy.deepcopy(policy["invariants"][0]))

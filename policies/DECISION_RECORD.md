@@ -30,6 +30,24 @@ Source names `Quantum-L9/.github` as the global governance owner and does not na
 - `L9-CTRL-006` and `L9-CTRL-007` require authenticated owner authorization. They do not require a second human. Platform branch protection is unchanged.
 - Preserved intent records `historical_Cursor_Governance_was_canonical_through_4_0_0`.
 
+## Reasoned delta from 4.1.0 to 4.2.0
+
+This section is the current candidate. The digest table and the delta above describe 4.1.0.
+
+| Path | SHA-256 |
+| --- | --- |
+| `policies/ORG_INVARIANTS.yaml` (4.2.0) | `19ebefb2248cf31c923b0b979923923df9c0564831766b4ffa2b483d3aa1723d` |
+
+The other three files in the table above are unchanged.
+
+- `L9-ORG-013` admitted a bypass only as break-glass: at most PT4H, linked to an incident, held by `break-glass-admins`. The live organization ruleset 21895545 carries `OrganizationAdmin` with `bypass_mode: always`, and the founder decided on 2026-12-22 to keep it. No exemption can cover that, because `exemption_policy.critical_invariants_exemptible` is `false`.
+- `bypass_policy.standing_entries` is new and holds one entry, `SBE-001`, for that ruleset, actor type and mode. `L9-ORG-013` names the list as its only exception. Any standing bypass that is not listed stays denied.
+- The entry covers human use only. `agent_may_bypass: false` and the `coding_agent` entry in `forbidden_actors` are unchanged. GitHub cannot enforce that limit when an agent uses an administrator's account, and the policy says so.
+- GitHub's bypass covers every rule of the ruleset, its pull-request rule included. The entry permits a merge without the check, not a direct push, which `change_control` still forbids.
+- `bypass_policy` `default`, `maximum_duration` and `authorized_actor_groups`, and `exemption_policy`, are unchanged. The `authorized_bypass` assertion still evaluates break-glass bypasses only.
+
+Merging this version is the owner's act under `L9-ORG-007`. This file records the proposal, not the authorization.
+
 ## Still required of the owner
 
 The release schema now requires a signature reference and an in-toto attestation reference, and both flags are const true. A reference is not verification. `policy-provenance.yml` can ask GitHub Sigstore to sign the policy bytes. That job records provenance only. Release verification exits 1 unless the signer ref is `refs/heads/main` and `policies/ADMISSION.yaml` carries an Ed25519 signature by a raw public key listed in `policies/admission-trust.yaml`. That trust file is empty. An authority string is not admission. This file does not supply the owner signature.
