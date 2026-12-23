@@ -19153,7 +19153,8 @@ def check_rc036(root: Path, docs: dict[str, dict], report: Report) -> None:
 # admitted token definitions, provider bindings and tier evaluation (RC-036).
 # pattern_role_resolution names obligations by the l9.port-obligation-ir/v1 fields. The
 # reference checker scripts/topology_provider_inputs.py reports exactly the declared
-# codes, and its fixtures falsify each of them.
+# codes, and its fixtures falsify each of them. TOPOLOGY_REVISIONS pins both the content
+# before the revision and what the revision adds.
 RC053_TOPOLOGY = "semantics/product_topology.schema.yaml"
 RC053_FIXTURES = "ops/fixtures/topology-provider-inputs"
 RC053_BINDING_FIELDS = {
@@ -19212,6 +19213,113 @@ RC053_SOURCE_FIELDS = {
     "guarantees": "capability_requirement",
     "architecture_obligations": "capability_requirement",
 }
+
+
+# What each in-place additive revision of the schema adds (mapping members by name, list
+# items by value) and the prior text of what it rewords. Undone newest first, they must
+# leave exactly the content of TOPOLOGY_PREDECESSOR, so a retyped prior field, a new
+# requirement or a changed prior rule fails. "digest" pins what the revision itself adds.
+# A later in-place revision appends its own entry; without one, RC-053 fails.
+TOPOLOGY_PREDECESSOR = (
+    "0dd59467ce6a22d6eb18b9be5386bc34b2ade305a24a94d5da088016b0175a82"
+)
+TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
+    {
+        "release": "v3.66.0",
+        "digest": "0b635ea11075b7509bff3ac6a8123ada74f9d224136739c35ba01e6a52ffd61f",
+        "reworded": {
+            "entry_shapes.purpose": (
+                "Item shapes of the port and adapter entry lists named under properties.ports and "
+                "properties.adapters. Fields not listed here are descriptive; they are permitted and "
+                "can never make a port or adapter resolve."
+            )
+        },
+        "added": {
+            "": ["provider_input_resolution", "pattern_role_resolution"],
+            "semantic_rules": [
+                "provider_binding_entries_follow_entry_shapes_and_provider_input_resolution",
+                "pattern_role_refs_place_a_selected_pattern_obligation_on_a_port_or_adapter_and_never_prove_it_satisfied",
+                "absent_provider_inputs_and_pattern_role_refs_change_no_existing_topology_obligation_digest_or_outcome",
+            ],
+            "entry_shapes": [
+                "binding_requirement_list",
+                "capability_token_list",
+                "pattern_obligation_coordinate_list",
+                "server_version_line",
+            ],
+            "entry_shapes.port_binding_list.fields": [
+                "required_capabilities",
+                "optional_capabilities",
+                "pattern_role_refs",
+            ],
+            "entry_shapes.port_binding_list.resolution": [
+                "required_and_optional_capabilities_when_present_follow_provider_input_resolution",
+                "pattern_role_refs_when_present_follow_pattern_role_resolution",
+            ],
+            "entry_shapes.adapter_requirement_list.fields": ["pattern_role_refs"],
+            "entry_shapes.adapter_requirement_list.resolution": [
+                "pattern_role_refs_when_present_follow_pattern_role_resolution"
+            ],
+        },
+    },
+)
+# Mutations that only the two content pins reject; every other one has its own check.
+RC053_PINNED_CASES = {
+    "prior port field retyped",
+    "prior adapter field retyped",
+    "optional sections made required",
+    "unknown input read as compatible",
+    "version line shape removed",
+}
+
+
+def _topology_without_revisions(schema: dict) -> tuple[dict, dict[str, str]]:
+    """*schema* with every declared revision undone, and the digest of what each one added."""
+    base = copy.deepcopy(schema)
+    added: dict[str, str] = {}
+    for revision in reversed(TOPOLOGY_REVISIONS):
+        content: dict[str, object] = {}
+        for path, prior in revision["reworded"].items():
+            parent, _, name = path.rpartition(".")
+            holder = _rc040_dotted(base, parent)
+            if isinstance(holder, dict):
+                content[path] = holder.get(name)
+                holder[name] = prior
+        for path, members in revision["added"].items():
+            holder = _rc040_dotted(base, path) if path else base
+            taken: list[object] = []
+            for member in members:
+                if isinstance(holder, dict):
+                    taken.append([member, holder.pop(member, None)])
+                elif isinstance(holder, list) and member in holder:
+                    holder.remove(member)
+                    taken.append(member)
+            content[f"{path}[]"] = taken
+        added[revision["release"]] = _rc034_digest(content)
+    return base, added
+
+
+def _rc053_pin_problems(schema: dict) -> list[tuple[str, object, str]]:
+    base, added = _topology_without_revisions(schema)
+    out: list[tuple[str, object, str]] = []
+    if _rc034_digest(base) != TOPOLOGY_PREDECESSOR:
+        out.append(
+            (
+                "content before the declared revisions",
+                _rc034_digest(base),
+                "a change beyond what TOPOLOGY_REVISIONS declares: the revision is not additive as declared",
+            )
+        )
+    for revision in TOPOLOGY_REVISIONS:
+        if added[revision["release"]] != revision["digest"]:
+            out.append(
+                (
+                    f"content added by {revision['release']}",
+                    added[revision["release"]],
+                    "the text this revision adds changed",
+                )
+            )
+    return out
 
 
 def _rc053_problems(
@@ -19474,6 +19582,21 @@ def _rc053_negative_cases() -> dict[str, Any]:
             "resolution"
         ].__setitem__(1, "contract_refs_are_optional"),
         "prior adapter rule dropped": lambda d: shape(d, adapters)["resolution"].pop(3),
+        "prior port field retyped": lambda d: shape(d, ports)["fields"].update(
+            contract_refs="string"
+        ),
+        "prior adapter field retyped": lambda d: shape(d, adapters)["fields"].update(
+            realizes_port="integer"
+        ),
+        "optional sections made required": lambda d: s(d)["required"].extend(
+            ["bindings", "providers"]
+        ),
+        "unknown input read as compatible": lambda d: shape(d, provider)[
+            "resolution"
+        ].__setitem__(-1, "a_missing_or_unknown_field_leaves_the_entry_compatible"),
+        "version line shape removed": lambda d: s(d)["entry_shapes"].pop(
+            "server_version_line"
+        ),
         "undeclared token list shape": lambda d: s(d)["entry_shapes"].pop(
             "capability_token_list"
         ),
@@ -19532,7 +19655,10 @@ def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
         import topology_provider_inputs as tpi
     finally:
         sys.path.pop(0)
-    for field, value, why in _rc053_problems(docs, tpi.CODES):
+    schema = _mapping(docs.get(RC053_TOPOLOGY))
+    for field, value, why in _rc053_problems(docs, tpi.CODES) + _rc053_pin_problems(
+        schema
+    ):
         report.fail("RC-053", RC053_TOPOLOGY, field, value, why)
     if len(report.failures) != before:
         return
@@ -19572,7 +19698,11 @@ def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
             )
         }
         mutate(mutated)
-        if _rc053_problems(mutated, tpi.CODES):
+        if (
+            _rc053_pin_problems(mutated[RC053_TOPOLOGY])
+            if label in RC053_PINNED_CASES
+            else _rc053_problems(mutated, tpi.CODES)
+        ):
             rejected += 1
         else:
             report.fail(
@@ -19586,8 +19716,8 @@ def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
         negatives = sum(1 for line in passes if line.startswith("negative "))
         report.ok(
             "RC-053",
-            "product-topology@1 gains optional provider inputs and pattern role refs with every prior entry-shape "
-            "field, requirement and rule kept; compatibility is the admitted tier evaluation over class provider "
+            "product-topology@1 gains optional provider inputs and pattern role refs; less the declared additions it "
+            f"is its predecessor {TOPOLOGY_PREDECESSOR[:12]}, field types and requirements included; compatibility is the admitted tier evaluation over class provider "
             f"bindings; {len(passes) - negatives} positive and {negatives} negative topology cases hold, every "
             f"declared code is falsified, {bound} registered provider binding(s) resolve through the new fields, "
             f"and {rejected} schema mutations are rejected",
