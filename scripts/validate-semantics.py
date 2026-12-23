@@ -23053,7 +23053,9 @@ def check_rc051(docs: dict[str, dict], report: Report) -> None:
 # else, to an enforcing JSON Schema 2020-12 keyword. @1 of the binding keeps its bytes.
 # The grammar tables of the schema, the reference validator and the binding are compared
 # as sets, so a construct added to one of them alone fails. The one format pattern is
-# decided against the calendar. The reference suite scripts/structural_requirements_ir.py
+# decided against the calendar and the clock. Most of @2 and of the schema is prose that no
+# relation can judge, so both are pinned by digest beside @1: a pin moves only with a reviewed
+# change of the text. The reference suite scripts/structural_requirements_ir.py
 # runs over ops/fixtures/structural-requirements-ir/ and every case must pass.
 RC052_SCHEMA = "semantics/structural_requirements_ir.schema.yaml"
 RC052_ARTIFACT = "l9.schema/structural-requirements-ir@1"
@@ -23067,6 +23069,30 @@ RC052_BINDING_V2 = "l9.binding/json-schema-2020-12@2"
 RC052_BINDING_V1_DIGEST = (
     "a0279a5809793228c8ee571cc4feadc55e70f642e3854b8705d0f628ef6769de"
 )
+# The same of the @2 entry and of the whole schema artifact, moved only with their text.
+RC052_BINDING_V2_DIGEST = (
+    "d2ce371b9a0bbcf9fa3a30728cf88a0f976bfce093a7a498d6021819ac031bf1"
+)
+RC052_SCHEMA_DIGEST = "e6192b891229aad836fcec887f9d0af4a7fe4d00f777eb30b6669703159c6690"
+# The statements each prose block of @2 makes; a missing one leaves a question open.
+RC052_STATEMENTS = {
+    "value_rendering": {
+        "source_form",
+        "shape",
+        "definition",
+        "pattern",
+        "literal_and_bound",
+    },
+    "document": {"root", "$schema", "$id", "$comment", "order"},
+    "observation": {
+        "input",
+        "absent_keyword",
+        "ignored",
+        "identity",
+        "unmapped",
+        "result",
+    },
+}
 RC052_MAPS = {
     "min_length": "minLength",
     "max_length": "maxLength",
@@ -23149,13 +23175,16 @@ def _rc052_date_time_errors(text: str) -> list[str]:
                 want[f"{year:04}-{month:02}-{day:02}T00:00:00Z"] = real
     for year in range(10000):
         want[f"{year:04}-02-29T00:00:00Z"] = leap(year)
-    for hour in range(25):
-        for minute in (0, 59, 60):
+    for hour in range(26):
+        for minute in range(70):
             real = hour < 24 and minute < 60
             want[f"2024-02-29T{hour:02}:{minute:02}:00Z"] = real
             for sign in "+-":
                 offset = f"{sign}{hour:02}:{minute:02}"
                 want[f"2024-02-29T00:00:00{offset}"] = real
+    for minute in range(60):
+        for second in range(70):
+            want[f"2024-02-29T12:{minute:02}:{second:02}Z"] = second < 60
     good = "2024-02-29T23:59:59"
     for tail in ("Z", "z", ".0Z", ".123456789012Z", "-00:00"):
         want[good + tail] = True
@@ -23180,7 +23209,7 @@ def _rc052_date_time_errors(text: str) -> list[str]:
 def _rc052_problems(
     docs: dict[str, dict], reference: Any
 ) -> list[tuple[str, str, object, str]]:
-    """Every relation RC-052 states, without the @1 byte pin."""
+    """Every relation RC-052 states, without the pins."""
     schema = _mapping(docs.get(RC052_SCHEMA))
     if not schema:
         return [(RC052_SCHEMA, "file", None, "schema missing or unparsable")]
@@ -23377,6 +23406,9 @@ def _rc052_problems(
         rendering[:40],
         "must state how the end of input is rendered",
     )
+    for block, statements in RC052_STATEMENTS.items():
+        made = {k for k, v in _mapping(new.get(block)).items() if v}
+        bind(made == statements, block, sorted(made ^ statements), "statements differ")
     ignored = _list(_mapping(new.get("observation")).get("ignored"))
     bind(
         set(ignored) <= RC052_IGNORABLE,
@@ -23393,6 +23425,33 @@ def _rc052_problems(
     return out
 
 
+def _rc052_unpinned(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """The pinned texts that are not the ones pinned."""
+    entries = {
+        _mapping(entry).get("id"): entry
+        for entry in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings"))
+    }
+    return [
+        (path, field, got[:16], "is not the pinned text")
+        for path, field, text, pin in (
+            (
+                RC052_BINDINGS,
+                RC052_BINDING_V1,
+                entries.get(RC052_BINDING_V1),
+                RC052_BINDING_V1_DIGEST,
+            ),
+            (
+                RC052_BINDINGS,
+                RC052_BINDING_V2,
+                entries.get(RC052_BINDING_V2),
+                RC052_BINDING_V2_DIGEST,
+            ),
+            (RC052_SCHEMA, "digest", docs.get(RC052_SCHEMA), RC052_SCHEMA_DIGEST),
+        )
+        if (got := _rc034_digest(text)) != pin
+    ]
+
+
 def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
     before = len(report.failures)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -23402,21 +23461,12 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         sys.path.pop(0)
     for path, field, value, why in _rc052_problems(docs, reference):
         report.fail("RC-052", path, field, value, why)
-    for entry in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings")):
-        if _mapping(entry).get("id") == RC052_BINDING_V1:
-            got = _rc034_digest(entry)
-            if got != RC052_BINDING_V1_DIGEST:
-                report.fail(
-                    "RC-052",
-                    RC052_BINDINGS,
-                    RC052_BINDING_V1,
-                    got[:16],
-                    "changed in place",
-                )
+    for path, field, value, why in _rc052_unpinned(docs):
+        report.fail("RC-052", path, field, value, why)
     if len(report.failures) != before:
         return
 
-    # Negative controls run on the relations alone, so none is rejected by the @1 pin.
+    # Negative controls run on the relations alone, so none is rejected by a pin.
     def binding(d: dict) -> dict:
         return next(
             b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V2
@@ -23477,6 +23527,12 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         "date-time accepts a leap second": lambda d: date_time(
             d, ":[0-5][0-9](?:\\.", ":(?:[0-5][0-9]|60)(?:\\."
         ),
+        "date-time accepts seconds 61 to 69": lambda d: date_time(
+            d, ":[0-5][0-9](?:\\.", ":(?:[0-5][0-9]|6[1-9])(?:\\."
+        ),
+        "date-time knows two minutes and two seconds": lambda d: date_time(
+            d, ":[0-5][0-9]:[0-5][0-9]", ":(?:00|59):(?:00|59)"
+        ),
         "date-time accepts 30 February": lambda d: date_time(d, "2[0-8]", "2[0-9]|30"),
         "date-time forgets the century rule": lambda d: date_time(
             d, "[02468][048]|[13579][26]", "[0-9]{2}"
@@ -23484,6 +23540,11 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         "date-time is not anchored": lambda d: date_time(d, "^", ""),
         "end of input rendered as $": lambda d: binding(d)["value_rendering"].update(
             pattern="The dialect text, unchanged."
+        ),
+        "observation is not stated": lambda d: binding(d).pop("observation"),
+        "document is not stated": lambda d: binding(d).pop("document"),
+        "the rendered form is not stated": lambda d: binding(d)["value_rendering"].pop(
+            "source_form"
         ),
         "observation ignores a constraint": lambda d: binding(d)["observation"][
             "ignored"
@@ -23499,6 +23560,49 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
             schema_ref="l9.schema/law-ir@1"
         ),
     }
+
+    # Every name and every relation stays; only what a sentence means changes.
+    def reword(section: dict, name: str, old: str, new: str) -> None:
+        if old not in section[name]:
+            raise ValueError(old)
+        section[name] = section[name].replace(old, new)
+
+    rewordings = {
+        "an unmapped keyword is ignored": lambda d: reword(
+            binding(d)["observation"], "unmapped", "is a divergence", "is ignored"
+        ),
+        "definitions stand at another pointer": lambda d: reword(
+            binding(d)["value_rendering"], "definition", "#/$defs/", "#/definitions/"
+        ),
+        "the declared form is rendered": lambda d: reword(
+            binding(d)["value_rendering"], "source_form", "never", "or"
+        ),
+        "const is inverted": lambda d: reword(
+            d[RC052_SCHEMA]["grammar"]["node_kinds"], "const", "equals", "is not"
+        ),
+        "the depth limit is another": lambda d: reword(
+            d[RC052_SCHEMA]["enforcement"], "max_depth", "256", "4"
+        ),
+        "a property is retyped": lambda d: d[RC052_SCHEMA]["properties"]["root"].update(
+            type="string"
+        ),
+        "a required field is dropped": lambda d: d[RC052_SCHEMA]["required"].remove(
+            "unresolved"
+        ),
+        "a required field is added": lambda d: d[RC052_SCHEMA]["required"].append(
+            "title"
+        ),
+        "a semantic rule is dropped": lambda d: d[RC052_SCHEMA]["semantic_rules"].pop(),
+        "a semantic rule is inverted": lambda d: d[RC052_SCHEMA][
+            "semantic_rules"
+        ].__setitem__(-1, "provenance_names_no_ir_transition_and_no_operations"),
+        "pattern_dialect is removed": lambda d: d[RC052_SCHEMA].pop("pattern_dialect"),
+        "completeness is removed": lambda d: d[RC052_SCHEMA].pop("completeness"),
+        "source_digest is removed": lambda d: d[RC052_SCHEMA].pop("source_digest"),
+        "@1 is reworded in place": lambda d: next(
+            b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V1
+        )["rules"].pop(),
+    }
     touched = (
         RC052_SCHEMA,
         RC052_BINDINGS,
@@ -23506,10 +23610,14 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         "semantics/generic_compiler_manifest.yaml",
     )
     rejected = 0
-    for label, mutate in mutations.items():
+    controls = [
+        *((label, mutate, False) for label, mutate in mutations.items()),
+        *((label, mutate, True) for label, mutate in rewordings.items()),
+    ]
+    for label, mutate, by_pin in controls:
         d = {**docs, **{path: copy.deepcopy(docs[path]) for path in touched}}
         mutate(d)
-        if _rc052_problems(d, reference):
+        if _rc052_unpinned(d) if by_pin else _rc052_problems(d, reference):
             rejected += 1
         else:
             report.fail(
@@ -23529,7 +23637,7 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
             f"{RC052_ARTIFACT} is the schema {RC052_IR} names, listed once under artifact_schemas; its grammar "
             f"equals the reference validator's and {RC052_BINDING_V2} maps each of its {len(RC052_MAPS)} constructs "
             f"and {len(reference.TYPE_CONSTRAINTS)} types to an enforcing keyword and no other; the date-time "
-            f"pattern agrees with the calendar; {RC052_BINDING_V1} is unchanged by digest; {rejected} negative "
+            f"pattern agrees with the calendar and the clock; both bindings and the schema are the pinned texts; {rejected} negative "
             f"cases rejected; suite {len(passes)} passed, 0 failed",
         )
 
