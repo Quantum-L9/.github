@@ -29,4 +29,4 @@ The reference check tests that each example fits its document: declared calls, s
 
 ## Release drafts
 
-`README.release-draft.md` and `RELEASE_VALIDATION.release-draft.md` become `docs/semantic-foundation/v3.67.0/README.md` and `RELEASE_VALIDATION.md` once v3.65.0 and v3.66.0 are merged below this candidate. Drop the leading comment, fill every `<measure>`, then generate `MANIFEST.md` and `HASHES.sha256`. Until then SC-008 fails on this branch, because the highest release record (v3.64.0) does not list the new files.
+`docs/semantic-foundation/v3.67.0/` is the release record. It is cut from `README.release-draft.md` and `RELEASE_VALIDATION.release-draft.md`: the leading comment is dropped and every `<measure>` is filled at the subject commit. The two files stay here only as that source, because the record is cut again after each change below it. Where they differ, the record states what was measured. SC-008 says whether it is current: it fails while a file it lists has other bytes.
