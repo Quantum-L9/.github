@@ -168,19 +168,19 @@ negative:
 - id: a_target_binding_is_not_a_provider_binding
   set: {bindings.provider_bindings.0.provider_binding_ref: pytest/v2}
   falsifies: [provider_binding_class_invalid]
-  expect: {refusals: [provider_binding_class_invalid], entries: [{result: incompatible_until_resolved}]}
+  expect: {refusals: [provider_binding_class_invalid], entries: [{result: null, invalid: [provider_binding_class_invalid], unresolved: [], required: {}, optional: {}}]}
 - id: the_adapter_provider_name_contradicts_the_binding
   set: {adapters.provider.0.provider: fixture-beta}
   falsifies: [provider_name_contradicted]
-  expect: {refusals: [provider_name_contradicted]}
+  expect: {refusals: [provider_name_contradicted], entries: [{result: null, invalid: [provider_name_contradicted], unresolved: [], required: {}, optional: {}}]}
 - id: the_adapter_provider_ref_contradicts_the_binding
   set: {adapters.provider.0.provider_ref: fixture-beta}
   falsifies: [provider_name_contradicted]
-  expect: {refusals: [provider_name_contradicted]}
+  expect: {refusals: [provider_name_contradicted], entries: [{result: null, invalid: [provider_name_contradicted], unresolved: [], required: {}, optional: {}}]}
 - id: the_entry_technology_ref_contradicts_the_binding
   set: {bindings.provider_bindings.0.technology_ref: fixture-beta}
   falsifies: [provider_name_contradicted]
-  expect: {refusals: [provider_name_contradicted]}
+  expect: {refusals: [provider_name_contradicted], entries: [{result: null, invalid: [provider_name_contradicted], unresolved: [], required: {}, optional: {}}]}
 - id: free_text_that_names_no_known_provider_confirms_nothing
   set: {adapters.provider.0.provider: managed alpha service}
   falsifies: [provider_name_unconfirmed]
@@ -196,7 +196,7 @@ negative:
 - id: an_undefined_deployment_profile_is_refused
   set: {bindings.provider_bindings.0.deployment_profile: serverless}
   falsifies: [deployment_profile_undefined]
-  expect: {refusals: [deployment_profile_undefined]}
+  expect: {refusals: [deployment_profile_undefined], entries: [{result: null, invalid: [deployment_profile_undefined], unresolved: [], required: {}, optional: {}}]}
 - id: a_deployment_profile_the_binding_does_not_cover_is_unresolved
   set:
     ports.outbound.0.required_capabilities: [conditional_updates]
@@ -206,23 +206,31 @@ negative:
 - id: an_unquoted_version_is_refused
   set: {bindings.provider_bindings.0.server_version: 2.4}
   falsifies: [server_version_invalid]
-  expect: {refusals: [server_version_invalid]}
+  expect: {refusals: [server_version_invalid], entries: [{result: null, invalid: [server_version_invalid], unresolved: [], required: {}, optional: {}}]}
 - id: a_version_range_is_not_a_version
   set: {bindings.provider_bindings.0.server_version: '>=2.0'}
   falsifies: [server_version_invalid]
-  expect: {refusals: [server_version_invalid]}
+  expect: {refusals: [server_version_invalid], entries: [{result: null, invalid: [server_version_invalid], unresolved: [], required: {}, optional: {}}]}
 - id: a_capability_in_both_lists_is_refused
   set: {ports.outbound.0.optional_capabilities: [transactions]}
   falsifies: [capability_list_invalid]
-  expect: {refusals: [capability_list_invalid]}
+  expect: {refusals: [capability_list_invalid], entries: [{result: null, invalid: [capability_list_invalid], unresolved: [], required: {}, optional: {}}]}
 - id: an_alias_and_its_token_are_one_capability
   set: {ports.outbound.0.optional_capabilities: [unique_key]}
   falsifies: [capability_list_invalid]
-  expect: {refusals: [capability_list_invalid]}
+  expect: {refusals: [capability_list_invalid], entries: [{result: null, invalid: [capability_list_invalid], unresolved: [], required: {}, optional: {}}]}
 - id: a_capability_list_is_a_list
   set: {ports.outbound.0.required_capabilities: transactions}
   falsifies: [capability_list_invalid]
-  expect: {refusals: [capability_list_invalid]}
+  expect: {refusals: [capability_list_invalid], entries: [{result: null, invalid: [capability_list_invalid], unresolved: [], required: {}, optional: {}}]}
+- id: an_adapter_without_an_entry_on_a_port_with_an_invalid_list_has_no_result
+  set:
+    ports.outbound.0.required_capabilities: transactions
+    bindings.provider_bindings: []
+  falsifies: [capability_list_invalid, port_capabilities_unjudged]
+  expect:
+    refusals: [capability_list_invalid]
+    entries: [{adapter_ref: 'urn:fixture:adapter:AlphaStore:1.0', result: null, invalid: [capability_list_invalid], unresolved: []}]
 - id: an_entry_names_a_declared_adapter
   set: {bindings.provider_bindings.0.adapter_ref: 'urn:fixture:adapter:Absent:1.0'}
   falsifies: [port_capabilities_unjudged, provider_binding_adapter_invalid, provider_binding_undeclared]

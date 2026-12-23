@@ -11,6 +11,9 @@ It reads only product_topology entries that carry the new inputs. It does not re
 contracts, capabilities or ports: a degradation contract is checked for being named,
 and its resolution through the product contract authority is the compiler's.
 
+An entry with an invalid input is refused and not evaluated: its result is null and
+"invalid" names the refusals (ADR-056, "Put to the owner", 3).
+
 Usage:
   topology_provider_inputs.py check <product-topology.yaml> [--root DIR]
   topology_provider_inputs.py suite [--root DIR]
@@ -130,6 +133,7 @@ class Checker:
             if _text(a.get("adapter_ref"))
         ]
         self.refusals: list[dict] = []
+        self.invalid_ports: set[str] = set()
         self.entries: list[dict] = []
         self.not_applicable: list[dict] = []
         self.unjudged: list[str] = []
@@ -181,11 +185,13 @@ class Checker:
                 if key not in port:
                     continue
                 if not isinstance(port[key], list) or not all(map(_text, port[key])):
-                    self.refuse("capability_list_invalid", port_ref)
+                    self.invalid_ports.add(port_ref)
                 seen += [
                     self.aliases.get(t, t) for t in self.capabilities(port_ref, key)
                 ]
             if len(seen) != len(set(seen)):
+                self.invalid_ports.add(port_ref)
+            if port_ref in self.invalid_ports:
                 self.refuse("capability_list_invalid", port_ref)
 
     def judged_entries(self) -> list[tuple[dict, dict]]:
@@ -213,8 +219,16 @@ class Checker:
                 judged.append((entry, matches[0]))
         return judged
 
-    def resolve_binding(self, entry: dict, adapter: dict) -> tuple[dict | None, list]:
-        """The named provider binding, with the unresolved codes that qualify it."""
+    def resolve_binding(
+        self, entry: dict, adapter: dict
+    ) -> tuple[dict | None, list[str], list[str]]:
+        """The named provider binding, the unresolved codes that qualify it, the invalid inputs."""
+        invalid: list[str] = []
+
+        def refuse(code: str, at: Any) -> None:
+            self.refuse(code, at)
+            invalid.append(code)
+
         ref = entry.get("provider_binding_ref", UNKNOWN)
         codes: list[str] = []
         binding = self.bindings.get(ref) if isinstance(ref, str) else None
@@ -223,18 +237,18 @@ class Checker:
         elif binding is None:
             codes.append("provider_binding_unresolved")
         elif binding.get("class") != "provider":
-            self.refuse("provider_binding_class_invalid", ref)
+            refuse("provider_binding_class_invalid", ref)
             binding = None
         profile = entry.get("deployment_profile", UNKNOWN)
         if profile != UNKNOWN and profile not in self.profiles:
-            self.refuse("deployment_profile_undefined", adapter["adapter_ref"])
+            refuse("deployment_profile_undefined", adapter["adapter_ref"])
         version = entry.get("server_version", UNKNOWN)
         if version != UNKNOWN and not (
             isinstance(version, str) and VERSION.fullmatch(version)
         ):
-            self.refuse("server_version_invalid", adapter["adapter_ref"])
+            refuse("server_version_invalid", adapter["adapter_ref"])
         if binding is None:
-            return None, codes
+            return None, codes, invalid
         identity = {
             _fold(binding["id"]),
             _fold(_map(binding.get("provider")).get("technology")),
@@ -245,7 +259,7 @@ class Checker:
             if _fold(name) in identity:
                 continue
             if isinstance(name, str) and _fold(name) in self.known_providers:
-                self.refuse("provider_name_contradicted", adapter["adapter_ref"])
+                refuse("provider_name_contradicted", adapter["adapter_ref"])
             else:
                 codes.append("provider_name_unconfirmed")
         providers = _map(self.topology.get("providers"))
@@ -263,10 +277,21 @@ class Checker:
             binding.get("deployment_profiles")
         ):
             codes.append("deployment_profile_not_covered")
-        return binding, codes
+        return binding, codes, invalid
+
+    def add_entry(
+        self, where: dict[str, str], answer: dict[str, Any], invalid: list[str]
+    ) -> None:
+        """One entry of the answer; with an invalid input it has no result to report."""
+        codes = set(invalid)
+        if where["port_ref"] in self.invalid_ports:
+            codes.add("capability_list_invalid")
+        if codes:
+            answer = {"result": None, "unresolved": [], "required": {}, "optional": {}}
+        self.entries.append({**where, **answer, "invalid": sorted(codes)})
 
     def judge(self, entry: dict, adapter: dict) -> None:
-        binding, qualifiers = self.resolve_binding(entry, adapter)
+        binding, qualifiers, invalid = self.resolve_binding(entry, adapter)
         contracts = _map(self.topology.get("runtime")).get("degradation_contract_refs")
         for port_ref in self.realized_ports(adapter):
             codes = list(qualifiers)
@@ -290,15 +315,15 @@ class Checker:
                     )
             if codes and overall != "incompatible":
                 overall = UNTIL_RESOLVED
-            self.entries.append(
+            self.add_entry(
+                {"adapter_ref": adapter["adapter_ref"], "port_ref": port_ref},
                 {
-                    "adapter_ref": adapter["adapter_ref"],
-                    "port_ref": port_ref,
                     "result": overall,
                     "unresolved": sorted(set(codes)),
                     "required": tokens,
                     "optional": optional,
-                }
+                },
+                invalid,
             )
 
     def check_providers(self) -> None:
@@ -319,14 +344,15 @@ class Checker:
                     continue
                 where = {"adapter_ref": adapter["adapter_ref"], "port_ref": port_ref}
                 if claims:
-                    self.entries.append(
+                    self.add_entry(
+                        where,
                         {
-                            **where,
                             "result": UNTIL_RESOLVED,
                             "unresolved": ["provider_binding_undeclared"],
                             "required": {},
                             "optional": {},
-                        }
+                        },
+                        [],
                     )
                 else:
                     self.not_applicable.append(where)
@@ -549,7 +575,6 @@ def run_suite(
                     )
                 if any(e["result"] in COMPATIBLE for e in result["entries"]) and not (
                     case.get("others_stay_compatible")
-                    or result["refusals"]
                     or result["port_capabilities_unjudged"]
                 ):
                     problems.append("a falsifying case left an entry compatible")
