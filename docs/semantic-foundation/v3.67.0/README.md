@@ -22,6 +22,7 @@ v3.62.1, v3.62.2, v3.63.0, v3.64.0, v3.65.0 and v3.66.0 are decided first. The s
 
 - Whether a durable refusal may commit a receipt under `l9.pattern/atomic-state-receipt-journal-outbox@1`. Owner: the repository owner.
 - Whether a packet identity becomes a context field, and where an `authorization_ref` comes from. Owner: `Quantum-L9/.github`.
+- Whether the Gate SDK states which tenant values a caller supplied. Owner: `Quantum-L9/Gate_SDK`.
 - No product has a behavior contract yet. Each product owns its own.
 - No compiler run has consumed this release. Owner: `Quantum-L9/l9-semantic-compiler-engine`.
 - Conformance of generated behavior is **NOT RUN**.
