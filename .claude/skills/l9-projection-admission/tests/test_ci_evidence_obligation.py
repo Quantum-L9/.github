@@ -2413,6 +2413,15 @@ class TestPhaseLeftToTheNightly(_CI):
     DEFERRED = "TEST-NIGHTLY: no test phase on {}; the nightly full suite runs it"
     suite = SuiteArtifactEvidence.suite
 
+    @staticmethod
+    def obligations(**status):
+        """Core's five obligations as a deferred run reports them; `status` changes some."""
+        status = {"tests_passed": "unknown", **status}
+        return [
+            {"id": i, "status": status.get(i, "satisfied"), "detail": "as Core says"}
+            for i in cac.CORE_OBLIGATIONS
+        ]
+
     def setUp(self):
         super().setUp()
         self.repo.write(
@@ -2456,6 +2465,8 @@ class TestPhaseLeftToTheNightly(_CI):
             ],
             "completeness__phase": "validate",
             "selected_suite__action": "nightly",
+            "obligations": self.obligations(),
+            "verdict__result": "incomplete",
             **overrides,
         }
         files = receipt_files(
@@ -2520,7 +2531,6 @@ class TestPhaseLeftToTheNightly(_CI):
             ("measured phase", "not_satisfied", {"phases__1__status": "fail"}),
             ("final phase", "not_satisfied", {"phases__2__status": "fail"}),
             ("collection complete", "unresolved", {"completeness__missing": 1}),
-            ("incomplete", "unresolved", {"verdict__result": "incomplete"}),
             ("final phase", "unresolved", {"completeness__phase": "check"}),
             ("0 time(s)", "unresolved", {"completeness__phase": "test"}),
         ):
@@ -2528,8 +2538,48 @@ class TestPhaseLeftToTheNightly(_CI):
                 evidence = self.with_receipt(self.evidence(), **overrides)
                 self.assert_suite(evidence, status, needle)
 
-    def test_the_log_and_the_receipt_must_agree(self):
+    def test_only_the_deferred_test_phase_may_be_open(self):
+        satisfied = self.obligations(tests_passed="satisfied")
+        for needle, status, overrides in (
+            ("'pass'", "unresolved", {"verdict__result": "pass"}),
+            (
+                "'pass'",
+                "unresolved",
+                {"verdict__result": "pass", "obligations": satisfied},
+            ),
+            ("'incomplete'", "unresolved", {"obligations": satisfied}),
+            ("'unknown'", "unresolved", {"verdict__result": "unknown"}),
+            ("failed", "not_satisfied", {"verdict__result": "fail"}),
+            (
+                "failed",
+                "not_satisfied",
+                {"obligations": self.obligations(tests_passed="unsatisfied")},
+            ),
+            *(
+                (
+                    f"{i} unknown",
+                    "unresolved",
+                    {"obligations": self.obligations(**{i: "unknown"})},
+                )
+                for i in cac.CORE_OBLIGATIONS
+                if i != "tests_passed"
+            ),
+        ):
+            with self.subTest(needle=needle, overrides=overrides):
+                evidence = self.with_receipt(self.evidence(), **overrides)
+                self.assert_suite(evidence, status, needle)
+
+    def test_an_open_test_obligation_is_refused_when_nothing_was_deferred(self):
         evidence = self.with_receipt(self.evidence(), selected_suite__action="full")
+        self.assert_suite(evidence, "unresolved", "tests_passed unknown")
+
+    def test_the_log_and_the_receipt_must_agree(self):
+        ran_whole = {
+            "selected_suite__action": "full",
+            "obligations": self.obligations(tests_passed="satisfied"),
+            "verdict__result": "pass",
+        }
+        evidence = self.with_receipt(self.evidence(), **ran_whole)
         self.assert_suite(evidence, "unresolved", "the bound log says nightly")
         ran = self.evidence(pass_line=CI_PASS_LINE, extra=[])
         self.assert_suite(self.with_receipt(ran), "unresolved", "log says it ran")

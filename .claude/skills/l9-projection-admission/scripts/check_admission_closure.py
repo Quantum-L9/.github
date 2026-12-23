@@ -3908,7 +3908,17 @@ def core_receipt_verdict(
             f"Core's receipt reports the run failed ({result}): "
             + "; ".join(open_obligations)
         ]
-    if result != "pass" or open_obligations:
+    # A run that left its test phase to the nightly never reads pass: Core reports
+    # tests_passed unknown and the verdict incomplete (l9-ci-core#748). That one open
+    # obligation is about the phase that did not run. The suite's own phase is judged
+    # below from its status, counts and completeness, as strictly as in any other run.
+    deferred = _ci_field(receipt, "selected_suite", "action") == "nightly"
+    if deferred:
+        still_open = [o["id"] for o in obligations if o.get("status") != "satisfied"]
+        accepted = result == "incomplete" and still_open == ["tests_passed"]
+    else:
+        accepted = result == "pass" and not open_obligations
+    if not accepted:
         return "unresolved", [
             f"Core's receipt verdict is {result!r}: "
             + ("; ".join(open_obligations) or "")
