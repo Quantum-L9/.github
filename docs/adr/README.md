@@ -75,6 +75,8 @@ ProductTopology
 - ADR-052: Admission of v3.60.0: gar@2 and strategic-planner@2 consumer bindings (Proposed)
 - ADR-053: Admission of v3.61.0: evidence reuse in the receipt catalog (Proposed)
 - ADR-054: Admission of v3.64.0: requirement-model@2, typed satisfaction and equivalence (Proposed)
+- ADR-055: Admission of v3.65.0: structural-requirements-ir@1 and json-schema-2020-12@2 (Proposed)
+- ADR-056: Provider inputs and pattern role refs in the ProductTopology, v3.66.0 (Proposed)
 - ADR-057: Behavior contracts and the bindings that generate behavior, v3.67.0 (Proposed)
 
 ADR-001 through ADR-057 are the global semantic decisions. They live in this

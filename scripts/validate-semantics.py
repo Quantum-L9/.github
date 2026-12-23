@@ -19145,6 +19145,438 @@ def check_rc036(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-053 (ADR-056): the provider inputs and pattern role refs of a ProductTopology.
+# product_topology.schema.yaml is revised in place, additively, under its unchanged
+# artifact id (the v3.21.0, v3.29.0 and v3.40.0 precedent): no property type moves, no
+# prior field, requirement or resolution rule of an entry shape is dropped, and no new
+# field is required. provider_input_resolution decides nothing itself: it names the
+# admitted token definitions, provider bindings and tier evaluation (RC-036).
+# pattern_role_resolution names obligations by the l9.port-obligation-ir/v1 fields. The
+# reference checker scripts/topology_provider_inputs.py reports exactly the declared
+# codes, and its fixtures falsify each of them.
+RC053_TOPOLOGY = "semantics/product_topology.schema.yaml"
+RC053_FIXTURES = "ops/fixtures/topology-provider-inputs"
+RC053_BINDING_FIELDS = {
+    "product_bindings": "binding_requirement_list",
+    "protocol_bindings": "binding_requirement_list",
+    "provider_bindings": "binding_requirement_list",
+}
+# entry shape -> (required, prior fields, prior resolution rule count, new fields)
+RC053_SHAPES = {
+    "port_binding_list": (
+        ["port_ref", "contract_refs"],
+        {"port_ref", "contract_refs", "capability_ref", "implementation_ref"},
+        [
+            "port_ref_is_explicit_unique_across_inbound_outbound_and_extension_and_not_forbidden",
+            "contract_refs_are_non_empty_and_resolve_through_the_product_declared_contract_authority",
+            "capability_ref_when_present_names_a_declared_capability",
+        ],
+        {
+            "required_capabilities": "capability_token_list",
+            "optional_capabilities": "capability_token_list",
+            "pattern_role_refs": "pattern_obligation_coordinate_list",
+        },
+    ),
+    "adapter_requirement_list": (
+        ["adapter_ref"],
+        {
+            "adapter_ref",
+            "port_ref",
+            "realizes_port",
+            "capability_ref",
+            "contract_refs",
+            "provider",
+            "provider_ref",
+            "transport",
+            "implementation_ref",
+        },
+        [
+            "adapter_ref_is_explicit_unique_across_all_adapter_groups_and_not_forbidden",
+            "every_declared_port_link_names_a_resolved_port_and_at_least_one_is_declared",
+            "capability_ref_contract_refs_and_provider_coordinates_when_present_resolve_through_their_owners",
+            "declared_transport_stays_unresolved_until_a_transport_binding_authority_is_admitted",
+        ],
+        {"pattern_role_refs": "pattern_obligation_coordinate_list"},
+    ),
+}
+RC053_PROVIDER_FIELDS = {
+    "adapter_ref",
+    "provider_binding_ref",
+    "deployment_profile",
+    "server_version",
+    "technology_ref",
+}
+RC053_COORDINATE = ["pattern_ref", "source_field", "item"]
+RC053_SOURCE_FIELDS = {
+    "structure.nodes": "structural_requirement",
+    "guarantees": "capability_requirement",
+    "architecture_obligations": "capability_requirement",
+}
+
+
+def _rc053_problems(
+    docs: dict[str, dict], codes: dict[str, set[str]]
+) -> list[tuple[str, object, str]]:
+    schema = _mapping(docs.get(RC053_TOPOLOGY))
+    out: list[tuple[str, object, str]] = []
+
+    def need(ok: bool, field: str, value: object, why: str) -> None:
+        if not ok:
+            out.append((field, value, why))
+
+    need(
+        schema.get("artifact_id") == "l9.schema/product-topology@1"
+        and _mapping(_mapping(schema.get("properties")).get("schema")).get("const")
+        == "l9.product-topology/v1",
+        "artifact_id",
+        schema.get("artifact_id"),
+        "the in-place additive revision keeps the artifact id and the document id",
+    )
+    fields = _mapping(
+        _mapping(_mapping(schema.get("properties")).get("bindings")).get("fields")
+    )
+    need(
+        fields == RC053_BINDING_FIELDS,
+        "properties.bindings.fields",
+        fields,
+        "no property type moves",
+    )
+    shapes = _mapping(schema.get("entry_shapes"))
+    for name, (required, prior, rules, new) in RC053_SHAPES.items():
+        shape = _mapping(shapes.get(name))
+        got = _mapping(shape.get("fields"))
+        need(
+            _list(shape.get("required")) == required,
+            f"entry_shapes.{name}.required",
+            shape.get("required"),
+            "a new field is optional and a prior requirement stays",
+        )
+        need(
+            prior <= set(got),
+            f"entry_shapes.{name}.fields",
+            sorted(prior - set(got)),
+            "a prior field was dropped",
+        )
+        need(
+            _list(shape.get("resolution"))[: len(rules)] == rules,
+            f"entry_shapes.{name}.resolution",
+            _list(shape.get("resolution"))[: len(rules)],
+            "a prior resolution rule changed",
+        )
+        need(
+            all(got.get(k) == v and v in shapes for k, v in new.items()),
+            f"entry_shapes.{name}.fields",
+            {k: got.get(k) for k in new},
+            "the new fields name declared entry shapes",
+        )
+    provider = _mapping(shapes.get("binding_requirement_list"))
+    need(
+        provider.get("applies_to") == ["properties.bindings.fields.provider_bindings"]
+        and bool(provider.get("applies_when")),
+        "entry_shapes.binding_requirement_list.applies_to",
+        provider.get("applies_to"),
+        "the shape governs provider_bindings only, and only judged entries",
+    )
+    need(
+        provider.get("required") == ["adapter_ref"]
+        and set(_mapping(provider.get("fields"))) == RC053_PROVIDER_FIELDS,
+        "entry_shapes.binding_requirement_list.fields",
+        sorted(_mapping(provider.get("fields"))),
+        "adapter_ref is the only required field; there is no selection or failover field",
+    )
+    inputs = _mapping(schema.get("provider_input_resolution"))
+    for key in ("capability_source", "evaluation"):
+        need(
+            bool(_mapping(_resolve_ref(docs, str(inputs.get(key) or "")))),
+            f"provider_input_resolution.{key}",
+            inputs.get(key),
+            "does not resolve in the named ledger",
+        )
+    need(
+        inputs.get("evaluation")
+        == "technology_capabilities.yaml#binding_rules.provider_compatibility_tiers"
+        and inputs.get("provider_binding_source")
+        == "binding_catalog.yaml#bindings[class=provider]",
+        "provider_input_resolution.evaluation",
+        inputs.get("evaluation"),
+        "compatibility is decided by the admitted tiers over class provider bindings only",
+    )
+    roles = _mapping(schema.get("pattern_role_resolution"))
+    for block, member in (
+        (inputs, "provider_input_resolution.unresolved"),
+        (inputs, "provider_input_resolution.refusals"),
+        (roles, "pattern_role_resolution.refusals"),
+    ):
+        declared = set(_mapping(block.get(member.rsplit(".", 1)[1])))
+        need(
+            declared == codes.get(member),
+            member,
+            sorted(declared ^ codes.get(member, set())),
+            "declared codes and the reference checker's differ",
+        )
+    ir_item = _mapping(
+        _mapping(
+            _mapping(
+                _mapping(docs.get("semantics/port_obligation_ir.schema.yaml")).get(
+                    "properties"
+                )
+            ).get("obligations")
+        ).get("items")
+    )
+    coordinate = _mapping(shapes.get("pattern_obligation_coordinate_list"))
+    need(
+        coordinate.get("required") == RC053_COORDINATE
+        and sorted(_mapping(coordinate.get("fields"))) == sorted(RC053_COORDINATE)
+        and set(RC053_COORDINATE) <= set(_list(ir_item.get("required"))),
+        "entry_shapes.pattern_obligation_coordinate_list",
+        coordinate.get("required"),
+        "a coordinate is exactly the port-obligation-ir fields pattern_ref, source_field and item",
+    )
+    operators = _list(
+        _mapping(_mapping(ir_item.get("properties")).get("operator")).get("enum")
+    )
+    source_fields = _mapping(roles.get("source_fields"))
+    need(
+        source_fields == RC053_SOURCE_FIELDS
+        and set(source_fields.values()) <= set(operators),
+        "pattern_role_resolution.source_fields",
+        source_fields,
+        "each source field has one admitted operator, and a forbidden use has none",
+    )
+    for pattern in _list(
+        _mapping(docs.get("semantics/architecture_patterns.yaml")).get("patterns")
+    ):
+        for path in RC053_SOURCE_FIELDS:
+            node: object = pattern
+            for part in path.split("."):
+                node = _mapping(node).get(part)
+            items = _list(node)
+            need(
+                node is None
+                or (
+                    len(items) == len({str(i) for i in items})
+                    and bool(items)
+                    and all(isinstance(i, str) for i in items)
+                ),
+                f"patterns[{_mapping(pattern).get('id')}].{path}",
+                items,
+                "a coordinate names one item: the list holds unique strings",
+            )
+    return out
+
+
+def _rc053_catalog_witness(
+    tpi: object, ledgers: dict[str, dict]
+) -> tuple[int, list[str]]:
+    """Every registered provider binding, bound by a neutral topology with all its provided facts."""
+    problems: list[str] = []
+    providers = [
+        b
+        for b in _list(ledgers["bindings"].get("bindings"))
+        if _mapping(b).get("class") == "provider"
+    ]
+    for binding in providers:
+        provided = {
+            token: set(_list(_mapping(fact).get("requires_deployment")))
+            for token, fact in _mapping(binding.get("facts")).items()
+            if _mapping(fact).get("status") == "provided"
+        }
+        profile = next(
+            (
+                p
+                for p in _list(binding.get("deployment_profiles"))
+                if all(not need or p in need for need in provided.values())
+            ),
+            None,
+        )
+        technology = _mapping(binding.get("provider")).get("technology")
+        entry = {
+            "adapter_ref": "urn:fixture:adapter:Bound:1.0",
+            "provider_binding_ref": binding.get("id"),
+            "deployment_profile": profile,
+            "server_version": _mapping(binding.get("server_version_range")).get(
+                "min_inclusive"
+            ),
+        }
+        topology = {
+            "ports": {
+                "outbound": [
+                    {
+                        "port_ref": "urn:fixture:port:Bound:1.0",
+                        "required_capabilities": sorted(provided),
+                    }
+                ]
+            },
+            "adapters": {
+                "provider": [
+                    {
+                        "adapter_ref": "urn:fixture:adapter:Bound:1.0",
+                        "realizes_port": "urn:fixture:port:Bound:1.0",
+                        "provider": technology,
+                    }
+                ]
+            },
+            "bindings": {"provider_bindings": [entry]},
+            "providers": {"allowed": [{"provider": technology}]},
+        }
+        for dropped, want in (
+            (None, "semantically_compatible"),
+            ("server_version", "incompatible_until_resolved"),
+            ("provider_binding_ref", "incompatible_until_resolved"),
+        ):
+            probe = copy.deepcopy(topology)
+            probe["bindings"]["provider_bindings"][0].pop(dropped, None)
+            got = tpi.check(probe, ledgers)
+            if got["refusals"] or [e["result"] for e in got["entries"]] != [want]:
+                problems.append(
+                    f"{binding.get('id')} without {dropped}: {got['entries']} {got['refusals']}"
+                )
+    return len(providers), problems
+
+
+def _rc053_negative_cases() -> dict[str, Any]:
+    def s(d: dict) -> dict:
+        return d[RC053_TOPOLOGY]
+
+    def shape(d: dict, name: str) -> dict:
+        return s(d)["entry_shapes"][name]
+
+    ports, adapters = "port_binding_list", "adapter_requirement_list"
+    provider = "binding_requirement_list"
+    return {
+        "artifact id moved": lambda d: s(d).update(
+            artifact_id="l9.schema/product-topology@2"
+        ),
+        "document id moved": lambda d: s(d)["properties"]["schema"].update(
+            const="l9.product-topology/v2"
+        ),
+        "provider_bindings retyped": lambda d: s(d)["properties"]["bindings"][
+            "fields"
+        ].update(provider_bindings="provider_binding_list"),
+        "new port field required": lambda d: shape(d, ports)["required"].append(
+            "required_capabilities"
+        ),
+        "prior port field dropped": lambda d: shape(d, ports)["fields"].pop(
+            "implementation_ref"
+        ),
+        "prior port rule rewritten": lambda d: shape(d, ports)[
+            "resolution"
+        ].__setitem__(1, "contract_refs_are_optional"),
+        "prior adapter rule dropped": lambda d: shape(d, adapters)["resolution"].pop(3),
+        "undeclared token list shape": lambda d: s(d)["entry_shapes"].pop(
+            "capability_token_list"
+        ),
+        "shape widened to product_bindings": lambda d: shape(d, provider)[
+            "applies_to"
+        ].append("properties.bindings.fields.product_bindings"),
+        "shape applied to descriptive entries": lambda d: shape(d, provider).pop(
+            "applies_when"
+        ),
+        "failover field added": lambda d: shape(d, provider)["fields"].update(
+            failover_order="integer"
+        ),
+        "server_version made required": lambda d: shape(d, provider)["required"].append(
+            "server_version"
+        ),
+        "own evaluation declared": lambda d: s(d)["provider_input_resolution"].update(
+            evaluation="technology_capabilities.yaml#binding_rules.unknown_capability"
+        ),
+        "any binding class accepted": lambda d: s(d)[
+            "provider_input_resolution"
+        ].update(provider_binding_source="binding_catalog.yaml#bindings"),
+        "unresolved code dropped": lambda d: s(d)["provider_input_resolution"][
+            "unresolved"
+        ].pop("port_capabilities_unjudged"),
+        "refusal code dropped": lambda d: s(d)["provider_input_resolution"][
+            "refusals"
+        ].pop("provider_name_contradicted"),
+        "refusal code invented": lambda d: s(d)["pattern_role_resolution"][
+            "refusals"
+        ].update(pattern_role_satisfied="x"),
+        "obligation_id authored": lambda d: shape(
+            d, "pattern_obligation_coordinate_list"
+        )["fields"].update(obligation_id="string"),
+        "forbidden use placeable": lambda d: s(d)["pattern_role_resolution"][
+            "source_fields"
+        ].update(forbidden="forbidden_surface"),
+        "role under a foreign operator": lambda d: s(d)["pattern_role_resolution"][
+            "source_fields"
+        ].update(guarantees="provider_choice"),
+        "ambiguous pattern item": lambda d: d["semantics/architecture_patterns.yaml"][
+            "patterns"
+        ][0]["structure"]["nodes"].append("semantic_core"),
+    }
+
+
+def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import topology_provider_inputs as tpi
+    finally:
+        sys.path.pop(0)
+    for field, value, why in _rc053_problems(docs, tpi.CODES):
+        report.fail("RC-053", RC053_TOPOLOGY, field, value, why)
+    if len(report.failures) != before:
+        return
+    ledgers = {name: _mapping(docs.get(path)) for name, path in tpi.LEDGERS.items()}
+    try:
+        passes, failures, falsified = tpi.run_suite(root / RC053_FIXTURES, ledgers)
+        bound, unbound = _rc053_catalog_witness(tpi, ledgers)
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        report.fail(
+            "RC-053",
+            RC053_FIXTURES,
+            "suite",
+            type(exc).__name__,
+            f"suite could not run: {exc}",
+        )
+        return
+    for line in failures + unbound:
+        report.fail("RC-053", RC053_FIXTURES, "suite", line[:80], line)
+    missing = sorted(set().union(*tpi.CODES.values()) - falsified)
+    if missing or not passes or not bound:
+        report.fail(
+            "RC-053",
+            RC053_FIXTURES,
+            "falsifies",
+            missing,
+            "every declared code needs a falsifying fixture, and the suite a provider binding",
+        )
+    rejected = 0
+    for label, mutate in _rc053_negative_cases().items():
+        mutated = {
+            path: copy.deepcopy(docs[path])
+            for path in (
+                RC053_TOPOLOGY,
+                "semantics/architecture_patterns.yaml",
+                "semantics/port_obligation_ir.schema.yaml",
+                "semantics/technology_capabilities.yaml",
+            )
+        }
+        mutate(mutated)
+        if _rc053_problems(mutated, tpi.CODES):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-053",
+                RC053_TOPOLOGY,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    if len(report.failures) == before:
+        negatives = sum(1 for line in passes if line.startswith("negative "))
+        report.ok(
+            "RC-053",
+            "product-topology@1 gains optional provider inputs and pattern role refs with every prior entry-shape "
+            "field, requirement and rule kept; compatibility is the admitted tier evaluation over class provider "
+            f"bindings; {len(passes) - negatives} positive and {negatives} negative topology cases hold, every "
+            f"declared code is falsified, {bound} registered provider binding(s) resolve through the new fields, "
+            f"and {rejected} schema mutations are rejected",
+        )
+
+
 # RC-038 Bounded selector reference closure (l9.selector-model/global@2,
 # semantics/selector_model_v2.yaml; campaign scu-2026-12 lane F1, decisions
 # F1-D1..D4). Version 2 of the selector language admits exactly one reference
@@ -22451,6 +22883,493 @@ def check_rc051(docs: dict[str, dict], report: Report) -> None:
             "requirement-model@2 is @1 (byte-pinned) plus the stated entry-contract delta and one "
             "replaced closure rule; its acceptance cases partition every closure and every UNKNOWN "
             f"names its owner; {rejected} negative cases rejected",
+        )
+
+
+# RC-052 (ADR-055). l9.schema/structural-requirements-ir@1 completes the declared
+# l9.structural-requirements-ir/v1 with a closed constraint grammar, and
+# l9.binding/json-schema-2020-12@2 maps every construct of that grammar, and nothing
+# else, to an enforcing JSON Schema 2020-12 keyword. @1 of the binding keeps its bytes.
+# The grammar tables of the schema, the reference validator and the binding are compared
+# as sets, so a construct added to one of them alone fails. The one format pattern is
+# decided against the calendar. The reference suite scripts/structural_requirements_ir.py
+# runs over ops/fixtures/structural-requirements-ir/ and every case must pass.
+RC052_SCHEMA = "semantics/structural_requirements_ir.schema.yaml"
+RC052_ARTIFACT = "l9.schema/structural-requirements-ir@1"
+RC052_IR = "l9.structural-requirements-ir/v1"
+RC052_CLASS = "structural_requirements_ir"
+RC052_FIXTURES = "ops/fixtures/structural-requirements-ir"
+RC052_BINDINGS = "semantics/binding_catalog.yaml"
+RC052_BINDING_V1 = "l9.binding/json-schema-2020-12@1"
+RC052_BINDING_V2 = "l9.binding/json-schema-2020-12@2"
+# Canonical-JSON sha256 of the @1 binding entry as admitted.
+RC052_BINDING_V1_DIGEST = (
+    "a0279a5809793228c8ee571cc4feadc55e70f642e3854b8705d0f628ef6769de"
+)
+RC052_MAPS = {
+    "min_length": "minLength",
+    "max_length": "maxLength",
+    "pattern": "pattern",
+    "format": "pattern",
+    "minimum": "minimum",
+    "maximum": "maximum",
+    "exclusive_minimum": "exclusiveMinimum",
+    "exclusive_maximum": "exclusiveMaximum",
+    "properties": "properties",
+    "required": "required",
+    "additional_properties": "additionalProperties",
+    "property_names": "propertyNames",
+    "min_properties": "minProperties",
+    "max_properties": "maxProperties",
+    "items": "items",
+    "min_items": "minItems",
+    "max_items": "maxItems",
+    "unique_items": "uniqueItems",
+    "const": "const",
+    "enum": "enum",
+    "definition": "$ref",
+    "definitions": "$defs",
+    "all_of": "allOf",
+    "any_of": "anyOf",
+    "one_of": "oneOf",
+    "not": "not",
+    "when": "if",
+    "then": "then",
+    "else": "else",
+}
+RC052_END_OF_INPUT = r"(?![\s\S])"
+RC052_IGNORABLE = frozenset(
+    {
+        "$comment",
+        "title",
+        "description",
+        "default",
+        "examples",
+        "deprecated",
+        "readOnly",
+        "writeOnly",
+    }
+)
+RC052_RULES = frozenset(
+    {
+        "required_contract_field_maps_to_required_json_schema_field",
+        "enum_maps_to_enum",
+        "unknown_semantic_type_fails_closed",
+        "binding_does_not_invent_field_type",
+        "every_constraint_of_the_source_is_emitted_as_an_enforcing_keyword",
+        "no_source_construct_is_preserved_only_as_metadata",
+        "no_emitted_keyword_adds_a_constraint_the_source_does_not_state",
+        "format_is_never_emitted_because_2020_12_defines_it_as_an_annotation_unless_the_format_assertion_vocabulary_is_active",
+        "a_format_outside_format_map_is_refused_as_format_not_exactly_enforceable",
+        "provenance_is_a_digest_reference_and_never_an_equivalence_input",
+        "an_observed_schema_is_judged_only_by_its_enforcing_keywords",
+        "a_source_with_unresolved_entries_never_yields_a_result_better_than_unresolved_for_its_contract",
+        "one_source_has_exactly_one_rendering",
+    }
+)
+
+
+def _rc052_date_time_errors(text: str) -> list[str]:
+    """Strings the date-time pattern decides differently from the calendar and the clock."""
+    # The pattern ends in the one end-of-input anchor its rendering replaces.
+    if not text.endswith("$"):
+        return ["pattern does not end at the end of input"]
+    rendered = re.compile(text[:-1] + RC052_END_OF_INPUT)
+
+    def leap(year: int) -> bool:
+        return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+    want: dict[str, bool] = {}
+    for year in (0, 1, 4, 1900, 1999, 2000, 2023, 2024, 2100, 2400, 9999):
+        lengths = [31, 29 if leap(year) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        for month in range(14):
+            for day in range(33):
+                real = 1 <= month <= 12 and 1 <= day <= lengths[month - 1]
+                want[f"{year:04}-{month:02}-{day:02}T00:00:00Z"] = real
+    for year in range(10000):
+        want[f"{year:04}-02-29T00:00:00Z"] = leap(year)
+    for hour in range(25):
+        for minute in (0, 59, 60):
+            real = hour < 24 and minute < 60
+            want[f"2024-02-29T{hour:02}:{minute:02}:00Z"] = real
+            for sign in "+-":
+                offset = f"{sign}{hour:02}:{minute:02}"
+                want[f"2024-02-29T00:00:00{offset}"] = real
+    good = "2024-02-29T23:59:59"
+    for tail in ("Z", "z", ".0Z", ".123456789012Z", "-00:00"):
+        want[good + tail] = True
+    want[good.replace("T", "t") + "Z"] = True
+    for tail in ("", ".Z", "Z\n", "ZZ", "+0000", "+00", " Z", ",5Z"):
+        want[good + tail] = False
+    want.update(
+        dict.fromkeys(
+            (
+                "2016-12-31T23:59:60Z",
+                "2024-02-29 23:59:59Z",
+                " 2024-02-29T23:59:59Z",
+                "24-02-29T23:59:59Z",
+                "\u0662024-02-29T23:59:59Z",
+            ),
+            False,
+        )
+    )
+    return [s for s, ok in want.items() if bool(rendered.search(s)) is not ok]
+
+
+def _rc052_problems(
+    docs: dict[str, dict], reference: Any
+) -> list[tuple[str, str, object, str]]:
+    """Every relation RC-052 states, without the @1 byte pin."""
+    schema = _mapping(docs.get(RC052_SCHEMA))
+    if not schema:
+        return [(RC052_SCHEMA, "file", None, "schema missing or unparsable")]
+    out: list[tuple[str, str, object, str]] = []
+
+    def need(ok: bool, path: str, field: str, value: object, why: str) -> None:
+        if not ok:
+            out.append((path, field, value, why))
+
+    for field, want in (
+        ("schema", "l9.schema-definition/v1"),
+        ("canonical", True),
+        ("artifact_id", RC052_ARTIFACT),
+    ):
+        got = schema.get(field)
+        need(got == want, RC052_SCHEMA, field, got, f"expected {want!r}")
+    const = _mapping(_mapping(schema.get("properties")).get("schema")).get("const")
+    need(const == RC052_IR, RC052_SCHEMA, "properties.schema.const", const, RC052_IR)
+    governed = _mapping(schema.get("governed_by"))
+    known = {
+        _mapping(c).get("id")
+        for c in _list(_mapping(docs.get("semantics/contracts.yaml")).get("contracts"))
+    }
+    refs = _list(governed.get("contracts"))
+    need(
+        set(governed) == {"contracts"} and bool(refs) and set(refs) <= known,
+        RC052_SCHEMA,
+        "governed_by",
+        governed,
+        "an IR schema names defined contracts and no profile",
+    )
+    manifest = _mapping(docs.get("semantics/generic_compiler_manifest.yaml"))
+    listed = _list(_mapping(manifest.get("requires")).get("artifact_schemas"))
+    count = listed.count(Path(RC052_SCHEMA).name)
+    need(
+        count == 1,
+        "semantics/generic_compiler_manifest.yaml",
+        "requires.artifact_schemas",
+        count,
+        "schema not listed exactly once",
+    )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
+    entry = [
+        (e.get("semantic_class"), e.get("schema"))
+        for e in irs
+        if e.get("id") == RC052_IR
+    ]
+    need(
+        entry == [(RC052_CLASS, RC052_ARTIFACT)],
+        "semantics/ir_catalog.yaml",
+        f"irs[{RC052_IR}]",
+        entry,
+        "exactly one entry that names this schema",
+    )
+    moves = [_mapping(t) for t in _list(catalog.get("allowed_transitions"))]
+    need(
+        {
+            "from": "l9.contract-ir/v1",
+            "to": RC052_IR,
+            "operations": ["derivation"],
+        }
+        in moves,
+        "semantics/ir_catalog.yaml",
+        "allowed_transitions",
+        RC052_IR,
+        "the transition every document's provenance names is not admitted",
+    )
+    # enforcement.semantic_rules is UNKNOWN because no stage consumes this IR.
+    consumed = RC052_CLASS in json.dumps(
+        docs.get("semantics/compilation_profiles.yaml"), default=str
+    )
+    enforcement = str(_mapping(schema.get("enforcement")).get("semantic_rules") or "")
+    need(
+        enforcement.startswith("UNKNOWN") is not consumed,
+        RC052_SCHEMA,
+        "enforcement.semantic_rules",
+        enforcement[:40],
+        "a stage consumes this IR iff its solver is named",
+    )
+
+    # The grammar, stated three times: schema text, reference validator, binding.
+    grammar = _mapping(schema.get("grammar"))
+    types = _mapping(grammar.get("semantic_types"))
+    stated = {
+        str(name): tuple(_list(_mapping(t).get("constraints")))
+        for name, t in types.items()
+    }
+    for field, got, want in (
+        ("grammar.semantic_types", stated, reference.TYPE_CONSTRAINTS),
+        (
+            "grammar.semantic_types.always_stated",
+            {
+                n: tuple(_list(_mapping(t).get("always_stated")))
+                for n, t in types.items()
+                if _mapping(t).get("always_stated")
+            },
+            reference.ALWAYS_STATED,
+        ),
+        (
+            "grammar.node_kinds",
+            set(_mapping(grammar.get("node_kinds"))),
+            set(reference.NODE_KINDS),
+        ),
+        (
+            "grammar.constraints",
+            set(_mapping(grammar.get("constraints"))),
+            {c for names in reference.TYPE_CONSTRAINTS.values() for c in names},
+        ),
+        (
+            "grammar.formats",
+            set(_mapping(grammar.get("formats"))),
+            set(reference.FORMATS),
+        ),
+        (
+            "unresolved_reasons",
+            set(_mapping(schema.get("unresolved_reasons"))),
+            set(reference.UNRESOLVED_REASONS),
+        ),
+    ):
+        need(
+            got == want,
+            RC052_SCHEMA,
+            field,
+            str(got)[:80],
+            "differs from the reference validator",
+        )
+
+    bindings = [
+        _mapping(b) for b in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings"))
+    ]
+    v1 = [b for b in bindings if b.get("id") == RC052_BINDING_V1]
+    v2 = [b for b in bindings if b.get("id") == RC052_BINDING_V2]
+    successors = [b for b in bindings if b.get("successor_of") == RC052_BINDING_V1]
+    need(
+        len(v1) == len(v2) == len(successors) == 1 and successors == v2,
+        RC052_BINDINGS,
+        "bindings",
+        [len(v1), len(v2), len(successors)],
+        "exactly one @1 and one @2, its only successor",
+    )
+    if out:
+        return out
+    old, new = v1[0], v2[0]
+
+    def bind(ok: bool, field: str, value: object, why: str) -> None:
+        need(ok, RC052_BINDINGS, f"{RC052_BINDING_V2}.{field}", value, why)
+
+    for field in ("class", "source_ir", "target_ir", "target", "schema_uri"):
+        bind(new.get(field) == old.get(field), field, new.get(field), "differs from @1")
+    bind(
+        new.get("schema_ref") == RC052_ARTIFACT,
+        "schema_ref",
+        new.get("schema_ref"),
+        RC052_ARTIFACT,
+    )
+    type_map = _mapping(new.get("semantic_type_map"))
+    bind(
+        type_map
+        == {**_mapping(old.get("semantic_type_map")), "null": {"type": "null"}},
+        "semantic_type_map",
+        sorted(map(str, type_map)),
+        "must be the @1 map plus null",
+    )
+    bind(set(type_map) == set(types), "semantic_type_map", None, "must map every type")
+    maps = _mapping(new.get("maps"))
+    bind(
+        set(maps) == reference.grammar_constructs(),
+        "maps",
+        sorted(set(maps) ^ reference.grammar_constructs()),
+        "must map every construct of the grammar and nothing else",
+    )
+    bind(
+        maps == RC052_MAPS,
+        "maps",
+        sorted(k for k in maps if maps[k] != RC052_MAPS.get(k)),
+        "maps a construct to a keyword that does not enforce it",
+    )
+    formats = _mapping(new.get("format_map"))
+    bind(
+        set(formats) == set(reference.FORMATS),
+        "format_map",
+        sorted(formats),
+        "must map every format",
+    )
+    for name, text in formats.items():
+        why = reference.pattern_problem(text) if isinstance(text, str) else "not text"
+        errors = [why] if why else _rc052_date_time_errors(text)
+        bind(not errors, f"format_map.{name}", errors[:3], "is not the format exactly")
+    rendering = str(_mapping(new.get("value_rendering")).get("pattern") or "")
+    bind(
+        RC052_END_OF_INPUT in rendering,
+        "value_rendering.pattern",
+        rendering[:40],
+        "must state how the end of input is rendered",
+    )
+    ignored = _list(_mapping(new.get("observation")).get("ignored"))
+    bind(
+        set(ignored) <= RC052_IGNORABLE,
+        "observation.ignored",
+        sorted(set(ignored) - RC052_IGNORABLE),
+        "ignores a keyword that can enforce",
+    )
+    bind(
+        frozenset(_list(new.get("rules"))) == RC052_RULES,
+        "rules",
+        sorted(set(_list(new.get("rules"))) ^ RC052_RULES),
+        "rule set differs",
+    )
+    return out
+
+
+def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import structural_requirements_ir as reference
+    finally:
+        sys.path.pop(0)
+    for path, field, value, why in _rc052_problems(docs, reference):
+        report.fail("RC-052", path, field, value, why)
+    for entry in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings")):
+        if _mapping(entry).get("id") == RC052_BINDING_V1:
+            got = _rc034_digest(entry)
+            if got != RC052_BINDING_V1_DIGEST:
+                report.fail(
+                    "RC-052",
+                    RC052_BINDINGS,
+                    RC052_BINDING_V1,
+                    got[:16],
+                    "changed in place",
+                )
+    if len(report.failures) != before:
+        return
+
+    # Negative controls run on the relations alone, so none is rejected by the @1 pin.
+    def binding(d: dict) -> dict:
+        return next(
+            b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V2
+        )
+
+    def ir(d: dict) -> dict:
+        irs = d["semantics/ir_catalog.yaml"]["irs"]
+        return next(e for e in irs if e["id"] == RC052_IR)
+
+    def date_time(d: dict, old: str, new: str) -> None:
+        formats = binding(d)["format_map"]
+        name = next(iter(formats))
+        if old not in formats[name]:
+            raise ValueError(old)
+        formats[name] = formats[name].replace(old, new)
+
+    mutations = {
+        "IR names no schema": lambda d: ir(d).pop("schema"),
+        "manifest omits the schema": lambda d: d[
+            "semantics/generic_compiler_manifest.yaml"
+        ]["requires"]["artifact_schemas"].remove(Path(RC052_SCHEMA).name),
+        "schema governs a profile": lambda d: d[RC052_SCHEMA]["governed_by"].update(
+            projection_profile_ref="l9.projection/x@1"
+        ),
+        "solver claimed though no stage consumes the IR": lambda d: d[RC052_SCHEMA][
+            "enforcement"
+        ].update(semantic_rules="contract-semantic/v1"),
+        "construct added to the schema alone": lambda d: d[RC052_SCHEMA]["grammar"][
+            "constraints"
+        ].update(multiple_of="Integer literal."),
+        "type loses a constraint": lambda d: d[RC052_SCHEMA]["grammar"][
+            "semantic_types"
+        ]["string"]["constraints"].remove("pattern"),
+        "openness gains a default": lambda d: d[RC052_SCHEMA]["grammar"][
+            "semantic_types"
+        ]["object"]["always_stated"].remove("additional_properties"),
+        "construct left unmapped": lambda d: binding(d)["maps"].pop(
+            "additional_properties"
+        ),
+        "construct kept only as metadata": lambda d: binding(d)["maps"].update(
+            unique_items="$comment"
+        ),
+        "construct mapped to a weaker keyword": lambda d: binding(d)["maps"].update(
+            one_of="anyOf"
+        ),
+        "keyword mapped from nothing": lambda d: binding(d)["maps"].update(
+            multiple_of="multipleOf"
+        ),
+        "format emitted as an annotation": lambda d: binding(d)["maps"].update(
+            format="format"
+        ),
+        "type map weakened": lambda d: binding(d)["semantic_type_map"]["reference"].pop(
+            "minLength"
+        ),
+        "format without a pattern": lambda d: binding(d)["format_map"].update(
+            date="full-date"
+        ),
+        "date-time accepts a leap second": lambda d: date_time(
+            d, ":[0-5][0-9](?:\\.", ":(?:[0-5][0-9]|60)(?:\\."
+        ),
+        "date-time accepts 30 February": lambda d: date_time(d, "2[0-8]", "2[0-9]|30"),
+        "date-time forgets the century rule": lambda d: date_time(
+            d, "[02468][048]|[13579][26]", "[0-9]{2}"
+        ),
+        "date-time is not anchored": lambda d: date_time(d, "^", ""),
+        "end of input rendered as $": lambda d: binding(d)["value_rendering"].update(
+            pattern="The dialect text, unchanged."
+        ),
+        "observation ignores a constraint": lambda d: binding(d)["observation"][
+            "ignored"
+        ].append("minLength"),
+        "observation ignores format": lambda d: binding(d)["observation"][
+            "ignored"
+        ].append("format"),
+        "source copy judged as equivalence": lambda d: binding(d)["rules"].remove(
+            "provenance_is_a_digest_reference_and_never_an_equivalence_input"
+        ),
+        "wrong predecessor": lambda d: binding(d).update(successor_of="pytest/v1"),
+        "binding names another schema": lambda d: binding(d).update(
+            schema_ref="l9.schema/law-ir@1"
+        ),
+    }
+    touched = (
+        RC052_SCHEMA,
+        RC052_BINDINGS,
+        "semantics/ir_catalog.yaml",
+        "semantics/generic_compiler_manifest.yaml",
+    )
+    rejected = 0
+    for label, mutate in mutations.items():
+        d = {**docs, **{path: copy.deepcopy(docs[path]) for path in touched}}
+        mutate(d)
+        if _rc052_problems(d, reference):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-052", RC052_SCHEMA, "negative case", label, "mutation was accepted"
+            )
+    try:
+        passes, failures = reference.run_suite(
+            root / RC052_FIXTURES, root / RC052_SCHEMA
+        )
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        passes, failures = [], [f"suite could not run: {type(exc).__name__}: {exc}"]
+    for line in failures or ([] if passes else ["suite reported no case"]):
+        report.fail("RC-052", RC052_FIXTURES, "suite", line[:80], line)
+    if len(report.failures) == before:
+        report.ok(
+            "RC-052",
+            f"{RC052_ARTIFACT} is the schema {RC052_IR} names, listed once under artifact_schemas; its grammar "
+            f"equals the reference validator's and {RC052_BINDING_V2} maps each of its {len(RC052_MAPS)} constructs "
+            f"and {len(reference.TYPE_CONSTRAINTS)} types to an enforcing keyword and no other; the date-time "
+            f"pattern agrees with the calendar; {RC052_BINDING_V1} is unchanged by digest; {rejected} negative "
+            f"cases rejected; suite {len(passes)} passed, 0 failed",
         )
 
 
@@ -25807,6 +26726,7 @@ def main(argv: list[str]) -> int:
     rc034_cases = check_rc034(docs, report)
     check_rc035(root, docs, report)
     check_rc036(root, docs, report)
+    check_rc053(root, docs, report)
     check_rc045(root, docs, report)
     rc037_cases = check_rc037(docs, report)
     check_rc038(docs, report)
@@ -25818,6 +26738,7 @@ def main(argv: list[str]) -> int:
     check_rc048(docs, report)
     check_rc049(root, docs, report)
     check_rc051(docs, report)
+    check_rc052(root, docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)
     check_rc044(docs, report)
