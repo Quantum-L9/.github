@@ -258,6 +258,10 @@ negative:
   set: {bindings.provider_bindings.0.server_version: '>=2.0'}
   falsifies: [server_version_invalid]
   expect: {refusals: [server_version_invalid], entries: [{result: null, invalid: [server_version_invalid], unresolved: [], required: {}, optional: {}}]}
+- id: a_version_that_ends_in_a_line_feed_is_refused
+  set: {bindings.provider_bindings.0.server_version: "2.4\n"}
+  falsifies: [server_version_invalid]
+  expect: {refusals: [server_version_invalid], entries: [{result: null, invalid: [server_version_invalid], unresolved: [], required: {}, optional: {}}]}
 - id: a_capability_in_both_lists_is_refused
   set: {ports.outbound.0.optional_capabilities: [transactions]}
   falsifies: [capability_list_invalid]
