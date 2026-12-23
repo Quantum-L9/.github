@@ -92,6 +92,7 @@ An audit of Quantum-L9/.github#452 found places where the text and its checks di
 | An inbound port that serves nothing | Never generated and never ambiguous. It is bound or unresolved, as under @1. Each rule that says "every operation it serves" also says "at least one". |
 | Node limit and free text | A mapping key is not counted. An enum value, a path segment and a record member may be white space only, but not empty. |
 | Who settles an external effect | Another operation than the one the document states, because that document commits nothing. |
+| A surface id as a Python name | Refused when it is a keyword or when Python would read it as another name, because Python reads every identifier in its NFKC form. |
 | A principal the caller did not name | `principal_ref` is absent when `tenant.actor` equals `tenant.org_id`. The Gate SDK writes the organization there when no actor was named (`src/constellation_node_sdk/transport/tenant.py` at `8cbbf01e`). An actor whose id equals the organization's is refused too. |
 | An implementation beside a fully generable port | Ambiguous under both @2 bindings, and only for what the binding could generate. |
 

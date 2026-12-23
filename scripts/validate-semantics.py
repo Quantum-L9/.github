@@ -25962,7 +25962,8 @@ RC054_DELTA: dict[str, tuple[dict[str, str], tuple[str, ...], tuple[str, ...]]] 
             "an_inbound_port_with_an_implementation_ref_is_ambiguous_and_fails_closed_exactly_when_it_serves_at_least_one_surface_and_every_surface_it_serves_is_generable",
             "an_outbound_port_that_generated_behavior_calls_is_injected_by_the_consumer_and_a_bound_implementation_of_it_is_offered_and_never_constructed",
             "generated_behavior_is_realized_only_through_l9_binding_python_behavior_at_1",
-            "every_generable_public_programmatic_surface_is_exported_as_one_generated_callable_named_by_its_id_and_an_id_that_is_not_a_python_identifier_is_refused",
+            "every_generable_public_programmatic_surface_is_exported_as_one_generated_callable_named_by_its_id_and_an_id_that_is_not_a_python_identifier_or_is_a_python_keyword_or_differs_from_its_nfkc_form_is_refused",
+            "two_public_programmatic_surface_ids_with_one_nfkc_form_are_refused_when_either_surface_is_generable",
             "a_public_programmatic_surface_with_a_behavior_contract_ref_is_never_realized_by_a_bound_implementation",
             "a_public_programmatic_surface_without_a_behavior_contract_ref_is_realized_as_l9_binding_python_dependency_package_at_1_realizes_it",
             RC054_EXPLICIT_RULE,
@@ -26686,6 +26687,14 @@ def _rc054_negative_cases() -> dict[str, Any]:
         "dependency @2 selection weakened": lambda d: ref(d, dependency)["selection"][
             "python_ecosystem"
         ]["incompatible_when_any"].pop(),
+        "dependency @2 exports a python keyword": lambda d: _reword(
+            ref(d, dependency)["rules"], "_or_is_a_python_keyword"
+        ),
+        "dependency @2 exports two ids under one name": lambda d: ref(d, dependency)[
+            "rules"
+        ].remove(
+            "two_public_programmatic_surface_ids_with_one_nfkc_form_are_refused_when_either_surface_is_generable"
+        ),
         "dependency @2 gains a composition root": lambda d: ref(d, dependency)[
             "maps"
         ].update(composition_root="x"),
