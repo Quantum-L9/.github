@@ -10,7 +10,8 @@ Read-only: it selects no provider and writes nothing.
 
 It reads only product_topology entries that carry the new inputs. It does not resolve
 contracts, capabilities or ports: a degradation contract is checked for being named,
-and its resolution through the product contract authority is the compiler's.
+and its resolution through the product contract authority is the compiler's. It derives
+no obligation, so an obligation nobody places is reported by the port-obligation deriver.
 
 An entry with an invalid input is refused and not evaluated: its result is null and
 "invalid" names the refusals (ADR-056, "Put to the owner", 3).

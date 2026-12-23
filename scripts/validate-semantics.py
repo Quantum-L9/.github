@@ -19343,6 +19343,17 @@ def _rc053_problems(
         source_fields,
         "each source field has one admitted operator, and a forbidden use has none",
     )
+    reporter = _mapping(roles.get("unplaced_obligation"))
+    need(
+        reporter.get("reported_in")
+        == "port_obligation_ir.schema.yaml#properties.unresolved"
+        and bool(_mapping(_resolve_ref(docs, str(reporter.get("reported_in")))))
+        and "port-obligation deriver" in str(reporter.get("reported_by"))
+        and "reported" not in str(roles.get("rule")),
+        "pattern_role_resolution.unplaced_obligation",
+        reporter,
+        "an unplaced obligation is reported by the port-obligation deriver, never by this check",
+    )
     for pattern in _list(
         _mapping(docs.get("semantics/architecture_patterns.yaml")).get("patterns")
     ):
@@ -19499,6 +19510,12 @@ def _rc053_negative_cases() -> dict[str, Any]:
         "forbidden use placeable": lambda d: s(d)["pattern_role_resolution"][
             "source_fields"
         ].update(forbidden="forbidden_surface"),
+        "unplaced obligation without a reporter": lambda d: s(d)[
+            "pattern_role_resolution"
+        ].pop("unplaced_obligation"),
+        "topology check named as the reporter": lambda d: s(d)[
+            "pattern_role_resolution"
+        ]["unplaced_obligation"].update(reported_by="The check of this block."),
         "role under a foreign operator": lambda d: s(d)["pattern_role_resolution"][
             "source_fields"
         ].update(guarantees="provider_choice"),

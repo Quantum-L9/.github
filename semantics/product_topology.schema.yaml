@@ -667,7 +667,12 @@ pattern_role_resolution:
     architecture_obligations: capability_requirement
   rule: Each coordinate places one obligation of one selected pattern on the declaring port or adapter. Several entries may
     carry one obligation. An edge follows from the roles at both ends and a forbidden use is placed nowhere, so neither has
-    a coordinate. An obligation no entry places stays unresolved and is reported, never dropped.
+    a coordinate.
+  unplaced_obligation:
+    state: An obligation no entry places stays unresolved and is never dropped.
+    reported_by: The port-obligation deriver. A compiler that derives obligations also lists it in its residual record.
+      The check of this block derives no obligation, so it reports only its refusals.
+    reported_in: port_obligation_ir.schema.yaml#properties.unresolved
   refusals:
     pattern_role_holder_unidentified: A port declares pattern_role_refs and no port_ref, or an adapter declares them and
       no adapter_ref, so no obligation can be placed on it.
