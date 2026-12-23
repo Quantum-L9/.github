@@ -11,7 +11,7 @@ Not canonical, and not a release record. The change is in `semantics/`; the deci
 - `edits` change the `base` document, in order; `change` says the same in words.
 - `rule` is the only rule the document breaks. Compare the set of rules; paths and values are not part of the verdict.
 - `generable: true` asks whether the document's own content may support a generable disposition. Those documents are valid without the question.
-- Judge the text, not a parsed copy. A repeated mapping key and an ambiguous plain scalar are decided on the text alone, and a text that fails there is not read further.
+- Judge the text, not a parsed copy. A repeated mapping key, an ambiguous plain scalar and a raw U+0085, U+2028 or U+2029 are decided on the text alone, and a text that fails there is not read further.
 
 `specimens/index.yaml` lists the six specimens with both digests. `semantic_digest` is recorded in ImplementationIR provenance, `file_digest` in a topology's `contracts.behavior`.
 

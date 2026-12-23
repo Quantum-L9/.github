@@ -26259,7 +26259,7 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
         "a reserved parameter name is not stated",
     )
     # the bounds of a read value stand in the schema, the binding and the check
-    depth, values = checker.MAX_OPAQUE_DEPTH, checker.MAX_OPAQUE_VALUES
+    limits_read = [*checker.REQUEST_LIMITS, *checker.ANSWER_LIMITS]
     for path, sorts, bound in (
         (RC054_SCHEMA, _mapping(schema.get("sorts")), "2^64"),
         (
@@ -26274,11 +26274,10 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
         need(
             checker.MAX_INT == 2**64 - 1
             and bound in str(sorts.get("int") or "")
-            and re.search(rf"\b{depth}\b", opaque) is not None
-            and re.search(rf"\b{values}\b", opaque) is not None,
+            and all(re.search(rf"\b{n}\b", opaque) for n in limits_read),
             path,
             "sorts.opaque",
-            [bound, depth, values],
+            [bound, *limits_read],
             "the bounds of a read value differ from scripts/behavior_contract.py",
         )
     # what the grammar reuses exists where it says
@@ -26527,6 +26526,9 @@ def _rc054_negative_cases() -> dict[str, Any]:
             "operation_classes"
         ]["commit"].update(unanswered_call="not_committed"),
         "integer bound dropped": lambda d: schema(d)["sorts"].update(int="Integer."),
+        "answers bound like requests": lambda d: schema(d)["sorts"].update(
+            opaque=schema(d)["sorts"]["opaque"].replace("1024", "128")
+        ),
         "opaque bounds dropped from the binding": lambda d: ref(d, RC054_BEHAVIOR)[
             "maps"
         ]["sorts"].update(opaque="Any JSON value."),

@@ -47,8 +47,8 @@ STRUCTURAL = "structural"
 # --- rule strings (behavior_contract.schema.yaml#semantic_rules) --------------
 R_FIELDS = "every_object_carries_only_the_fields_this_schema_names_and_an_unknown_field_is_invalid"
 R_LIMITS = "the_document_nests_and_grows_within_the_limits_enforcement_states"
-R_SCALAR = (
-    "every_plain_scalar_has_one_value_in_yaml_1_1_and_in_the_yaml_1_2_core_schema"
+R_ONE_READING = (
+    "the_text_reads_the_same_under_yaml_1_1_and_under_the_yaml_1_2_core_schema"
 )
 R_STEP = "every_step_is_exactly_one_of_derive_read_or_guard_and_every_target_is_exactly_one_of_outcome_or_effect"
 R_NAMES = "every_name_has_the_declared_form_and_is_declared_exactly_once_before_it_is_read_and_reserved_names_are_not_declared"
@@ -97,8 +97,10 @@ R_AUTHORITY = "a_document_adds_no_authority_and_grants_no_admission_routing_cred
 MAX_DEPTH = 256
 MAX_NODES = 50_000
 MAX_INT = 2**64 - 1  # of a constant and of an integer read (schema sorts.int)
-MAX_OPAQUE_DEPTH = 128
-MAX_OPAQUE_VALUES = 1_000_000
+# (containers inside each other, values) of an opaque value, by where it is read
+REQUEST_LIMITS = (128, 1_000_000)
+ANSWER_LIMITS = (1024, 16_000_000)
+YAML_1_1_BREAKS = re.compile("[\u0085\u2028\u2029]")
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 COMPARES = re.compile(rf"{NAME.pattern}\.{NAME.pattern}")
 BUILT_IN_SORTS = frozenset({"bool", "int", "string", "digest", "opaque"})
@@ -222,9 +224,18 @@ def _core_value(text: str) -> Any:
 
 
 def _text_problems(text: str) -> list[Problem]:
-    """Plain scalars that YAML 1.1 (PyYAML) and the YAML 1.2 core schema read apart, and
-    nesting past the limit, which is refused before anything is built from it."""
-    out: list[Problem] = []
+    """What YAML 1.1 (PyYAML) and the YAML 1.2 core schema read apart, and nesting past
+    the limit, which is refused before anything is built from it."""
+    out = [
+        Problem(
+            R_ONE_READING,
+            f"line {text.count(chr(10), 0, found.start()) + 1}",
+            f"U+{ord(found.group()):04X}",
+        )
+        for found in YAML_1_1_BREAKS.finditer(text)
+    ]
+    if out:  # such a character can also make the text unparsable
+        return out
     depth = 0
     resolver = yaml.SafeLoader("")
     judged: dict[str, bool] = {}
@@ -250,7 +261,7 @@ def _text_problems(text: str) -> list[Problem]:
                 judged[value] = repr(old) == repr(new)
         if not judged[value]:
             mark = event.start_mark
-            out.append(Problem(R_SCALAR, f"line {mark.line + 1}", value))
+            out.append(Problem(R_ONE_READING, f"line {mark.line + 1}", value))
     return out
 
 
@@ -711,8 +722,27 @@ class _Checker:
             self.refuse(rule, path, f"{sort} for {slot.sort}")
 
     # --- digests ----------------------------------------------------------------
-    def leaves(self, node: Any, site: Site) -> Iterable[tuple[str | None, bool, Any]]:
-        """(sort, is constant, value) of every leaf of an already checked value."""
+    def digested_constants(self, node: Any) -> Iterable[int]:
+        """Every integer constant that can become part of the digested value *node*."""
+        if not isinstance(node, dict):
+            return
+        value, args = node.get("const"), node.get("args")
+        if isinstance(value, int) and not isinstance(value, bool):
+            yield value
+        parts: list[Any] = []
+        if isinstance(node.get("record"), dict):
+            parts = list(node["record"].values())
+        elif isinstance(node.get("list"), list):
+            parts = node["list"]
+        elif isinstance(args, list) and node.get("op") in ("add", "sub"):
+            parts = args
+        elif isinstance(args, list) and node.get("op") == "ite":
+            parts = args[1:]
+        for part in parts:
+            yield from self.digested_constants(part)
+
+    def leaves(self, node: Any, site: Site) -> Iterable[tuple[str | None, bool]]:
+        """(sort, is constant) of every leaf of an already checked value."""
         if isinstance(node, dict) and isinstance(node.get("record"), dict):
             for value in node["record"].values():
                 yield from self.leaves(value, site)
@@ -720,13 +750,11 @@ class _Checker:
             for value in node["list"]:
                 yield from self.leaves(value, site)
         elif isinstance(node, dict) and set(node) == {"const"}:
-            value = node["const"]
-            is_int = isinstance(value, int) and not isinstance(value, bool)
-            yield ("int" if is_int else "constant"), True, value
+            yield None, True
         else:
             quiet = _Checker(self.doc)
             quiet.enums = self.enums
-            yield quiet.expression(node, site, "$", R_NAMES), False, None
+            yield quiet.expression(node, site, "$", R_NAMES), False
 
     def digest(self, step: dict, site: Site, path: str) -> None:
         node = step["value"]
@@ -747,12 +775,13 @@ class _Checker:
         self.member(node["of"], site, f"{here}.of", R_NAMES, absent=False)
         refusable = False
         if node["canonicalization"] == "rfc8785":
-            for sort, constant, value in self.leaves(node["of"], site):
-                if constant:
-                    if sort == "int" and abs(value) > RFC8785_MAX_INT:
-                        self.refuse(R_DIGEST, f"{here}.of", value)
-                elif sort in ("int", "opaque"):
-                    refusable = True
+            for value in self.digested_constants(node["of"]):
+                if abs(value) > RFC8785_MAX_INT:
+                    self.refuse(R_DIGEST, f"{here}.of", value)
+            refusable = any(
+                not constant and sort in ("int", "opaque")
+                for sort, constant in self.leaves(node["of"], site)
+            )
         if refusable != ("undigestible" in step):
             self.refuse(
                 R_UNDIGESTIBLE, path, "missing" if refusable else "not refusable"
@@ -1185,8 +1214,14 @@ DIGEST_TEXT = re.compile(r"(?:sha256:)?[0-9a-f]{64}")
 EXPECTED_FIELDS = {"outcome", "outcome_class", "reason_code", "contract", "value"}
 
 
-def of_sort(value: Any, sort: str, enums: Mapping[str, list[str]]) -> bool:
-    """Whether a JSON value is of *sort* (schema sorts); null is of none."""
+def of_sort(
+    value: Any,
+    sort: str,
+    enums: Mapping[str, list[str]],
+    limits: tuple[int, int] = REQUEST_LIMITS,
+) -> bool:
+    """Whether a JSON value is of *sort* (schema sorts); null is of none. *limits* are
+    those of the place an opaque value is read from."""
     if sort == "bool":
         return isinstance(value, bool)
     if sort == "int":
@@ -1196,7 +1231,7 @@ def of_sort(value: Any, sort: str, enums: Mapping[str, list[str]]) -> bool:
             and abs(value) <= MAX_INT
         )
     if sort == "opaque":
-        return value is not None and _is_json(value)
+        return value is not None and _is_json(value, limits)
     if not isinstance(value, str) or SURROGATE.search(value):
         return False
     if sort == "digest":
@@ -1204,17 +1239,18 @@ def of_sort(value: Any, sort: str, enums: Mapping[str, list[str]]) -> bool:
     return sort == "string" or value in enums[sort]
 
 
-def _is_json(value: Any) -> bool:
-    """Whether *value* is an opaque value or null: JSON within the three bounds. The value
-    limit also ends the walk of a container that holds itself."""
+def _is_json(value: Any, limits: tuple[int, int]) -> bool:
+    """Whether *value* is an opaque value or null within *limits*. They also end the walk
+    of a container that holds itself."""
+    max_depth, max_values = limits
     count, stack = 0, [(value, 0)]
     while stack:
         item, inside = stack.pop()
         count += 1
-        if count > MAX_OPAQUE_VALUES:
+        if count > max_values:
             return False
         if isinstance(item, dict | list):
-            if inside >= MAX_OPAQUE_DEPTH:
+            if inside >= max_depth:
                 return False
             if isinstance(item, dict):
                 if not all(of_sort(k, "string", {}) for k in item):
@@ -1249,7 +1285,7 @@ def _filled(
         elif values[slot["name"]] is None:
             if not slot["nullable"]:
                 return False
-        elif not of_sort(values[slot["name"]], slot["sort"], enums):
+        elif not of_sort(values[slot["name"]], slot["sort"], enums, ANSWER_LIMITS):
             return False
     return True
 

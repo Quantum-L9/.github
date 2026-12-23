@@ -60,7 +60,7 @@ A refusal can be durable: a guard selects an effect that commits only the refusa
 | Lost without it | Behavior exists only as code, so two implementations cannot be compared with a stated meaning, and a changed behavior makes nothing stale. |
 | Why reusable | It names no product, provider, language or transport. An operator is present only where at least two product concerns needed it in the campaign's operator census (2026-12-23). RFC 8785 has one product behind it, for two concerns. |
 | Smallest change | It reuses 12 operators and four node kinds of law-ir@1, two predicates and the context fields of fixture-ir@2, the canonical JSON of the projection engine, and the file resolution of the topology. New are strings, `null`, RFC 8785 digests and the step form. |
-| Witnesses | Six specimens with 98 examples. 146 falsifying cases, each refused by exactly the rule it names. |
+| Witnesses | Six specimens with 100 examples. 150 falsifying cases, each refused by exactly the rule it names. |
 
 ## Clarified after independent review
 
@@ -68,16 +68,17 @@ An independent verifier listed 13 points where two implementations of the text c
 
 | Point | Settled as |
 |---|---|
-| Size of an integer | One that is read, and a constant, is below 2^64. A computed one has no bound. |
-| Size of an opaque value | At most 128 lists and objects inside each other and 1,000,000 values. This also refuses a container that holds itself. |
-| Ports | A missing or unusable method raises before any input is read. A port does not change what it is given. |
+| Size of an integer | One that is read, and a constant, is below 2^64. A computed one has no bound, and a document that stores one guards it. |
+| Size of an opaque value | From a request: at most 128 lists and objects inside each other and 1,000,000 values. From a port: 1,024 and 16,000,000, so a record that holds a request value can be read again. This also refuses a container that holds itself. |
+| Digest of a deep value | Every admitted value is digested. A recursive serializer does not do that on every Python version. |
+| Ports and callers | A missing or unusable method raises before any input is read. Neither side changes a value while the call runs. |
 | Mappings, tuples, awaitables | The context may be any mapping; everything else is a dict. A named tuple is a tuple. `inspect.isawaitable` decides what is awaited. |
 | Order of record members | Not meaning. A generated record is in code point order. |
 | Members no input names | Not read. |
 | Reserved and compared names | No parameter is called `self`. `compares` is `<record>.<field>`. |
-| Unquoted scalars | One that YAML 1.1 and YAML 1.2 read apart is invalid. The author quotes it. |
+| Text that YAML 1.1 and 1.2 read apart | Invalid: an ambiguous unquoted scalar, a merge key, and a raw U+0085, U+2028 or U+2029. |
 | `undigestible` | Decided from the document, so its target may never be reached. |
-| RFC 8785 integer limit | Covers a constant that is digested, not one that is compared. |
+| RFC 8785 integer limit | Covers every constant that can become part of the digested value, not one that is only compared. |
 
 ## Rejected
 
