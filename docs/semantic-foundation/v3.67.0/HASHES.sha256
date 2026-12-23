@@ -1,6 +1,6 @@
 1d246a9ab5beb12520007a48faf36cf2abda446f4d7c533ad9b9a6785b6091c6  ./MANIFEST.md
 46df5eec78a3692264b778b5f747fccb82c0971b0e3dddc0a77a75ba020e89b4  ./README.md
-9aa6b4a43d4c1eddb9e7e5c04efd15837f66b448d534752098e0619569f236e9  ./RELEASE_VALIDATION.md
+e360ac77b082ae9592a19e50466cfc3230aacd4bfbc3ed480d9441a6af353e84  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -57,7 +57,7 @@ c0d9963c2a86627c1ec97af9dec68591bcc68e55b48041c63a51000d528f6d7d  ./docs/adr/ADR
 ba62a1d9ff120751a10a9dcb7b5c602e2b9ca536012f6450db479bd9075c62c8  ./docs/adr/ADR-054-admission-of-v3.64.0-requirement-model-v2.md
 ea7ef0d71d22d54133712adf65b24323c10d08739a434eeb05f170b03928363b  ./docs/adr/ADR-055-admission-of-v3.65.0-structural-requirements-ir-and-json-schema-2.md
 61fe6c5ec6180fb77ba8ccacb8cafac130b193a22a9d25d193ed9f35e5808fe7  ./docs/adr/ADR-056-provider-inputs-and-pattern-role-refs-in-product-topology.md
-fb697ca071c00cda4954b2357b0c9d20a444e6c80e7dfc265e67038b316d91c1  ./docs/adr/ADR-057-behavior-contracts-and-the-bindings-that-generate-behavior.md
+4b5b215b9d300d1cf6cdb5e1ecd383b813a73c45a297f70acca3205dd29c2f5c  ./docs/adr/ADR-057-behavior-contracts-and-the-bindings-that-generate-behavior.md
 c5c0e835476bd6bf66bb679f65e1238be5345bdb6b490b2dff595847b0cc24ca  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
@@ -76,7 +76,7 @@ c4adbeff6e953404aaafe275a13a387e9fdd0d9bd8dbe3adfa46af88cfe2a323  ./semantics/ar
 dcacdf3c2557b32f91e3048a5f7b1ff791e6eb1fbc34c975b2d64f5a8830fbbe  ./semantics/authority_resolution_projection.schema.yaml
 5272b2fe7e838cae90580793aa130ff7a420da410adbff65b0360acb26c8f58f  ./semantics/autonomy_composition.schema.yaml
 1a3796983c950c901a7fb6a3b465da2e4866175f4193f9cff7a15c43f880c0ff  ./semantics/autonomy_projection.schema.yaml
-45e37d1e68e8097add4a27750f7edf683fcd36198b42e716c08ddd3fb669ba3c  ./semantics/behavior_contract.schema.yaml
+4690b95d8b3025b7bd47f53e6c243eb777bf4fde0d05d5fe32e0afcbe83fa09b  ./semantics/behavior_contract.schema.yaml
 a29ac993dcb02abc013fb47fa3378ed69e09c13680d9c6a18a6f90c04c62d02c  ./semantics/binding_catalog.yaml
 bb73706a92bfd241606721a13fdda7eeca89f0e355230734fbaf28d8f8a9c7f6  ./semantics/canonical_sources.yaml
 9c790f706c79ede4d525806f68ff971ad3df20a988740f0c147ce95cdd381bf1  ./semantics/capabilities.yaml
