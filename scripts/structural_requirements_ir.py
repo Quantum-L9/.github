@@ -37,7 +37,6 @@ from fixture_conformance_ir import schema_violations, semantic_digest
 from law_ir import (
     MAX_DEPTH,
     MAX_NODES,
-    REV_RE,
     _apply,
     _canon,
     _closed_keys,
@@ -136,6 +135,9 @@ COUNT_RANGES = (
 MAX_INTEROPERABLE = 2**53 - 1
 IR_TRANSITION = {"from": "l9.contract-ir/v1", "to": "l9.structural-requirements-ir/v1"}
 DEFINITION_NAME = re.compile(r"[a-z][a-z0-9_]*\Z")
+# To the very end of the text: $ would also match before a final line feed.
+REVISION = re.compile(r"[0-9a-f]{40}\Z")
+SEMANTIC_DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 
 
 def grammar_constructs() -> set[str]:
@@ -187,12 +189,8 @@ def _class_end(text: str, i: int) -> int:
     i += 2 if text.startswith("[^", i) else 1
     start = i
     while i < len(text) and text[i] != "]":
-        if text.startswith(_SET_OPERATORS, i):
-            raise _Outside(f"{text[i : i + 2]} in a class")
         low, i = _class_member(text, i)
         if text[i : i + 1] == "-" and text[i + 1 : i + 2] not in ("", "]"):
-            if text.startswith("--", i):
-                raise _Outside("-- in a class")
             high, i = _class_member(text, i + 1)
             if low > high:
                 raise _Outside(f"class range {low!r} to {high!r} descends")
@@ -200,6 +198,9 @@ def _class_end(text: str, i: int) -> int:
         raise _Outside("class does not end")
     if i == start:
         raise _Outside("empty class")
+    for pair in _SET_OPERATORS:
+        if pair in text[start:i]:
+            raise _Outside(f"{pair} in a class")
     return i + 1
 
 
@@ -588,10 +589,11 @@ def structural_requirements_violations(doc: Any, schema: dict) -> list[Violation
     for i, source in enumerate(
         [contract["source"], *(contract.get("supporting") or [])]
     ):
-        if not REV_RE.match(source["revision"]):
-            out.append(
-                (R_SOURCE, f"$.contract source {i}", "revision is not a full commit")
-            )
+        for field, form in (("revision", REVISION), ("digest", SEMANTIC_DIGEST)):
+            if not form.match(source[field]):
+                out.append(
+                    (R_SOURCE, f"$.contract source {i}.{field}", f"{source[field]!r}")
+                )
     out.extend(shape_problems(doc["root"], "$.root"))
     for name, definition in doc["definitions"].items():
         out.extend(shape_problems(definition, f"$.definitions.{name}"))

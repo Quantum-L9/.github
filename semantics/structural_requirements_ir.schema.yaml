@@ -144,8 +144,8 @@ pattern_dialect:
   escapes: A backslash before one of ^ $ \ . * + ? ( ) [ ] { } | / stands for that character. \t \n \r \f \v, \x and two
     hexadecimal digits, and \u and four hexadecimal digits that are not a surrogate stand for one character.
   classes: '[...] and [^...] hold at least one member. A member is one character except [ ] \, an escape, \- or an
-    ascending range. A hyphen that is first, last or directly after a range is itself. The pairs --, &&, ~~ and || do
-    not appear.'
+    ascending range. A hyphen that is first, last or directly after a range is itself. The text between the brackets
+    holds none of the pairs --, &&, ~~ and || anywhere, not after a range and not behind an escape either.'
   groups: (...) and (?:...). They differ in nothing here, since no construct reads a capture.
   lookahead: (?=...) and (?!...), never quantified.
   alternation: The bar separates alternatives; an alternative may be empty.

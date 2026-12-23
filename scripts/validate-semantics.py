@@ -22474,7 +22474,7 @@ RC052_BINDING_V1_DIGEST = (
 RC052_BINDING_V2_DIGEST = (
     "d2ce371b9a0bbcf9fa3a30728cf88a0f976bfce093a7a498d6021819ac031bf1"
 )
-RC052_SCHEMA_DIGEST = "e0b91b338d464660a8c006b82d2be1e8fcac9eff632240a34f8bc70ce04034b4"
+RC052_SCHEMA_DIGEST = "e6192b891229aad836fcec887f9d0af4a7fe4d00f777eb30b6669703159c6690"
 # The statements each prose block of @2 makes; a missing one leaves a question open.
 RC052_STATEMENTS = {
     "value_rendering": {
