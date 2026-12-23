@@ -4,10 +4,10 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted).
 
 ## Subject
 
-- Candidate subject commit: `79a3a8515933f0a9737d91efd34e7d18c64ad188`. The release-record commit changes no `semantics/` file.
-- Approved `semantics/` tree: `8f8a86770d6abf16dc0fcbd15de086811eefc989`.
+- Candidate subject commit: `a86f72e013ce93391a7290ac583c6e223ad1c80e`. The release-record commit changes no `semantics/` file.
+- Approved `semantics/` tree: `8daeced630b7460135b20956b91519e8510f78b8`.
 - Items: schema `structural_requirements_ir.schema.yaml` (new); canonical sources `l9.source/binding-catalog@1` and `l9.source/ir-catalog@1` (changed, additive). Discovery and registration report no gap.
-- Subject digest: `sha256:3cd55856f0b281d0014ce13813cb6ab964aa85e03ba5c965261e2858b2a6ccfd`, derived by `admission_runtime.derive_subject` from v3.64.0 at `d79811d0` (Quantum-L9/.github#444, open and not admitted; assumed for this measurement).
+- Subject digest: `sha256:c78314040d007becb5d4b68ff7ad905091bcf216c5b9d4ae99d61ee6222acb6e`, derived by `admission_runtime.derive_subject` from v3.64.0 at `d79811d0` (Quantum-L9/.github#444, open and not admitted; assumed for this measurement).
 
 ## Coordinates that are not final
 
@@ -19,12 +19,12 @@ The release-sequence gate allows one new directory numbered above every release 
 
 ## Closure
 
-- RC-052 pins `l9.binding/json-schema-2020-12@1` to its admitted bytes, compares the grammar as the schema, the reference validator and the binding state it, decides the date-time pattern against the calendar (every day of 11 years and 29 February of all 10,000), rejects 24 mutations and runs the specimen suite.
-- The specimen suite covers three specimens that together use every construct, and 69 falsifying cases, each refused under exactly the rule it names. Every semantic rule has at least one.
+- RC-052 pins `l9.binding/json-schema-2020-12@1` to its admitted bytes, compares the grammar as the schema, the reference validator and the binding state it, decides the date-time pattern against the calendar (every day of 11 years and 29 February of all 10,000), pins `@2` and the schema by digest, rejects 43 mutations and runs the specimen suite.
+- The specimen suite covers four specimens that together use every construct, and 83 falsifying cases, each refused under exactly the rule it names. Every semantic rule has at least one.
 
 ## Measured outside the tree
 
-The scripts are not committed. They support two claims of the text and are not a gate.
+The scripts are not committed. They support two claims of the text and are not a gate. Both were measured before the audit of Quantum-L9/.github#450, which made the text refuse more and settled which form is rendered; they were not repeated.
 
 - Pattern dialect: 40,000 generated patterns, of which the reference validator accepts 27,082. Node 22 compiles every accepted one with the `u` flag, and Node and Python `re.search` agree on all 433,312 decisions once `$` is rendered as the binding states. With `$` unrendered they differ on 699.
 - Binding @2: 12,000 generated documents and 168,000 values. An evaluator written from the grammar text, `jsonschema` 4.26.0 and `ajv` 8.20.0 give the same answer on every value for the rendered schema.
