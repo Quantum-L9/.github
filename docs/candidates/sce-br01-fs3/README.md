@@ -4,14 +4,14 @@ Not canonical, and not a release record. The change is in `semantics/`; the deci
 
 ## Comparing another implementation with the reference check
 
-`scripts/behavior_contract.py` is the reference. `check_text(text, schema, generable=...)` returns a list of `Problem(rule, path, value)`, empty when the document is valid. `rule` is the exact `semantic_rules` string, or `structural`.
+`scripts/behavior_contract.py` is the reference. `check_text(text, schema, generable=...)` returns a list of `Problem(rule, path, value)`, empty when the document is valid. `rule` is the exact `semantic_rules` string, or `structural` for a wrong shape or an unreadable text.
 
 `falsifying/cases.yaml` lists the cases. `scripts/behavior_contract_cases.py` turns each one into its document text; it needs only PyYAML and can be vendored unchanged with the `falsifying` directory (`materialized(directory)` yields every case and its text).
 
 - `edits` change the `base` document, in order; `change` says the same in words.
 - `rule` is the only rule the document breaks. Compare the set of rules; paths and values are not part of the verdict.
 - `generable: true` asks whether the document's own content may support a generable disposition. Those documents are valid without the question.
-- Judge the text, not a parsed copy. A repeated mapping key, an ambiguous plain scalar and a raw U+0085, U+2028 or U+2029 are decided on the text alone, and a text that fails there is not read further.
+- Judge the text, not a parsed copy. Read it with PyYAML's pure Python `SafeLoader`, never the C loader; a text that reader refuses is `structural`. A repeated mapping key, an ambiguous plain scalar, an explicit tag and a raw U+0085, U+2028 or U+2029 are decided on the text alone, and a text that fails there is not read further.
 
 `specimens/index.yaml` lists the six specimens with both digests. `semantic_digest` is recorded in ImplementationIR provenance, `file_digest` in a topology's `contracts.behavior`.
 

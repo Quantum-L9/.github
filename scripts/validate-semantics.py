@@ -26261,6 +26261,16 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
         sorted(checker.RESERVED_PARAMETER_NAMES),
         "a reserved parameter name is not stated",
     )
+    enforcement = _mapping(schema.get("enforcement"))
+    need(
+        "explicit" in str(enforcement.get("one_reading") or "")
+        and "SafeLoader" in str(enforcement.get("reader") or "")
+        and issubclass(checker.Reader, yaml.SafeLoader),
+        RC054_SCHEMA,
+        "enforcement.reader",
+        checker.Reader.__name__,
+        "the text is read with the pure Python SafeLoader and carries no explicit tag",
+    )
     # the bounds of a read value stand in the schema, the binding and the check
     limits_read = [*checker.REQUEST_LIMITS, *checker.ANSWER_LIMITS]
     for path, sorts, bound in (
@@ -26535,6 +26545,7 @@ def _rc054_negative_cases() -> dict[str, Any]:
         "opaque bounds dropped from the binding": lambda d: ref(d, RC054_BEHAVIOR)[
             "maps"
         ]["sorts"].update(opaque="Any JSON value."),
+        "another reader allowed": lambda d: schema(d)["enforcement"].pop("reader"),
         "parameter self allowed": lambda d: schema(d)["names"].update(
             unique="No parameter is called writes."
         ),

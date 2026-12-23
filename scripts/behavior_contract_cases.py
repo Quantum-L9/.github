@@ -23,9 +23,6 @@ from typing import Any
 
 import yaml
 
-LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
-
 
 def _apply(document: Any, edit: Mapping[str, Any]) -> None:
     (kind,) = {"set", "delete", "insert", "nest"} & set(edit)
@@ -54,15 +51,15 @@ def materialize(case: Mapping[str, Any], base_text: str) -> str:
                 raise ValueError(f"{case['id']}: find text does not occur once")
             text = text.replace(edit["find"], edit["replace"])
         return text
-    document = yaml.load(base_text, Loader=LOADER)
+    document = yaml.safe_load(base_text)
     for edit in edits:
         _apply(document, edit)
-    return yaml.dump(document, Dumper=DUMPER, sort_keys=False, allow_unicode=True)
+    return yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
 
 
 def materialized(directory: Path) -> Iterator[tuple[dict[str, Any], str]]:
     """(case, document text) for every case of ``directory/cases.yaml``, in order."""
     text = (directory / "cases.yaml").read_text(encoding="utf-8")
-    for case in yaml.load(text, Loader=LOADER)["cases"]:
+    for case in yaml.safe_load(text)["cases"]:
         base = (directory / case["base"]).read_text(encoding="utf-8")
         yield case, materialize(case, base)

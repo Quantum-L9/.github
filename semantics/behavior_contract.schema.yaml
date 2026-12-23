@@ -724,8 +724,11 @@ enforcement:
   duplicate_keys: A mapping that states one key twice is invalid, because a parser would keep only one of them.
   one_reading: A plain scalar, a key included, is invalid when YAML 1.1 as PyYAML resolves it and the YAML 1.2 core schema
     give it different values, for example no, 010, 1e3, 2030-01-01 or the merge key <<. So is a raw U+0085, U+2028 or
-    U+2029 anywhere in the text, which only YAML 1.1 reads as a line break. The author quotes or escapes it. This is
-    decided on the text, before the document is read.
+    U+2029 anywhere in the text, which only YAML 1.1 reads as a line break. The author quotes or escapes it. An explicit
+    tag, such as !!int or !, is invalid too, because its value depends on the reader. This is decided on the text, before
+    the document is read.
+  reader: The text is read with the pure Python SafeLoader of PyYAML, and a text it refuses is invalid. The C loader of
+    PyYAML accepts some of those texts, for example a tab before a value in flow style, so no verdict rests on it.
   semantic_rules: scripts/behavior_contract.py is the reference check of a document. It evaluates no document and
     calls no port. A consumer must refuse every document it refuses. The conditions of content_admission that need a
     topology or a file are the compiler's obligation.

@@ -183,11 +183,12 @@ class DuplicateKey(ValueError):
     pass
 
 
-class _UniqueKeyLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
-    """SafeLoader that refuses a mapping stating one key twice."""
+class Reader(yaml.SafeLoader):
+    """The pure Python SafeLoader (schema enforcement.reader), which the C loader does not
+    replace, refusing a mapping that states one key twice."""
 
 
-def _unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode) -> dict:
+def _unique_mapping(loader: Reader, node: yaml.MappingNode) -> dict:
     loader.flatten_mapping(node)
     out: dict = {}
     for key_node, value_node in node.value:
@@ -198,9 +199,7 @@ def _unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode) -> dict:
     return out
 
 
-_UniqueKeyLoader.add_constructor(
-    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping
-)
+Reader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
 
 
 # The YAML 1.2 core schema (section 10.3.2); a plain scalar it does not match is text.
@@ -223,6 +222,18 @@ def _core_value(text: str) -> Any:
     return text
 
 
+def _one_reading(text: str) -> bool:
+    """Whether YAML 1.1 (PyYAML) and the YAML 1.2 core schema give plain *text* one value."""
+    reader = yaml.SafeLoader("")
+    tag = reader.resolve(yaml.ScalarNode, text, (True, False))
+    try:
+        value = reader.construct_object(yaml.ScalarNode(tag, text))
+        # repr tells 1 from 1.0 and True, and calls nan equal to nan
+        return repr(value) == repr(_core_value(text))
+    except Exception:  # noqa: BLE001 - a scalar PyYAML cannot build has no common value
+        return False
+
+
 def _text_problems(text: str) -> list[Problem]:
     """What YAML 1.1 (PyYAML) and the YAML 1.2 core schema read apart, and nesting past
     the limit, which is refused before anything is built from it."""
@@ -237,31 +248,22 @@ def _text_problems(text: str) -> list[Problem]:
     if out:  # such a character can also make the text unparsable
         return out
     depth = 0
-    resolver = yaml.SafeLoader("")
     judged: dict[str, bool] = {}
-    for event in yaml.parse(text, Loader=_UniqueKeyLoader):
+    for event in yaml.parse(text, Loader=Reader):
         if isinstance(event, yaml.CollectionStartEvent):
             depth += 1
             if depth > MAX_DEPTH:
                 return [Problem(R_LIMITS, "$", f"deeper than {MAX_DEPTH} levels")]
         elif isinstance(event, yaml.CollectionEndEvent):
             depth -= 1
-        if not isinstance(event, yaml.ScalarEvent) or not event.implicit[0]:
-            continue
-        value = event.value
-        if value not in judged:
-            tag = resolver.resolve(yaml.ScalarNode, value, (True, False))
-            try:
-                old = resolver.construct_object(yaml.ScalarNode(tag, value))
-                new = _core_value(value)
-            except (yaml.YAMLError, ValueError):
-                judged[value] = False
-            else:
-                # repr tells 1 from 1.0 and True, and calls nan equal to nan
-                judged[value] = repr(old) == repr(new)
-        if not judged[value]:
-            mark = event.start_mark
-            out.append(Problem(R_ONE_READING, f"line {mark.line + 1}", value))
+        line = f"line {event.start_mark.line + 1}"
+        if getattr(event, "tag", None) is not None:
+            out.append(Problem(R_ONE_READING, line, f"tag {event.tag}"))
+        elif isinstance(event, yaml.ScalarEvent) and event.implicit[0]:
+            if event.value not in judged:
+                judged[event.value] = _one_reading(event.value)
+            if not judged[event.value]:
+                out.append(Problem(R_ONE_READING, line, event.value))
     return out
 
 
@@ -274,13 +276,13 @@ def read_document(text: str) -> tuple[Any, list[Problem]]:
             (None, found)
             if found
             else (
-                yaml.load(text, Loader=_UniqueKeyLoader),
+                yaml.load(text, Loader=Reader),
                 [],
             )
         )
     except DuplicateKey as exc:
         return None, [Problem(R_NAMES, "$", f"key stated twice: {exc}")]
-    except (yaml.YAMLError, RecursionError, TypeError, ValueError) as exc:
+    except Exception as exc:  # noqa: BLE001 - a text the reader refuses is invalid
         return None, [Problem(STRUCTURAL, "$", f"unparsable: {type(exc).__name__}")]
 
 
@@ -1389,6 +1391,32 @@ def case_failure(rule: str, found: list[Problem]) -> str:
 
 FUZZ_SEED = 57
 FUZZ_EDITS = 4000
+FUZZ_TEXTS = 400
+# Text that a reader of YAML can stumble over.
+FUZZ_SNIPPETS = (
+    '!!bool "maybe" ',
+    '!!int "" ',
+    "!!timestamp x ",
+    "! ",
+    "0001-01-01 00:00:00+23:00",
+    "2030-13-45",
+    "1e3",
+    "<<: ",
+    "&a ",
+    "*a",
+    "\t",
+    "?",
+    "\x00",
+    "\u2028",
+    '"',
+    "'",
+    "{",
+    "]",
+    ": ",
+    "\n",
+    "%TAG ! x\n---\n",
+    "",
+)
 # Values of every kind a YAML document can hold where another kind is expected.
 FUZZ_VALUES: tuple[Any, ...] = (
     None,
@@ -1458,6 +1486,30 @@ def fuzz(documents: list[dict], schema: Mapping[str, Any]) -> list[str]:
     return raised
 
 
+def fuzz_text(text: str, schema: Mapping[str, Any]) -> list[str]:
+    """Single random edits of document text, the same on every run; those that raise."""
+    chance = random.Random(FUZZ_SEED)
+    raised: list[str] = []
+    scalars = [
+        (event.start_mark.index, event.end_mark.index)
+        for event in yaml.parse(text, Loader=Reader)
+        if isinstance(event, yaml.ScalarEvent)
+    ]
+    for number in range(FUZZ_TEXTS):
+        snippet = chance.choice(FUZZ_SNIPPETS)
+        if number % 2:  # in place of one scalar, or anywhere
+            at, end = chance.choice(scalars)
+        else:
+            at = chance.randrange(len(text))
+            end = at + chance.choice((0, 0, 1, 8))
+        edited = text[:at] + snippet + text[end:]
+        try:
+            check_text(edited, schema, generable=True)
+        except Exception as exc:  # noqa: BLE001 - any exception is the defect
+            raised.append(f"text edit {number} ({snippet!r} at {at}): {exc!r}")
+    return raised
+
+
 def run_pack(
     pack: Path = PACK_PATH, schema_path: Path = SCHEMA_PATH
 ) -> tuple[list[str], list[str]]:
@@ -1523,6 +1575,8 @@ def run_pack(
         ]
     ]
     record(f"fuzz: {FUZZ_EDITS} single edits raise nothing", fuzz(documents, schema))
+    text = (falsifying / "base.pure.yaml").read_text(encoding="utf-8")
+    record(f"fuzz: {FUZZ_TEXTS} text edits raise nothing", fuzz_text(text, schema))
     record("every rule has a falsifying case", sorted(rules - covered))
     return passed, failed
 

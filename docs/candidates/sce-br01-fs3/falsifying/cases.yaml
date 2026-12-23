@@ -68,6 +68,21 @@ cases:
   base: base.pure.yaml
   change: A comment holds a raw U+0085.
   edits: [{find: 'schema: l9.behavior-contract/v1', replace: "schema: l9.behavior-contract/v1 # one\x85"}]
+- id: tag-on-a-word
+  rule: the_text_reads_the_same_under_yaml_1_1_and_under_the_yaml_1_2_core_schema
+  base: base.atomic.yaml
+  change: The statement is tagged as a boolean, which no reader can build from it.
+  edits: [{find: 'statement: Store an item once.', replace: 'statement: !!bool "maybe"'}]
+- id: tag-on-an-empty-text
+  rule: the_text_reads_the_same_under_yaml_1_1_and_under_the_yaml_1_2_core_schema
+  base: base.atomic.yaml
+  change: A constant is an empty text tagged as an integer.
+  edits: [{find: '{const: 1}', replace: '{const: !!int ""}'}]
+- id: tag-on-a-number
+  rule: the_text_reads_the_same_under_yaml_1_1_and_under_the_yaml_1_2_core_schema
+  base: base.atomic.yaml
+  change: A constant is the quoted text 017 tagged as an integer, which is 15 or 17.
+  edits: [{find: '{const: 1}', replace: '{const: !!int "017"}'}]
 - id: step-of-two-kinds
   rule: every_step_is_exactly_one_of_derive_read_or_guard_and_every_target_is_exactly_one_of_outcome_or_effect
   base: base.atomic.yaml
@@ -1005,3 +1020,13 @@ cases:
   base: base.pure.yaml
   change: problem_contract_ref is stated as null instead of being left out.
   edits: [{set: [operation, problem_contract_ref], value: null}]
+- id: tab-before-a-flow-value
+  rule: structural
+  base: base.atomic.yaml
+  change: A tab stands before a value in flow style, which the reader refuses and the C loader accepts.
+  edits: [{find: '{const: 1}', replace: "{const:\t1}"}]
+- id: question-mark-at-the-end-of-a-flow-scalar
+  rule: structural
+  base: base.atomic.yaml
+  change: A plain scalar in flow style ends in a question mark, which the reader refuses and the C loader accepts.
+  edits: [{find: 'locator: section-put', replace: 'locator: section-put?'}]
