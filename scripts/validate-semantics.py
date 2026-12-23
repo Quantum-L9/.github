@@ -26274,11 +26274,12 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
     )
     need(
         checker.CONTROL.pattern == "[\x00-\x1f\x7f]"
-        and "U+0000 to U+001F or U+007F" in str(enforcement.get("structural") or ""),
+        and "U+0000 to U+001F or U+007F" in str(enforcement.get("structural") or "")
+        and "holds a lone surrogate" in str(enforcement.get("structural") or ""),
         RC054_SCHEMA,
         "enforcement.structural",
         checker.CONTROL.pattern,
-        "control characters of a coordinate differ from scripts/behavior_contract.py",
+        "the characters a text may hold differ from scripts/behavior_contract.py",
     )
     # the bounds of a read value stand in the schema, the binding and the check
     limits_read = [*checker.REQUEST_LIMITS, *checker.ANSWER_LIMITS]
@@ -26558,6 +26559,9 @@ def _rc054_negative_cases() -> dict[str, Any]:
         "control characters allowed in a coordinate": lambda d: schema(d)[
             "enforcement"
         ].update(structural="This schema."),
+        "lone surrogates allowed": lambda d: schema(d)["enforcement"].update(
+            structural=schema(d)["enforcement"]["structural"].split(" No text of")[0]
+        ),
         "parameter self allowed": lambda d: schema(d)["names"].update(
             unique="No parameter is called writes."
         ),

@@ -718,7 +718,8 @@ enforcement:
     arguments, outcome_map and the fields of a write are typed object or any here and are decided by the semantic rules.
     An optional field of an object this schema describes is left out and never stated as null, and a semantic_ref holds no
     control character, U+0000 to U+001F or U+007F, although that interpreter lets both pass. Every other coordinate or
-    identifier has the form names states. Free text and constants keep every character.
+    identifier has the form names states. Free text and constants keep every character. No text of a document, in a key or
+    a value, holds a lone surrogate, because that is not Unicode text and the document could not be digested.
   max_depth: A document nesting mappings and lists deeper than 256 levels is invalid before any other check.
   max_nodes: A document holding more than 50000 mapping, list and scalar nodes, a YAML alias counted at each use, is
     invalid before any other check.

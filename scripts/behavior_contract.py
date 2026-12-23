@@ -101,6 +101,7 @@ MAX_INT = 2**64 - 1  # of a constant and of an integer read (schema sorts.int)
 REQUEST_LIMITS = (128, 1_000_000)
 ANSWER_LIMITS = (1024, 16_000_000)
 CONTROL = re.compile("[\x00-\x1f\x7f]")  # never in a semantic_ref
+SURROGATE = re.compile("[\ud800-\udfff]")  # never in any text of a document
 BYTE_ORDER_MARK = "\ufeff"
 YAML_1_1_BREAKS = re.compile("[\u0085\u2028\u2029]")
 NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -327,6 +328,28 @@ def _limits(document: Any) -> list[Problem]:
             return [Problem(R_LIMITS, "$", f"deeper than {MAX_DEPTH} levels")]
         stack.extend((c, depth + 1) for c in children)
     return []
+
+
+def _lone_surrogates(document: Any) -> list[Problem]:
+    """Every key or value that is not Unicode text; where it stands is spelled on a hit."""
+    out: list[Problem] = []
+    stack: list[tuple[Any, Any]] = [(document, ())]
+    while stack:
+        node, place = stack.pop()
+        if isinstance(node, dict):
+            for key, value in node.items():
+                stack.append((key, (place, key)))
+                stack.append((value, (place, key)))
+        elif isinstance(node, list):
+            stack.extend((item, (place, i)) for i, item in enumerate(node))
+        elif isinstance(node, str) and SURROGATE.search(node):
+            path = ""
+            while place:
+                place, key = place
+                step = f"[{key}]" if isinstance(key, int) else f".{key!a}"
+                path = step.replace("'", "") + path
+            out.append(Problem(STRUCTURAL, f"${path}", "lone surrogate"))
+    return out
 
 
 def _closed(value: Any, descriptor: Any, path: str, out: list[Problem]) -> None:
@@ -1191,7 +1214,7 @@ def problems(
     With *generable* it also answers whether the document's own content may support
     a generable disposition (status and unresolved).
     """
-    found = _limits(document)
+    found = _limits(document) or _lone_surrogates(document)
     if found:
         return found
     descriptor = {k: schema[k] for k in ("type", "required", "properties")}
@@ -1238,7 +1261,6 @@ def load_schema(path: Path = SCHEMA_PATH) -> dict[str, Any]:
 
 
 # --- the candidate pack: specimens, their examples and the falsifying cases ----------
-SURROGATE = re.compile("[\ud800-\udfff]")
 DIGEST_TEXT = re.compile(r"(?:sha256:)?[0-9a-f]{64}")
 EXPECTED_FIELDS = {"outcome", "outcome_class", "reason_code", "contract", "value"}
 
@@ -1435,6 +1457,7 @@ FUZZ_SNIPPETS = (
     "?",
     "\x00",
     "\u2028",
+    '"\\ud800"',
     '"',
     "'",
     "{",
@@ -1463,6 +1486,7 @@ FUZZ_VALUES: tuple[Any, ...] = (
     {},
     [1],
     {1: 2},
+    {"\ud800": 1},
     {None: []},
     {"op": ["eq"], "args": []},
     {"op": {}, "var": {}},
@@ -1487,8 +1511,19 @@ def _places(node: Any) -> Iterable[tuple[Any, Any]]:
             yield from _places(node[key])
 
 
+def _sound(document: Any, found: list[Problem], schema: Mapping[str, Any]) -> str:
+    """Empty when every problem is text and an accepted document has a digest; it raises
+    what the check or the digest raises."""
+    found = found or problems(document, schema, generable=True)
+    if not all(isinstance(part, str) for p in found for part in p):
+        return "a problem holds no text"
+    if all(p.rule == R_GENERABLE for p in found):  # the document itself is valid
+        document_digest(document)
+    return ""
+
+
 def fuzz(documents: list[dict], schema: Mapping[str, Any]) -> list[str]:
-    """Single random edits, the same ones on every run; returns those that raise."""
+    """Single random edits, the same ones on every run; returns those that are unsound."""
     chance = random.Random(FUZZ_SEED)
     raised: list[str] = []
     for number in range(FUZZ_EDITS):
@@ -1505,16 +1540,15 @@ def fuzz(documents: list[dict], schema: Mapping[str, Any]) -> list[str]:
         else:
             node[chance.choice(("extra", 7))] = value
         try:
-            found = problems(document, schema, generable=True)
-            if not all(isinstance(part, str) for p in found for part in p):
-                raised.append(f"edit {number}: a problem holds no text")
+            if wrong := _sound(document, [], schema):
+                raised.append(f"edit {number}: {wrong}")
         except Exception as exc:  # noqa: BLE001 - any exception is the defect
             raised.append(f"edit {number} ({kind} {key!r}): {exc!r}")
     return raised
 
 
 def fuzz_text(text: str, schema: Mapping[str, Any]) -> list[str]:
-    """Single random edits of document text, the same on every run; those that raise."""
+    """Single random edits of document text, the same on every run; the unsound ones."""
     chance = random.Random(FUZZ_SEED)
     raised: list[str] = []
     scalars = [
@@ -1531,7 +1565,8 @@ def fuzz_text(text: str, schema: Mapping[str, Any]) -> list[str]:
             end = at + chance.choice((0, 0, 1, 8))
         edited = text[:at] + snippet + text[end:]
         try:
-            check_text(edited, schema, generable=True)
+            if wrong := _sound(*read_document(edited), schema):
+                raised.append(f"text edit {number}: {wrong}")
         except Exception as exc:  # noqa: BLE001 - any exception is the defect
             raised.append(f"text edit {number} ({snippet!r} at {at}): {exc!r}")
     return raised
@@ -1603,9 +1638,9 @@ def run_pack(
             *(specimens / e["document"] for e in index["specimens"]),
         ]
     ]
-    record(f"fuzz: {FUZZ_EDITS} single edits raise nothing", fuzz(documents, schema))
+    record(f"fuzz: {FUZZ_EDITS} single edits are sound", fuzz(documents, schema))
     text = (falsifying / "base.pure.yaml").read_text(encoding="utf-8")
-    record(f"fuzz: {FUZZ_TEXTS} text edits raise nothing", fuzz_text(text, schema))
+    record(f"fuzz: {FUZZ_TEXTS} text edits are sound", fuzz_text(text, schema))
     record("every rule has a falsifying case", sorted(rules - covered))
     return passed, failed
 
