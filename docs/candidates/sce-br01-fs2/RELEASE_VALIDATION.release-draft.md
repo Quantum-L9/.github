@@ -19,7 +19,7 @@ v3.62.1, v3.62.2, v3.63.0, v3.64.0 and v3.65.0 are undecided. Each changes the t
 
 - The revision is additive. Compared leaf by leaf with the v3.62.0 bytes (sha256 `2f3d9f8b92c3…`), one prior value changes: the `entry_shapes.purpose` sentence also names the provider binding list. `required` and `properties` are identical, so of the members that projection profiles select only `semantic_rules` grows, by three entries.
 - RC-053 checks that every prior entry-shape field, requirement and rule is kept, that no new field is required, that the evaluation and its sources resolve, that a pattern coordinate is made of `port_obligation_ir` fields, and that the declared codes equal those of `scripts/topology_provider_inputs.py`.
-- The fixture suite `ops/fixtures/topology-provider-inputs/` holds 15 positive and 58 negative cases. Every declared code is falsified by at least one. 21 schema mutations are rejected.
+- The fixture suite `ops/fixtures/topology-provider-inputs/` holds 15 positive and 60 negative cases. Every declared code is falsified by at least one. 21 schema mutations are rejected.
 - Each registered provider binding resolves through the new fields as semantically_compatible, and stops doing so without `server_version` or `provider_binding_ref`.
 
 ## Gate results
