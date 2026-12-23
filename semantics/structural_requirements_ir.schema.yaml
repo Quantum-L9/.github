@@ -32,8 +32,8 @@ authorship:
     guarantees and forbidden and carries no field, type or bound, so nothing here can be computed from one, and no
     derivation profile is registered. One would need a contract source that carries fields.
   silence: Where the contract does not say something, the document does not decide it. In particular, where it does not
-    say whether an object is closed, the shape states additional_properties true, which adds no constraint, and an
-    unresolved entry with reason contract_silent records the question.
+    say whether an object it describes is closed, the shape of that object states additional_properties true, which adds
+    no constraint, and an unresolved entry with reason contract_silent records the question.
 grammar:
   shape: A shape is exactly one mapping of one node kind below, with exactly the fields that kind declares. Shapes are
     combined only by all_of, any_of, one_of, not and when. A constraint that is not stated is not required.
@@ -112,8 +112,7 @@ grammar:
     max_items: Integer of at least 0. The array has at most this many items.
     unique_items: true, the only value. No two items are equal under json_equality.
   literals: A scalar is a string, true, false, null or an integer from -9007199254740991 to 9007199254740991, the range
-    in which every JSON implementation reads the same number. Every numeric literal, bounds included, is such an
-    integer. A fractional literal is unresolved (outside_grammar). An object or array literal is not a scalar; an object
+    RFC 8259 calls interoperable. Every numeric literal, bounds included, is such an integer. A fractional literal is unresolved (outside_grammar). An object or array literal is not a scalar; an object
     constant is stated as a closed object whose properties are all required and are each a const or such an object, and
     an array constant is unresolved (outside_grammar).
   definitions: definitions maps a name to a shape. A definition shape names one of them and nothing else, so a document
@@ -170,8 +169,9 @@ normalization:
 completeness:
   rule: What the contract requires of the structure and this grammar cannot say is listed in unresolved with a reason.
     It is never dropped, approximated, strengthened or stated in another member.
-  ceiling: While unresolved is not empty, root is necessary and not sufficient for the contract. A target or a check of
-    it never yields a result better than unresolved for the contract.
+  ceiling: While unresolved is not empty, root is not the contract. An omitted requirement leaves it weaker, and one
+    omitted inside not, when or one_of can leave it stronger. A target or a check of it never yields a result better
+    than unresolved for the contract.
   satisfiability: This schema does not decide whether any value satisfies a shape. It refuses only a range that is empty
     by its own bounds.
 type: object
