@@ -702,6 +702,8 @@ enforcement:
   structural: This schema, through the l9.schema-definition/v1 interpreter of scripts/fixture_conformance_ir.py, reused
     unchanged. That interpreter is open-world, so the closure of every object is a semantic rule. Expressions, values,
     arguments, outcome_map and the fields of a write are typed object or any here and are decided by the semantic rules.
+    An optional field of an object this schema describes is left out and never stated as null, although that interpreter
+    lets it pass.
   max_depth: A document nesting mappings and lists deeper than 256 levels is invalid before any other check.
   max_nodes: A document holding more than 50000 mapping, list and scalar nodes, a YAML alias counted at each use, is
     invalid before any other check.
