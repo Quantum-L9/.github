@@ -75,8 +75,9 @@ ProductTopology
 - ADR-052: Admission of v3.60.0: gar@2 and strategic-planner@2 consumer bindings (Proposed)
 - ADR-053: Admission of v3.61.0: evidence reuse in the receipt catalog (Proposed)
 - ADR-054: Admission of v3.64.0: requirement-model@2, typed satisfaction and equivalence (Proposed)
+- ADR-055: Admission of v3.65.0: structural-requirements-ir@1 and json-schema-2020-12@2 (Proposed)
 
-ADR-001 through ADR-054 are the global semantic decisions. They live in this
+ADR-001 through ADR-055 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions
