@@ -18,7 +18,9 @@
 # release record. The owner's decision on that exact subject (and the merge) is the admission;
 # this workflow never merges.
 #
-# Auth: org secret GH_TOKEN, as repo-birth-bootstrap.yml's register job. No new App or secret.
+# Auth: as repo-birth-bootstrap.yml's register job. The clones read with the org secret
+# GH_TOKEN, a read-only token; the PR is written with a short-lived token of the
+# l9-governance-seeder App, limited to this repository. No new App or secret.
 name: Profile admission
 
 on:
@@ -148,6 +150,17 @@ jobs:
           python3 ops/admit-profiles.py apply \
             --catalog-revision "${CATALOG_SHA}" --write-result
 
+      - id: pr-token
+        if: steps.requirements.outputs.required == 'true' && inputs.dry_run != true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          repositories: .github
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Open or update the admission PR
         if: steps.requirements.outputs.required == 'true' && inputs.dry_run != true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
@@ -158,7 +171,7 @@ jobs:
           CATALOG_SHA: ${{ steps.sources.outputs.catalog_sha }}
           ENGINE_SHA: ${{ steps.sources.outputs.engine_sha }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ steps.pr-token.outputs.token }}
           script: |
             const fs = require('fs');
             const { execFileSync } = require('child_process');
