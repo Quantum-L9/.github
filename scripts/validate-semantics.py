@@ -25702,8 +25702,8 @@ RC047_RESOLVED = "resolved"
 RC047_SCHEMAS = (
     "semantics/implementation_ir.schema.yaml",
     "semantics/implementation_ir_v2.schema.yaml",
-    "semantics/implementation_ir_v3.schema.yaml",
 )
+RC047_SCHEMA_V3 = "semantics/implementation_ir_v3.schema.yaml"
 RC047_WITNESS_DIR = "ops/fixtures/result-domain/witnesses"
 RC047_WITNESS = "l9-semantic-compiler-engine.implementation.py-L42-50.txt"
 # sha256 of implementation.py:42-50 at engine 081c9739 (file sha256 f978e565…,
@@ -25750,7 +25750,7 @@ def _evaluate_rc047(docs: dict[str, dict], raw: bytes | None, report: Report) ->
         )
         return
     expected = [r for r in domain if r != RC047_RESOLVED]
-    for path in RC047_SCHEMAS:
+    for path in (*RC047_SCHEMAS, RC047_SCHEMA_V3):
         entry = _mapping(
             _mapping(
                 _mapping(
@@ -25810,12 +25810,15 @@ def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
             "enum"
         ]
 
-    v1, v2, v3 = RC047_SCHEMAS
+    v1, v2 = RC047_SCHEMAS
     rd = lambda d: d[RC047_RESOLUTION]["result_domain"]
     cases = [
         ("v1 enum loses a result", lambda d, r: (enum_of(d, v1).remove("unsat"), r)[1]),
         ("v2 enum loses a result", lambda d, r: (enum_of(d, v2).remove("unsat"), r)[1]),
-        ("v3 enum loses a result", lambda d, r: (enum_of(d, v3).remove("unsat"), r)[1]),
+        (
+            "v3 enum loses a result",
+            lambda d, r: (enum_of(d, RC047_SCHEMA_V3).remove("unsat"), r)[1],
+        ),
         (
             "v1 enum gains an undeclared result",
             lambda d, r: (enum_of(d, v1).append("blocked"), r)[1],
