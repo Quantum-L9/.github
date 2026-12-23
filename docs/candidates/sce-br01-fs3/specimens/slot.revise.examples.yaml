@@ -127,6 +127,12 @@ examples:
   request: {operation_id: op-1, slot_id: slot-1, expected_revision: true, content: {title: alpha}}
   calls: []
   expect: *invalid
+- id: revision_out_of_range
+  why: 2^64 is not of sort int.
+  context: *context
+  request: {operation_id: op-1, slot_id: slot-1, expected_revision: 18446744073709551616, content: {title: alpha}}
+  calls: []
+  expect: *invalid
 - id: content_is_null
   why: content is required and not nullable; null is not absent and neither is accepted.
   context: *context

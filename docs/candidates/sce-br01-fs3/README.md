@@ -11,7 +11,7 @@ Not canonical, and not a release record. The change is in `semantics/`; the deci
 - `edits` change the `base` document, in order; `change` says the same in words.
 - `rule` is the only rule the document breaks. Compare the set of rules; paths and values are not part of the verdict.
 - `generable: true` asks whether the document's own content may support a generable disposition. Those documents are valid without the question.
-- Judge the text, not a parsed copy. One case repeats a mapping key, one uses YAML aliases and one an unquoted `no`.
+- Judge the text, not a parsed copy. A repeated mapping key and an ambiguous plain scalar are decided on the text alone, and a text that fails there is not read further.
 
 `specimens/index.yaml` lists the six specimens with both digests. `semantic_digest` is recorded in ImplementationIR provenance, `file_digest` in a topology's `contracts.behavior`.
 
@@ -20,7 +20,7 @@ Not canonical, and not a release record. The change is in `semantics/`; the deci
 `specimens/<operation>.examples.yaml` holds one example or more for every outcome, and one or more unanswered call for every effect (`unanswered_effect`). Each is written by hand from the schema and the specimen. No implementation computed one.
 
 - `calls` is every port call in order. `arguments` and `writes` are exact, and an absent one is left out. A call either has an `answer` or `raises`.
-- `expect` is the outcome, field by field as `l9.binding/python-behavior@1` returns it.
+- `expect` is the outcome, field by field as `l9.binding/python-behavior@1` returns it. `value_json`, where present, is the value as compact JSON, so the order of its members can be compared too.
 - `digests` gives the canonical text by hand and the sha256 of its bytes. `if_canonicalizations_are_swapped` is what the wrong canonicalization would give, so a swap is caught.
 
 The reference check tests that each example fits its document: declared calls, sorts, reason codes and coverage. It computes no expected result.

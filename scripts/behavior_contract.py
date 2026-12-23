@@ -21,8 +21,12 @@ Exit status is 0 only when nothing was refused.
 from __future__ import annotations
 
 import argparse
+import copy
+import datetime
 import hashlib
+import json
 import math
+import random
 import re
 import sys
 from collections.abc import Iterable, Mapping
@@ -43,6 +47,9 @@ STRUCTURAL = "structural"
 # --- rule strings (behavior_contract.schema.yaml#semantic_rules) --------------
 R_FIELDS = "every_object_carries_only_the_fields_this_schema_names_and_an_unknown_field_is_invalid"
 R_LIMITS = "the_document_nests_and_grows_within_the_limits_enforcement_states"
+R_SCALAR = (
+    "every_plain_scalar_has_one_value_in_yaml_1_1_and_in_the_yaml_1_2_core_schema"
+)
 R_STEP = "every_step_is_exactly_one_of_derive_read_or_guard_and_every_target_is_exactly_one_of_outcome_or_effect"
 R_NAMES = "every_name_has_the_declared_form_and_is_declared_exactly_once_before_it_is_read_and_reserved_names_are_not_declared"
 R_SORT = "every_sort_is_built_in_or_a_declared_enum_with_unique_values"
@@ -89,10 +96,14 @@ R_AUTHORITY = "a_document_adds_no_authority_and_grants_no_admission_routing_cred
 
 MAX_DEPTH = 256
 MAX_NODES = 50_000
+MAX_INT = 2**64 - 1  # of a constant and of an integer read (schema sorts.int)
+MAX_OPAQUE_DEPTH = 128
+MAX_OPAQUE_VALUES = 1_000_000
 NAME = re.compile(r"[a-z][a-z0-9_]*")
+COMPARES = re.compile(rf"{NAME.pattern}\.{NAME.pattern}")
 BUILT_IN_SORTS = frozenset({"bool", "int", "string", "digest", "opaque"})
 RESERVED_STEP_NAMES = frozenset({"input", "effect"})
-RESERVED_PARAMETER_NAMES = frozenset({"writes"})
+RESERVED_PARAMETER_NAMES = frozenset({"writes", "self"})
 RESERVED_FIELDS = frozenset(
     {
         "authority",
@@ -190,13 +201,75 @@ _UniqueKeyLoader.add_constructor(
 )
 
 
+# The YAML 1.2 core schema (section 10.3.2); a plain scalar it does not match is text.
+CORE_SCALARS: tuple[tuple[re.Pattern[str], Any], ...] = (
+    (re.compile(r"null|Null|NULL|~|"), lambda _: None),
+    (re.compile(r"true|True|TRUE"), lambda _: True),
+    (re.compile(r"false|False|FALSE"), lambda _: False),
+    (re.compile(r"[-+]?[0-9]+"), int),
+    (re.compile(r"0o[0-7]+|0x[0-9a-fA-F]+"), lambda v: int(v, 0)),
+    (re.compile(r"[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?"), float),
+    (re.compile(r"[-+]?(\.inf|\.Inf|\.INF)"), lambda v: float(v.replace(".", ""))),
+    (re.compile(r"\.nan|\.NaN|\.NAN"), lambda _: math.nan),
+)
+
+
+def _core_value(text: str) -> Any:
+    for pattern, value in CORE_SCALARS:
+        if pattern.fullmatch(text):
+            return value(text)
+    return text
+
+
+def _text_problems(text: str) -> list[Problem]:
+    """Plain scalars that YAML 1.1 (PyYAML) and the YAML 1.2 core schema read apart, and
+    nesting past the limit, which is refused before anything is built from it."""
+    out: list[Problem] = []
+    depth = 0
+    resolver = yaml.SafeLoader("")
+    judged: dict[str, bool] = {}
+    for event in yaml.parse(text, Loader=_UniqueKeyLoader):
+        if isinstance(event, yaml.CollectionStartEvent):
+            depth += 1
+            if depth > MAX_DEPTH:
+                return [Problem(R_LIMITS, "$", f"deeper than {MAX_DEPTH} levels")]
+        elif isinstance(event, yaml.CollectionEndEvent):
+            depth -= 1
+        if not isinstance(event, yaml.ScalarEvent) or not event.implicit[0]:
+            continue
+        value = event.value
+        if value not in judged:
+            tag = resolver.resolve(yaml.ScalarNode, value, (True, False))
+            try:
+                old = resolver.construct_object(yaml.ScalarNode(tag, value))
+                new = _core_value(value)
+            except (yaml.YAMLError, ValueError):
+                judged[value] = False
+            else:
+                # repr tells 1 from 1.0 and True, and calls nan equal to nan
+                judged[value] = repr(old) == repr(new)
+        if not judged[value]:
+            mark = event.start_mark
+            out.append(Problem(R_SCALAR, f"line {mark.line + 1}", value))
+    return out
+
+
 def read_document(text: str) -> tuple[Any, list[Problem]]:
-    """Parse *text*; a repeated key or unparsable text is a problem, not an exception."""
+    """Parse *text*. What only the text shows is decided here: an ambiguous plain scalar,
+    a repeated key or unparsable text is a problem, not an exception."""
     try:
-        return yaml.load(text, Loader=_UniqueKeyLoader), []
+        found = _text_problems(text)
+        return (
+            (None, found)
+            if found
+            else (
+                yaml.load(text, Loader=_UniqueKeyLoader),
+                [],
+            )
+        )
     except DuplicateKey as exc:
         return None, [Problem(R_NAMES, "$", f"key stated twice: {exc}")]
-    except (yaml.YAMLError, RecursionError, TypeError) as exc:
+    except (yaml.YAMLError, RecursionError, TypeError, ValueError) as exc:
         return None, [Problem(STRUCTURAL, "$", f"unparsable: {type(exc).__name__}")]
 
 
@@ -263,7 +336,7 @@ def proven(node: Any, truth: bool) -> Facts:
     if op == "is_null":
         return frozenset({("present" if truth else "not_null", str(node.get("var")))})
     args = node.get("args")
-    if not isinstance(args, list):
+    if not isinstance(op, str) or not isinstance(args, list):
         return NOTHING
     if op == "not" and len(args) == 1:
         return proven(args[0], not truth)
@@ -391,8 +464,11 @@ class _Checker:
             here = f"{path}.parameters[{index}]"
             parameters[parameter["name"]] = self.slot(parameter, here)
             condition = parameter["role"] == "condition"
-            if condition != ("compares" in parameter) or (
-                condition and kind != "commit"
+            stated = "compares" in parameter
+            if (
+                condition != stated
+                or (condition and kind != "commit")
+                or (stated and not COMPARES.fullmatch(parameter["compares"]))
             ):
                 self.refuse(R_CONDITION, here, parameter["name"])
             if parameter["role"] == "identity":
@@ -464,8 +540,8 @@ class _Checker:
             if value is None:
                 self.refuse(R_PROOF, path, "null")
                 return None
-            for kind, sort in ((bool, "bool"), (int, "int"), (str, "string")):
-                if isinstance(value, kind):
+            for sort in ("bool", "int", "string"):
+                if of_sort(value, sort, {}):
                     return sort
             self.refuse(R_EXPR, path, value)
             return None
@@ -483,6 +559,9 @@ class _Checker:
                 self.refuse(R_PROOF, path, node["var"])
             return var.sort
         op = node.get("op")
+        if not isinstance(op, str):
+            self.refuse(R_EXPR, path, op if "op" in node else sorted(map(str, keys)))
+            return None
         if op in PREDICATES and keys == {"op", "var"}:
             var = self.variable(node["var"], site, path, undefined)
             if var.sort is not None and not (
@@ -498,7 +577,7 @@ class _Checker:
             or keys != {"op", "args"}
             or not isinstance(node["args"], list)
         ):
-            self.refuse(R_EXPR, path, op if "op" in node else sorted(map(str, keys)))
+            self.refuse(R_EXPR, path, op)
             return None
         return self.operator(op, node["args"], site, path, undefined)
 
@@ -577,7 +656,7 @@ class _Checker:
                 self.refuse(R_EXPR, path, members)
                 return
             for key, value in members.items():
-                if not isinstance(key, str) or not key:
+                if not key or not of_sort(key, "string", {}):
                     self.refuse(R_EXPR, f"{path}.record", key)
                 self.member(value, site, f"{path}.record.{key}", undefined, absent=True)
         else:
@@ -654,8 +733,8 @@ class _Checker:
         here = f"{path}.value"
         if (
             set(node) != {"op", "canonicalization", "encoding", "of"}
-            or node["canonicalization"] not in CANONICALIZATIONS
-            or node["encoding"] not in ENCODINGS
+            or node["canonicalization"] not in list(CANONICALIZATIONS)
+            or node["encoding"] not in list(ENCODINGS)
         ):
             self.refuse(
                 R_DIGEST,
@@ -876,7 +955,7 @@ class _Checker:
                 self.arguments(effect, operation, site, path, R_DEFINED)
                 self.effect_writes(effect, operation, site, path)
                 for name, target in self.covered(effect, operation, path):
-                    if target in self.outcomes:
+                    if isinstance(target, str) and target in self.outcomes:
                         fields = {
                             f"effect.{f}": slot
                             for f, slot in operation["outcomes"][name][1].items()
@@ -1111,7 +1190,11 @@ def of_sort(value: Any, sort: str, enums: Mapping[str, list[str]]) -> bool:
     if sort == "bool":
         return isinstance(value, bool)
     if sort == "int":
-        return isinstance(value, int) and not isinstance(value, bool)
+        return (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and abs(value) <= MAX_INT
+        )
     if sort == "opaque":
         return value is not None and _is_json(value)
     if not isinstance(value, str) or SURROGATE.search(value):
@@ -1122,23 +1205,31 @@ def of_sort(value: Any, sort: str, enums: Mapping[str, list[str]]) -> bool:
 
 
 def _is_json(value: Any) -> bool:
-    stack = [value]
+    """Whether *value* is an opaque value or null: JSON within the three bounds. The value
+    limit also ends the walk of a container that holds itself."""
+    count, stack = 0, [(value, 0)]
     while stack:
-        item = stack.pop()
-        if isinstance(item, dict):
-            stack.extend(item)
-            stack.extend(item.values())
-            if not all(isinstance(k, str) for k in item):
+        item, inside = stack.pop()
+        count += 1
+        if count > MAX_OPAQUE_VALUES:
+            return False
+        if isinstance(item, dict | list):
+            if inside >= MAX_OPAQUE_DEPTH:
                 return False
-        elif isinstance(item, list):
-            stack.extend(item)
+            if isinstance(item, dict):
+                if not all(of_sort(k, "string", {}) for k in item):
+                    return False
+                item = list(item.values())
+            stack.extend((child, inside + 1) for child in item)
         elif isinstance(item, float):
             if not math.isfinite(item):
                 return False
-        elif isinstance(item, str):
-            if SURROGATE.search(item):
-                return False
-        elif item is not None and not isinstance(item, int):
+        elif not (
+            item is None
+            or isinstance(item, bool)
+            or of_sort(item, "int", {})
+            or of_sort(item, "string", {})
+        ):
             return False
     return True
 
@@ -1209,6 +1300,9 @@ def example_problems(document: dict, pack: dict) -> list[str]:
             outcome["contract"],
         ):
             out.append(f"{at}: class, reason code or contract differ from the document")
+        written = example.get("value_json")
+        if written is not None and json.loads(written) != expect["value"]:
+            out.append(f"{at}: value_json is not the expected value")
         unanswered = False
         for index, call in enumerate(example["calls"]):
             operation = operations.get((call["port_ref"], call["operation"]))
@@ -1255,6 +1349,77 @@ def case_failure(rule: str, found: list[Problem]) -> str:
     """Empty when *found* names exactly *rule*; an accepted document is a failure."""
     got = sorted({p.rule for p in found})
     return "" if got == [rule] else f"got {got or 'no problem'}"
+
+
+FUZZ_SEED = 57
+FUZZ_EDITS = 4000
+# Values of every kind a YAML document can hold where another kind is expected.
+FUZZ_VALUES: tuple[Any, ...] = (
+    None,
+    True,
+    0,
+    2**64,
+    1.5,
+    math.nan,
+    "",
+    "x",
+    "continue",
+    "\ud800",
+    b"x",
+    datetime.date(2030, 1, 1),
+    {1},
+    [],
+    {},
+    [1],
+    {1: 2},
+    {None: []},
+    {"op": ["eq"], "args": []},
+    {"op": {}, "var": {}},
+    {"op": "eq", "args": {"a": 1}},
+    {"op": "digest", "canonicalization": [], "encoding": {}, "of": 1},
+    {"var": ["x"]},
+    {"sym": [], "sort": {}},
+    {"const": []},
+    {"record": 1},
+    {"list": {}},
+    {"outcome": []},
+    {"effect": {}},
+)
+
+
+def _places(node: Any) -> Iterable[tuple[Any, Any]]:
+    """Every (container, key or index) of a document."""
+    keys = node if isinstance(node, dict) else range(len(node))
+    for key in keys:
+        yield node, key
+        if isinstance(node[key], dict | list):
+            yield from _places(node[key])
+
+
+def fuzz(documents: list[dict], schema: Mapping[str, Any]) -> list[str]:
+    """Single random edits, the same ones on every run; returns those that raise."""
+    chance = random.Random(FUZZ_SEED)
+    raised: list[str] = []
+    for number in range(FUZZ_EDITS):
+        document = copy.deepcopy(chance.choice(documents))
+        node, key = chance.choice(list(_places(document)))
+        kind = chance.choice(("set", "set", "set", "delete", "repeat"))
+        value = copy.deepcopy(chance.choice(FUZZ_VALUES))
+        if kind == "delete":
+            del node[key]
+        elif kind == "set":
+            node[key] = value
+        elif isinstance(node, list):
+            node.insert(key, copy.deepcopy(node[key]))
+        else:
+            node[chance.choice(("extra", 7))] = value
+        try:
+            found = problems(document, schema, generable=True)
+            if not all(isinstance(part, str) for p in found for part in p):
+                raised.append(f"edit {number}: a problem holds no text")
+        except Exception as exc:  # noqa: BLE001 - any exception is the defect
+            raised.append(f"edit {number} ({kind} {key!r}): {exc!r}")
+    return raised
 
 
 def run_pack(
@@ -1314,6 +1479,14 @@ def run_pack(
         covered.add(case["rule"])
         ids.append(case["id"])
     record("case ids are unique", len(ids) - len(set(ids)))
+    documents = [
+        read_document(path.read_text(encoding="utf-8"))[0]
+        for path in [
+            *sorted(falsifying.glob("base.*.yaml")),
+            *(specimens / e["document"] for e in index["specimens"]),
+        ]
+    ]
+    record(f"fuzz: {FUZZ_EDITS} single edits raise nothing", fuzz(documents, schema))
     record("every rule has a falsifying case", sorted(rules - covered))
     return passed, failed
 

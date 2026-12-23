@@ -26250,6 +26250,37 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
         None,
         "limits differ from scripts/behavior_contract.py",
     )
+    unique = str(_mapping(schema.get("names")).get("unique") or "")
+    need(
+        all(re.search(rf"\b{n}\b", unique) for n in checker.RESERVED_PARAMETER_NAMES),
+        RC054_SCHEMA,
+        "names.unique",
+        sorted(checker.RESERVED_PARAMETER_NAMES),
+        "a reserved parameter name is not stated",
+    )
+    # the bounds of a read value stand in the schema, the binding and the check
+    depth, values = checker.MAX_OPAQUE_DEPTH, checker.MAX_OPAQUE_VALUES
+    for path, sorts, bound in (
+        (RC054_SCHEMA, _mapping(schema.get("sorts")), "2^64"),
+        (
+            RC054_BINDINGS,
+            _mapping(
+                _mapping(_rc054_binding(docs, RC054_BEHAVIOR).get("maps")).get("sorts")
+            ),
+            "2**64",
+        ),
+    ):
+        opaque = str(sorts.get("opaque") or "")
+        need(
+            checker.MAX_INT == 2**64 - 1
+            and bound in str(sorts.get("int") or "")
+            and re.search(rf"\b{depth}\b", opaque) is not None
+            and re.search(rf"\b{values}\b", opaque) is not None,
+            path,
+            "sorts.opaque",
+            [bound, depth, values],
+            "the bounds of a read value differ from scripts/behavior_contract.py",
+        )
     # what the grammar reuses exists where it says
     law = _mapping(docs.get("semantics/law_ir.schema.yaml"))
     need(
@@ -26495,6 +26526,13 @@ def _rc054_negative_cases() -> dict[str, Any]:
         "unanswered commit counts as not_committed": lambda d: schema(d)[
             "operation_classes"
         ]["commit"].update(unanswered_call="not_committed"),
+        "integer bound dropped": lambda d: schema(d)["sorts"].update(int="Integer."),
+        "opaque bounds dropped from the binding": lambda d: ref(d, RC054_BEHAVIOR)[
+            "maps"
+        ]["sorts"].update(opaque="Any JSON value."),
+        "parameter self allowed": lambda d: schema(d)["names"].update(
+            unique="No parameter is called writes."
+        ),
         "context field added": lambda d: d["semantics/fixture_ir_v2.schema.yaml"][
             "harness"
         ].update(context="Gate invocation context {tenant_ref, packet_id}"),
