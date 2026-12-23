@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -342,6 +343,116 @@ class ApplyTests(unittest.TestCase):
     def test_catalog_index_path_cannot_escape_the_catalog(self) -> None:
         with self.assertRaises(ap.AdmissionInputError):
             ap._confined(self.tmp, "../../etc/passwd", "catalog profile")
+
+
+#: Stands in for the pinned compiler's CLI, with its binding rule (binding_selection.py,
+#: ADR-0010 there): an explicit binding must be the kind's; with none given, the catalog must
+#: hold exactly one for the declared kind.
+FAKE_COMPILER = """
+import json, pathlib, sys, yaml
+def main(argv):
+    out = pathlib.Path(argv[argv.index("--output-dir") + 1])
+    out.parent.joinpath("argv.json").write_text(json.dumps(argv))
+    kind = yaml.safe_load(open("product-topology.yaml"))["product"].get("kind")
+    bindings = yaml.safe_load(open("binding_catalog.yaml"))["bindings"]
+    refs = [b["id"] for b in bindings
+            if b.get("class") == "target" and (b.get("applies_to") or {}).get("product_kind") == kind]
+    if "--target-binding" in argv:
+        refs = [r for r in refs if r == argv[argv.index("--target-binding") + 1]]
+    if len(refs) != 1:
+        print("status: refused")
+        return 2
+    out.mkdir()
+    out.joinpath("birth-requirements.json").write_text(
+        json.dumps({"conformance": {"required": True}, "binding": refs[0]}))
+    return 0
+"""
+
+
+class BirthRequirementsStepTest(unittest.TestCase):
+    """The real `requirements` step of profile-admission.yml, for each kind of newborn."""
+
+    def run_step(self, product: dict | None, extra: list[dict] | None = None):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name) / "admission"
+        newborn, package = base / "newborn", base / "engine/src/l9_semantic_compiler"
+        newborn.mkdir(parents=True)
+        package.mkdir(parents=True)
+        (package / "__init__.py").touch()
+        (package / "cli.py").write_text(FAKE_COMPILER)
+        catalog = yaml.safe_load((ROOT / "semantics/binding_catalog.yaml").read_text())
+        catalog["bindings"] += extra or []
+        (newborn / "binding_catalog.yaml").write_text(yaml.safe_dump(catalog))
+        if product is not None:
+            (newborn / "product-topology.yaml").write_text(
+                yaml.safe_dump({"product": product})
+            )
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/profile-admission.yml").read_text()
+        )
+        step = next(
+            s
+            for s in workflow["jobs"]["admit"]["steps"]
+            if s.get("id") == "requirements"
+        )
+        output = Path(tmp.name) / "output"
+        output.touch()
+        done = subprocess.run(
+            ["bash", "-c", step["run"]],
+            env={
+                **os.environ,
+                "RUNNER_TEMP": tmp.name,
+                "GITHUB_OUTPUT": str(output),
+                "ROOT_SHA": REVISION,
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        written = base / "closure/birth-requirements.json"
+        binding = (
+            json.loads(written.read_text())["binding"] if written.is_file() else None
+        )
+        return done.returncode, output.read_text(), binding
+
+    def test_each_kind_gets_its_own_binding(self) -> None:
+        for kind, binding in (
+            ("node", "l9.binding/python-gate-node@1"),
+            ("dependency", "l9.binding/python-dependency-package@1"),
+        ):
+            with self.subTest(kind):
+                self.assertEqual(
+                    self.run_step({"kind": kind}), (0, "required=true\n", binding)
+                )
+
+    def test_an_unknown_or_undeclared_kind_stops_the_step(self) -> None:
+        for product in ({"kind": "gadget"}, {}):
+            with self.subTest(product):
+                self.assertEqual(self.run_step(product), (2, "", None))
+
+    def test_two_bindings_for_one_kind_are_refused_never_chosen(self) -> None:
+        second = {
+            "id": "l9.binding/other-node@1",
+            "class": "target",
+            "applies_to": {"product_kind": "node"},
+        }
+        self.assertEqual(self.run_step({"kind": "node"}, [second]), (2, "", None))
+
+    def test_a_newborn_without_a_product_is_a_no_op(self) -> None:
+        self.assertEqual(self.run_step(None), (0, "required=false\n", None))
+
+    def test_the_catalog_holds_exactly_one_target_binding_per_admitted_kind(
+        self,
+    ) -> None:
+        """Omitting the flag is exact only while this holds."""
+        load = lambda name: yaml.safe_load((ROOT / "semantics" / name).read_text())
+        kinds = [
+            b["applies_to"]["product_kind"]
+            for b in load("binding_catalog.yaml")["bindings"]
+            if b.get("class") == "target" and "applies_to" in b
+        ]
+        self.assertCountEqual(kinds, load("product_kinds.yaml")["kinds"])
 
 
 if __name__ == "__main__":
