@@ -26265,11 +26265,20 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
     need(
         "explicit" in str(enforcement.get("one_reading") or "")
         and "SafeLoader" in str(enforcement.get("reader") or "")
+        and "UTF-8 without a byte order mark" in str(enforcement.get("reader") or "")
         and issubclass(checker.Reader, yaml.SafeLoader),
         RC054_SCHEMA,
         "enforcement.reader",
         checker.Reader.__name__,
-        "the text is read with the pure Python SafeLoader and carries no explicit tag",
+        "a UTF-8 text read with the pure Python SafeLoader that carries no explicit tag",
+    )
+    need(
+        checker.CONTROL.pattern == "[\x00-\x1f\x7f]"
+        and "U+0000 to U+001F or U+007F" in str(enforcement.get("structural") or ""),
+        RC054_SCHEMA,
+        "enforcement.structural",
+        checker.CONTROL.pattern,
+        "control characters of a coordinate differ from scripts/behavior_contract.py",
     )
     # the bounds of a read value stand in the schema, the binding and the check
     limits_read = [*checker.REQUEST_LIMITS, *checker.ANSWER_LIMITS]
@@ -26546,6 +26555,9 @@ def _rc054_negative_cases() -> dict[str, Any]:
             "maps"
         ]["sorts"].update(opaque="Any JSON value."),
         "another reader allowed": lambda d: schema(d)["enforcement"].pop("reader"),
+        "control characters allowed in a coordinate": lambda d: schema(d)[
+            "enforcement"
+        ].update(structural="This schema."),
         "parameter self allowed": lambda d: schema(d)["names"].update(
             unique="No parameter is called writes."
         ),

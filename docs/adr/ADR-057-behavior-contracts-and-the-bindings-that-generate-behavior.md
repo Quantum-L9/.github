@@ -60,7 +60,7 @@ A refusal can be durable: a guard selects an effect that commits only the refusa
 | Lost without it | Behavior exists only as code, so two implementations cannot be compared with a stated meaning, and a changed behavior makes nothing stale. |
 | Why reusable | It names no product, provider, language or transport. An operator is present only where at least two product concerns needed it in the campaign's operator census (2026-12-23). RFC 8785 has one product behind it, for two concerns. |
 | Smallest change | It reuses 12 operators and four node kinds of law-ir@1, two predicates and the context fields of fixture-ir@2, the canonical JSON of the projection engine, and the file resolution of the topology. New are strings, `null`, RFC 8785 digests and the step form. |
-| Witnesses | Six specimens with 100 examples. 155 falsifying cases, each refused by exactly the rule it names. |
+| Witnesses | Six specimens with 100 examples. 160 falsifying cases, each refused by exactly the rule it names. |
 
 ## Clarified after independent review
 
@@ -78,7 +78,8 @@ An independent verifier listed 13 points where two implementations of the text c
 | Members no input names | Not read. |
 | Reserved and compared names | No parameter is called `self`. `compares` is `<record>.<field>`. |
 | Text that YAML 1.1 and 1.2 read apart | Invalid: an ambiguous unquoted scalar, a merge key, and a raw U+0085, U+2028 or U+2029. An explicit tag is invalid too. |
-| Reader of the text | PyYAML's pure Python `SafeLoader`. A text it refuses is invalid. Its C loader accepts some of those texts, so no verdict rests on it. |
+| Reader of the text | The file is UTF-8 without a byte order mark. PyYAML's pure Python `SafeLoader` reads it, and a text it refuses is invalid. Its C loader accepts some of those texts, so no verdict rests on it. |
+| Coordinates | A `semantic_ref` holds no control character. Free text and constants keep every character. |
 | `undigestible` | Decided from the document, so its target may never be reached. |
 | RFC 8785 integer limit | Covers every constant that can become part of the digested value, not one that is only compared. |
 

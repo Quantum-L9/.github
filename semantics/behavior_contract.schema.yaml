@@ -716,8 +716,9 @@ enforcement:
   structural: This schema, through the l9.schema-definition/v1 interpreter of scripts/fixture_conformance_ir.py, reused
     unchanged. That interpreter is open-world, so the closure of every object is a semantic rule. Expressions, values,
     arguments, outcome_map and the fields of a write are typed object or any here and are decided by the semantic rules.
-    An optional field of an object this schema describes is left out and never stated as null, although that interpreter
-    lets it pass.
+    An optional field of an object this schema describes is left out and never stated as null, and a semantic_ref holds no
+    control character, U+0000 to U+001F or U+007F, although that interpreter lets both pass. Every other coordinate or
+    identifier has the form names states. Free text and constants keep every character.
   max_depth: A document nesting mappings and lists deeper than 256 levels is invalid before any other check.
   max_nodes: A document holding more than 50000 mapping, list and scalar nodes, a YAML alias counted at each use, is
     invalid before any other check.
@@ -727,8 +728,9 @@ enforcement:
     U+2029 anywhere in the text, which only YAML 1.1 reads as a line break. The author quotes or escapes it. An explicit
     tag, such as !!int or !, is invalid too, because its value depends on the reader. This is decided on the text, before
     the document is read.
-  reader: The text is read with the pure Python SafeLoader of PyYAML, and a text it refuses is invalid. The C loader of
-    PyYAML accepts some of those texts, for example a tab before a value in flow style, so no verdict rests on it.
+  reader: The file is UTF-8 without a byte order mark; in any other encoding it is invalid. The text is read with the pure
+    Python SafeLoader of PyYAML, and a text it refuses is invalid. The C loader of PyYAML accepts some of those texts, for
+    example a tab before a value in flow style, so no verdict rests on it.
   semantic_rules: scripts/behavior_contract.py is the reference check of a document. It evaluates no document and
     calls no port. A consumer must refuse every document it refuses. The conditions of content_admission that need a
     topology or a file are the compiler's obligation.

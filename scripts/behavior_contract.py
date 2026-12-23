@@ -37,7 +37,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
-from behavior_contract_cases import materialized
+from behavior_contract_cases import encoded, materialized
 from fixture_conformance_ir import schema_violations, semantic_digest
 
 SCHEMA_PATH = REPO_ROOT / "semantics" / "behavior_contract.schema.yaml"
@@ -100,6 +100,8 @@ MAX_INT = 2**64 - 1  # of a constant and of an integer read (schema sorts.int)
 # (containers inside each other, values) of an opaque value, by where it is read
 REQUEST_LIMITS = (128, 1_000_000)
 ANSWER_LIMITS = (1024, 16_000_000)
+CONTROL = re.compile("[\x00-\x1f\x7f]")  # never in a semantic_ref
+BYTE_ORDER_MARK = "\ufeff"
 YAML_1_1_BREAKS = re.compile("[\u0085\u2028\u2029]")
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 COMPARES = re.compile(rf"{NAME.pattern}\.{NAME.pattern}")
@@ -270,6 +272,8 @@ def _text_problems(text: str) -> list[Problem]:
 def read_document(text: str) -> tuple[Any, list[Problem]]:
     """Parse *text*. What only the text shows is decided here: an ambiguous plain scalar,
     a repeated key or unparsable text is a problem, not an exception."""
+    if text.startswith(BYTE_ORDER_MARK):
+        return None, [Problem(STRUCTURAL, "$", "byte order mark")]
     try:
         found = _text_problems(text)
         return (
@@ -284,6 +288,15 @@ def read_document(text: str) -> tuple[Any, list[Problem]]:
         return None, [Problem(R_NAMES, "$", f"key stated twice: {exc}")]
     except Exception as exc:  # noqa: BLE001 - a text the reader refuses is invalid
         return None, [Problem(STRUCTURAL, "$", f"unparsable: {type(exc).__name__}")]
+
+
+def read_bytes(raw: bytes) -> tuple[Any, list[Problem]]:
+    """``read_document`` for the bytes of a file, its encoding included."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, [Problem(STRUCTURAL, "$", "not UTF-8")]
+    return read_document(text)
 
 
 def document_digest(document: Any) -> str:
@@ -317,7 +330,13 @@ def _limits(document: Any) -> list[Problem]:
 
 
 def _closed(value: Any, descriptor: Any, path: str, out: list[Problem]) -> None:
-    """Refuse undeclared fields, claims of authority and optional fields stated null."""
+    """Refuse undeclared fields, claims of authority, optional fields stated null and
+    control characters in a coordinate."""
+    if descriptor.get("type") == "semantic_ref" and isinstance(value, str):
+        out.extend(
+            Problem(STRUCTURAL, path, f"control character U+{ord(found.group()):04X}")
+            for found in CONTROL.finditer(value)
+        )
     if isinstance(value, dict) and "properties" in descriptor:
         props = descriptor["properties"]
         for key in value:
@@ -1206,6 +1225,14 @@ def check_text(
     return found or problems(document, schema, generable=generable)
 
 
+def check_bytes(
+    raw: bytes, schema: Mapping[str, Any], *, generable: bool = False
+) -> list[Problem]:
+    """``check_text`` for the bytes of a file, its encoding included."""
+    document, found = read_bytes(raw)
+    return found or problems(document, schema, generable=generable)
+
+
 def load_schema(path: Path = SCHEMA_PATH) -> dict[str, Any]:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -1529,7 +1556,7 @@ def run_pack(
     index = yaml.safe_load((specimens / "index.yaml").read_text(encoding="utf-8"))
     for entry in index["specimens"]:
         raw = (specimens / entry["document"]).read_bytes()
-        document, found = read_document(raw.decode("utf-8"))
+        document, found = read_bytes(raw)
         found = found or problems(document, schema, generable=True)
         record(f"specimen {entry['document']}", [tuple(p) for p in found])
         if found:
@@ -1559,7 +1586,9 @@ def run_pack(
     covered: set[str] = set()
     ids: list[str] = []
     for case, text in materialized(falsifying):
-        found = check_text(text, schema, generable=case.get("generable", False))
+        found = check_bytes(
+            encoded(case, text), schema, generable=case.get("generable", False)
+        )
         record(
             f"case {case['id']} refused by {case['rule']}",
             case_failure(case["rule"], found),
@@ -1602,8 +1631,7 @@ def main(argv: list[str]) -> int:
             print("FAIL", line)
         print(f"{len(passed)} passed, {len(failed)} failed")
         return 1 if failed else 0
-    text = args.document.read_text(encoding="utf-8")
-    document, found = read_document(text)
+    document, found = read_bytes(args.document.read_bytes())
     if args.command == "digest" and not found:
         print(document_digest(document))
         return 0

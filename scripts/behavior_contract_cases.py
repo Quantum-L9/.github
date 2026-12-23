@@ -12,7 +12,8 @@ order. A path is a list of mapping keys and list indexes.
   {find: text, replace: text}  replace text that occurs once in the base text
 
 ``find`` edits never mix with the others: such a case is judged as text, because its defect
-(a repeated key, an alias, an unquoted word) is lost once the text is parsed.
+(a repeated key, an alias, an unquoted word) is lost once the text is parsed. A case may name
+the ``encoding`` of its file; ``encoded`` gives its bytes.
 """
 
 from __future__ import annotations
@@ -55,6 +56,11 @@ def materialize(case: Mapping[str, Any], base_text: str) -> str:
     for edit in edits:
         _apply(document, edit)
     return yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
+
+
+def encoded(case: Mapping[str, Any], text: str) -> bytes:
+    """The bytes of the case's file; UTF-8 unless the case is about another encoding."""
+    return text.encode(case.get("encoding", "utf-8"))
 
 
 def materialized(directory: Path) -> Iterator[tuple[dict[str, Any], str]]:
