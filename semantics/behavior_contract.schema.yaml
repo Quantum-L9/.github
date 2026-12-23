@@ -152,7 +152,8 @@ operation_classes:
     unanswered_call: unavailable
   commit:
     meaning: Applies every declared write of the one call or none of them. The port owns the atomicity; a caller never
-      emulates it. It declares at least one write.
+      emulates it. It declares at least one write. The port refuses, with an outcome of class not_committed, a write it
+      could not later return as an answer, because no document can test an opaque value for that.
     outcome_classes: [committed, already_applied, not_committed, unknown]
     required_outcome_classes: [committed, not_committed, unknown]
     unanswered_call: unknown

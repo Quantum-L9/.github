@@ -70,6 +70,7 @@ An independent verifier listed 13 points where two implementations of the text c
 |---|---|
 | Size of an integer | One that is read, and a constant, is below 2^64. A computed one has no bound, and a document that stores one guards it. |
 | Size of an opaque value | From a request: at most 128 lists and objects inside each other and 1,000,000 values. From a port: 1,024 and 16,000,000, so a record that holds a request value can be read again. This also refuses a container that holds itself. |
+| A write that could not be read back | The port refuses it as `not_committed`. A document cannot test an opaque value, and a stored result it cannot read again can never be replayed. |
 | Digest of a deep value | Every admitted value is digested. A recursive serializer does not do that on every Python version. |
 | Ports and callers | A missing or unusable method raises before any input is read. Neither side changes a value while the call runs. |
 | Mappings, tuples, awaitables | The context may be any mapping; everything else is a dict. A named tuple is a tuple. `inspect.isawaitable` decides what is awaited. |
