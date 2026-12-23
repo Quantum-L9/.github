@@ -14,6 +14,8 @@ on:
       - "ops/register-birth.py"
       - "ops/test-register-birth.py"
       - "ops/register-org-repository.py"
+      - "ops/registry-admission.py"
+      - "ops/test-registry-admission.py"
       - "ops/test-register-org-repository.py"
       - "ops/admit-profiles.py"
       - "ops/test-admit-profiles.py"
@@ -48,6 +50,7 @@ jobs:
         suite:
           - ops/test-register-birth.py
           - ops/test-register-org-repository.py
+          - ops/test-registry-admission.py
           - ops/test-admit-profiles.py
     steps:
       - name: Checkout

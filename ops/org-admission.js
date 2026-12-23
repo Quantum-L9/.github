@@ -8,8 +8,8 @@
  * every repository the organization hosts must be registered. The entry and
  * its release record are rendered by ops/register-org-repository.py; this
  * module decides whether the target is this path's to admit, and opens or
- * updates the PR. It never merges: the owner's merge of that exact entry is
- * the admission decision.
+ * updates the PR. It never merges, and the merge alone does not admit: the owner's
+ * ADMIT-SUBJECT record before it does (ops/registry-admission.py).
  *
  * A factory-born repository (it carries .l9/birth-receipt.json) is the birth
  * path's to register (ADR-039, repo-birth-bootstrap.yml `register`), and an
@@ -223,7 +223,7 @@ async function openAdmissionPr({
 		"passed on this tree before the PR was opened.",
 		"",
 		"Registration is organization membership only: no ProductKind, no Node, no constellation",
-		"participation. Merging this exact entry is the admission decision. This workflow never merges.",
+		"participation. The merge alone does not admit it. Before the merge, the owner posts the ADMIT-SUBJECT line that the `Registry owner line` check shows. This workflow never merges.",
 		"",
 		"## Problem",
 		"",

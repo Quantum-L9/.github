@@ -1,0 +1,96 @@
+name: Registry admission
+
+# Records the owner's decision on a registration pull request (ops/registry-admission.py).
+# The owner posts the line that registry-owner-line.yml shows. This turns that comment into
+# the decision packet on the same branch. It never merges, approves or comments, and the
+# admission runtime still judges the release after the merge, unchanged.
+#
+# Trust boundary:
+#   - issue_comment always runs the default branch's copy of this file, so a pull request
+#     cannot change it. The checkout is the default branch too. The pull request is fetched
+#     as git objects and read as data; none of its code runs.
+#   - Only two integers from the event reach a shell, through env. The comment is read again
+#     over REST by its id.
+#   - The first check below is a cheap filter. The decision step judges the author: a human
+#     account with admin permission, not posted through an app.
+#   - Every check runs with a read-only token. The one credential that can write is minted
+#     after they pass: contents only, this repository only, expiring within the hour.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  # The admission runtime reads the owner records, pull requests, checks and runs that
+  # prove the releases below this one.
+  issues: read
+  pull-requests: read
+  checks: read
+  actions: read
+
+jobs:
+  decide:
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, 'ADMIT-SUBJECT ') &&
+      contains(fromJSON('["OWNER", "MEMBER"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: admission-evidence
+    concurrency:
+      group: registry-admission-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned parsers
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+
+      - name: Judge the comment and build the packet (read-only)
+        id: judge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.issue.number }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          python3 ops/registry-admission.py decide --pull "$PULL" --comment-id "$COMMENT_ID" \
+            --out "$RUNNER_TEMP/plan.json"
+
+      # The credential that delivers admission evidence (projection-admission-tests.yml).
+      # The default token cannot do this: a commit it pushes starts no checks, and the
+      # required check must run on the commit that carries the packet.
+      - name: Require the write credential
+        env:
+          APP_ID: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
+          HAS_KEY: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$APP_ID" ] || [ "$HAS_KEY" != "true" ]; then
+            echo "::error::The decision is valid but cannot be recorded: environment 'admission-evidence' needs variable ADMISSION_EVIDENCE_APP_ID and secret ADMISSION_EVIDENCE_APP_PRIVATE_KEY. Record it by hand with the skill's materialize_packet.py, or add the credential and re-run this job."
+            exit 1
+          fi
+
+      - name: Mint a token for this one write
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
+          private-key: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Add the packet to the pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          python3 ops/registry-admission.py record --plan "$RUNNER_TEMP/plan.json"

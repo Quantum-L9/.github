@@ -321,9 +321,9 @@ jobs:
   # REGISTER at birth (ADR-039): turn the newborn's attested birth record into
   # one reviewable repository-registry PR on this repository. The entry is
   # derived only from the factory's receipt, root commit and integrity
-  # verifier (ops/register-birth.py), never from operator input; the owner's
-  # merge of that exact entry is the admission decision, and this job never
-  # merges. Runs only after a passing, non-dry-run attestation.
+  # verifier (ops/register-birth.py), never from operator input. The owner
+  # admits that exact entry with an ADMIT-SUBJECT record before the merge
+  # (registry-admission.yml), and this job never merges. Runs only after a passing, non-dry-run attestation.
   register:
     needs: bootstrap
     if: ${{ success() && inputs.dry_run != true }}
@@ -490,7 +490,7 @@ jobs:
               '(`ops/register-birth.py`). The semantic validator passed on this tree before the PR was opened.',
               '',
               'Registration is repository identity and RepositoryClass assignment only — not product admission.',
-              'Merging this exact entry is the admission decision. This workflow never merges.',
+              'The merge alone does not admit it. Before the merge, the owner posts the ADMIT-SUBJECT line that the `Registry owner line` check shows. This workflow never merges.',
               '',
               // pr-gates.yml requires these three sections on every PR, including this one.
               '## Problem',
