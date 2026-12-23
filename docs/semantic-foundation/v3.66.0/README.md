@@ -4,11 +4,12 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the rep
 
 ## What this release adds
 
-Optional fields in `semantics/product_topology.schema.yaml` (`l9.schema/product-topology@1`, revised in place). Decision record: ADR-056.
+The change is additive: optional fields in `semantics/product_topology.schema.yaml` (`l9.schema/product-topology@1`, revised in place). Decision record: ADR-056.
 
 - Ports: `required_capabilities`, `optional_capabilities`, `pattern_role_refs`. Adapters: `pattern_role_refs`.
 - An item shape for `bindings.provider_bindings`: `adapter_ref`, `provider_binding_ref`, `deployment_profile`, `server_version`, `technology_ref`.
 - `provider_input_resolution` and `pattern_role_resolution`: how each field resolves, with typed codes.
+- `semantics/semantic_dependency_model.yaml`: a topology now depends on the three ledgers that can refuse it.
 
 These are the product-side inputs of the admitted provider evaluation (`technology_capabilities.yaml#binding_rules.provider_compatibility_tiers`), which no product could supply before. The evaluation, the token definitions and the provider bindings are unchanged.
 
@@ -27,4 +28,4 @@ v3.62.1, v3.62.2, v3.63.0, v3.64.0 and v3.65.0 are decided first. The subject co
 
 ## Authority
 
-`Quantum-L9/.github` owns this ledger. This candidate grants no mutation, publication, merge, admission, deployment, credential, memory or execution authority. It admits no provider and declares no product's requirements.
+`Quantum-L9/.github` owns both ledgers. This candidate grants no mutation, publication, merge, admission, deployment, credential, memory or execution authority. It admits no provider and declares no product's requirements.

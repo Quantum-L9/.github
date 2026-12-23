@@ -19153,7 +19153,8 @@ def check_rc036(root: Path, docs: dict[str, dict], report: Report) -> None:
 # admitted token definitions, provider bindings and tier evaluation (RC-036).
 # pattern_role_resolution names obligations by the l9.port-obligation-ir/v1 fields. The
 # reference checker scripts/topology_provider_inputs.py reports exactly the declared
-# codes, and its fixtures falsify each of them.
+# codes, and its fixtures falsify each of them. TOPOLOGY_REVISIONS pins both the content
+# before the revision and what the revision adds.
 RC053_TOPOLOGY = "semantics/product_topology.schema.yaml"
 RC053_FIXTURES = "ops/fixtures/topology-provider-inputs"
 RC053_BINDING_FIELDS = {
@@ -19206,12 +19207,122 @@ RC053_PROVIDER_FIELDS = {
     "server_version",
     "technology_ref",
 }
+# The ledgers the refusals read: tokens and deployment profiles, binding classes and
+# provider names, pattern items.
+RC053_LEDGERS = {"technology_capabilities", "binding_catalog", "architecture_patterns"}
 RC053_COORDINATE = ["pattern_ref", "source_field", "item"]
 RC053_SOURCE_FIELDS = {
     "structure.nodes": "structural_requirement",
     "guarantees": "capability_requirement",
     "architecture_obligations": "capability_requirement",
 }
+
+
+# What each in-place additive revision of the schema adds (mapping members by name, list
+# items by value) and the prior text of what it rewords. Undone newest first, they must
+# leave exactly the content of TOPOLOGY_PREDECESSOR, so a retyped prior field, a new
+# requirement or a changed prior rule fails. "digest" pins what the revision itself adds.
+# A later in-place revision appends its own entry; without one, RC-053 fails.
+TOPOLOGY_PREDECESSOR = (
+    "0dd59467ce6a22d6eb18b9be5386bc34b2ade305a24a94d5da088016b0175a82"
+)
+TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
+    {
+        "release": "v3.66.0",
+        "digest": "0b635ea11075b7509bff3ac6a8123ada74f9d224136739c35ba01e6a52ffd61f",
+        "reworded": {
+            "entry_shapes.purpose": (
+                "Item shapes of the port and adapter entry lists named under properties.ports and "
+                "properties.adapters. Fields not listed here are descriptive; they are permitted and "
+                "can never make a port or adapter resolve."
+            )
+        },
+        "added": {
+            "": ["provider_input_resolution", "pattern_role_resolution"],
+            "semantic_rules": [
+                "provider_binding_entries_follow_entry_shapes_and_provider_input_resolution",
+                "pattern_role_refs_place_a_selected_pattern_obligation_on_a_port_or_adapter_and_never_prove_it_satisfied",
+                "absent_provider_inputs_and_pattern_role_refs_change_no_existing_topology_obligation_digest_or_outcome",
+            ],
+            "entry_shapes": [
+                "binding_requirement_list",
+                "capability_token_list",
+                "pattern_obligation_coordinate_list",
+                "server_version_line",
+            ],
+            "entry_shapes.port_binding_list.fields": [
+                "required_capabilities",
+                "optional_capabilities",
+                "pattern_role_refs",
+            ],
+            "entry_shapes.port_binding_list.resolution": [
+                "required_and_optional_capabilities_when_present_follow_provider_input_resolution",
+                "pattern_role_refs_when_present_follow_pattern_role_resolution",
+            ],
+            "entry_shapes.adapter_requirement_list.fields": ["pattern_role_refs"],
+            "entry_shapes.adapter_requirement_list.resolution": [
+                "pattern_role_refs_when_present_follow_pattern_role_resolution"
+            ],
+        },
+    },
+)
+# Mutations that only the two content pins reject; every other one has its own check.
+RC053_PINNED_CASES = {
+    "prior port field retyped",
+    "prior adapter field retyped",
+    "optional sections made required",
+    "unknown input read as compatible",
+    "version line shape removed",
+}
+
+
+def _topology_without_revisions(schema: dict) -> tuple[dict, dict[str, str]]:
+    """*schema* with every declared revision undone, and the digest of what each one added."""
+    base = copy.deepcopy(schema)
+    added: dict[str, str] = {}
+    for revision in reversed(TOPOLOGY_REVISIONS):
+        content: dict[str, object] = {}
+        for path, prior in revision["reworded"].items():
+            parent, _, name = path.rpartition(".")
+            holder = _rc040_dotted(base, parent)
+            if isinstance(holder, dict):
+                content[path] = holder.get(name)
+                holder[name] = prior
+        for path, members in revision["added"].items():
+            holder = _rc040_dotted(base, path) if path else base
+            taken: list[object] = []
+            for member in members:
+                if isinstance(holder, dict):
+                    taken.append([member, holder.pop(member, None)])
+                elif isinstance(holder, list) and member in holder:
+                    holder.remove(member)
+                    taken.append(member)
+            content[f"{path}[]"] = taken
+        added[revision["release"]] = _rc034_digest(content)
+    return base, added
+
+
+def _rc053_pin_problems(schema: dict) -> list[tuple[str, object, str]]:
+    base, added = _topology_without_revisions(schema)
+    out: list[tuple[str, object, str]] = []
+    if _rc034_digest(base) != TOPOLOGY_PREDECESSOR:
+        out.append(
+            (
+                "content before the declared revisions",
+                _rc034_digest(base),
+                "a change beyond what TOPOLOGY_REVISIONS declares: the revision is not additive as declared",
+            )
+        )
+    for revision in TOPOLOGY_REVISIONS:
+        if added[revision["release"]] != revision["digest"]:
+            out.append(
+                (
+                    f"content added by {revision['release']}",
+                    added[revision["release"]],
+                    "the text this revision adds changed",
+                )
+            )
+    return out
 
 
 def _rc053_problems(
@@ -19343,6 +19454,30 @@ def _rc053_problems(
         source_fields,
         "each source field has one admitted operator, and a forbidden use has none",
     )
+    listed = _list(
+        _mapping(
+            _mapping(
+                _mapping(docs.get(DEPENDENCY_MODEL_PATH)).get("dependency_rules")
+            ).get("product_topology")
+        ).get("depends_on")
+    )
+    need(
+        RC053_LEDGERS <= set(listed) and len(listed) == len(set(listed)),
+        "semantic_dependency_model.product_topology.depends_on",
+        sorted(RC053_LEDGERS - set(listed)),
+        "a ledger whose content can refuse a topology is listed once, so its change makes the topology stale",
+    )
+    reporter = _mapping(roles.get("unplaced_obligation"))
+    need(
+        reporter.get("reported_in")
+        == "port_obligation_ir.schema.yaml#properties.unresolved"
+        and bool(_mapping(_resolve_ref(docs, str(reporter.get("reported_in")))))
+        and "port-obligation deriver" in str(reporter.get("reported_by"))
+        and "reported" not in str(roles.get("rule")),
+        "pattern_role_resolution.unplaced_obligation",
+        reporter,
+        "an unplaced obligation is reported by the port-obligation deriver, never by this check",
+    )
     for pattern in _list(
         _mapping(docs.get("semantics/architecture_patterns.yaml")).get("patterns")
     ):
@@ -19463,6 +19598,21 @@ def _rc053_negative_cases() -> dict[str, Any]:
             "resolution"
         ].__setitem__(1, "contract_refs_are_optional"),
         "prior adapter rule dropped": lambda d: shape(d, adapters)["resolution"].pop(3),
+        "prior port field retyped": lambda d: shape(d, ports)["fields"].update(
+            contract_refs="string"
+        ),
+        "prior adapter field retyped": lambda d: shape(d, adapters)["fields"].update(
+            realizes_port="integer"
+        ),
+        "optional sections made required": lambda d: s(d)["required"].extend(
+            ["bindings", "providers"]
+        ),
+        "unknown input read as compatible": lambda d: shape(d, provider)[
+            "resolution"
+        ].__setitem__(-1, "a_missing_or_unknown_field_leaves_the_entry_compatible"),
+        "version line shape removed": lambda d: s(d)["entry_shapes"].pop(
+            "server_version_line"
+        ),
         "undeclared token list shape": lambda d: s(d)["entry_shapes"].pop(
             "capability_token_list"
         ),
@@ -19499,6 +19649,15 @@ def _rc053_negative_cases() -> dict[str, Any]:
         "forbidden use placeable": lambda d: s(d)["pattern_role_resolution"][
             "source_fields"
         ].update(forbidden="forbidden_surface"),
+        "ledger missing from the dependency model": lambda d: d[DEPENDENCY_MODEL_PATH][
+            "dependency_rules"
+        ]["product_topology"]["depends_on"].remove("binding_catalog"),
+        "unplaced obligation without a reporter": lambda d: s(d)[
+            "pattern_role_resolution"
+        ].pop("unplaced_obligation"),
+        "topology check named as the reporter": lambda d: s(d)[
+            "pattern_role_resolution"
+        ]["unplaced_obligation"].update(reported_by="The check of this block."),
         "role under a foreign operator": lambda d: s(d)["pattern_role_resolution"][
             "source_fields"
         ].update(guarantees="provider_choice"),
@@ -19515,7 +19674,10 @@ def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
         import topology_provider_inputs as tpi
     finally:
         sys.path.pop(0)
-    for field, value, why in _rc053_problems(docs, tpi.CODES):
+    schema = _mapping(docs.get(RC053_TOPOLOGY))
+    for field, value, why in _rc053_problems(docs, tpi.CODES) + _rc053_pin_problems(
+        schema
+    ):
         report.fail("RC-053", RC053_TOPOLOGY, field, value, why)
     if len(report.failures) != before:
         return
@@ -19552,10 +19714,15 @@ def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
                 "semantics/architecture_patterns.yaml",
                 "semantics/port_obligation_ir.schema.yaml",
                 "semantics/technology_capabilities.yaml",
+                DEPENDENCY_MODEL_PATH,
             )
         }
         mutate(mutated)
-        if _rc053_problems(mutated, tpi.CODES):
+        if (
+            _rc053_pin_problems(mutated[RC053_TOPOLOGY])
+            if label in RC053_PINNED_CASES
+            else _rc053_problems(mutated, tpi.CODES)
+        ):
             rejected += 1
         else:
             report.fail(
@@ -19569,8 +19736,8 @@ def check_rc053(root: Path, docs: dict[str, dict], report: Report) -> None:
         negatives = sum(1 for line in passes if line.startswith("negative "))
         report.ok(
             "RC-053",
-            "product-topology@1 gains optional provider inputs and pattern role refs with every prior entry-shape "
-            "field, requirement and rule kept; compatibility is the admitted tier evaluation over class provider "
+            "product-topology@1 gains optional provider inputs and pattern role refs; less the declared additions it "
+            f"is its predecessor {TOPOLOGY_PREDECESSOR[:12]}, field types and requirements included; compatibility is the admitted tier evaluation over class provider "
             f"bindings; {len(passes) - negatives} positive and {negatives} negative topology cases hold, every "
             f"declared code is falsified, {bound} registered provider binding(s) resolve through the new fields, "
             f"and {rejected} schema mutations are rejected",
@@ -22892,7 +23059,9 @@ def check_rc051(docs: dict[str, dict], report: Report) -> None:
 # else, to an enforcing JSON Schema 2020-12 keyword. @1 of the binding keeps its bytes.
 # The grammar tables of the schema, the reference validator and the binding are compared
 # as sets, so a construct added to one of them alone fails. The one format pattern is
-# decided against the calendar. The reference suite scripts/structural_requirements_ir.py
+# decided against the calendar and the clock. Most of @2 and of the schema is prose that no
+# relation can judge, so both are pinned by digest beside @1: a pin moves only with a reviewed
+# change of the text. The reference suite scripts/structural_requirements_ir.py
 # runs over ops/fixtures/structural-requirements-ir/ and every case must pass.
 RC052_SCHEMA = "semantics/structural_requirements_ir.schema.yaml"
 RC052_ARTIFACT = "l9.schema/structural-requirements-ir@1"
@@ -22906,6 +23075,30 @@ RC052_BINDING_V2 = "l9.binding/json-schema-2020-12@2"
 RC052_BINDING_V1_DIGEST = (
     "a0279a5809793228c8ee571cc4feadc55e70f642e3854b8705d0f628ef6769de"
 )
+# The same of the @2 entry and of the whole schema artifact, moved only with their text.
+RC052_BINDING_V2_DIGEST = (
+    "d2ce371b9a0bbcf9fa3a30728cf88a0f976bfce093a7a498d6021819ac031bf1"
+)
+RC052_SCHEMA_DIGEST = "e6192b891229aad836fcec887f9d0af4a7fe4d00f777eb30b6669703159c6690"
+# The statements each prose block of @2 makes; a missing one leaves a question open.
+RC052_STATEMENTS = {
+    "value_rendering": {
+        "source_form",
+        "shape",
+        "definition",
+        "pattern",
+        "literal_and_bound",
+    },
+    "document": {"root", "$schema", "$id", "$comment", "order"},
+    "observation": {
+        "input",
+        "absent_keyword",
+        "ignored",
+        "identity",
+        "unmapped",
+        "result",
+    },
+}
 RC052_MAPS = {
     "min_length": "minLength",
     "max_length": "maxLength",
@@ -22988,13 +23181,16 @@ def _rc052_date_time_errors(text: str) -> list[str]:
                 want[f"{year:04}-{month:02}-{day:02}T00:00:00Z"] = real
     for year in range(10000):
         want[f"{year:04}-02-29T00:00:00Z"] = leap(year)
-    for hour in range(25):
-        for minute in (0, 59, 60):
+    for hour in range(26):
+        for minute in range(70):
             real = hour < 24 and minute < 60
             want[f"2024-02-29T{hour:02}:{minute:02}:00Z"] = real
             for sign in "+-":
                 offset = f"{sign}{hour:02}:{minute:02}"
                 want[f"2024-02-29T00:00:00{offset}"] = real
+    for minute in range(60):
+        for second in range(70):
+            want[f"2024-02-29T12:{minute:02}:{second:02}Z"] = second < 60
     good = "2024-02-29T23:59:59"
     for tail in ("Z", "z", ".0Z", ".123456789012Z", "-00:00"):
         want[good + tail] = True
@@ -23019,7 +23215,7 @@ def _rc052_date_time_errors(text: str) -> list[str]:
 def _rc052_problems(
     docs: dict[str, dict], reference: Any
 ) -> list[tuple[str, str, object, str]]:
-    """Every relation RC-052 states, without the @1 byte pin."""
+    """Every relation RC-052 states, without the pins."""
     schema = _mapping(docs.get(RC052_SCHEMA))
     if not schema:
         return [(RC052_SCHEMA, "file", None, "schema missing or unparsable")]
@@ -23216,6 +23412,9 @@ def _rc052_problems(
         rendering[:40],
         "must state how the end of input is rendered",
     )
+    for block, statements in RC052_STATEMENTS.items():
+        made = {k for k, v in _mapping(new.get(block)).items() if v}
+        bind(made == statements, block, sorted(made ^ statements), "statements differ")
     ignored = _list(_mapping(new.get("observation")).get("ignored"))
     bind(
         set(ignored) <= RC052_IGNORABLE,
@@ -23232,6 +23431,33 @@ def _rc052_problems(
     return out
 
 
+def _rc052_unpinned(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """The pinned texts that are not the ones pinned."""
+    entries = {
+        _mapping(entry).get("id"): entry
+        for entry in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings"))
+    }
+    return [
+        (path, field, got[:16], "is not the pinned text")
+        for path, field, text, pin in (
+            (
+                RC052_BINDINGS,
+                RC052_BINDING_V1,
+                entries.get(RC052_BINDING_V1),
+                RC052_BINDING_V1_DIGEST,
+            ),
+            (
+                RC052_BINDINGS,
+                RC052_BINDING_V2,
+                entries.get(RC052_BINDING_V2),
+                RC052_BINDING_V2_DIGEST,
+            ),
+            (RC052_SCHEMA, "digest", docs.get(RC052_SCHEMA), RC052_SCHEMA_DIGEST),
+        )
+        if (got := _rc034_digest(text)) != pin
+    ]
+
+
 def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
     before = len(report.failures)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -23241,21 +23467,12 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         sys.path.pop(0)
     for path, field, value, why in _rc052_problems(docs, reference):
         report.fail("RC-052", path, field, value, why)
-    for entry in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings")):
-        if _mapping(entry).get("id") == RC052_BINDING_V1:
-            got = _rc034_digest(entry)
-            if got != RC052_BINDING_V1_DIGEST:
-                report.fail(
-                    "RC-052",
-                    RC052_BINDINGS,
-                    RC052_BINDING_V1,
-                    got[:16],
-                    "changed in place",
-                )
+    for path, field, value, why in _rc052_unpinned(docs):
+        report.fail("RC-052", path, field, value, why)
     if len(report.failures) != before:
         return
 
-    # Negative controls run on the relations alone, so none is rejected by the @1 pin.
+    # Negative controls run on the relations alone, so none is rejected by a pin.
     def binding(d: dict) -> dict:
         return next(
             b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V2
@@ -23316,6 +23533,12 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         "date-time accepts a leap second": lambda d: date_time(
             d, ":[0-5][0-9](?:\\.", ":(?:[0-5][0-9]|60)(?:\\."
         ),
+        "date-time accepts seconds 61 to 69": lambda d: date_time(
+            d, ":[0-5][0-9](?:\\.", ":(?:[0-5][0-9]|6[1-9])(?:\\."
+        ),
+        "date-time knows two minutes and two seconds": lambda d: date_time(
+            d, ":[0-5][0-9]:[0-5][0-9]", ":(?:00|59):(?:00|59)"
+        ),
         "date-time accepts 30 February": lambda d: date_time(d, "2[0-8]", "2[0-9]|30"),
         "date-time forgets the century rule": lambda d: date_time(
             d, "[02468][048]|[13579][26]", "[0-9]{2}"
@@ -23323,6 +23546,11 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         "date-time is not anchored": lambda d: date_time(d, "^", ""),
         "end of input rendered as $": lambda d: binding(d)["value_rendering"].update(
             pattern="The dialect text, unchanged."
+        ),
+        "observation is not stated": lambda d: binding(d).pop("observation"),
+        "document is not stated": lambda d: binding(d).pop("document"),
+        "the rendered form is not stated": lambda d: binding(d)["value_rendering"].pop(
+            "source_form"
         ),
         "observation ignores a constraint": lambda d: binding(d)["observation"][
             "ignored"
@@ -23338,6 +23566,49 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
             schema_ref="l9.schema/law-ir@1"
         ),
     }
+
+    # Every name and every relation stays; only what a sentence means changes.
+    def reword(section: dict, name: str, old: str, new: str) -> None:
+        if old not in section[name]:
+            raise ValueError(old)
+        section[name] = section[name].replace(old, new)
+
+    rewordings = {
+        "an unmapped keyword is ignored": lambda d: reword(
+            binding(d)["observation"], "unmapped", "is a divergence", "is ignored"
+        ),
+        "definitions stand at another pointer": lambda d: reword(
+            binding(d)["value_rendering"], "definition", "#/$defs/", "#/definitions/"
+        ),
+        "the declared form is rendered": lambda d: reword(
+            binding(d)["value_rendering"], "source_form", "never", "or"
+        ),
+        "const is inverted": lambda d: reword(
+            d[RC052_SCHEMA]["grammar"]["node_kinds"], "const", "equals", "is not"
+        ),
+        "the depth limit is another": lambda d: reword(
+            d[RC052_SCHEMA]["enforcement"], "max_depth", "256", "4"
+        ),
+        "a property is retyped": lambda d: d[RC052_SCHEMA]["properties"]["root"].update(
+            type="string"
+        ),
+        "a required field is dropped": lambda d: d[RC052_SCHEMA]["required"].remove(
+            "unresolved"
+        ),
+        "a required field is added": lambda d: d[RC052_SCHEMA]["required"].append(
+            "title"
+        ),
+        "a semantic rule is dropped": lambda d: d[RC052_SCHEMA]["semantic_rules"].pop(),
+        "a semantic rule is inverted": lambda d: d[RC052_SCHEMA][
+            "semantic_rules"
+        ].__setitem__(-1, "provenance_names_no_ir_transition_and_no_operations"),
+        "pattern_dialect is removed": lambda d: d[RC052_SCHEMA].pop("pattern_dialect"),
+        "completeness is removed": lambda d: d[RC052_SCHEMA].pop("completeness"),
+        "source_digest is removed": lambda d: d[RC052_SCHEMA].pop("source_digest"),
+        "@1 is reworded in place": lambda d: next(
+            b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V1
+        )["rules"].pop(),
+    }
     touched = (
         RC052_SCHEMA,
         RC052_BINDINGS,
@@ -23345,10 +23616,14 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         "semantics/generic_compiler_manifest.yaml",
     )
     rejected = 0
-    for label, mutate in mutations.items():
+    controls = [
+        *((label, mutate, False) for label, mutate in mutations.items()),
+        *((label, mutate, True) for label, mutate in rewordings.items()),
+    ]
+    for label, mutate, by_pin in controls:
         d = {**docs, **{path: copy.deepcopy(docs[path]) for path in touched}}
         mutate(d)
-        if _rc052_problems(d, reference):
+        if _rc052_unpinned(d) if by_pin else _rc052_problems(d, reference):
             rejected += 1
         else:
             report.fail(
@@ -23368,7 +23643,7 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
             f"{RC052_ARTIFACT} is the schema {RC052_IR} names, listed once under artifact_schemas; its grammar "
             f"equals the reference validator's and {RC052_BINDING_V2} maps each of its {len(RC052_MAPS)} constructs "
             f"and {len(reference.TYPE_CONSTRAINTS)} types to an enforcing keyword and no other; the date-time "
-            f"pattern agrees with the calendar; {RC052_BINDING_V1} is unchanged by digest; {rejected} negative "
+            f"pattern agrees with the calendar and the clock; both bindings and the schema are the pinned texts; {rejected} negative "
             f"cases rejected; suite {len(passes)} passed, 0 failed",
         )
 
