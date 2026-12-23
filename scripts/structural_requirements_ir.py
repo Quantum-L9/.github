@@ -21,6 +21,7 @@ document it cannot digest.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import re
 import sys
@@ -604,6 +605,21 @@ def _reversed_order(node: Any) -> Any:
     return [_reversed_order(v) for v in node] if isinstance(node, list) else node
 
 
+def _compositions(value: Any, names: tuple[str, ...]) -> list[tuple[str, int]]:
+    """Every composition in a parsed document or schema, as its kind and number of members."""
+    found, stack = [], [value]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for kind, name in zip(COMPOSITIONS, names, strict=True):
+                if isinstance(node.get(name), list):
+                    found.append((kind, len(node[name])))
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return sorted(found)
+
+
 def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
     schema = _load(schema_path)
     passes: list[str] = []
@@ -625,6 +641,10 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
             f"digest-order-independence {path.name}",
             same,
         )
+        judge(
+            normalize(normalize(doc)) == normalize(doc),
+            f"the normal form is its own normal form {path.name}",
+        )
         record = contracts.get(doc["contract"]["source"]["locator"])
         judge(
             record is not None
@@ -639,6 +659,28 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
     )
     judge(not unused, "every construct is used by a positive specimen", unused)
     judge(len(positives) >= 2, "at least two specimens", len(positives))
+
+    # A rendering is data here: this script renders nothing and only holds the file to the normal
+    # form. A compiler of the binding must produce exactly this JSON value.
+    nested = 0
+    for path in sorted((fixtures / "rendering").glob("*.schema.json")):
+        schema_document = json.loads(path.read_text(encoding="utf-8"))
+        doc = positives[path.name.removesuffix(".schema.json")]
+        shapes = [normalize(doc)["root"], normalize(doc)["definitions"]]
+        stated = _compositions([doc["root"], doc["definitions"]], COMPOSITIONS)
+        want = _compositions(shapes, COMPOSITIONS)
+        judge(
+            _compositions(schema_document, ("allOf", "anyOf", "oneOf")) == want,
+            f"rendering of the normal form {path.name}",
+            want,
+        )
+        judge(
+            str(schema_document.get("$comment")).split(" ")[-1]
+            == doc["structural_requirements_digest"],
+            f"rendering cites its source {path.name}",
+        )
+        nested += {k for k, _ in set(stated) - set(want)} >= {"all_of", "any_of"}
+    judge(nested >= 1, "a rendered specimen nests an all_of and an any_of", nested)
 
     declared = set(schema.get("semantic_rules") or [])
     code_rules = {v for k, v in globals().items() if k.startswith("R_")}

@@ -158,10 +158,14 @@ pattern_dialect:
     atomic groups and possessive quantifiers. The two engines disagree on them or only one has them.
 normalization:
   rule: structural_requirements_digest is the semantic digest (canonical JSON, sorted keys, no whitespace, UTF-8,
-    sha256) of the normal form of the document without structural_requirements_digest. The normal form sorts required;
-    sorts enum by canonical JSON; replaces an all_of inside an all_of and an any_of inside an any_of by its members;
-    sorts the members of all_of, any_of and one_of by the canonical JSON of their normal forms; and sorts unresolved by
-    id. Pattern text, literals and definition names are kept.
+    sha256) of the normal form of the document without structural_requirements_digest. The normal form sorts required
+    and enum by canonical JSON; replaces an all_of inside an all_of and an any_of inside an any_of, at any depth, by its
+    members, and keeps a one_of inside a one_of; sorts the members of all_of, any_of and one_of by the canonical JSON of
+    their normal forms; and sorts unresolved by id. Pattern text, literals and definition names are kept.
+  order: Every order here, that of the keys of canonical JSON included, is ascending by Unicode code point of the text
+    compared. By canonical JSON means by that text, quotation marks included, so the name a! comes before the name a.
+  same_shape: Two members of a composition are the same shape iff their normal forms are equal. This is decided on the
+    normal form of the composition, so a member that a nested all_of or any_of repeats counts as repeated.
   consequence: Two documents with the same normal form have the same digest whatever their declaration order. Different
     normal forms may still hold of the same values; the digest does not decide that.
   requirement_identity: The normal form of root and definitions alone states what is required. The contract, unresolved
