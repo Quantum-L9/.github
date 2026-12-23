@@ -48,10 +48,10 @@ Tuple positions, multiples, properties selected by a name pattern, counts of mat
 | Item | Value |
 |---|---|
 | Release | v3.65.0 |
-| Candidate subject commit | `666edf922b1c4cc68a6564fa75b5c47127f95cce` |
-| Approved `semantics/` tree | `5af8d99cf5a682fd26fb4fb1d64b47f6c6bc3c72` |
+| Candidate subject commit | `adec4055655f8606009775d403882a17ca00f3f6` |
+| Approved `semantics/` tree | `7bf68ddb9a91a40b8bd6b5b32589e12b0e662b45` |
 | Assumed predecessor | v3.64.0 (Quantum-L9/.github#444 at `d79811d0`, open and not admitted; assumed for this measurement) |
-| Subject digest | `sha256:71e61f0099eb892a87e2ed2f0a84ec41868dc2ec005738423925d732e9213bfd` |
+| Subject digest | `sha256:ac329d6a6c0ba8de4d72a5c212d0199630bae88211cb613e48cbe48425070f54` |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
 The tree and digest are measured on #444 at `d79811d0`. They are measured again after v3.62.1, v3.62.2, v3.63.0 and v3.64.0 are decided, and the owner's record names the values measured then.
