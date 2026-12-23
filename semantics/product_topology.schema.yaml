@@ -637,6 +637,8 @@ provider_input_resolution:
       runtime.degradation_contract_refs names no contract.
     optional_capability_unresolved: An optional capability is judged incompatible_until_resolved.
   refusals:
+    capability_port_unidentified: A port declares required_capabilities or optional_capabilities and no port_ref, so no
+      entry can judge it.
     capability_list_invalid: A capability list is not a list of non-empty strings, or one port names a capability twice.
     provider_binding_adapter_invalid: adapter_ref is absent or forbidden, names no adapter or more than one, or names one
       that realizes no declared port.
@@ -667,6 +669,8 @@ pattern_role_resolution:
     carry one obligation. An edge follows from the roles at both ends and a forbidden use is placed nowhere, so neither has
     a coordinate. An obligation no entry places stays unresolved and is reported, never dropped.
   refusals:
+    pattern_role_holder_unidentified: A port declares pattern_role_refs and no port_ref, or an adapter declares them and
+      no adapter_ref, so no obligation can be placed on it.
     pattern_role_ref_invalid: The coordinate is not exactly pattern_ref, source_field and item as non-empty strings, or one
       entry repeats it.
     pattern_not_selected: pattern_ref is not in architecture.required_pattern_refs.

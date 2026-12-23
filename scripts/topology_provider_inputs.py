@@ -164,6 +164,23 @@ class Checker:
         links = [adapter.get(k) for k in ("port_ref", "realizes_port")]
         return sorted({link for link in links if _text(link) and link in self.ports})
 
+    def check_identities(self) -> None:
+        """A port or adapter that declares a new field without its ref is refused by place."""
+        for section, groups, ref in (
+            ("ports", PORT_GROUPS, "port_ref"),
+            ("adapters", ADAPTER_GROUPS, "adapter_ref"),
+        ):
+            for group in groups:
+                holders = _seq(_map(self.topology.get(section)).get(group))
+                for index, entry in enumerate(holders):
+                    if not isinstance(entry, dict) or _text(entry.get(ref)):
+                        continue
+                    at = f"{section}.{group}.{index}"
+                    if section == "ports" and any(k in entry for k in CAPABILITY_LISTS):
+                        self.refuse("capability_port_unidentified", at)
+                    if "pattern_role_refs" in entry:
+                        self.refuse("pattern_role_holder_unidentified", at)
+
     def declares_capabilities(self, port_ref: str) -> bool:
         return any(k in self.ports[port_ref] for k in CAPABILITY_LISTS)
 
@@ -460,6 +477,7 @@ class Checker:
     # -- answer --------------------------------------------------------------------
 
     def result(self) -> dict[str, Any]:
+        self.check_identities()
         self.check_providers()
         self.check_pattern_roles()
         return {
@@ -485,6 +503,7 @@ CODES = {
         "optional_capability_unresolved",
     },
     "provider_input_resolution.refusals": {
+        "capability_port_unidentified",
         "capability_list_invalid",
         "provider_binding_adapter_invalid",
         "provider_binding_ambiguous",
@@ -494,6 +513,7 @@ CODES = {
         "server_version_invalid",
     },
     "pattern_role_resolution.refusals": {
+        "pattern_role_holder_unidentified",
         "pattern_role_ref_invalid",
         "pattern_not_selected",
         "pattern_not_admitted",
