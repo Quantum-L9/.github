@@ -27,7 +27,7 @@ Admit one additive subject.
 - **Patterns.** Only expressions that ECMA-262 (flag `u`) and Python `re.search` decide alike are in the grammar. `$` is rendered as `(?![\s\S])`, because Python accepts a final line feed before `$`.
 - **Integers.** `integer` accepts 1.0, as JSON Schema does. A contract that must tell 1 from 1.0 is `unresolved` (`lexical_form`).
 - **References are local.** A structure another contract owns is restated as a definition and its source is cited. Recursion is allowed only when every cycle descends into the value.
-- **Unresolved is a ceiling.** While a document has unresolved entries, no target yields a result better than `unresolved` for the contract.
+- **Unresolved is a ceiling, and @2 renders nothing under it.** While a document has unresolved entries, no target yields a result better than `unresolved` for the contract. Binding @2 refuses such a document: a schema weaker than its contract is never emitted, not even with a label.
 
 ## Change-control answers
 
@@ -48,10 +48,10 @@ Tuple positions, multiples, properties selected by a name pattern, counts of mat
 | Item | Value |
 |---|---|
 | Release | v3.65.0 |
-| Candidate subject commit | `adec4055655f8606009775d403882a17ca00f3f6` |
-| Approved `semantics/` tree | `7bf68ddb9a91a40b8bd6b5b32589e12b0e662b45` |
+| Candidate subject commit | `79a3a8515933f0a9737d91efd34e7d18c64ad188` |
+| Approved `semantics/` tree | `8f8a86770d6abf16dc0fcbd15de086811eefc989` |
 | Assumed predecessor | v3.64.0 (Quantum-L9/.github#444 at `d79811d0`, open and not admitted; assumed for this measurement) |
-| Subject digest | `sha256:ac329d6a6c0ba8de4d72a5c212d0199630bae88211cb613e48cbe48425070f54` |
+| Subject digest | `sha256:3cd55856f0b281d0014ce13813cb6ab964aa85e03ba5c965261e2858b2a6ccfd` |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
 The tree and digest are measured on #444 at `d79811d0`. They are measured again after v3.62.1, v3.62.2, v3.63.0 and v3.64.0 are decided, and the owner's record names the values measured then.
