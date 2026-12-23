@@ -26463,6 +26463,20 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
         sorted(context_map),
         "must map every context field the packet carries",
     )
+    # The Gate SDK writes org_id into an actor the caller did not name (F-452-2).
+    context_rule = str(
+        _mapping(_rc054_binding(docs, f"{RC054_NODE}@2").get("maps")).get(
+            "behavior_context_rule"
+        )
+    )
+    need(
+        "principal_ref is also absent when tenant.actor equals tenant.org_id"
+        in context_rule,
+        RC054_BINDINGS,
+        f"{RC054_NODE}@2.maps.behavior_context_rule",
+        context_rule[:80],
+        "a tenant must never pass as the principal",
+    )
 
     # implementation-ir@3
     v2 = _mapping(docs.get(IMPL_IR_V2))
@@ -26649,6 +26663,11 @@ def _rc054_negative_cases() -> dict[str, Any]:
         ),
         "node @2 maps no context": lambda d: ref(d, node)["maps"].pop(
             "behavior_context"
+        ),
+        "node @2 lets a tenant pass as the principal": lambda d: ref(d, node)[
+            "maps"
+        ].update(
+            behavior_context_rule="Each context field is read from the named field."
         ),
         "dependency @2 consumes v2": lambda d: ref(d, dependency)["rules"].__setitem__(
             0,

@@ -90,6 +90,7 @@ An audit of Quantum-L9/.github#452 found places where the text and its checks di
 | Point | Settled as |
 |---|---|
 | An inbound port that serves nothing | Never generated and never ambiguous. It is bound or unresolved, as under @1. Each rule that says "every operation it serves" also says "at least one". |
+| A principal the caller did not name | `principal_ref` is absent when `tenant.actor` equals `tenant.org_id`. The Gate SDK writes the organization there when no actor was named (`src/constellation_node_sdk/transport/tenant.py` at `8cbbf01e`). An actor whose id equals the organization's is refused too. |
 | An implementation beside a fully generable port | Ambiguous under both @2 bindings, and only for what the binding could generate. |
 
 ## Rejected
@@ -109,6 +110,7 @@ The topology is revised in place, as ADR-056 explains for the same file: every p
 1. **A receipt for a refusal.** `l9.pattern/atomic-state-receipt-journal-outbox@1` guarantees `no_receipt_without_committed_state`. A durable refusal commits a receipt and no state. This record permits the refusal and changes no pattern. A product that selects the pattern and also records refusals has a conflict that only the owner of the pattern can settle.
 2. **Packet identity.** Context inputs are the fixture-ir@2 fields. The packet id is not one, so no document can set a `causation_ref`. Owner: `Quantum-L9/.github`.
 3. **`authorization_ref`.** The TransportPacket carries none, so it is always absent under `python-gate-node@2`. A document that requires it refuses every Gate call. Owner: `Quantum-L9/.github`.
+4. **Values the Gate SDK fills in.** The packet does not say whether the caller named the actor or the organization. An actor alone also becomes the organization, and `default` stands for both when neither was named. The binding can hide a filled-in principal, but it cannot tell a filled-in `tenant_ref` from a real one, so a caller that names no tenant reaches the behavior as tenant `default`. Should the SDK state what was supplied, or refuse a packet without a tenant? Owner: `Quantum-L9/Gate_SDK`.
 
 ## Subject
 

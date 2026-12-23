@@ -408,7 +408,12 @@ bindings:
       budget_ms: header.timeout_ms
       idempotency_key: header.idempotency_key
     behavior_context_rule: Each context field is read from the named field of the verified TransportPacket. A packet field
-      without a value is absent. authorization_ref is always absent, because the packet carries none.
+      without a value is absent. principal_ref is also absent when tenant.actor equals tenant.org_id, because the Gate SDK
+      writes org_id there when the caller named no actor, and default into both when it named neither. A real actor whose
+      id equals the organization's is therefore treated as absent. tenant_ref and budget_ms are never absent, and presence
+      does not prove that the caller named them. org_id is the actor when the caller named only that, and timeout_ms is
+      the limit the runtime enforces, 30000 unless one was set. idempotency_key has no default. authorization_ref is
+      always absent, because the packet carries none.
     behavior_outcome: The handler returns the outcome value as the response payload, unchanged. The outcome id, class and
       reason code are not added to it, because the product's contracts own the payload.
   rules:
