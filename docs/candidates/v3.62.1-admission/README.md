@@ -63,8 +63,16 @@ things:
 
 The first starts the run and the second makes the merge queue wait for it. No workflow in this
 repository runs on `merge_group`, so with only the check restored nothing would report it.
-#441 records both (`rulesets/l9-canonical-ci-required.json`); `main`'s copy of that file excludes
-this repository and must not be applied instead.
+#441 records both, exactly, in `rulesets/l9-canonical-ci-required.json`; `main`'s copy of that file
+excludes this repository and must not be applied. Either of these restores them here:
+
+- the organization-wide ruleset recorded in #441; or
+- a separate active organization ruleset, under another name, with the same two rules and only this
+  repository's default branch as its target.
+
+The runtime reads the rules in effect on `main`, not a ruleset id, so either one serves. Keep the
+check without an integration id, as #441 records it: two rulesets that name different sources for
+one check are refused as conflicting.
 
 The merge queue is active, and the runtime needs a `merge_group` run that built the merge commit.
 It finds one for #434 and #436 and none for #438, #440 and #431. A decision merged in that state
@@ -72,8 +80,8 @@ would be read as not admitted, and a landed packet cannot be changed.
 
 ## What remains, in order
 
-1. The operator applies #441's recorded ruleset, with both the `workflows` rule for Core's
-   `org-ci.yml` and the required check `Analyze (central Core)`. Confirm that
+1. The operator restores both the `workflows` rule for Core's `org-ci.yml` and the required check
+   `Analyze (central Core)`, through either ruleset above. Confirm that
    `GET /repos/Quantum-L9/.github/rules/branches/main` lists both before step 3.
 2. The owner's `ADMIT-SUBJECT` record as a comment on this pull request, from their own account.
 3. `materialize_packet.py --version v3.62.1 --commit 1eeddcc0544e926acde7c81e6c2cc8c0c8ee4a3e --comment-id <id> --write`,
