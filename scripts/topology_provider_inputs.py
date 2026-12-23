@@ -5,7 +5,8 @@ Implements product_topology.schema.yaml#provider_input_resolution and
 #pattern_role_resolution over the port, adapter and provider binding entry shapes,
 and runs the fixtures in ops/fixtures/topology-provider-inputs/. Every capability
 decision is the admitted two-tier evaluation (scripts/datastore_capability_compatibility.py,
-RC-036), reused unchanged. Read-only: it selects no provider and writes nothing.
+RC-036), reused unchanged; versions reach it padded to the precision of the provider's range.
+Read-only: it selects no provider and writes nothing.
 
 It reads only product_topology entries that carry the new inputs. It does not resolve
 contracts, capabilities or ports: a degradation contract is checked for being named,
@@ -73,6 +74,19 @@ def _entries(container: Any, groups: tuple[str, ...]) -> list[dict]:
 
 def _fold(value: Any) -> Any:
     return value.strip().casefold() if isinstance(value, str) else value
+
+
+def _padded(version: Any, binding: dict) -> Any:
+    """*version* with the trailing zero components the binding's range writes out.
+
+    `3` and `3.0` are one server_version_line, but the admitted evaluator compares
+    components one by one, so both reach it in the range's precision.
+    """
+    if not (isinstance(version, str) and VERSION.fullmatch(version)):
+        return version
+    bounds = _map(binding.get("server_version_range")).values()
+    width = max((len(str(b).split(".")) for b in bounds), default=0)
+    return version + ".0" * (width - len(version.split(".")))
 
 
 class Checker:
@@ -169,8 +183,18 @@ class Checker:
                 "provider_binding": binding,
                 "fact_admission": "admitted",
                 "deployment_profile": entry.get("deployment_profile", UNKNOWN),
-                "server_version": entry.get("server_version", UNKNOWN),
-                "receipts": self.receipts,
+                "server_version": _padded(
+                    entry.get("server_version", UNKNOWN), binding
+                ),
+                "receipts": [
+                    {
+                        **r,
+                        "provider_server_version": _padded(
+                            r.get("provider_server_version"), binding
+                        ),
+                    }
+                    for r in self.receipts
+                ],
             },
             self.aliases,
         )

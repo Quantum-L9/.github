@@ -541,6 +541,7 @@ entry_shapes:
     form: <integer>[.<integer>]... or unknown
     rules:
     - value_is_a_string_because_a_yaml_number_loses_trailing_zeros
+    - missing_trailing_components_are_zero_so_3_and_3_0_are_one_line_in_every_comparison
     - value_is_declared_by_the_product_and_the_deployed_version_is_proven_only_by_a_runtime_receipt
   implementation_source_coordinate:
     type: string
