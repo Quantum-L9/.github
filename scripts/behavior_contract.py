@@ -1250,6 +1250,12 @@ def example_problems(document: dict, pack: dict) -> list[str]:
     return out
 
 
+def case_failure(rule: str, found: list[Problem]) -> str:
+    """Empty when *found* names exactly *rule*; an accepted document is a failure."""
+    got = sorted({p.rule for p in found})
+    return "" if got == [rule] else f"got {got or 'no problem'}"
+
+
 def run_pack(
     pack: Path = PACK_PATH, schema_path: Path = SCHEMA_PATH
 ) -> tuple[list[str], list[str]]:
@@ -1299,10 +1305,9 @@ def run_pack(
     for case in index["cases"]:
         text = (falsifying / case["document"]).read_text(encoding="utf-8")
         found = check_text(text, schema, generable=case.get("generable", False))
-        got = sorted({p.rule for p in found})
         record(
             f"case {case['document']} refused by {case['rule']}",
-            got if got != [case["rule"]] else (),
+            case_failure(case["rule"], found),
         )
     covered = {c["rule"] for c in index["cases"]}
     record("every rule has a falsifying case", sorted(rules - covered))

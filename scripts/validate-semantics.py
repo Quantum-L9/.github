@@ -25714,6 +25714,18 @@ def check_rc054(root: Path, docs: dict[str, dict], report: Report) -> None:
         report.fail("RC-054", RC054_PACK, "suite", line[:80], line)
     if not passed:
         report.fail("RC-054", RC054_PACK, "suite", 0, "suite reported no case")
+    probe = behavior_contract.Problem(behavior_contract.R_STEP, "$", "")
+    for label, found in (("accepted", []), ("refused by another rule", [probe])):
+        if behavior_contract.case_failure(behavior_contract.R_NAMES, found):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-054",
+                VALIDATOR_PATH,
+                "negative case",
+                f"falsifying document {label}",
+                "the suite would report it as passed",
+            )
     if len(report.failures) == before:
         report.ok(
             "RC-054",
