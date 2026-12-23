@@ -25,6 +25,7 @@ irs:
 - id: l9.structural-requirements-ir/v1
   semantic_class: structural_requirements_ir
   purpose: Structural obligations derived from an admitted contract without inventing unspecified structure.
+  schema: l9.schema/structural-requirements-ir@1
 - id: l9.json-schema-ir/v1
   semantic_class: json_schema_ir
   purpose: JSON-Schema-specific intermediate representation produced from structural requirements under an explicit
