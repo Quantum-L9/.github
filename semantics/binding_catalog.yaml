@@ -565,10 +565,11 @@ bindings:
       enum: A string, as above, that equals one of the declared values.
       digest: A str that matches (?:sha256:)?[0-9a-f]{64} with re.fullmatch.
       opaque: None, a bool, an int as above, a finite float, a string as above, a list of such values, or a dict from such
-        strings to such values, by isinstance. Anything else is refused, a tuple or another object included. A list or dict
-        inside 128 others is refused, and so is a value that holds more than 1000000 values, itself included and each
-        counted at every use. The check is iterative and stops at the limit, so depth, size or a container inside itself
-        raises nothing. Everything the module does with an admitted value works at the default recursion limit.
+        strings to such values, by isinstance. Anything else is refused, a tuple or another object included. In a value of
+        the request or context a list or dict inside 128 others is refused, and so are more than 1000000 values. In a field
+        of an answer the limits are 1024 and 16000000. The value itself and every member and element count, each at every
+        use; keys do not. The check is iterative and stops at the limit, so depth, size or a container inside itself raises
+        nothing. Nothing the module does with an admitted value raises RecursionError at the default recursion limit.
     input_binding:
       path: One lookup per segment, starting at the request or context. A missing key, or a None where a dict is needed,
         gives absent. Any other value where a dict is needed selects invalid_input. Only the context itself may be another
@@ -597,11 +598,13 @@ bindings:
       is_present: v is not the absent sentinel.
       is_null: v is None.
     digest:
-      projection_engine_canonical_json: json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False) encoded
-        as UTF-8.
+      projection_engine_canonical_json: The text json.dumps(value, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False) defines, encoded as UTF-8. On some Python versions json.dumps raises RecursionError for a value
+        nested about 1000 deep, which an answer may be, so the module does not depend on it for such a value.
       rfc8785: The RFC 8785 serialization of the value. Keys are sorted by UTF-16 code units, numbers have their ECMAScript
         form and strings the escapes of RFC 8785 section 3.2.2.2. json.dumps does not realize it. The serializer is generated
-        code or a runtime dependency the product declares, and it reproduces the vectors of RFC 8785.
+        code or a runtime dependency the product declares. It reproduces the vectors of RFC 8785 and serializes every
+        admitted value without RecursionError, so a generated one is iterative.
       prefixed: '"sha256:" + hashlib.sha256(data).hexdigest().'
       bare: hashlib.sha256(data).hexdigest().
       undigestible: Before it serializes for rfc8785, the callable tests every int of the value, at any depth, for a magnitude
@@ -612,8 +615,8 @@ bindings:
         member whose value is the absent sentinel is left out.
       list: A new list in the written order.
       unchanged: An opaque value is the object that was received, also inside an argument, a write and a result. The module
-        mutates no value it received. A port does not change a value it is given; that is the port's obligation, and the
-        module neither copies nor checks against it.
+        mutates no value it received. Neither a port nor the caller changes a value the callable received or gave out while
+        the call runs. That is their obligation, and the module neither copies nor checks against it.
     steps:
       derive: A local assignment.
       read: One port call. The outcome mapped to continue binds its fields, a missing optional field as absent. Every other

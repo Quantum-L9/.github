@@ -60,9 +60,10 @@ names:
 sorts:
   bool: As law_ir.schema.yaml fragment.sorts.
   int: Integer. One that is read, from an input or a field of a port outcome, alone or inside an opaque value, has a
-    magnitude below 2^64, and so has a constant; any other is not of the sort. A computed one has no bound. A law IR that
-    formalizes a document declares its own bounds. A number written with a fraction or an exponent is not an integer, even
-    when its value is whole.
+    magnitude below 2^64, and so has a constant; any other is not of the sort. A computed one has no bound. A document that
+    stores a computed one guards it, because a later read refuses a magnitude of 2^64 or more. A law IR that formalizes a
+    document declares its own bounds. A number written with a fraction or an exponent is not an integer, even when its
+    value is whole.
   enum: A declared sort with a non-empty list of unique symbolic values, as law_ir.schema.yaml. Values compare with
     eq and ne only.
   string: Unicode text, a sequence of Unicode scalar values. A lone surrogate is not text. Values compare with eq and ne
@@ -70,9 +71,10 @@ sorts:
   digest: The text a digest operator produces, in either encoding. Compares with eq and ne only, and only with digest. Two
     digests in different encodings are never equal.
   opaque: A JSON value carried unchanged, whose numbers are finite, whose integers keep the bound of int and whose strings
-    are Unicode text. At most 128 lists and objects stand inside each other, and it holds at most 1000000 values, itself
-    included and each counted at every use; any other is not of the sort. No operator reads it. It is passed, written,
-    returned or digested whole.
+    are Unicode text. One of the request or context has at most 128 lists and objects inside each other and holds at most
+    1000000 values. One of a port outcome has at most 1024 and holds at most 16000000, which lets a stored record that
+    holds a request value be read again. The value itself and every member and element count, each at every use; a key does
+    not. Any other is not of the sort. No operator reads it. It is passed, written, returned or digested whole.
 variables:
   naming: A variable is read as {var, name}. Names are input.<name>, <read>.<field>, effect.<field> and
     <derived name>.
@@ -118,8 +120,9 @@ expression_grammar:
       projection_engine_canonical_json: projection_engine_contract.yaml canonical_json. It admits every value a document
         can build. The bound of int and max_nodes keep every computed integer below 2200 digits.
       rfc8785: RFC 8785, JSON Canonicalization Scheme. It refuses an integer whose magnitude exceeds 2^53 - 1, at any depth.
-        A constant outside that range is invalid as the digested value or as a member or element of it. One that an
-        operator reads is not limited by this.
+        A constant outside that range is invalid where it can become part of the digested value, which is as the value, a
+        member or an element, under add and sub, and as either value of ite. One inside a comparison or a condition is not
+        limited by this.
     encodings:
       prefixed: '"sha256:" and 64 lowercase hex digits.'
       bare: 64 lowercase hex digits.
@@ -674,7 +677,7 @@ properties:
 semantic_rules:
 - every_object_carries_only_the_fields_this_schema_names_and_an_unknown_field_is_invalid
 - the_document_nests_and_grows_within_the_limits_enforcement_states
-- every_plain_scalar_has_one_value_in_yaml_1_1_and_in_the_yaml_1_2_core_schema
+- the_text_reads_the_same_under_yaml_1_1_and_under_the_yaml_1_2_core_schema
 - every_step_is_exactly_one_of_derive_read_or_guard_and_every_target_is_exactly_one_of_outcome_or_effect
 - every_name_has_the_declared_form_and_is_declared_exactly_once_before_it_is_read_and_reserved_names_are_not_declared
 - every_sort_is_built_in_or_a_declared_enum_with_unique_values
@@ -718,8 +721,9 @@ enforcement:
   max_nodes: A document holding more than 50000 mapping, list and scalar nodes, a YAML alias counted at each use, is
     invalid before any other check.
   duplicate_keys: A mapping that states one key twice is invalid, because a parser would keep only one of them.
-  plain_scalars: A plain scalar, a key included, is invalid when YAML 1.1 as PyYAML resolves it and the YAML 1.2 core
-    schema give it different values, for example no, 010, 1e3, 2030-01-01 or a merge key. The author quotes it. This is
+  one_reading: A plain scalar, a key included, is invalid when YAML 1.1 as PyYAML resolves it and the YAML 1.2 core schema
+    give it different values, for example no, 010, 1e3, 2030-01-01 or the merge key <<. So is a raw U+0085, U+2028 or
+    U+2029 anywhere in the text, which only YAML 1.1 reads as a line break. The author quotes or escapes it. This is
     decided on the text, before the document is read.
   semantic_rules: scripts/behavior_contract.py is the reference check of a document. It evaluates no document and
     calls no port. A consumer must refuse every document it refuses. The conditions of content_admission that need a
