@@ -22984,6 +22984,22 @@ def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
         "the depth limit is another": lambda d: reword(
             d[RC052_SCHEMA]["enforcement"], "max_depth", "256", "4"
         ),
+        "a property is retyped": lambda d: d[RC052_SCHEMA]["properties"]["root"].update(
+            type="string"
+        ),
+        "a required field is dropped": lambda d: d[RC052_SCHEMA]["required"].remove(
+            "unresolved"
+        ),
+        "a required field is added": lambda d: d[RC052_SCHEMA]["required"].append(
+            "title"
+        ),
+        "a semantic rule is dropped": lambda d: d[RC052_SCHEMA]["semantic_rules"].pop(),
+        "a semantic rule is inverted": lambda d: d[RC052_SCHEMA][
+            "semantic_rules"
+        ].__setitem__(-1, "provenance_names_no_ir_transition_and_no_operations"),
+        "pattern_dialect is removed": lambda d: d[RC052_SCHEMA].pop("pattern_dialect"),
+        "completeness is removed": lambda d: d[RC052_SCHEMA].pop("completeness"),
+        "source_digest is removed": lambda d: d[RC052_SCHEMA].pop("source_digest"),
         "@1 is reworded in place": lambda d: next(
             b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V1
         )["rules"].pop(),
