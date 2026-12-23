@@ -7,7 +7,8 @@ l9.schema-definition/v1 interpreter, and every semantic rule of
 ``(rule, location, message)``, where ``rule`` is the exact ``semantic_rules`` string, so
 a negative fixture names the rule it falsifies.
 
-It checks documents. It never decides whether a JSON value satisfies a shape and never
+It reads a document from its bytes (``read_document``), because a key stated twice and a scalar with
+two readings are gone once it is parsed. It checks documents. It never decides whether a JSON value satisfies a shape and never
 renders a target: those belong to a target binding (binding_catalog.yaml) and its compiler.
 
 Usage:
@@ -29,16 +30,14 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import document_text
 from fixture_conformance_ir import schema_violations, semantic_digest
 from law_ir import (
     MAX_DEPTH,
     MAX_NODES,
     REV_RE,
-    DocumentTooDeep,
     _apply,
     _canon,
     _closed_keys,
@@ -51,6 +50,7 @@ STRUCTURAL = "structural"
 Violation = tuple[str, str, str]
 
 # --- rule strings (structural_requirements_ir.schema.yaml#semantic_rules) -----
+R_TEXT = "the_text_states_no_key_twice_and_every_plain_scalar_has_one_reading"
 R_DEPTH = "the_document_nests_at_most_max_depth_levels"
 R_SIZE = "the_document_holds_at_most_max_nodes_nodes"
 R_JSON = (
@@ -318,6 +318,22 @@ def _canon_by_id(entry: Any) -> tuple[str, str]:
 def structural_requirements_digest(doc: dict) -> str:
     """Digest of a document whose size and values the guards have accepted."""
     return semantic_digest(normalize(doc))
+
+
+# --- the text -----------------------------------------------------------------
+_TEXT_RULES = {
+    document_text.UNREADABLE: STRUCTURAL,
+    document_text.TOO_DEEP: R_DEPTH,
+    document_text.TWO_READINGS: R_TEXT,
+}
+
+
+def read_document(raw: bytes) -> tuple[Any, list[Violation]]:
+    """The document of ``raw``, or why its text has not exactly one reading."""
+    doc, problem = document_text.read(raw, max_depth=MAX_DEPTH)
+    if problem is None:
+        return doc, []
+    return None, [(_TEXT_RULES[problem.kind], problem.where, problem.what)]
 
 
 # --- checks -------------------------------------------------------------------
@@ -632,9 +648,12 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
     positives: dict[str, dict] = {}
     used: set[str] = {"definitions"}
     for path in sorted((fixtures / "positive").glob("*.yaml")):
-        doc = positives[path.stem] = _load(path)
-        found = structural_requirements_violations(doc, schema)
+        doc, found = read_document(path.read_bytes())
+        found = found or structural_requirements_violations(doc, schema)
         judge(not found, f"positive {path.name}", found)
+        if found:
+            continue
+        positives[path.stem] = doc
         same = structural_requirements_digest(_reversed_order(doc))
         judge(
             same == doc.get("structural_requirements_digest"),
@@ -692,6 +711,19 @@ def run_suite(fixtures: Path, schema_path: Path) -> tuple[list[str], list[str]]:
             name = f"negative {path.name}#{spec['id']}"
             rule = spec["violates"]
             covered.add(rule)
+            if "text" in spec:
+                source = fixtures / "positive" / f"{group['document']}.yaml"
+                text = source.read_text(encoding="utf-8")
+                old, new = spec["text"]["replace"], spec["text"]["by"]
+                _, found = read_document(text.replace(old, new).encode("utf-8"))
+                judge(
+                    text.count(old) == 1
+                    and [v[0] for v in found] == [rule]
+                    and spec["names"] in f"{found[0][1]} {found[0][2]}",
+                    f"{name} rejected under {rule}",
+                    found,
+                )
+                continue
             doc = _apply(
                 positives[spec.get("document", group["document"])], spec["mutation"]
             )
@@ -719,11 +751,13 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.cmd == "digest":
         try:
-            doc = _load(args.path)
+            doc, found = read_document(args.path.read_bytes())
+            if found:
+                raise ValueError(" ".join(found[0]))
             if not isinstance(doc, dict) or list(_json_problems(doc, "$")):
                 raise ValueError("not a mapping of JSON values")
             print(structural_requirements_digest(doc))
-        except (DocumentTooDeep, ValueError, RecursionError, yaml.YAMLError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             print(f"INVALID: {exc}")
             return 1
         return 0
