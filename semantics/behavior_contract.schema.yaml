@@ -211,7 +211,8 @@ effects:
     an external effect as part of a local transaction. It names prepared_by, a read step before every site that selects it,
     whose fields a guard between the two reads, which proves a durable intent before the call. Its identity argument is a
     bare field of that read, so a repeated call presents the identity the intent recorded. It names settled_by, the
-    operation that records what happened.
+    operation that records what happened. This document commits nothing, so both the intent it reads and the record of
+    what happened are the work of another operation.
   outcome_map: Maps every outcome of the called operation to the id of exactly one outcome of the document.
   unknown: An operation outcome of class unknown maps only to a document outcome of class unknown, and the effect
     names reconciled_by, the operation that decides it (error_taxonomy.yaml unknown_outcome). It is never retried,
@@ -700,6 +701,7 @@ semantic_rules:
 - already_applied_and_already_performed_exist_only_with_an_identity_parameter
 - a_document_never_declares_both_an_atomic_and_an_external_effect
 - an_external_effect_names_prepared_by_and_settled_by_and_an_atomic_effect_names_neither
+- settled_by_of_an_external_effect_names_another_operation_than_the_one_the_document_states
 - prepared_by_names_a_read_before_every_site_that_selects_the_effect_and_a_guard_between_them_reads_its_fields
 - the_identity_argument_of_an_external_effect_is_a_bare_field_of_the_read_prepared_by_names
 - an_unknown_class_operation_outcome_maps_only_to_an_unknown_class_outcome_and_a_step_reaches_one_only_after_a_read

@@ -75,6 +75,7 @@ R_ALREADY = (
 )
 R_ONE_BOUNDARY = "a_document_never_declares_both_an_atomic_and_an_external_effect"
 R_EXTERNAL = "an_external_effect_names_prepared_by_and_settled_by_and_an_atomic_effect_names_neither"
+R_SETTLED = "settled_by_of_an_external_effect_names_another_operation_than_the_one_the_document_states"
 R_PREPARED = "prepared_by_names_a_read_before_every_site_that_selects_the_effect_and_a_guard_between_them_reads_its_fields"
 R_PREPARED_IDENTITY = "the_identity_argument_of_an_external_effect_is_a_bare_field_of_the_read_prepared_by_names"
 R_UNKNOWN = "an_unknown_class_operation_outcome_maps_only_to_an_unknown_class_outcome_and_a_step_reaches_one_only_after_a_read"
@@ -1015,6 +1016,8 @@ class _Checker:
             external = effect["boundary"] == "external"
             if [k in effect for k in ("prepared_by", "settled_by")] != [external] * 2:
                 self.refuse(R_EXTERNAL, path, effect["id"])
+            elif external and effect["settled_by"] == self.doc["operation"]["ref"]:
+                self.refuse(R_SETTLED, f"{path}.settled_by", effect["settled_by"])
             operation = self.lookup(effect, path, BOUNDARY_CLASS[effect["boundary"]])
             if operation is None:
                 continue

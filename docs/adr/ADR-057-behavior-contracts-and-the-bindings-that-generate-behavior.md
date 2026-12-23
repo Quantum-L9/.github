@@ -60,7 +60,7 @@ A refusal can be durable: a guard selects an effect that commits only the refusa
 | Lost without it | Behavior exists only as code, so two implementations cannot be compared with a stated meaning, and a changed behavior makes nothing stale. |
 | Why reusable | It names no product, provider, language or transport. An operator is present only where at least two product concerns needed it in the campaign's operator census (2026-12-23). RFC 8785 has one product behind it, for two concerns. |
 | Smallest change | It reuses 12 operators and four node kinds of law-ir@1, two predicates and the context fields of fixture-ir@2, the canonical JSON of the projection engine, and the file resolution of the topology. New are strings, `null`, RFC 8785 digests and the step form. |
-| Witnesses | Six specimens with 100 examples. 167 falsifying cases, each refused by exactly the rule it names. Four edge cases, each accepted. |
+| Witnesses | Six specimens with 100 examples. 168 falsifying cases, each refused by exactly the rule it names. Four edge cases, each accepted. |
 
 ## Clarified after independent review
 
@@ -91,6 +91,7 @@ An audit of Quantum-L9/.github#452 found places where the text and its checks di
 |---|---|
 | An inbound port that serves nothing | Never generated and never ambiguous. It is bound or unresolved, as under @1. Each rule that says "every operation it serves" also says "at least one". |
 | Node limit and free text | A mapping key is not counted. An enum value, a path segment and a record member may be white space only, but not empty. |
+| Who settles an external effect | Another operation than the one the document states, because that document commits nothing. |
 | A principal the caller did not name | `principal_ref` is absent when `tenant.actor` equals `tenant.org_id`. The Gate SDK writes the organization there when no actor was named (`src/constellation_node_sdk/transport/tenant.py` at `8cbbf01e`). An actor whose id equals the organization's is refused too. |
 | An implementation beside a fully generable port | Ambiguous under both @2 bindings, and only for what the binding could generate. |
 

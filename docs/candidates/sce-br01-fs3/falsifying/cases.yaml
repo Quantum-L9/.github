@@ -766,6 +766,11 @@ cases:
   base: base.atomic.yaml
   change: An atomic effect names settled_by.
   edits: [{set: [effects, 0, settled_by], value: item.put}]
+- id: external-effect-settled-by-its-own-operation
+  rule: settled_by_of_an_external_effect_names_another_operation_than_the_one_the_document_states
+  base: base.external.yaml
+  change: The external effect names its own operation as settled_by.
+  edits: [{set: [effects, 0, settled_by], value: item.send}]
 - id: external-without-a-guard
   rule: prepared_by_names_a_read_before_every_site_that_selects_the_effect_and_a_guard_between_them_reads_its_fields
   base: base.external.yaml
