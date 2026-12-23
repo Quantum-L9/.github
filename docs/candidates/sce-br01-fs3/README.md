@@ -6,12 +6,12 @@ Not canonical, and not a release record. The change is in `semantics/`; the deci
 
 `scripts/behavior_contract.py` is the reference. `check_text(text, schema, generable=...)` returns a list of `Problem(rule, path, value)`, empty when the document is valid. `rule` is the exact `semantic_rules` string, or `structural`.
 
-`falsifying/index.yaml` lists the cases:
+`falsifying/cases.yaml` lists the cases. `scripts/behavior_contract_cases.py` turns each one into its document text; it needs only PyYAML and can be vendored unchanged with the `falsifying` directory (`materialized(directory)` yields every case and its text).
 
-- `document` is a complete file. It differs from `base` only in the stated `change`.
+- `edits` change the `base` document, in order; `change` says the same in words.
 - `rule` is the only rule the document breaks. Compare the set of rules; paths and values are not part of the verdict.
 - `generable: true` asks whether the document's own content may support a generable disposition. Those documents are valid without the question.
-- Judge the file's text, not a parsed copy. One case repeats a mapping key and one uses YAML aliases.
+- Judge the text, not a parsed copy. One case repeats a mapping key, one uses YAML aliases and one an unquoted `no`.
 
 `specimens/index.yaml` lists the six specimens with both digests. `semantic_digest` is recorded in ImplementationIR provenance, `file_digest` in a topology's `contracts.behavior`.
 

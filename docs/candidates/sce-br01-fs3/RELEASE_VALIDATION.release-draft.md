@@ -20,7 +20,7 @@ v3.62.1, v3.62.2, v3.63.0, v3.64.0, v3.65.0 and v3.66.0 are undecided. Each chan
 - RC-054 holds the schema to `scripts/behavior_contract.py` (rules, operators, predicates, digests, outcome classes, limits) and to what it reuses from law-ir@1 and fixture-ir@2.
 - RC-054 proves that `python-behavior@1` maps every construct of the grammar and no other.
 - `python-gate-node@2`, `python-dependency-package@2` and `implementation-ir@3` each equal their predecessor plus the stated delta. The predecessors are pinned by digest.
-- The suite under `docs/candidates/sce-br01-fs3/` holds 6 specimens, 90 hand-written examples and 136 falsifying documents. Every rule is falsified at least once, and each document is refused by exactly the rule its index names.
+- The suite under `docs/candidates/sce-br01-fs3/` holds 6 specimens, 90 hand-written examples and 136 falsifying cases, each a base document with stated edits. Every rule is falsified at least once, and each case is refused by exactly the rule it names.
 - 33 negative cases of RC-054 are rejected.
 - RC-047 now also reads `implementation-ir@3`. RC-040's case "transition dropped" removes a v2 transition by name; it removed the last list entry before, which is no longer a v2 one.
 

@@ -33,6 +33,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from behavior_contract_cases import materialized
 from fixture_conformance_ir import schema_violations, semantic_digest
 
 SCHEMA_PATH = REPO_ROOT / "semantics" / "behavior_contract.schema.yaml"
@@ -1297,23 +1298,23 @@ def run_pack(
     present = {p.name for p in specimens.glob("*.yaml")} - {"index.yaml"}
     record("every specimen file is listed", sorted(listed ^ present))
     falsifying = pack / "falsifying"
-    index = yaml.safe_load((falsifying / "index.yaml").read_text(encoding="utf-8"))
-    for name in index["bases"]:
+    bases = {p.name for p in falsifying.glob("base.*.yaml")}
+    for name in sorted(bases):
         text = (falsifying / name).read_text(encoding="utf-8")
         found = check_text(text, schema, generable=True)
         record(f"base {name}", [tuple(p) for p in found])
-    for case in index["cases"]:
-        text = (falsifying / case["document"]).read_text(encoding="utf-8")
+    covered: set[str] = set()
+    ids: list[str] = []
+    for case, text in materialized(falsifying):
         found = check_text(text, schema, generable=case.get("generable", False))
         record(
-            f"case {case['document']} refused by {case['rule']}",
+            f"case {case['id']} refused by {case['rule']}",
             case_failure(case["rule"], found),
         )
-    covered = {c["rule"] for c in index["cases"]}
+        covered.add(case["rule"])
+        ids.append(case["id"])
+    record("case ids are unique", len(ids) - len(set(ids)))
     record("every rule has a falsifying case", sorted(rules - covered))
-    listed = {*index["bases"], *(c["document"] for c in index["cases"])}
-    present = {p.name for p in falsifying.glob("*.yaml")} - {"index.yaml"}
-    record("every falsifying file is listed", sorted(listed ^ present))
     return passed, failed
 
 

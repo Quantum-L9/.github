@@ -60,7 +60,7 @@ A refusal can be durable: a guard selects an effect that commits only the refusa
 | Lost without it | Behavior exists only as code, so two implementations cannot be compared with a stated meaning, and a changed behavior makes nothing stale. |
 | Why reusable | It names no product, provider, language or transport. An operator is present only where at least two product concerns needed it in the campaign's operator census (2026-12-23). RFC 8785 has one product behind it, for two concerns. |
 | Smallest change | It reuses 12 operators and four node kinds of law-ir@1, two predicates and the context fields of fixture-ir@2, the canonical JSON of the projection engine, and the file resolution of the topology. New are strings, `null`, RFC 8785 digests and the step form. |
-| Witnesses | Six specimens with 90 examples. 136 falsifying documents, each refused by exactly the rule its index names. |
+| Witnesses | Six specimens with 90 examples. 136 falsifying cases, each refused by exactly the rule it names. |
 
 ## Rejected
 
