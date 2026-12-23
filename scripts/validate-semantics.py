@@ -24767,7 +24767,7 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
 
 
 # RC-047 (scu-2026-12, RG-09; lifecycle phase 1/2 input contract, document-
-# decidable). implementation_ir@1 and @2 carry unresolved[].result as an enum
+# decidable). implementation_ir@1, @2 and @3 carry unresolved[].result as an enum
 # copied from resolution_model.yaml#result_domain minus `resolved` (semantic rule
 # each_unresolved_entry_result_is_the_resolution_model_result_...). The compiler
 # keeps a private copy of the same set (UNRESOLVED_RESULTS, implementation.py:47
@@ -24783,6 +24783,7 @@ RC047_RESOLVED = "resolved"
 RC047_SCHEMAS = (
     "semantics/implementation_ir.schema.yaml",
     "semantics/implementation_ir_v2.schema.yaml",
+    "semantics/implementation_ir_v3.schema.yaml",
 )
 RC047_WITNESS_DIR = "ops/fixtures/result-domain/witnesses"
 RC047_WITNESS = "l9-semantic-compiler-engine.implementation.py-L42-50.txt"
@@ -24890,11 +24891,12 @@ def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
             "enum"
         ]
 
-    v1, v2 = RC047_SCHEMAS
+    v1, v2, v3 = RC047_SCHEMAS
     rd = lambda d: d[RC047_RESOLUTION]["result_domain"]
     cases = [
         ("v1 enum loses a result", lambda d, r: (enum_of(d, v1).remove("unsat"), r)[1]),
         ("v2 enum loses a result", lambda d, r: (enum_of(d, v2).remove("unsat"), r)[1]),
+        ("v3 enum loses a result", lambda d, r: (enum_of(d, v3).remove("unsat"), r)[1]),
         (
             "v1 enum gains an undeclared result",
             lambda d, r: (enum_of(d, v1).append("blocked"), r)[1],
@@ -24969,11 +24971,759 @@ def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
     if len(report.failures) == before:
         report.ok(
             "RC-047",
-            "implementation_ir@1 and @2 unresolved[].result equal resolution_model result_domain minus resolved "
+            "implementation_ir@1, @2 and @3 unresolved[].result equal resolution_model result_domain minus resolved "
             "(read, not restated), and the compiler's relayed private copy (UNRESOLVED_RESULTS, implementation.py:47 "
             "at engine 081c9739, excerpt byte-pinned) equals it; requirement classes and hardness have no consumer "
             "(UNKNOWN); the product-topology-ir to requirement-ir transition is admitted but no witness shows the "
             f"compiler performing it (UNKNOWN, owner compiler); {rejected} negative cases rejected",
+        )
+
+
+# RC-054 (ADR-057). l9.schema/behavior-contract@1 is the coordinate kind ADR-027 left
+# undefined. RC-054 pins the schema to its reference check (scripts/behavior_contract.py)
+# and to the operators, predicates and context fields it reuses; proves that
+# l9.binding/python-behavior@1 maps every construct of the grammar and nothing else;
+# holds the two @2 bindings to their byte-pinned @1 plus the stated delta; holds
+# implementation-ir@3 to @2 plus the stated delta; and checks the topology fields. The
+# specimens, their hand-written examples and the falsifying cases are data under
+# docs/candidates/sce-br01-fs3. It evaluates no document and claims no realization.
+RC054_SCHEMA = "semantics/behavior_contract.schema.yaml"
+RC054_IR3 = "semantics/implementation_ir_v3.schema.yaml"
+RC054_BINDINGS = "semantics/binding_catalog.yaml"
+RC054_TOPOLOGY = "semantics/product_topology.schema.yaml"
+RC054_PACK = "docs/candidates/sce-br01-fs3"
+RC054_BEHAVIOR = "l9.binding/python-behavior@1"
+RC054_NODE = "l9.binding/python-gate-node"
+RC054_DEPENDENCY = "l9.binding/python-dependency-package"
+# Canonical-JSON sha256 of the entries and the schema as they stood before this candidate.
+RC054_PINS = {
+    f"{RC054_NODE}@1": "c580e85cee0cf8c21af48ad5248223722db66697489e2e6ee300542558bf6542",
+    f"{RC054_DEPENDENCY}@1": "53fc612af16af1f99a4ce6c01598e465adf40c31a9f33101edf2a5d9f5a69d09",
+}
+RC054_IR2_DIGEST = "58091d5f8674168c7a6659f01af9d9d398d124ee02360d9aadff8beaab83737b"
+RC054_EXPLICIT_RULE = "is_selected_only_when_named_explicitly_and_is_never_the_implied_choice_of_a_product_that_names_no_target_binding"
+RC054_BOUND_RULE = "port_and_adapter_implementations_are_bound_by_manifest_implementation_ref_and_verified_not_regenerated"
+# successor -> (the @1 rules it replaces, the rules it adds, the maps it adds)
+RC054_DELTA: dict[str, tuple[dict[str, str], tuple[str, ...], tuple[str, ...]]] = {
+    RC054_NODE: (
+        {
+            RC054_BOUND_RULE: "outbound_port_and_adapter_implementations_and_those_of_an_inbound_port_that_serves_a_bound_action_are_bound_by_manifest_implementation_ref_and_verified_not_regenerated"
+        },
+        (
+            "an_inbound_port_or_its_adapter_is_generated_exactly_when_every_action_routed_to_the_port_is_generable_and_the_manifest_gives_it_no_implementation_ref",
+            "an_inbound_port_or_its_adapter_with_an_implementation_ref_whose_every_routed_action_is_generable_is_ambiguous_and_fails_closed",
+            "an_inbound_port_that_serves_bound_and_generable_actions_keeps_its_bound_implementation_and_adapter_for_the_bound_actions_only",
+            "an_action_with_a_behavior_contract_ref_is_realized_only_by_generated_behavior_and_never_by_a_bound_implementation",
+            "generated_behavior_is_realized_only_through_l9_binding_python_behavior_at_1",
+            "every_outbound_port_that_generated_behavior_calls_is_bound_and_otherwise_the_action_is_unresolved",
+            "an_action_whose_behavior_contract_can_return_a_value_that_is_neither_a_record_nor_a_replay_is_refused",
+            RC054_EXPLICIT_RULE,
+        ),
+        (
+            "generated_behavior",
+            "generated_inbound_port",
+            "generated_inbound_adapter",
+            "generated_behavior_outbound_port",
+            "behavior_request",
+            "behavior_context",
+            "behavior_context_rule",
+            "behavior_outcome",
+        ),
+    ),
+    RC054_DEPENDENCY: (
+        {
+            RC054_BOUND_RULE: f"{RC054_BOUND_RULE}_except_a_generated_inbound_port",
+            "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate": "consumes_only_l9_implementation_ir_v3_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate",
+        },
+        (
+            "an_inbound_port_is_generated_exactly_when_every_surface_it_serves_is_generable_and_the_manifest_gives_it_no_implementation_ref",
+            "an_outbound_port_that_generated_behavior_calls_is_injected_by_the_consumer_and_a_bound_implementation_of_it_is_offered_and_never_constructed",
+            "generated_behavior_is_realized_only_through_l9_binding_python_behavior_at_1",
+            "every_generable_public_programmatic_surface_is_exported_as_one_generated_callable_named_by_its_id_and_an_id_that_is_not_a_python_identifier_is_refused",
+            "a_public_programmatic_surface_with_a_behavior_contract_ref_is_never_realized_by_a_bound_implementation",
+            "a_public_programmatic_surface_without_a_behavior_contract_ref_is_realized_as_l9_binding_python_dependency_package_at_1_realizes_it",
+            RC054_EXPLICIT_RULE,
+        ),
+        (
+            "generated_behavior",
+            "generated_public_programmatic_surface",
+            "generated_inbound_port",
+            "generated_behavior_outbound_port",
+        ),
+    ),
+}
+RC054_KEYSET_RULE = (
+    "a_manifest_public_programmatic_surface_entry_lacking_id_capability_ref_or_contract_ref_"
+    "or_carrying_any_key_other_than_those_and_behavior_contract_ref_is_an_unresolved_realization_and_is_never_lowered_truncated_or_completed"
+)
+RC054_IR_RULES = (
+    "a_public_programmatic_surface_is_generable_exactly_when_its_behavior_contract_ref_supports_generable_and_the_selected_target_binding_maps_generated_behavior",
+    "a_public_programmatic_surface_whose_behavior_contract_ref_does_not_support_generable_is_listed_in_unresolved_by_its_id_and_is_never_realized_by_a_bound_implementation",
+    "an_inbound_port_serves_exactly_the_actions_that_name_it_and_the_public_programmatic_surfaces_whose_contract_ref_is_among_its_contract_refs_and_an_inbound_adapter_serves_what_its_port_serves",
+    "an_inbound_port_or_its_adapter_is_generable_exactly_when_the_selected_target_binding_maps_a_generated_realization_for_it_and_it_serves_at_least_one_operation_and_every_operation_it_serves_is_generable_and_the_manifest_gives_it_no_implementation_ref",
+    "an_inbound_port_or_its_adapter_with_a_manifest_implementation_ref_whose_every_served_operation_is_generable_is_ambiguous_and_listed_in_unresolved",
+    "an_outbound_or_extension_port_and_its_adapters_are_never_generable",
+)
+RC054_IR_ANCHOR = "each_provenance_behavior_contract_digest_is_the_semantic_digest_of_that_contracts_resolved_content_and_a_mismatch_makes_the_implementation_ir_and_its_target_artifacts_stale"
+RC054_TRANSITIONS = (
+    ("l9.provider-binding-ir/v1", "l9.implementation-ir/v3", ["l9.port-ir/v1"]),
+    ("l9.product-manifest-ir/v1", "l9.implementation-ir/v3", None),
+    ("l9.implementation-ir/v3", "l9.target-ir/v1", None),
+    ("l9.behavior-contract/v1", "l9.target-ir/v1", ["implementation_ir"]),
+)
+RC054_TOPOLOGY_RULES = (
+    "contracts_behavior_names_product_owned_l9_behavior_contract_documents_each_ref_once_and_each_bound_by_the_sha256_of_the_raw_bytes_of_its_file",
+    "every_behavior_contract_ref_of_an_interface_entry_equals_exactly_one_contracts_behavior_ref_and_every_contracts_behavior_ref_is_so_named",
+    "an_interface_entry_with_a_behavior_contract_ref_is_realized_by_generated_behavior_or_stays_unresolved_and_never_falls_back_to_a_bound_implementation",
+    "absent_contracts_behavior_and_behavior_contract_ref_change_no_existing_topology_obligation_digest_or_outcome",
+)
+
+
+def _rc054_constructs(schema: dict) -> dict[str, set[str]]:
+    """The grammar constructs a target binding must map, read from the schema."""
+    grammar = _mapping(schema.get("expression_grammar"))
+    digest = _mapping(grammar.get("digest"))
+    classes = _mapping(schema.get("operation_classes"))
+    predicates = _mapping(grammar.get("predicates"))
+    return {
+        "sorts": set(_mapping(schema.get("sorts"))),
+        "nodes": set(_list(grammar.get("reused_nodes"))),
+        "operators": set(_list(grammar.get("reused_operators"))),
+        "predicates": set(predicates) - {"reuse"},
+        "digest": set(_mapping(digest.get("canonicalizations")))
+        | set(_mapping(digest.get("encodings")))
+        | {"undigestible"},
+        "values": {k for k in _mapping(schema.get("values")) if k != "purpose"}
+        | {"unchanged"},
+        "steps": {"derive", "read", "guard", "finish"},
+        "parameter_roles": set(_mapping(schema.get("parameter_roles"))),
+        "effects": {"atomic", "external", "outcome_map"},
+        "outcomes": set(_mapping(_mapping(schema.get("outcomes")).get("classes")))
+        | {"result"},
+        "idempotency": set(_mapping(schema.get("idempotency"))) - {"rule"},
+        "port_call": {
+            "form",
+            "writes",
+            "await",
+            "answer",
+            "answered",
+            "unanswered",
+            "not_caught",
+        }
+        if "unanswered" in classes
+        else set(),
+        "input_binding": {"path", "check"},
+        "callable": {"form", "request", "context", "ports", "returns"},
+        "absent": set(),
+        "null": set(),
+    }
+
+
+def _rc054_binding(docs: dict[str, dict], ref: str) -> dict:
+    found = [
+        _mapping(b)
+        for b in _list(_mapping(docs.get(RC054_BINDINGS)).get("bindings"))
+        if _mapping(b).get("id") == ref
+    ]
+    return found[0] if len(found) == 1 else {}
+
+
+def _rc054_expected_ir3(v2: dict) -> dict:
+    exp = copy.deepcopy(v2)
+    exp["artifact_id"] = "l9.schema/implementation-ir@3"
+    exp["successor_of"] = "l9.schema/implementation-ir@2"
+    exp["canonical_source"]["artifact"] = "implementation_ir_v3.schema.yaml"
+    exp["properties"]["schema"]["const"] = "l9.implementation-ir/v3"
+    exp["properties"]["interfaces"]["properties"]["public_programmatic_surfaces"][
+        "items"
+    ]["properties"]["behavior_contract_ref"] = {"type": "semantic_ref"}
+    rules = [
+        RC054_KEYSET_RULE if r == IMPL_IR_PPS_KEYSET_RULE else r
+        for r in exp["semantic_rules"]
+    ]
+    at = rules.index(RC054_IR_ANCHOR) + 1
+    exp["semantic_rules"] = rules[:at] + list(RC054_IR_RULES) + rules[at:]
+    for key in ("purpose", "witness"):
+        exp.pop(key, None)
+    return exp
+
+
+def _rc054_expected_successor(one: dict, family: str) -> dict:
+    """@1 with the stated rule replacements and additions; maps are compared apart."""
+    replaced, added, _ = RC054_DELTA[family]
+    exp = copy.deepcopy(one)
+    exp["id"] = f"{family}@2"
+    exp["successor_of"] = f"{family}@1"
+    rules: list[str] = []
+    for rule in exp["rules"]:
+        rules.append(replaced.get(rule, rule))
+        if rule == RC054_BOUND_RULE:
+            rules.extend(r for r in added if r != RC054_EXPLICIT_RULE)
+    exp["rules"] = [*rules, RC054_EXPLICIT_RULE]
+    if "selection" in exp:
+        for entry in exp["selection"]["python_ecosystem"]["resolved_when_any"]:
+            if entry.get("contains") == f"{family}@1":
+                entry["contains"] = f"{family}@2"
+    exp.pop("maps")
+    return exp
+
+
+def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
+    out: list[tuple] = []
+
+    def need(ok: bool, path: str, field: str, value: object, why: str) -> None:
+        if not ok:
+            out.append((path, field, value, why))
+
+    schema = _mapping(docs.get(RC054_SCHEMA))
+    grammar = _mapping(schema.get("expression_grammar"))
+    digest = _mapping(grammar.get("digest"))
+    # registration
+    need(
+        schema.get("artifact_id") == "l9.schema/behavior-contract@1"
+        and schema.get("canonical") is True
+        and _mapping(_mapping(schema.get("properties")).get("schema")).get("const")
+        == "l9.behavior-contract/v1",
+        RC054_SCHEMA,
+        "artifact_id",
+        schema.get("artifact_id"),
+        "must be the canonical schema of l9.behavior-contract/v1",
+    )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
+    for ir_id, want in (
+        (
+            "l9.behavior-contract/v1",
+            ("behavior_contract", "l9.schema/behavior-contract@1"),
+        ),
+        ("l9.implementation-ir/v3", ("implementation_ir", None)),
+    ):
+        got = [
+            (e.get("semantic_class"), e.get("schema"))
+            for e in irs
+            if e.get("id") == ir_id
+        ]
+        need(got == [want], "semantics/ir_catalog.yaml", ir_id, got, f"expected {want}")
+    transitions = [_mapping(t) for t in _list(catalog.get("allowed_transitions"))]
+    for src, dst, extra in RC054_TRANSITIONS:
+        hits = [t for t in transitions if (t.get("from"), t.get("to")) == (src, dst)]
+        want_ops = (
+            ["binding_selection", "lowering"]
+            if dst == "l9.target-ir/v1"
+            else ["projection", "synthesis", "lowering"]
+        )
+        need(
+            len(hits) == 1
+            and hits[0].get("operations") == want_ops
+            and hits[0].get("requires_additional_inputs") == extra,
+            "semantics/ir_catalog.yaml",
+            "allowed_transitions",
+            f"{src} -> {dst}",
+            "transition missing or not exact",
+        )
+    edges = [
+        t
+        for t in transitions
+        if {"l9.implementation-ir/v3", "l9.behavior-contract/v1"}
+        & {t.get("from"), t.get("to")}
+    ]
+    need(
+        len(edges) == len(RC054_TRANSITIONS),
+        "semantics/ir_catalog.yaml",
+        "allowed_transitions",
+        len(edges),
+        "an undeclared transition names v3 or the behavior contract",
+    )
+    listed = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    for name in ("behavior_contract.schema.yaml", "implementation_ir_v3.schema.yaml"):
+        need(
+            listed.count(name) == 1,
+            "semantics/generic_compiler_manifest.yaml",
+            "requires.artifact_schemas",
+            name,
+            "not listed exactly once",
+        )
+
+    # the schema's machine-readable parts equal the reference check's
+    classes = {
+        k: _mapping(v)
+        for k, v in _mapping(schema.get("operation_classes")).items()
+        if k in checker.OUTCOME_CLASSES
+    }
+    for field, declared, coded in (
+        (
+            "expression_grammar.reused_operators",
+            _list(grammar.get("reused_operators")),
+            checker.OPERATORS,
+        ),
+        (
+            "expression_grammar.predicates",
+            set(_mapping(grammar.get("predicates"))) - {"reuse"},
+            checker.PREDICATES,
+        ),
+        (
+            "expression_grammar.digest.canonicalizations",
+            _mapping(digest.get("canonicalizations")),
+            checker.CANONICALIZATIONS,
+        ),
+        (
+            "expression_grammar.digest.encodings",
+            _mapping(digest.get("encodings")),
+            checker.ENCODINGS,
+        ),
+        (
+            "sorts",
+            set(_mapping(schema.get("sorts"))) - {"enum"},
+            checker.BUILT_IN_SORTS,
+        ),
+        (
+            "semantic_rules",
+            _list(schema.get("semantic_rules")),
+            {v for k, v in vars(checker).items() if k.startswith("R_")},
+        ),
+    ):
+        need(
+            set(declared) == set(coded) and len(declared) == len(coded),
+            RC054_SCHEMA,
+            field,
+            sorted(set(declared) ^ set(coded)),
+            "differs from scripts/behavior_contract.py",
+        )
+    for kind, coded in checker.OUTCOME_CLASSES.items():
+        got = classes.get(kind, {})
+        need(
+            tuple(_list(got.get("outcome_classes"))) == coded
+            and tuple(_list(got.get("required_outcome_classes")))
+            == checker.REQUIRED_CLASSES[kind]
+            and got.get("unanswered_call") == checker.UNANSWERED[kind],
+            RC054_SCHEMA,
+            f"operation_classes.{kind}",
+            got.get("outcome_classes"),
+            "differs from scripts/behavior_contract.py",
+        )
+    need(
+        _mapping(schema.get("names")).get("form") == f"^{checker.NAME.pattern}$",
+        RC054_SCHEMA,
+        "names.form",
+        _mapping(schema.get("names")).get("form"),
+        "differs from scripts/behavior_contract.py",
+    )
+    grants = str(_mapping(schema.get("ownership")).get("grants_nothing") or "")
+    need(
+        all(re.search(rf"\b{f}\b", grants) for f in checker.RESERVED_FIELDS),
+        RC054_SCHEMA,
+        "ownership.grants_nothing",
+        sorted(checker.RESERVED_FIELDS),
+        "a reserved field name is not stated",
+    )
+    limits = _mapping(schema.get("enforcement"))
+    need(
+        f" {checker.MAX_DEPTH} " in str(limits.get("max_depth"))
+        and f" {checker.MAX_NODES} " in str(limits.get("max_nodes")),
+        RC054_SCHEMA,
+        "enforcement.max_depth",
+        None,
+        "limits differ from scripts/behavior_contract.py",
+    )
+    # what the grammar reuses exists where it says
+    law = _mapping(docs.get("semantics/law_ir.schema.yaml"))
+    need(
+        set(_list(grammar.get("reused_operators")))
+        <= set(_mapping(law.get("operators"))) - {"not_in_fragment"}
+        and set(_list(grammar.get("reused_nodes")))
+        <= set(_mapping(law.get("expression_grammar"))),
+        RC054_SCHEMA,
+        "expression_grammar.reuse",
+        sorted(
+            set(_list(grammar.get("reused_operators")))
+            - set(_mapping(law.get("operators")))
+        ),
+        "names an operator or node law_ir.schema.yaml does not define",
+    )
+    fixture = _mapping(docs.get("semantics/fixture_ir_v2.schema.yaml"))
+    need(
+        checker.PREDICATES
+        <= set(_list(_mapping(fixture.get("predicates")).get("scalar"))),
+        RC054_SCHEMA,
+        "expression_grammar.predicates.reuse",
+        sorted(checker.PREDICATES),
+        "names a predicate fixture_ir_v2.schema.yaml does not define",
+    )
+    context = str(_mapping(fixture.get("harness")).get("context") or "")
+    stated = re.search(r"invocation context \{([^}]*)\}", context)
+    need(
+        stated is not None
+        and {w.strip(" ?") for w in stated.group(1).split(",")}
+        == set(checker.CONTEXT_FIELDS),
+        RC054_SCHEMA,
+        "program.context",
+        stated.group(1) if stated else None,
+        "context fields differ from fixture_ir_v2.schema.yaml harness.context",
+    )
+
+    # the behavior binding maps the whole grammar and nothing else
+    behavior = _rc054_binding(docs, RC054_BEHAVIOR)
+    maps = _mapping(behavior.get("maps"))
+    constructs = _rc054_constructs(schema)
+    need(
+        behavior.get("class") == "target"
+        and behavior.get("source_ir") == "behavior_contract"
+        and behavior.get("target_ir") == "target_ir"
+        and behavior.get("schema_ref") == "l9.schema/behavior-contract@1"
+        and "applies_to" not in behavior,
+        RC054_BINDINGS,
+        RC054_BEHAVIOR,
+        behavior.get("source_ir"),
+        "must lower the behavior contract to target_ir for no product kind by itself",
+    )
+    need(
+        set(maps) == set(constructs),
+        RC054_BINDINGS,
+        f"{RC054_BEHAVIOR}.maps",
+        sorted(set(maps) ^ set(constructs)),
+        "a construct group is unmapped or invented",
+    )
+    for group, names in constructs.items():
+        if not names:
+            need(
+                isinstance(maps.get(group), str),
+                RC054_BINDINGS,
+                f"{RC054_BEHAVIOR}.maps.{group}",
+                maps.get(group),
+                "must state one mapping",
+            )
+            continue
+        got = _mapping(maps.get(group))
+        need(
+            set(got) == names
+            and all(isinstance(v, str) and v.strip() for v in got.values()),
+            RC054_BINDINGS,
+            f"{RC054_BEHAVIOR}.maps.{group}",
+            sorted(set(got) ^ names),
+            "a construct is unmapped or invented",
+        )
+
+    # the two successors
+    explicit = [
+        _mapping(b).get("id")
+        for b in _list(_mapping(docs.get(RC054_BINDINGS)).get("bindings"))
+        if RC054_EXPLICIT_RULE in _list(_mapping(b).get("rules"))
+    ]
+    need(
+        explicit == [f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2"],
+        RC054_BINDINGS,
+        "rules",
+        explicit,
+        "exactly the two @2 bindings are selected only when named",
+    )
+    for family, (_, _, added_maps) in RC054_DELTA.items():
+        one = _rc054_binding(docs, f"{family}@1")
+        two = _rc054_binding(docs, f"{family}@2")
+        if _rc034_digest(one) != RC054_PINS[f"{family}@1"]:
+            need(
+                False,
+                RC054_BINDINGS,
+                f"{family}@1",
+                _rc034_digest(one)[:16],
+                "changed in place",
+            )
+            continue
+        got_maps = _mapping(two.get("maps"))
+        need(
+            {k: got_maps.get(k) for k in one["maps"]} == one["maps"]
+            and set(got_maps) - set(one["maps"]) == set(added_maps)
+            and got_maps.get("generated_behavior") == RC054_BEHAVIOR,
+            RC054_BINDINGS,
+            f"{family}@2.maps",
+            sorted(set(got_maps) - set(one["maps"])),
+            "must be the @1 maps plus the stated ones",
+        )
+        rest = {k: v for k, v in two.items() if k != "maps"}
+        want = _rc054_expected_successor(one, family)
+        need(
+            rest == want,
+            RC054_BINDINGS,
+            f"{family}@2",
+            sorted(k for k in set(rest) | set(want) if rest.get(k) != want.get(k)),
+            "must be @1 plus the stated delta",
+        )
+    context_map = _mapping(
+        _mapping(_rc054_binding(docs, f"{RC054_NODE}@2").get("maps")).get(
+            "behavior_context"
+        )
+    )
+    need(
+        set(context_map) == set(checker.CONTEXT_FIELDS) - {"authorization_ref"},
+        RC054_BINDINGS,
+        f"{RC054_NODE}@2.maps.behavior_context",
+        sorted(context_map),
+        "must map every context field the packet carries",
+    )
+
+    # implementation-ir@3
+    v2 = _mapping(docs.get(IMPL_IR_V2))
+    v3 = copy.deepcopy(_mapping(docs.get(RC054_IR3)))
+    witness = _mapping(v3.get("witness"))
+    need(
+        all(
+            str(witness.get(k) or "").strip()
+            for k in ("representation_loss", "source", "item_shape", "node_products")
+        )
+        and bool(str(v3.get("purpose") or "").strip()),
+        RC054_IR3,
+        "witness",
+        sorted(witness),
+        "representation-loss witness incomplete",
+    )
+    if _rc034_digest(v2) != RC054_IR2_DIGEST:
+        need(False, IMPL_IR_V2, "digest", _rc034_digest(v2)[:16], "changed in place")
+    else:
+        v3.pop("purpose", None)
+        v3.pop("witness", None)
+        want = _rc054_expected_ir3(v2)
+        need(
+            v3 == want,
+            RC054_IR3,
+            "contract",
+            sorted(k for k in set(v3) | set(want) if v3.get(k) != want.get(k)),
+            "must be @2 plus the stated delta",
+        )
+
+    # the topology fields
+    topology = _mapping(docs.get(RC054_TOPOLOGY))
+    properties = _mapping(topology.get("properties"))
+    contracts = _mapping(properties.get("contracts"))
+    fixture_refs = _mapping(
+        _mapping(_mapping(properties.get("conformance")).get("fields")).get(
+            "fixture_case_refs"
+        )
+    )
+    need(
+        bool(fixture_refs)
+        and _mapping(contracts.get("fields")).get("behavior") == fixture_refs
+        and "required" not in contracts,
+        RC054_TOPOLOGY,
+        "properties.contracts.fields.behavior",
+        _mapping(contracts.get("fields")).get("behavior"),
+        "must be an optional list of {ref, digest}, as conformance.fixture_case_refs",
+    )
+    need(
+        _list(
+            _mapping(topology.get("product_file_resolution")).get("applies_to")
+        ).count("properties.contracts.fields.behavior")
+        == 1,
+        RC054_TOPOLOGY,
+        "product_file_resolution.applies_to",
+        None,
+        "must cover contracts.behavior once",
+    )
+    named = _mapping(topology.get("interface_behavior"))
+    need(
+        named.get("field") == {"behavior_contract_ref": "semantic_ref"}
+        and named.get("applies_to")
+        == [
+            "properties.interfaces.fields.actions",
+            "properties.interfaces.fields.public_programmatic_surfaces",
+        ],
+        RC054_TOPOLOGY,
+        "interface_behavior",
+        named.get("field"),
+        "must name one optional behavior_contract_ref on actions and public surfaces",
+    )
+    rules = _list(topology.get("semantic_rules"))
+    for rule in RC054_TOPOLOGY_RULES:
+        need(
+            rules.count(rule) == 1,
+            RC054_TOPOLOGY,
+            "semantic_rules",
+            rule,
+            "rule missing",
+        )
+    return out
+
+
+def _rc054_negative_cases() -> dict[str, Any]:
+    def schema(d: dict) -> dict:
+        return d[RC054_SCHEMA]
+
+    def ref(d: dict, name: str) -> dict:
+        return next(b for b in d[RC054_BINDINGS]["bindings"] if b["id"] == name)
+
+    node, dependency = f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2"
+    surface = lambda d: d[RC054_IR3]["properties"]["interfaces"]["properties"][
+        "public_programmatic_surfaces"
+    ]["items"]
+    return {
+        "schema unlisted": lambda d: d["semantics/generic_compiler_manifest.yaml"][
+            "requires"
+        ]["artifact_schemas"].remove("behavior_contract.schema.yaml"),
+        "operator added to the grammar": lambda d: schema(d)["expression_grammar"][
+            "reused_operators"
+        ].append("scale"),
+        "predicate dropped": lambda d: schema(d)["expression_grammar"][
+            "predicates"
+        ].pop("is_null"),
+        "rule without a check": lambda d: schema(d)["semantic_rules"].append("x"),
+        "commit may omit unknown": lambda d: schema(d)["operation_classes"]["commit"][
+            "required_outcome_classes"
+        ].remove("unknown"),
+        "unanswered commit counts as not_committed": lambda d: schema(d)[
+            "operation_classes"
+        ]["commit"].update(unanswered_call="not_committed"),
+        "context field added": lambda d: d["semantics/fixture_ir_v2.schema.yaml"][
+            "harness"
+        ].update(context="Gate invocation context {tenant_ref, packet_id}"),
+        "catalog entry without its schema": lambda d: next(
+            e
+            for e in d["semantics/ir_catalog.yaml"]["irs"]
+            if e["id"] == "l9.behavior-contract/v1"
+        ).pop("schema"),
+        "behavior contract derived from a law": lambda d: d[
+            "semantics/ir_catalog.yaml"
+        ]["allowed_transitions"].append(
+            {
+                "from": "l9.law-ir/v1",
+                "to": "l9.behavior-contract/v1",
+                "operations": ["derivation"],
+            }
+        ),
+        "operator unmapped": lambda d: ref(d, RC054_BEHAVIOR)["maps"]["operators"].pop(
+            "ite"
+        ),
+        "construct invented": lambda d: ref(d, RC054_BEHAVIOR)["maps"]["steps"].update(
+            retry="Call again."
+        ),
+        "behavior binding claims a product kind": lambda d: ref(
+            d, RC054_BEHAVIOR
+        ).update(applies_to={"product_kind": "node"}),
+        "node @1 edited in place": lambda d: ref(d, f"{RC054_NODE}@1")["maps"].update(
+            generated_behavior=RC054_BEHAVIOR
+        ),
+        "dependency @1 edited in place": lambda d: ref(d, f"{RC054_DEPENDENCY}@1")[
+            "rules"
+        ].append("x"),
+        "node @2 is an implied choice": lambda d: ref(d, node)["rules"].remove(
+            RC054_EXPLICIT_RULE
+        ),
+        "node @2 drops an @1 rule": lambda d: ref(d, node)["rules"].remove(
+            "forbidden_actions_are_never_registered"
+        ),
+        "node @2 regenerates outbound adapters": lambda d: ref(d, node)["maps"].update(
+            outbound_port="generated_adapter"
+        ),
+        "node @2 maps no context": lambda d: ref(d, node)["maps"].pop(
+            "behavior_context"
+        ),
+        "dependency @2 consumes v2": lambda d: ref(d, dependency)["rules"].__setitem__(
+            0,
+            "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate",
+        ),
+        "dependency @2 selection weakened": lambda d: ref(d, dependency)["selection"][
+            "python_ecosystem"
+        ]["incompatible_when_any"].pop(),
+        "dependency @2 gains a composition root": lambda d: ref(d, dependency)[
+            "maps"
+        ].update(composition_root="x"),
+        "ir @2 edited in place": lambda d: d[IMPL_IR_V2]["semantic_rules"].append("x"),
+        "ir @3 requires a behavior contract": lambda d: surface(d)["required"].append(
+            "behavior_contract_ref"
+        ),
+        "ir @3 gives a surface a disposition": lambda d: surface(d)[
+            "properties"
+        ].update(disposition={"type": "string"}),
+        "ir @3 lets an outbound port be generable": lambda d: d[RC054_IR3][
+            "semantic_rules"
+        ].remove(RC054_IR_RULES[-1]),
+        "ir @3 witness missing": lambda d: d[RC054_IR3].pop("witness"),
+        "ir @3 transition missing": lambda d: d["semantics/ir_catalog.yaml"][
+            "allowed_transitions"
+        ].remove(
+            next(
+                t
+                for t in d["semantics/ir_catalog.yaml"]["allowed_transitions"]
+                if t["from"] == "l9.implementation-ir/v3"
+            )
+        ),
+        "topology digest optional": lambda d: d[RC054_TOPOLOGY]["properties"][
+            "contracts"
+        ]["fields"]["behavior"]["items"]["required"].remove("digest"),
+        "topology behavior required": lambda d: d[RC054_TOPOLOGY]["properties"][
+            "contracts"
+        ].update(required=["behavior"]),
+        "topology file unresolved": lambda d: d[RC054_TOPOLOGY][
+            "product_file_resolution"
+        ]["applies_to"].remove("properties.contracts.fields.behavior"),
+        "topology falls back to a bound implementation": lambda d: d[RC054_TOPOLOGY][
+            "semantic_rules"
+        ].remove(RC054_TOPOLOGY_RULES[2]),
+    }
+
+
+def check_rc054(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import behavior_contract
+    finally:
+        sys.path.pop(0)
+    for path, field, value, why in _rc054_problems(docs, behavior_contract):
+        report.fail("RC-054", path, field, value, why)
+    if len(report.failures) != before:
+        return
+    used = (
+        RC054_SCHEMA,
+        RC054_IR3,
+        IMPL_IR_V2,
+        RC054_BINDINGS,
+        RC054_TOPOLOGY,
+        "semantics/ir_catalog.yaml",
+        "semantics/generic_compiler_manifest.yaml",
+        "semantics/law_ir.schema.yaml",
+        "semantics/fixture_ir_v2.schema.yaml",
+    )
+    rejected = 0
+    for label, mutate in _rc054_negative_cases().items():
+        d = {k: copy.deepcopy(docs[k]) for k in used}
+        mutate(d)
+        if _rc054_problems(d, behavior_contract):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-054",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    try:
+        passed, failed = behavior_contract.run_pack(
+            root / RC054_PACK, root / RC054_SCHEMA
+        )
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        report.fail(
+            "RC-054", RC054_PACK, "suite", type(exc).__name__, f"could not run: {exc}"
+        )
+        return
+    for line in failed:
+        report.fail("RC-054", RC054_PACK, "suite", line[:80], line)
+    if not passed:
+        report.fail("RC-054", RC054_PACK, "suite", 0, "suite reported no case")
+    if len(report.failures) == before:
+        report.ok(
+            "RC-054",
+            "l9.schema/behavior-contract@1 equals its reference check in rules, operators, predicates, "
+            "digests and outcome classes and reuses only what law-ir@1 and fixture-ir@2 define; "
+            f"{RC054_BEHAVIOR} maps every construct and no other; {RC054_NODE}@2 and {RC054_DEPENDENCY}@2 are "
+            "their byte-pinned @1 plus the stated delta and are selected only when named; implementation-ir@3 is "
+            "@2 plus the stated delta; the topology fields are optional and digest-bound; "
+            f"{rejected} negative cases rejected; specimen and falsifying suite {len(passed)} passed, 0 failed; "
+            "no document is evaluated and no realization is claimed",
         )
 
 
@@ -25061,6 +25811,7 @@ def main(argv: list[str]) -> int:
     check_rc044(docs, report)
     check_rc046(root, docs, report)
     check_rc047(root, docs, report)
+    check_rc054(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
