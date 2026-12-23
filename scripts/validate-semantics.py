@@ -25929,11 +25929,11 @@ RC054_BOUND_RULE = "port_and_adapter_implementations_are_bound_by_manifest_imple
 RC054_DELTA: dict[str, tuple[dict[str, str], tuple[str, ...], tuple[str, ...]]] = {
     RC054_NODE: (
         {
-            RC054_BOUND_RULE: "outbound_port_and_adapter_implementations_and_those_of_an_inbound_port_that_serves_a_bound_action_are_bound_by_manifest_implementation_ref_and_verified_not_regenerated"
+            RC054_BOUND_RULE: "outbound_port_and_adapter_implementations_and_those_of_an_inbound_port_that_serves_a_bound_action_or_no_action_are_bound_by_manifest_implementation_ref_and_verified_not_regenerated"
         },
         (
-            "an_inbound_port_or_its_adapter_is_generated_exactly_when_every_action_routed_to_the_port_is_generable_and_the_manifest_gives_it_no_implementation_ref",
-            "an_inbound_port_or_its_adapter_with_an_implementation_ref_whose_every_routed_action_is_generable_is_ambiguous_and_fails_closed",
+            "an_inbound_port_or_its_adapter_is_generated_exactly_when_the_port_serves_at_least_one_action_and_every_action_it_serves_is_generable_and_the_manifest_gives_it_no_implementation_ref",
+            "an_inbound_port_or_its_adapter_with_an_implementation_ref_is_ambiguous_and_fails_closed_exactly_when_the_port_serves_at_least_one_action_and_every_action_it_serves_is_generable",
             "an_inbound_port_that_serves_bound_and_generable_actions_keeps_its_bound_implementation_and_adapter_for_the_bound_actions_only",
             "an_action_with_a_behavior_contract_ref_is_realized_only_by_generated_behavior_and_never_by_a_bound_implementation",
             "generated_behavior_is_realized_only_through_l9_binding_python_behavior_at_1",
@@ -25958,7 +25958,8 @@ RC054_DELTA: dict[str, tuple[dict[str, str], tuple[str, ...], tuple[str, ...]]] 
             "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate": "consumes_only_l9_implementation_ir_v3_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate",
         },
         (
-            "an_inbound_port_is_generated_exactly_when_every_surface_it_serves_is_generable_and_the_manifest_gives_it_no_implementation_ref",
+            "an_inbound_port_is_generated_exactly_when_it_serves_at_least_one_surface_and_every_surface_it_serves_is_generable_and_the_manifest_gives_it_no_implementation_ref",
+            "an_inbound_port_with_an_implementation_ref_is_ambiguous_and_fails_closed_exactly_when_it_serves_at_least_one_surface_and_every_surface_it_serves_is_generable",
             "an_outbound_port_that_generated_behavior_calls_is_injected_by_the_consumer_and_a_bound_implementation_of_it_is_offered_and_never_constructed",
             "generated_behavior_is_realized_only_through_l9_binding_python_behavior_at_1",
             "every_generable_public_programmatic_surface_is_exported_as_one_generated_callable_named_by_its_id_and_an_id_that_is_not_a_python_identifier_is_refused",
@@ -25983,7 +25984,7 @@ RC054_IR_RULES = (
     "a_public_programmatic_surface_whose_behavior_contract_ref_does_not_support_generable_is_listed_in_unresolved_by_its_id_and_is_never_realized_by_a_bound_implementation",
     "an_inbound_port_serves_exactly_the_actions_that_name_it_and_the_public_programmatic_surfaces_whose_contract_ref_is_among_its_contract_refs_and_an_inbound_adapter_serves_what_its_port_serves",
     "an_inbound_port_or_its_adapter_is_generable_exactly_when_the_selected_target_binding_maps_a_generated_realization_for_it_and_it_serves_at_least_one_operation_and_every_operation_it_serves_is_generable_and_the_manifest_gives_it_no_implementation_ref",
-    "an_inbound_port_or_its_adapter_with_a_manifest_implementation_ref_whose_every_served_operation_is_generable_is_ambiguous_and_listed_in_unresolved",
+    "an_inbound_port_or_its_adapter_with_a_manifest_implementation_ref_is_ambiguous_and_listed_in_unresolved_exactly_when_the_selected_target_binding_maps_a_generated_realization_for_it_and_it_serves_at_least_one_operation_and_every_operation_it_serves_is_generable",
     "an_outbound_or_extension_port_and_its_adapters_are_never_generable",
 )
 RC054_IR_ANCHOR = "each_provenance_behavior_contract_digest_is_the_semantic_digest_of_that_contracts_resolved_content_and_a_mismatch_makes_the_implementation_ir_and_its_target_artifacts_stale"
@@ -26425,6 +26426,31 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
             sorted(k for k in set(rest) | set(want) if rest.get(k) != want.get(k)),
             "must be @1 plus the stated delta",
         )
+    # "every operation it serves is generable" also holds for a port that serves none
+    # (F-452-1). Each rule that decides on it says that there is at least one.
+    decided = [
+        (where, rule)
+        for where, rules in (
+            (f"{RC054_NODE}@2", _rc054_binding(docs, f"{RC054_NODE}@2").get("rules")),
+            (
+                f"{RC054_DEPENDENCY}@2",
+                _rc054_binding(docs, f"{RC054_DEPENDENCY}@2").get("rules"),
+            ),
+            (
+                "implementation-ir@3",
+                _mapping(docs.get(RC054_IR3)).get("semantic_rules"),
+            ),
+        )
+        for rule in map(str, _list(rules))
+        if rule.startswith("an_inbound_port_") and "_exactly_when_" in rule
+    ]
+    need(
+        len(decided) == 6 and all("at_least_one" in rule for _, rule in decided),
+        RC054_BINDINGS,
+        "a port that serves nothing",
+        [f"{w}: {r}" for w, r in decided if "at_least_one" not in r] or len(decided),
+        "two rules in each of the three artifacts decide a port, and each needs one operation it serves",
+    )
     context_map = _mapping(
         _mapping(_rc054_binding(docs, f"{RC054_NODE}@2").get("maps")).get(
             "behavior_context"
@@ -26520,6 +26546,12 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
     return out
 
 
+def _reword(rules: list[str], dropped: str) -> None:
+    """Drop the words *dropped* from the last rule that holds them."""
+    at = max(i for i, rule in enumerate(rules) if dropped in rule)
+    rules[at] = rules[at].replace(dropped, "")
+
+
 def _rc054_negative_cases() -> dict[str, Any]:
     def schema(d: dict) -> dict:
         return d[RC054_SCHEMA]
@@ -26602,6 +26634,15 @@ def _rc054_negative_cases() -> dict[str, Any]:
         ),
         "node @2 drops an @1 rule": lambda d: ref(d, node)["rules"].remove(
             "forbidden_actions_are_never_registered"
+        ),
+        "node @2 generates a port that serves nothing": lambda d: _reword(
+            ref(d, node)["rules"], "the_port_serves_at_least_one_action_and_"
+        ),
+        "dependency @2 generates a port that serves nothing": lambda d: _reword(
+            ref(d, dependency)["rules"], "it_serves_at_least_one_surface_and_"
+        ),
+        "ir @3 calls a port that serves nothing ambiguous": lambda d: _reword(
+            d[RC054_IR3]["semantic_rules"], "it_serves_at_least_one_operation_and_"
         ),
         "node @2 regenerates outbound adapters": lambda d: ref(d, node)["maps"].update(
             outbound_port="generated_adapter"

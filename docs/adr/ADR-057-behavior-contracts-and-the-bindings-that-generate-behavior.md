@@ -83,6 +83,15 @@ An independent verifier listed 13 points where two implementations of the text c
 | `undigestible` | Decided from the document, so its target may never be reached. |
 | RFC 8785 integer limit | Covers every constant that can become part of the digested value, not one that is only compared. |
 
+## Clarified after the pull request audit
+
+An audit of Quantum-L9/.github#452 found places where the text and its checks disagreed or left a case open.
+
+| Point | Settled as |
+|---|---|
+| An inbound port that serves nothing | Never generated and never ambiguous. It is bound or unresolved, as under @1. Each rule that says "every operation it serves" also says "at least one". |
+| An implementation beside a fully generable port | Ambiguous under both @2 bindings, and only for what the binding could generate. |
+
 ## Rejected
 
 - **A JSON-logic style language.** It has truthiness, implicit conversion and array operators with no stated sort. Two evaluators disagree on the same document.
