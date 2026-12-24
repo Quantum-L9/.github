@@ -27131,9 +27131,12 @@ def _rc054_negative_cases() -> dict[str, Any]:
         return next(b for b in d[RC054_BINDINGS]["bindings"] if b["id"] == name)
 
     node, dependency = f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2"
-    surface = lambda d: d[RC054_IR3]["properties"]["interfaces"]["properties"][
-        "public_programmatic_surfaces"
-    ]["items"]
+
+    def surface(d: dict) -> dict:
+        return d[RC054_IR3]["properties"]["interfaces"]["properties"][
+            "public_programmatic_surfaces"
+        ]["items"]
+
     return {
         "schema unlisted": lambda d: d["semantics/generic_compiler_manifest.yaml"][
             "requires"
