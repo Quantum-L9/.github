@@ -15,21 +15,59 @@ binding_conventions:
     composition_ref: <composition_profile_ref>#<projection_profile_ref>
     recorded_with: [profile_ref, profile_digest, composition_digest]
 receipt:
-  # semantics/compiler_receipt.schema.yaml as admitted: no new enum value.
+  # semantics/compiler_receipt.schema.yaml as admitted: no new enum value. The receipt's result
+  # semantics come from semantics/compiler_contract.yaml (semantics/receipt_catalog.yaml:193), so
+  # the mapping below follows that file and adds nothing to it.
   receipt_type: l9.receipt/compilation@1
-  operation: composition
+  operation:
+    written_as: composition
+    conflict_with_admitted_law: >-
+      semantics/compiler_contract.yaml:67-69 defines composition as combining projections "under an
+      explicit composition profile". A binding "is not a projection profile"
+      (semantics/domain_consumer_bindings.yaml:25-26) and no composition profile names a binding.
+      Writing this evaluation as `composition` therefore needs an owner ruling or a change to that
+      definition. Owner decision D6 lists the alternatives. `composition` here is a placeholder.
   profile:
     ref: <domain_consumer_binding_ref>
     digest: <binding digest, BINDING-005>
     open_question: >-
       The receipt's `profile` field has carried a projection or composition profile so far. Whether
-      it may carry a binding ref, or the receipt needs a successor with a `binding` field, is owner
-      decision D3.
+      it may carry a binding ref, or the receipt needs a successor with a `binding` field, is part
+      of owner decision D6.
   inputs: one entry per member, ref = its composition_ref, digest = its composition_digest
+  producer_identity: >-
+    compiler and version of the engine that ran this evaluation, equal to the result's
+    generated_by. With the result's members[].engines this is where
+    the_projection_and_composition_engine_identity_and_version_are_recorded
+    (semantics/contracts.yaml:1435) is met.
   result_mapping:
     compatible: pass
-    incompatible: fail
+    incompatible: invalid
     unresolved: unknown
+  result_mapping_basis:
+    incompatible: >-
+      semantics/compiler_contract.yaml:92 (semantic_conflict: invalid);
+      semantics/error_taxonomy.yaml:27-28 (SEMANTIC_CONFLICT: INVALID); conflict_result: invalid on
+      every profile of semantics/composition_profiles.yaml. The compatibility contract calls an
+      established authoritative conflict `incompatible` (semantics/contracts.yaml:1395); the receipt
+      reports that same conflict as `invalid`, as it does for every composition today. The pack maps
+      every `incompatible` outcome this way, including a violated requirement that is not a conflict
+      between two records.
+    unresolved: >-
+      semantics/error_taxonomy.yaml:31-32 (UNRESOLVED_SEMANTICS: UNKNOWN) and L9-UNKNOWN-001.
+      semantics/compiler_contract.yaml failure_semantics names `unknown` only for
+      validation_unknown (line 95) and has no entry for an unresolved composition. Owner decision
+      D3 asks whether that reading stands or failure_semantics needs an entry.
+    compatible: >-
+      failure_semantics lists failures only. `pass` is the value of the receipt's result enum
+      (semantics/compiler_receipt.schema.yaml:62) the pack uses for the one outcome with no failure.
+  failures_before_a_result: >-
+    invalid, by the class semantics/compiler_contract.yaml failure_semantics gives it; the classes
+    are listed in engine_pipeline.candidate.yaml failures_before_a_result. No result is emitted.
+  reading_an_invalid_receipt: >-
+    `invalid` alone does not say whether the members were found incompatible or the evaluation
+    failed before a result. An `incompatible` result exists and its result_digest is the receipt's
+    output digest; a failure before a result has no result.
   never_emitted:
+    - fail       # compiler_contract.yaml gives no composition failure the result `fail`
     - unsat
-    - invalid_for_a_well_formed_request

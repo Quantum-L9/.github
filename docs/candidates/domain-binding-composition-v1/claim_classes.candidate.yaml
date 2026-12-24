@@ -6,9 +6,12 @@ alternatives:
   A_rule_unresolved:
     proposal: >-
       Until a claim-class carrier is admitted, the criterion's result is `unresolved` for every
-      evaluation that has more than one member.
+      evaluation that has two or more members. With one member there is no second member to keep
+      distinct from, and the criterion's result is `satisfied`.
     reuses: L9-UNKNOWN-001; a_missing_required_rule_coordinate_or_evidence_is_unresolved_never_compatible
-    consequence: no binding with two or more members reaches `compatible` under v1
+    consequence: >-
+      No evaluation with two or more members reaches `compatible` under v1. Every binding on main
+      has at least four required domains, so no binding does.
     new_semantics: none
   B_admit_a_carrier:
     proposal: >-
