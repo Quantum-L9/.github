@@ -159,7 +159,7 @@ One subject: Strategic Plan initialization, digest coverage, the Current Meta Vi
 - `semantics/affected_strategic_closure.schema.yaml`: `semantic_rules` gains the `closure_digest` coverage rule.
 - Each of the four gains `governed_by.digest_ref`; the candidate and the episode gain `governed_by.absent_revision_ref`; the episode gains `governed_by.current_meta_view_ref`.
 - `semantics/authority_model.yaml`: `strategic_authority` gains `id`, `strategic_authority_ref_resolves_to`, `grant`, `inherits_rules` and `rules`. Its existing keys are unchanged.
-- `scripts/validate-semantics.py`: RC-024, RC-025 and RC-026 pin the new declarations, with fifteen added negative cases.
+- `scripts/validate-semantics.py`: RC-024, RC-025 and RC-026 pin the new declarations, with eighteen added negative cases.
 
 ## Lineage
 

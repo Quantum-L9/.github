@@ -8053,7 +8053,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
 
     case = copy.deepcopy(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"]["binds"].remove(
-        "graph_digest"
+        "proposed_graph_digest"
     )
     cases.append(
         (
