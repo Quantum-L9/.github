@@ -8055,6 +8055,8 @@ def _plan_digest_coverage(
             sorted(_list(schema.get("semantic_rules"))),
             f"{field} must be declared as the semantic digest of the document without that field",
         )
+
+
 FEDERATED_GRAPH_PATTERN_ID = "l9.pattern/federated-authority-graphs@1"
 PLAN_GRAPH_REQUIRED = {
     "schema",
@@ -8559,9 +8561,9 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
     ]
     cases.append(("schema registration removed", case, registry_path, "sources"))
     case = copy.deepcopy(docs)
-    case[model]["revision_rules"]["plan_lineage_admits_at_most_one_initial_revision"] = (
-        False
-    )
+    case[model]["revision_rules"][
+        "plan_lineage_admits_at_most_one_initial_revision"
+    ] = False
     cases.append(
         ("second initial revision", case, model, "revision_rules.initial_revision")
     )
