@@ -108,6 +108,8 @@ requires:
   - strategic_planning_context_projection.schema.yaml
   - implementation_ir.schema.yaml
   - implementation_ir_v2.schema.yaml
+  - implementation_ir_v3.schema.yaml
+  - behavior_contract.schema.yaml
   - fixture_ir.schema.yaml
   - fixture_ir_v2.schema.yaml
   - law_ir.schema.yaml
