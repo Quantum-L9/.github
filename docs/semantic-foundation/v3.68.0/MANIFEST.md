@@ -152,13 +152,14 @@ The release contains **140** canonical semantic YAML files:
 The release contains **53** accepted ADRs plus the ADR index under `docs/adr/` (unchanged). This release cut adds no ADR: its decision record is written at admission, after the owner's decision for the exact subject, and the executable decision is the AdmissionDecisionPacket `docs/semantic-foundation/v3.68.0/admission-decision.json`, committed only after the owner's ADMIT-SUBJECT comment.
 
 ## Semantic changes
-One subject: Strategic Plan initialization, digest coverage and the Current Meta View source, declared in the four strategic-plan schema sources. Every change is an added rule or an added `governed_by` reference. No `required` list, property, type, enum or existing rule changes, and no profile, payload schema or registry entry changes.
+One subject: Strategic Plan initialization, digest coverage, the Current Meta View source and what a Strategic Authority reference resolves to, declared in the four strategic-plan schema sources and `authority_model.yaml`. Every change is an added rule, an added `governed_by` reference or an added key of `authority_model.yaml#strategic_authority`. No `required` list, property, type, enum or existing rule changes, and no profile, payload schema or registry entry changes.
 - `semantics/strategic_plan_graph.schema.yaml`: `revision_rules` gains the initial-revision rules and `absent_revision` (ref `l9.strategic-plan-revision/absent@1`, graph digest `sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b`, the semantic digest of JSON `null`); `semantic_rules` gains the `graph_digest` coverage rule.
 - `semantics/strategic_plan_revision_candidate.schema.yaml`: `candidate_rules` gains four initial-revision rules; `semantic_rules` gains the `candidate_digest` coverage rule.
 - `semantics/strategic_planning_episode.schema.yaml`: `semantic_rules` gains the `episode_digest` coverage rule, the inaugural-episode rule and three Current Meta View rules.
 - `semantics/affected_strategic_closure.schema.yaml`: `semantic_rules` gains the `closure_digest` coverage rule.
 - Each of the four gains `governed_by.digest_ref`; the candidate and the episode gain `governed_by.absent_revision_ref`; the episode gains `governed_by.current_meta_view_ref`.
-- `scripts/validate-semantics.py`: RC-025 and RC-026 pin the new declarations, with nine added negative cases.
+- `semantics/authority_model.yaml`: `strategic_authority` gains `id`, `strategic_authority_ref_resolves_to`, `grant`, `inherits_rules` and `rules`. Its existing keys are unchanged.
+- `scripts/validate-semantics.py`: RC-024, RC-025 and RC-026 pin the new declarations, with fifteen added negative cases.
 
 ## Lineage
 
