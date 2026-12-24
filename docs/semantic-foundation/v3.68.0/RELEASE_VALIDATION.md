@@ -1,0 +1,28 @@
+# Release Validation v3.68.0
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). **HELD behind v3.62.1 (Quantum-L9/.github#443) and v3.62.2 (Quantum-L9/.github#445): no ADMIT-SUBJECT may be posted and this release must not merge before both are admitted.**
+## Closure
+Measured on `main` `a30754a60427402fd13bb99114f862acbf783a09` plus this candidate's one `semantics/` commit `bf1e4602e0bfb84a41a680ec7cb6fc89f982d191`. `main` holds v3.62.1 and v3.62.2 above the admitted v3.62.0 (packet `docs/semantic-foundation/v3.62.0/admission-decision.json`, admission merge `218057b03a76f7af51cf51f5cc647831b1de772e`). Neither has a decision record.
+
+`discover_admission_subject.py` reports status `pass`, no gaps, no required dependencies, no unclassified changes, no changed derived coordinates and no revisions.
+### Subject: Strategic Plan initialization, digest coverage and the Current Meta View source
+- canonical_sources (changed, additive): `l9.source/strategic-plan-graph-schema@1`, `l9.source/strategic-plan-revision-candidate-schema@1`, `l9.source/strategic-planning-episode-schema@1`, `l9.source/affected-strategic-closure-schema@1`. Their registry entries are unchanged, so no revision is declared.
+- **Approved semantic tree (candidate):** `semantics/` tree `052d12d0512fa4e79e2147916dfc1e79df4be6e7`, the tree of commit `bf1e4602e0bfb84a41a680ec7cb6fc89f982d191`. The release-record commit changes no `semantics/` file. No later commit of this pull request may change a `semantics/` file without a new measurement.
+- **Subject digest, with v3.62.2 as the admitted predecessor:** `sha256:78812452a76069fe0fe1e8d314a7f24daee458301b2b67ca43c334e7fb4a385c` (8 registration records, registration `pass`, no gaps, no unresolvable declarations). This is a forecast: the canonical-JSON digest of the four sources' registration records (`check_admission_closure.registration` and `digest`), which the runtime derives once v3.62.2 is admitted.
+- **Subject digest today, from the admitted v3.62.0:** `sha256:00f6ba433af1233c0b4b20b55dca090bf3fc96af6b605b36fe1d9e2e0b35f66e` (10 records). It also counts `l9.source/repository-registry@1`, which v3.62.1 and v3.62.2 changed. The runtime holds v3.68.0 on those two releases, so this digest is not one to admit.
+- **Validator:** RC-025 PASS and RC-025-NEG PASS (20 negative cases, 4 added). RC-026 PASS and RC-026-NEG PASS (25 negative cases, 5 added). The added checks pin the initial-revision rules, the absent revision (its graph digest is derived in the validator as the sha256 of `null`, not restated), each digest-coverage rule with its `digest_ref`, and the Current Meta View rules. No existing check was changed or relaxed; RC-026 still requires the exact `required` field sets.
+### What stays as strong as before
+- `strategic_plan_revision_candidate.schema.yaml` still requires `predecessor` with `revision_ref` and `graph_digest`, and `predecessor_must_be_current_at_admission_or_admission_fails_closed` stays `true`. For an initial candidate the current predecessor is the absent revision, and only while the lineage has no admitted revision.
+- `strategic_planning_episode.schema.yaml` still requires `plan_revision_ref`, `plan_graph_digest` and `current_meta_view` with `ref` and `digest`.
+- `proposed_graph_predecessor_must_bind_exact_predecessor` stays `true`. A proposed graph without `predecessor_revision_ref` requires the absent-revision predecessor, and the reverse.
+### Rehearsal (not a producer run)
+The four edited source documents were validated against the registered descriptors of `strategic_planning_context_projection_v2.schema.yaml` and `strategic_planning_context_composition_v2.schema.yaml` with the compiler's strict interpreter (`l9_semantic_compiler.passes.schema_candidate_v2.validate_descriptor_payload`, engine `d248848`): 8 of 8 accepted, and a control payload with a mistyped `semantic_rules` was rejected in all 8. This shows the admitted `@2` payload schemas admit the added keys. It is not the stage 8 producer run.
+### Release placement
+The release-sequence gate allows one new directory above every release on the base. `v3.68.0` is above v3.62.2 and is the only new directory. It is cut from `main` and is not stacked on the open candidates: v3.62.3 (#416), v3.63.0 (#437), v3.64.0 (#444), v3.65.0 (#450), v3.66.0 (#451) and v3.67.0 (#452). Its `semantics/` files are disjoint from theirs; `scripts/validate-semantics.py` is shared with #437, #444 and #450 to #452 in different rule sections. Whichever of these lands later merges the base in (never rebased) and re-cuts its record: a release directory that is not above the highest on `main` fails the gate, and `HASHES.sha256` covers every `semantics/` file. The order is the owner's decision.
+## Gate results
+- `scripts/validate-semantics.py`: the pull request states the observed result at its head (SC-008 proves this record).
+- `check_admission_closure.py --require released`: the pull request states the verdict. `ci_verification` needs Core's required run bound to the head.
+- The full `make test` suite is **NOT RUN** in-session (reserved to CI).
+## Release integrity
+`HASHES.sha256` was generated with the v3.21.0 procedure. Prior release directories are byte-identical. The inventory counts **140** semantic YAML files and **53** ADR records; the release cut adds no ADR.
+## Admission state
+Not admitted; pending the repository owner, and held behind #443 and #445. The AdmissionDecisionPacket `docs/semantic-foundation/v3.68.0/admission-decision.json` is committed only after the owner's ADMIT-SUBJECT comment. Admitting v3.68.0 admits its whole approved tree.
