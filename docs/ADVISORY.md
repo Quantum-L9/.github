@@ -13,7 +13,7 @@ manufactures false confidence.
 | `governance-issue.yml` triage | advisory | No — labels and comments only |
 | Issue form validations | required *fields*, not required checkboxes | No — only shapes new issues |
 | Org advisory rulesets (`org-advisory-*.json`) | `evaluate` | No — reports to Insights |
-| Org ruleset **L9 canonical CI required** (`rulesets/l9-canonical-ci-required.json`) | `active` | **Yes** — a merge needs a current passing `Analyze (central Core)` from `l9-ci-core` `org-ci.yml`. Canonical CI is the one promoted control; it is owned by `l9-ci-core` and recorded here as code. The live ruleset requires it only once the operator applies the recorded file; the difference on 2026-12-22 is in `rulesets/README.md`. |
+| Org ruleset **L9 canonical CI required** (`rulesets/l9-canonical-ci-required.json`) | `active` | **Yes** — a merge needs a current passing `Analyze (central Core)` from `l9-ci-core` `org-ci.yml`. Canonical CI is the one promoted control; it is owned by `l9-ci-core` and recorded here as code. Live can differ from the recorded file until the operator applies it; the dated difference is in `rulesets/README.md`. |
 | Secret scanning | alerts only | No |
 | Push protection | **not enabled** | No |
 | Dependabot | opens PRs | No — no auto-merge |

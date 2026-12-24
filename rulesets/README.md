@@ -17,25 +17,38 @@ pull request (no approval count).
 It is recorded here so that a change to it is a reviewed PR, not a UI click.
 `scripts/apply-rulesets.sh` applies it exactly as recorded and refuses it in
 any state but `active`; `scripts/verify-pack.sh` asserts the binding, the
-strict policy, the check context, the pull-request rule, the targets and the
-declared bypass set.
+strict policy, the check context, the pull-request rule, the targets and that
+org law lists every bypass actor.
 
-### Recorded and live, 2026-12-22
+### Recorded and live, 2026-12-24
 
-The operator removed the required workflow and the required check from the live
-ruleset on 2026-12-21. The founder decided on 2026-12-22 to require them again
-on every repository. This file records that decision. **Live does not enforce it
-until the operator applies this file.** Live was read on 2026-12-22 through
-`GET /repos/{owner}/{repo}/rulesets/21895545` (`updated_at`
-2026-12-21T10:45:07Z):
+**This file is not what is live.** The operator removed the required workflow
+and the required check from the live ruleset on 2026-12-21. The founder decided
+on 2026-12-22 to require them again on every repository. This file records that
+decision. Live does not enforce it until the operator applies this file.
 
-| Field | Live | Recorded here |
+Live was read on 2026-12-24 through
+`GET /repos/Quantum-L9/.github/rulesets/21895545` (`updated_at`
+2026-12-21T10:45:07Z) and `GET /repos/Quantum-L9/.github/rules/branches/main`.
+That view is the one this repository gets. It does not return the organization
+ruleset's `repository_name` condition, so which other repositories live targets
+was not read.
+
+| Field | Live `21895545` | Recorded here |
 | --- | --- | --- |
 | `workflows` rule | absent | `org-ci.yml` at `l9-ci-core` `main` |
 | Required checks | none (the rule is present and empty) | `Analyze (central Core)` |
 | `pull_request` rule | present, no approval count | the same; without it, applying this file would remove the rule |
-| `.github` | targeted | targeted |
-| Bypass actors | `OrganizationAdmin`, `always` | the same (founder decision 2026-12-22, below) |
+| `.github` | targeted (its rules reach this repository's `main`) | targeted |
+| Other repositories | not read | every repository (`~ALL`, no exclusion) |
+| Bypass actors | `OrganizationAdmin`, `always` | only what org law lists for this file; under policy 4.1.0 that is none (`[]`) |
+
+A second organization ruleset is live that no file here records: **L9 Core CI
+required on .github** (id `30371789`, created 2026-12-23T22:35:07Z, `active`).
+On this repository's default branch it requires the same workflow and the same
+check, strict, with no bypass actor. So on `.github` Core's check is required
+today, through that ruleset and not through this one. Whether it targets any
+other repository was not read. Applying this file does not change it.
 
 `.github` used to be excluded because `org-ci.yml` rejected that repository
 name in `build-artifact-manifest`. `org-ci.yml` no longer calls that action,
@@ -44,23 +57,38 @@ and its `Analyze` job passed on this repository's pull requests on 2026-12-21
 
 ### Bypass actors
 
-Recorded: **`OrganizationAdmin`, `bypass_mode: always`**, exactly as live. The
-founder decided on 2026-12-22 to keep it, so applying this file does not remove it.
-An organization administrator can therefore merge without a passing
-`Analyze (central Core)`. No team and no App may.
+Recorded: **only the standing entries org law lists for this file.** Under
+policy 4.1.0 there are none, so the record is `"bypass_actors": []`.
 
-**This conflicts with org law as written, and this file does not resolve that.**
-`policies/ORG_INVARIANTS.yaml` L9-ORG-013 allows a bypass only as break-glass: at
-most PT4H, incident-linked, held by `break-glass-admins`. It is a critical
-invariant, and `exemption_policy.critical_invariants_exemptible` is `false`, so no
-exemption record can cover this entry. The open owner decision is one of:
+Org law decides which standing entries may exist, and this file follows it.
+`policies/ORG_INVARIANTS.yaml` L9-ORG-013 and `bypass_policy` allow a bypass
+only as break-glass: at most PT4H, incident-linked, held by
+`break-glass-admins`. L9-ORG-013 is a critical invariant, and
+`exemption_policy.critical_invariants_exemptible` is `false`, so no exemption
+record can cover a standing entry. `agent_may_bypass` is `false`.
 
-- amend L9-ORG-013 to admit a standing administrator bypass; or
-- remove this entry later, here and live.
+`scripts/verify-pack.sh` admits a recorded bypass actor only when
+`bypass_policy.standing_entries` in that policy lists it for this file. Policy
+4.1.0 has no such list, so under it the only record that passes is `[]`. The
+script runs in `make validate`, which Core runs on every pull request. An entry
+is therefore added here only in a pull request that also amends org law, and
+that amendment needs the owner's authorization (`L9-ORG-007`).
 
-`agent_may_bypass: false` is unchanged: an agent acting with an administrator's
-credentials must not use it. Any other change to this entry must change the
-declared set that `scripts/verify-pack.sh` asserts in the same PR.
+**Live differs under policy 4.1.0.** Live carries `OrganizationAdmin` with
+`bypass_mode: always`, so an organization administrator can merge without the
+checks of ruleset `21895545`. The founder decided on 2026-12-22 to keep that
+entry. Policy 4.1.0 does not admit it, so the record under 4.1.0 does not carry
+it, and two things follow:
+
+- Until the record and live agree, the live entry is drift from the reviewed
+  record.
+- Applying a record with `"bypass_actors": []` removes the live entry. Do not
+  apply it before the owner has decided the amendment, unless removing the
+  entry is intended.
+
+Quantum-L9/.github#453 proposes the amendment: policy 4.2.0 with one standing
+entry, `SBE-001`, and the matching entry in this file. It is a proposal and
+takes effect only if the owner authorizes it.
 
 ### What it blocks
 

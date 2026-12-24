@@ -43,7 +43,7 @@ Check:
 
 - Nothing in `policies/` should install a consumer CI workflow.
 - `policies/mandatory-files.yml` still requires `.github/workflows/governance.yml` from `templates/governance-caller.yml`. That caller is not canonical CI.
-- This repository was excluded from ruleset `21895545` because `org-ci.yml` rejects the repository name `.github` in `build-artifact-manifest`. Decide whether `.github` is a governed CI target or stays outside that ruleset on purpose.
+- Decided 2026-12-22: `.github` is a governed CI target. `rulesets/l9-canonical-ci-required.json` records ruleset `21895545` with no excluded repository, and `org-ci.yml` no longer rejects the repository name. What live enforces is in `rulesets/README.md`.
 - Workflows in this repo that lint or validate (`actionlint.yml`) are either organization-plane checks or work that belongs in `l9-ci-core`. Name which is which. (`validate-starters.yml` and `sha-pin-audit.yml` were removed: the semantic validator and the SHA-pin audit run once, inside the required Analyze check, via `make validate`.)
 
 ## Admit Operator Alignment v2
