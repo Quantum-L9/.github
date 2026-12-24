@@ -356,7 +356,8 @@ def main(argv):
     kind = yaml.safe_load(open("product-topology.yaml"))["product"].get("kind")
     bindings = yaml.safe_load(open("binding_catalog.yaml"))["bindings"]
     refs = [b["id"] for b in bindings
-            if b.get("class") == "target" and (b.get("applies_to") or {}).get("product_kind") == kind]
+            if b.get("class") == "target" and isinstance(b.get("target"), dict)
+            and (b.get("applies_to") or {}).get("product_kind") == kind]
     if "--target-binding" in argv:
         refs = [r for r in refs if r == argv[argv.index("--target-binding") + 1]]
     if len(refs) != 1:
@@ -435,6 +436,7 @@ class BirthRequirementsStepTest(unittest.TestCase):
         second = {
             "id": "l9.binding/other-node@1",
             "class": "target",
+            "target": {"technology": "python"},
             "applies_to": {"product_kind": "node"},
         }
         self.assertEqual(self.run_step({"kind": "node"}, [second]), (2, "", None))
@@ -446,7 +448,10 @@ class BirthRequirementsStepTest(unittest.TestCase):
         self,
     ) -> None:
         """Omitting the flag is exact only while this holds."""
-        load = lambda name: yaml.safe_load((ROOT / "semantics" / name).read_text())
+
+        def load(name: str):
+            return yaml.safe_load((ROOT / "semantics" / name).read_text())
+
         kinds = [
             b["applies_to"]["product_kind"]
             for b in load("binding_catalog.yaml")["bindings"]
