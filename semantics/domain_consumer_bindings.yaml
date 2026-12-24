@@ -21,7 +21,7 @@ governed_by:
   - l9.contract/domain-composition-compatibility@1
   - l9.contract/domain-composition-provenance@1
 purpose: >-
-  Declare which domain projections each of seven named consumers requires, which it activates only under a declared
+  Declare which domain projections each named consumer requires, which it activates only under a declared
   condition, and which composition contracts govern combining them. A domain consumer binding is not a projection
   profile and not a consumer_binding of a product release. It selects meaning and creates none, keeps host, hosted
   skill, actor and authority identities distinct, grants no permission, and leaves every unverified consumer
@@ -472,7 +472,7 @@ bindings:
     surface_refs:
     - l9.surface-registry/global@1#cursor-ide
   predecessor_profiles:
-  - l9.projection/cursor-governance-operating-plane@2
+  - l9.projection/cursor-governance-operating-plane@3
   requires:
   - l9.projection/architecture@1
   - l9.projection/governance@1

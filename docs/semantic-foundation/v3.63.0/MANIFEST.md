@@ -157,13 +157,16 @@ One subject: four domain-consumer bindings appended to `semantics/domain_consume
 - `l9.domain-consumer-binding/coding-agent@2`, successor of `coding-agent@1`: the same consumer, entrypoint and authority, with `l9.projection/contracts-conformance@2` in place of `@1` and `unresolved: []`.
 - `l9.domain-consumer-binding/claude-code@3`, successor of `claude-code@2`.
 - `l9.domain-consumer-binding/cursor@2`, successor of `cursor@1`. It declares `predecessor_correspondence` unresolved, which blocks `consumer_migration`.
-- `scripts/validate-semantics.py`: the four ids join `DOMAIN_BINDING_IDS`. No check is added or changed.
+- `cursor@2` names `l9.projection/cursor-governance-operating-plane@3` in `predecessor_profiles`: the profile Cursor-Governance binds today (`governance/authority-bindings/operating-plane-v2.yaml`, `profile_ref`), admitted in v3.56.0 (ADR-047). The admitted `cursor@1` keeps `@2`.
+- The ledger's `purpose` text no longer states a consumer count. It said seven; the 14 bindings name eight consumer identities. No binding changes in place.
+- `scripts/validate-semantics.py`: the four ids join `DOMAIN_BINDING_IDS`, and the RC-034 refusal for a wrong binding set lists the ids from that tuple instead of a hand-written count. No check is added or changed.
 
 ## Lineage
 
 - Last admission on record: `docs/semantic-foundation/v3.62.0/` (packet `admission-decision.json`, admission merge `218057b03a76f7af51cf51f5cc647831b1de772e`), the admitted base.
+- Above it `main` holds `docs/semantic-foundation/v3.62.1/` and `docs/semantic-foundation/v3.62.2/`, both registry-only candidates with no decision record (decisions: Quantum-L9/.github#443 and #445). v3.63.0 is held behind both.
 - The number is re-measured if the base moves; `main` is merged in, never rebased.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.62.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.62.2/`, preserved unchanged.

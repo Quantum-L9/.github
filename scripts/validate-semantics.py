@@ -16783,7 +16783,8 @@ def _rc034_bindings(
             path,
             "bindings",
             ids,
-            "must declare exactly the seven v1 bindings and the claude-code@2, strategic-planner@2 and gar@2 successors once each",
+            "must declare exactly these bindings once each: "
+            + ", ".join(sorted(DOMAIN_BINDING_IDS)),
             report,
         )
     by_id = {str(b.get("id")): b for b in bindings}
