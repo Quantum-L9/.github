@@ -4,7 +4,8 @@ projection-admission suite.
 
 Real git repositories and event payloads, no network. Both sides are proven: a change
 the suite does not read skips it, and every covered path, every other event and every
-doubt runs it. The last class runs Repo.mk's own recipe.
+doubt runs it. REQUIRED names the paths here, apart from the list under test, so a
+path dropped from that list fails. The last class runs Repo.mk's own recipe.
 """
 
 from __future__ import annotations
@@ -29,6 +30,20 @@ scope = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scope)
 
 SUITE = ".claude/skills/l9-projection-admission/tests"
+# What the suite reads, and what decides or records its run. Named here on purpose:
+# the workflow's list is the thing under test, so it cannot be its own expectation.
+REQUIRED = (
+    "docs/adr/**",
+    "docs/semantic-foundation/**",
+    "semantics/**",
+    "scripts/validate-semantics.py",
+    ".claude/skills/l9-projection-admission/**",
+    ".github/workflows/projection-admission-tests.yml",
+    "ops/admission_suite_scope.py",
+    "Repo.mk",
+    # An admission pull request holds only its record until the owner decides.
+    "docs/candidates/**",
+)
 
 
 class Repository(unittest.TestCase):
@@ -91,8 +106,81 @@ class PullRequestTests(Repository):
         head = self.commit("docs")
         self.assertEqual("skip", self.decide(self.pull_request(self.base, head)))
 
+    def test_the_list_names_every_required_path(self) -> None:
+        self.assertEqual(sorted(REQUIRED), sorted(scope.covered_paths(ROOT)))
+
+    def test_an_admission_record_alone_runs_it(self) -> None:
+        # #443 and #445: only docs/candidates/vX.Y.Z-admission, before the owner decides.
+        self.write("docs/candidates/v3.62.1-admission/README.md", "record\n")
+        self.write("docs/candidates/v3.62.1-admission/evidence/subject.json", "{}\n")
+        head = self.commit("the admission record")
+        self.assertEqual("run", self.decide(self.pull_request(self.base, head)))
+
+    def narrowed(self, *dropped: str) -> None:
+        """Rewrite the checkout's workflow without the `dropped` entries."""
+        path = self.root / scope.WORKFLOW
+        text = path.read_text(encoding="utf-8")
+        for entry in dropped:
+            line = f'      - "{entry}"\n'
+            self.assertEqual(2, text.count(line), entry)
+            text = text.replace(line, "")
+        path.write_text(text, encoding="utf-8")
+
+    def test_a_change_cannot_narrow_its_own_scope(self) -> None:
+        # The base's list counts too: dropping entries, the workflow's own included,
+        # does not hide a change to a path the base still names.
+        own = ".github/workflows/projection-admission-tests.yml"
+        for dropped, touched in (
+            (("semantics/**", "docs/adr/**", own), "semantics/a.yaml"),
+            (("semantics/**",), "semantics/a.yaml"),
+            ((own,), None),
+            (REQUIRED, "docs/adr/ADR-1.md"),
+        ):
+            with self.subTest(dropped=dropped, touched=touched):
+                self.git("checkout", "-q", "--detach", self.base)
+                self.narrowed(*dropped)
+                if touched:
+                    self.write(touched, "changed\n")
+                head = self.commit("narrowed")
+                self.assertEqual("run", self.decide(self.pull_request(self.base, head)))
+
+    def test_a_path_only_the_change_names_counts(self) -> None:
+        # A base whose list is shorter, or that has no workflow at all.
+        self.git("checkout", "-q", "--detach", self.base)
+        self.narrowed("semantics/**")
+        short = self.commit("a base with a shorter list")
+        self.git("rm", "-q", scope.WORKFLOW)
+        without = self.commit("a base without the workflow")
+        for base in (short, without):
+            with self.subTest(base=base):
+                self.git("checkout", "-q", "--detach", base)
+                self.write(
+                    scope.WORKFLOW, (ROOT / scope.WORKFLOW).read_text(encoding="utf-8")
+                )
+                self.write("semantics/a.yaml", "changed\n")
+                self.write("README.md", "changed\n")
+                head = self.commit("the full list")
+                self.assertEqual("run", self.decide(self.pull_request(base, head)))
+        # With neither side naming the path, the change is not one the suite reads.
+        self.git("checkout", "-q", "--detach", short)
+        self.write("semantics/a.yaml", "changed\n")
+        head = self.commit("unlisted on both sides")
+        self.assertEqual("skip", self.decide(self.pull_request(short, head)))
+
+    def test_an_unreadable_base_list_runs_it(self) -> None:
+        # The change's own list is readable and does not name the workflow, so only
+        # the base's unreadable list can be why this runs.
+        self.git("checkout", "-q", "--detach", self.base)
+        self.write(scope.WORKFLOW, "on: [\n")
+        broken = self.commit("a base with an unreadable list")
+        self.write(scope.WORKFLOW, (ROOT / scope.WORKFLOW).read_text(encoding="utf-8"))
+        self.narrowed(".github/workflows/projection-admission-tests.yml")
+        self.write("README.md", "changed\n")
+        head = self.commit("a readable list")
+        self.assertEqual("run", self.decide(self.pull_request(broken, head)))
+
     def test_every_covered_path_runs_it(self) -> None:
-        for pattern in scope.covered_paths(ROOT):
+        for pattern in sorted({*REQUIRED, *scope.covered_paths(ROOT)}):
             path = pattern.replace("/**", "/deep/new.txt")
             with self.subTest(path=path):
                 self.git("checkout", "-q", "--detach", self.base)

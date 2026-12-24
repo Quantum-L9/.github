@@ -13,7 +13,9 @@ or on a `push`. A push to main that changes them runs the suite in
 .github/workflows/projection-admission-tests.yml; Core's promotion canary also
 calls `make validate` as a `push`, and it tests Core, not this suite.
 
-The files are the `pull_request` paths of that workflow: one list, read here.
+The files are the `pull_request` paths of that workflow: one list, read here, as
+the change has it and as its base has it. A path either names counts, so a change
+cannot shorten the list it is judged by.
 
 The suite stays in the validate phase, not in `make test`: an admission is proven
 only by Core's receipt for its own pull request (check_admission_closure.py
@@ -44,7 +46,11 @@ class Undetermined(Exception):
 
 def covered_paths(root: Path) -> list[str]:
     """The workflow's `pull_request` paths: `dir/**` or one exact file each."""
-    document = yaml.safe_load((root / WORKFLOW).read_text(encoding="utf-8"))
+    return _paths((root / WORKFLOW).read_text(encoding="utf-8"))
+
+
+def _paths(text: str) -> list[str]:
+    document = yaml.safe_load(text)
     # YAML 1.1 reads the bare key `on` as true.
     triggers = document.get("on", document.get(True))
     paths = triggers["pull_request"]["paths"]
@@ -69,6 +75,13 @@ def _git(root: Path, *args: str) -> str:
     if done.returncode != 0:
         raise Undetermined(f"git {args[0]} failed: {done.stderr.strip()}")
     return done.stdout
+
+
+def base_paths(root: Path, base: str) -> list[str]:
+    """The list as the base revision has it; none when the base has no such workflow."""
+    if not _git(root, "ls-tree", "--name-only", base, "--", WORKFLOW).strip():
+        return []
+    return _paths(_git(root, "show", f"{base}:{WORKFLOW}"))
 
 
 def base_revision(root: Path, event: str, payload: dict) -> str:
@@ -100,7 +113,7 @@ def decide(root: Path, environ: dict[str, str]) -> tuple[str, str]:
             Path(environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
         )
         base = base_revision(root, event, payload)
-        patterns = covered_paths(root)
+        patterns = sorted({*covered_paths(root), *base_paths(root, base)})
         # Both sides of a rename, so a covered file moved away still counts.
         changed = _git(
             root, "diff", "--name-only", "--no-renames", "-z", base, "HEAD"

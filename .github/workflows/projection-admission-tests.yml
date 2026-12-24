@@ -6,6 +6,13 @@
 # Hosted Core runs that suite inside `make validate`: every night, and on a pull
 # request to the default branch that changes one of the `pull_request` paths below
 # (ops/admission_suite_scope.py reads them from this file, so there is one list).
+# That holds only while an organization ruleset requires Core's check here: read
+# on 2026-12-24, ruleset 30371789 ("L9 Core CI required on .github") is active and
+# requires `Analyze (central Core)`, and its runs 51456325246 and 51457166629 show
+# the suite inside `make validate`. Between Core's runs of 2026-12-21T01:28Z and
+# 2026-12-23T22:42Z this repository has no Core run, and the default-branch pull
+# requests pushed in that window (#447, #448) ran the suite nowhere. If the
+# requirement lapses again, widen the `if:` of the admission-suite job below.
 # This job runs the same unittest discovery for the same paths when that Core run
 # is absent: a push to main (Core's default-branch push does not execute
 # repo-validate here), and a pull request whose base is not the default branch.
@@ -57,6 +64,9 @@ on:
       # What decides and launches the suite in `make validate`.
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
+      # An admission pull request holds only its record here until the owner
+      # decides, and Core's receipt for that pull request is what proves the suite.
+      - "docs/candidates/**"
   push:
     branches: [main]
     paths:
@@ -69,6 +79,9 @@ on:
       # What decides and launches the suite in `make validate`.
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
+      # An admission pull request holds only its record here until the owner
+      # decides, and Core's receipt for that pull request is what proves the suite.
+      - "docs/candidates/**"
 
 permissions:
   contents: read
@@ -86,7 +99,8 @@ concurrency:
 jobs:
   admission-suite:
     # Default-branch pull requests that change these paths run this suite inside
-    # Analyze (central Core). Keep the job for pushes to main and for stacked bases.
+    # Analyze (central Core), while a ruleset requires that check (see the header).
+    # Keep the job for pushes to main and for stacked bases.
     if: github.event_name == 'push' || github.base_ref != github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
