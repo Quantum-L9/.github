@@ -124,6 +124,14 @@ Exit codes: 0 means the `--require` rung was reached. 1 means it was not. 2 mean
 
 Set `recorded: true` on data captured earlier.
 
+**Capture it; never assemble it by hand.** One command writes the envelope for a candidate head:
+
+```bash
+python3 $S/capture_ci_evidence.py --head-sha <candidate head, 40 hex> --pr <number> --out ci.json
+```
+
+It takes the latest `Analyze (central Core)` check run from GitHub Actions on that head and groups the records above behind it, with Core's receipt artifact (`l9-core-analyze-receipt-<run>-<attempt>-*`) and its archive. Every request is `gh api --method GET`. It judges nothing: `check_admission_closure.py` decides. It fails closed and writes no file unless every record was read whole and names the head. Exit 1: no such run, a run that is not completed or not `success`, or a run or pull request at another revision. Exit 2: a failed or malformed read, a truncated listing, an empty log, no single `CORE_SHA` or `REVISION` in the log, no receipt of the attempt, an expired artifact, an archive that does not hash to its digest, or an `--out` path that already exists. `--pr` is optional and only checks that the pull request is at that head.
+
 The required run defaults to Core's `.github/workflows/org-ci.yml`, job `Analyze (central Core)`, step `Run repository verification contract`. These are the ruleset's required check. Override them with `--ci-workflow-repository`, `--ci-workflow-path`, `--ci-job` and `--ci-step`. `--ci-workflow-blob` additionally pins the definition blob.
 
 | `ci_verification.status` | When |
