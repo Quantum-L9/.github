@@ -122,8 +122,10 @@ The topology is revised in place, as ADR-056 explains for the same file: every p
 |---|---|
 | Release | v3.67.0 |
 | Subject | `l9.schema/behavior-contract@1`, `l9.schema/implementation-ir@3`, three bindings, two `ir_catalog` entries with four transitions, and the topology fields |
-| Candidate subject commit, approved `semantics/` tree, subject digest | Measured after v3.65.0 and v3.66.0 are merged below this candidate. An owner record made before that would name a tree this release will not have. |
-| Assumed predecessor | v3.66.0 (not admitted) |
+| Candidate subject commit | `e97947da672e062265b487ccf177a39750cb254d` |
+| Approved `semantics/` tree | `f6f3990fb9e823d08da0989a7592d57d66488577` |
+| Subject digest | `sha256:5b1251cc151f54c56084042d86a40a9bbeaae0203ab3a44a283500ace47d6d32` |
+| Assumed predecessor | v3.66.0 (Quantum-L9/.github#451 at `beaf09a7f410d859d1c1b75f124956d597bfa793`, open and not admitted; assumed for this measurement). The values are measured again if a release below changes `semantics/` before it is admitted, and the owner's record names the values measured then. |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
 ## Evidence

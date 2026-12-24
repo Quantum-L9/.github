@@ -16,7 +16,7 @@ Every existing binding, schema and transition is unchanged. A topology that uses
 
 ## Order
 
-v3.62.1, v3.62.2, v3.63.0, v3.64.0, v3.65.0 and v3.66.0 are decided first. The subject commit, tree and digest recorded here are measured again after that (`RELEASE_VALIDATION.md`).
+**HELD behind v3.66.0 (Quantum-L9/.github#451). This release must not merge, and no ADMIT-SUBJECT may be posted for it, before v3.62.1 (#443), v3.62.2 (#445), v3.63.0 (#437), v3.64.0 (#444), v3.65.0 (#450) and v3.66.0 (#451) are admitted.** The subject commit, tree and digest in `RELEASE_VALIDATION.md` are measured on #451 at `beaf09a7`, which contains every release below. They are measured again if one of them changes `semantics/` before it is admitted.
 
 ## Outstanding unknowns
 
