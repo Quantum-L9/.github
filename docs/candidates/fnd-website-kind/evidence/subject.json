@@ -1,0 +1,28 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base 218057b03a76f7af51cf51f5cc647831b1de772e",
+  "vocabulary_terms": [
+    "website"
+  ],
+  "contracts": [
+    "l9.contract/product-kind@1"
+  ],
+  "canonical_sources": [
+    "l9.source/website-archetypes@1",
+    "l9.source/architecture-rules@1",
+    "l9.source/binding-catalog@1",
+    "l9.source/compilation-profiles@1",
+    "l9.source/product-kinds@1",
+    "l9.source/repository-registry@1",
+    "l9.source/semantic-dependency-model@1",
+    "l9.source/technology-capabilities@1",
+    "l9.source/vocabulary@1"
+  ],
+  "source_classes": [
+    "conformance_profiles"
+  ],
+  "revisions": [
+    "contracts:l9.contract/product-kind@1",
+    "source_classes:conformance_profiles"
+  ]
+}
