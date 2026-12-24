@@ -22393,7 +22393,10 @@ def _rc051_problems(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]
         sorted(delta),
         "must differ from @1 by exactly the stated delta",
     )
-    material = [str(f) for f in _list(_mapping(v2.get("requirement_identity")).get("material_content"))]
+    material = [
+        str(f)
+        for f in _list(_mapping(v2.get("requirement_identity")).get("material_content"))
+    ]
     declared = set(after) - RC051_NOT_MATERIAL
     need(
         set(material) == declared and len(material) == len(set(material)),
@@ -22552,15 +22555,15 @@ def check_rc051(docs: dict[str, dict], report: Report) -> None:
         "basis class silently left unowned": lambda d: d[RM2_PATH][
             "equivalence_declaration"
         ].update(verification_basis_class_owner="unassigned"),
-        "proposed rule owner dropped": lambda d: d[RM2_PATH][
-            "acceptance_aggregation"
-        ]["rules"][1].pop("result_owner"),
+        "proposed rule owner dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "rules"
+        ][1].pop("result_owner"),
         "fact definition dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
             "fact_definitions"
         ].pop("unsupported"),
-        "reference file alias dropped": lambda d: d[RM2_PATH][
-            "acceptance_aggregation"
-        ]["reference_frame"]["files"].pop("I"),
+        "reference file alias dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "reference_frame"
+        ]["files"].pop("I"),
         "reference revision abbreviated": lambda d: d[RM2_PATH][
             "acceptance_aggregation"
         ]["reference_frame"].update(revision="aa10386"),
