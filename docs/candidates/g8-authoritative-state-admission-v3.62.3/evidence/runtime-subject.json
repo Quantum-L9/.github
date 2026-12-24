@@ -1,0 +1,28 @@
+{
+  "version": "v3.62.3",
+  "approved_semantics_tree": "cd0942cb1747f42593b2be6dbbc96cd372b2d7e8",
+  "measured_on": "the tree this record was committed with (the commit that adds this file carries that semantics tree)",
+  "main_at_measurement": "a30754a60427402fd13bb99114f862acbf783a09",
+  "main_semantics_tree": "4b6f49cd9d17aa97f654a611a2021631454f2681",
+  "measured": {
+    "admitted_predecessor": {
+      "release": "v3.62.0",
+      "admission_commit": "218057b03a76f7af51cf51f5cc647831b1de772e",
+      "subject_commit": "d16b0a6f0a933ebc92b0ddafa821c8192fab06f9"
+    },
+    "subject": ["canonical_sources:l9.source/repository-registry@1", "source_classes:conformance_profiles"],
+    "subject_digest": "sha256:089435ec4bdd6e875e671b02f5397d658a11b8d01c506c2ebd827045958224a8",
+    "refusal": null,
+    "owner_line_form": "ADMIT-SUBJECT v3.62.3 cd0942cb1747f42593b2be6dbbc96cd372b2d7e8 sha256:089435ec4bdd6e875e671b02f5397d658a11b8d01c506c2ebd827045958224a8 verify=PASS",
+    "note": "admission_runtime.derive_subject with the predecessor admission_runtime.admitted_predecessor resolves today. This subject also covers what main's unadmitted v3.62.1 and v3.62.2 introduced."
+  },
+  "projection_if_v3_62_2_is_admitted_first": {
+    "status": "projection, not a measurement and not a line to sign",
+    "assumed_predecessor": "v3.62.2",
+    "assumed_base_commit": "a30754a60427402fd13bb99114f862acbf783a09",
+    "assumption": "v3.62.1 and v3.62.2 are admitted by decisions that change no semantics/, so the admitted base tree is main's 4b6f49cd",
+    "subject": ["source_classes:conformance_profiles"],
+    "subject_digest": "sha256:a6e8a3292d4c7fd42ff331b78608b7001ad635aab40bcb2c102b4985a1550a04",
+    "refusal": null
+  }
+}

@@ -32,14 +32,14 @@
   "catalog_index": "l9_conformance/catalog/INDEX.yaml",
   "changed_paths": [
     "semantics/projection_profiles.yaml",
-    "docs/semantic-foundation/v3.62.1/MANIFEST.md",
-    "docs/semantic-foundation/v3.62.1/README.md",
-    "docs/semantic-foundation/v3.62.1/RELEASE_VALIDATION.md",
-    "docs/semantic-foundation/v3.62.1/HASHES.sha256"
+    "docs/semantic-foundation/v3.62.3/MANIFEST.md",
+    "docs/semantic-foundation/v3.62.3/README.md",
+    "docs/semantic-foundation/v3.62.3/RELEASE_VALIDATION.md",
+    "docs/semantic-foundation/v3.62.3/HASHES.sha256"
   ],
   "gaps": [],
   "present": [],
   "product_ref": "l9.state",
-  "release": "v3.62.1",
+  "release": "v3.62.3",
   "status": "proposed"
 }

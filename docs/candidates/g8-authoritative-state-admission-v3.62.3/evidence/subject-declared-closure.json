@@ -1,48 +1,40 @@
 {
   "admission_subjects": {
     "canonical_sources": [
-      "l9.source/binding-catalog@1",
-      "l9.source/ir-catalog@1",
-      "l9.source/receipt-catalog@1",
-      "l9.source/vocabulary@1"
+      "l9.source/repository-registry@1"
     ],
     "compiler_artifacts": [],
     "composition_profiles": [],
     "contracts": [],
     "invariants": [],
     "projection_profiles": [],
-    "schemas": [
-      "law_ir.schema.yaml"
-    ],
+    "schemas": [],
     "source_classes": [
       "conformance_profiles"
     ],
     "vocabulary_terms": []
   },
   "admitted_base": {
-    "admission_commit": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
-    "admitted_semantics_tree": "2b26f847ee8bf613bb1b8cc54bbef710c1aa9a01",
+    "admission_commit": "218057b03a76f7af51cf51f5cc647831b1de772e",
+    "admitted_semantics_tree": "1643885ea5e6631ed9df2609b305f8ea23a5de87",
     "adr": null,
-    "release": "v3.60.0",
-    "subject_commit": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+    "release": "v3.62.0",
+    "subject_commit": "218057b03a76f7af51cf51f5cc647831b1de772e",
     "tried": []
   },
-  "base": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
-  "base_semantics": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+  "base": "218057b03a76f7af51cf51f5cc647831b1de772e",
+  "base_semantics": "218057b03a76f7af51cf51f5cc647831b1de772e",
   "candidate": "WORKTREE",
   "changed_derived_coordinates": [],
   "gaps": [],
   "identities": {
     "canonical_sources": {
       "changed": [
-        "l9.source/binding-catalog@1",
-        "l9.source/ir-catalog@1",
-        "l9.source/receipt-catalog@1",
-        "l9.source/vocabulary@1"
+        "l9.source/repository-registry@1"
       ],
       "new": [],
       "removed": [],
-      "unchanged": 46
+      "unchanged": 49
     },
     "compiler_artifacts": {
       "changed": [],
@@ -76,11 +68,9 @@
     },
     "schemas": {
       "changed": [],
-      "new": [
-        "law_ir.schema.yaml"
-      ],
+      "new": [],
       "removed": [],
-      "unchanged": 79
+      "unchanged": 80
     },
     "source_classes": {
       "changed": [
