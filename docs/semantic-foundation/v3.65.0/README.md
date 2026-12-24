@@ -11,7 +11,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the rep
 
 ## Order
 
-v3.62.1, v3.62.2, v3.63.0 (Quantum-L9/.github#437) and v3.64.0 (#444) are decided first. The subject commit, tree and digest recorded here are measured again after that (`RELEASE_VALIDATION.md`).
+**HELD behind v3.64.0 (Quantum-L9/.github#444). This release must not merge, and no ADMIT-SUBJECT may be posted for it, before v3.62.1 (#443), v3.62.2 (#445), v3.63.0 (#437) and v3.64.0 (#444) are admitted.** The subject commit, tree and digest in `RELEASE_VALIDATION.md` are measured on #444 at `55fdaa4a`, which contains #437's head. They are measured again if a release below changes `semantics/` before it is admitted.
 
 ## Outstanding unknowns
 

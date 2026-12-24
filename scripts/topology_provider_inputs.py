@@ -574,7 +574,8 @@ def _mismatch(expect: dict, result: dict) -> list[str]:
         got = result[name]
         if name == "entries":
             ok = len(want) == len(got) and all(
-                all(g.get(k) == v for k, v in w.items()) for w, g in zip(want, got)
+                all(g.get(k) == v for k, v in w.items())
+                for w, g in zip(want, got, strict=True)
             )
         elif name == "refusals":
             ok = sorted(want) == sorted(r["code"] for r in got)
