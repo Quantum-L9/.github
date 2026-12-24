@@ -13,6 +13,8 @@ governed_by:
   plan_graph_schema_ref: l9.schema/strategic-plan-graph@1
   admission_pattern_ref: l9.pattern/authority-candidate-admission@1
   authority_ref: authority_model.yaml#strategic_authority
+  absent_revision_ref: strategic_plan_graph.schema.yaml#revision_rules.absent_revision
+  digest_ref: projection_engine_contract.yaml#binding_conventions.semantic_digest
 purpose: >
   Define the digest-bound candidate that bridges Plan Keeper reasoning and an
   authorized Strategic Plan revision. The candidate binds an exact predecessor,
@@ -103,6 +105,10 @@ candidate_rules:
   candidate_change_requires_new_authority_decision: true
   proposed_graph_change_requires_new_authority_decision: true
   candidate_may_be_rejected_without_mutating_current_plan: true
+  candidate_whose_predecessor_equals_absent_revision_is_initial_revision_candidate: true
+  initial_revision_candidate_proposed_graph_must_omit_predecessor_revision_ref: true
+  proposed_graph_without_predecessor_revision_ref_requires_absent_revision_predecessor: true
+  absent_revision_predecessor_is_current_only_while_plan_lineage_has_no_admitted_revision: true
 semantic_rules:
 - revision_candidate_is_candidate_not_strategy
 - revision_candidate_does_not_self_admit
@@ -111,3 +117,4 @@ semantic_rules:
 - admission_is_external_to_candidate_artifact
 - authorization_must_bind_exact_candidate_and_proposed_graph_digests
 - candidate_preserves_reasoning_and_predecessor_provenance
+- candidate_digest_is_semantic_digest_of_this_document_without_its_candidate_digest_field
