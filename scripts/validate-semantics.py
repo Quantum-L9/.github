@@ -15697,6 +15697,10 @@ DOMAIN_BINDING_IDS = tuple(
     # host has exactly the surfaces claude-code-cli and claude-code-web. The
     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
     "l9.domain-consumer-binding/claude-code@2",
+    "l9.domain-consumer-binding/pr-audit@1",
+    "l9.domain-consumer-binding/coding-agent@2",
+    "l9.domain-consumer-binding/claude-code@3",
+    "l9.domain-consumer-binding/cursor@2",
     # Successor of strategic-planner@1 (FND-L3 candidate): the same consumer identity,
     # now carried by skills/l9-strategic-plan/SKILL.md in cursor-governance.
     "l9.domain-consumer-binding/strategic-planner@2",
@@ -16779,7 +16783,8 @@ def _rc034_bindings(
             path,
             "bindings",
             ids,
-            "must declare exactly the seven v1 bindings and the claude-code@2, strategic-planner@2 and gar@2 successors once each",
+            "must declare exactly these bindings once each: "
+            + ", ".join(sorted(DOMAIN_BINDING_IDS)),
             report,
         )
     by_id = {str(b.get("id")): b for b in bindings}
