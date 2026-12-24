@@ -56,7 +56,9 @@ class PolicyValidationTests(unittest.TestCase):
             self.assertNotIn("agent_actor", entry["waived_break_glass_conditions"])
             # The entry is for the operator alone, and says who it excludes.
             self.assertTrue(entry["permitted_human"].startswith("The operator only"))
-            self.assertIn("any other organization administrator", entry["does_not_permit"])
+            self.assertIn(
+                "any other organization administrator", entry["does_not_permit"]
+            )
             self.assertIn("any agent, App or automation", entry["does_not_permit"])
 
     def test_duplicate_invariant_id_fails(self) -> None:
