@@ -22217,6 +22217,601 @@ def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-052 (ADR-055). l9.schema/structural-requirements-ir@1 completes the declared
+# l9.structural-requirements-ir/v1 with a closed constraint grammar, and
+# l9.binding/json-schema-2020-12@2 maps every construct of that grammar, and nothing
+# else, to an enforcing JSON Schema 2020-12 keyword. @1 of the binding keeps its bytes.
+# The grammar tables of the schema, the reference validator and the binding are compared
+# as sets, so a construct added to one of them alone fails. The one format pattern is
+# decided against the calendar and the clock. Most of @2 and of the schema is prose that no
+# relation can judge, so both are pinned by digest beside @1: a pin moves only with a reviewed
+# change of the text. The reference suite scripts/structural_requirements_ir.py
+# runs over ops/fixtures/structural-requirements-ir/ and every case must pass.
+RC052_SCHEMA = "semantics/structural_requirements_ir.schema.yaml"
+RC052_ARTIFACT = "l9.schema/structural-requirements-ir@1"
+RC052_IR = "l9.structural-requirements-ir/v1"
+RC052_CLASS = "structural_requirements_ir"
+RC052_FIXTURES = "ops/fixtures/structural-requirements-ir"
+RC052_BINDINGS = "semantics/binding_catalog.yaml"
+RC052_BINDING_V1 = "l9.binding/json-schema-2020-12@1"
+RC052_BINDING_V2 = "l9.binding/json-schema-2020-12@2"
+# Canonical-JSON sha256 of the @1 binding entry as admitted.
+RC052_BINDING_V1_DIGEST = (
+    "a0279a5809793228c8ee571cc4feadc55e70f642e3854b8705d0f628ef6769de"
+)
+# The same of the @2 entry and of the whole schema artifact, moved only with their text.
+RC052_BINDING_V2_DIGEST = (
+    "d2ce371b9a0bbcf9fa3a30728cf88a0f976bfce093a7a498d6021819ac031bf1"
+)
+RC052_SCHEMA_DIGEST = "e6192b891229aad836fcec887f9d0af4a7fe4d00f777eb30b6669703159c6690"
+# The statements each prose block of @2 makes; a missing one leaves a question open.
+RC052_STATEMENTS = {
+    "value_rendering": {
+        "source_form",
+        "shape",
+        "definition",
+        "pattern",
+        "literal_and_bound",
+    },
+    "document": {"root", "$schema", "$id", "$comment", "order"},
+    "observation": {
+        "input",
+        "absent_keyword",
+        "ignored",
+        "identity",
+        "unmapped",
+        "result",
+    },
+}
+RC052_MAPS = {
+    "min_length": "minLength",
+    "max_length": "maxLength",
+    "pattern": "pattern",
+    "format": "pattern",
+    "minimum": "minimum",
+    "maximum": "maximum",
+    "exclusive_minimum": "exclusiveMinimum",
+    "exclusive_maximum": "exclusiveMaximum",
+    "properties": "properties",
+    "required": "required",
+    "additional_properties": "additionalProperties",
+    "property_names": "propertyNames",
+    "min_properties": "minProperties",
+    "max_properties": "maxProperties",
+    "items": "items",
+    "min_items": "minItems",
+    "max_items": "maxItems",
+    "unique_items": "uniqueItems",
+    "const": "const",
+    "enum": "enum",
+    "definition": "$ref",
+    "definitions": "$defs",
+    "all_of": "allOf",
+    "any_of": "anyOf",
+    "one_of": "oneOf",
+    "not": "not",
+    "when": "if",
+    "then": "then",
+    "else": "else",
+}
+RC052_END_OF_INPUT = r"(?![\s\S])"
+RC052_IGNORABLE = frozenset(
+    {
+        "$comment",
+        "title",
+        "description",
+        "default",
+        "examples",
+        "deprecated",
+        "readOnly",
+        "writeOnly",
+    }
+)
+RC052_RULES = frozenset(
+    {
+        "required_contract_field_maps_to_required_json_schema_field",
+        "enum_maps_to_enum",
+        "unknown_semantic_type_fails_closed",
+        "binding_does_not_invent_field_type",
+        "every_constraint_of_the_source_is_emitted_as_an_enforcing_keyword",
+        "no_source_construct_is_preserved_only_as_metadata",
+        "no_emitted_keyword_adds_a_constraint_the_source_does_not_state",
+        "format_is_never_emitted_because_2020_12_defines_it_as_an_annotation_unless_the_format_assertion_vocabulary_is_active",
+        "a_format_outside_format_map_is_refused_as_format_not_exactly_enforceable",
+        "provenance_is_a_digest_reference_and_never_an_equivalence_input",
+        "an_observed_schema_is_judged_only_by_its_enforcing_keywords",
+        "a_source_with_unresolved_entries_is_refused_and_never_rendered_because_its_schema_would_be_weaker_than_its_contract",
+        "one_source_has_exactly_one_rendering",
+    }
+)
+
+
+def _rc052_date_time_errors(text: str) -> list[str]:
+    """Strings the date-time pattern decides differently from the calendar and the clock."""
+    # The pattern ends in the one end-of-input anchor its rendering replaces.
+    if not text.endswith("$"):
+        return ["pattern does not end at the end of input"]
+    rendered = re.compile(text[:-1] + RC052_END_OF_INPUT)
+
+    def leap(year: int) -> bool:
+        return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+    want: dict[str, bool] = {}
+    for year in (0, 1, 4, 1900, 1999, 2000, 2023, 2024, 2100, 2400, 9999):
+        lengths = [31, 29 if leap(year) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        for month in range(14):
+            for day in range(33):
+                real = 1 <= month <= 12 and 1 <= day <= lengths[month - 1]
+                want[f"{year:04}-{month:02}-{day:02}T00:00:00Z"] = real
+    for year in range(10000):
+        want[f"{year:04}-02-29T00:00:00Z"] = leap(year)
+    for hour in range(26):
+        for minute in range(70):
+            real = hour < 24 and minute < 60
+            want[f"2024-02-29T{hour:02}:{minute:02}:00Z"] = real
+            for sign in "+-":
+                offset = f"{sign}{hour:02}:{minute:02}"
+                want[f"2024-02-29T00:00:00{offset}"] = real
+    for minute in range(60):
+        for second in range(70):
+            want[f"2024-02-29T12:{minute:02}:{second:02}Z"] = second < 60
+    good = "2024-02-29T23:59:59"
+    for tail in ("Z", "z", ".0Z", ".123456789012Z", "-00:00"):
+        want[good + tail] = True
+    want[good.replace("T", "t") + "Z"] = True
+    for tail in ("", ".Z", "Z\n", "ZZ", "+0000", "+00", " Z", ",5Z"):
+        want[good + tail] = False
+    want.update(
+        dict.fromkeys(
+            (
+                "2016-12-31T23:59:60Z",
+                "2024-02-29 23:59:59Z",
+                " 2024-02-29T23:59:59Z",
+                "24-02-29T23:59:59Z",
+                "\u0662024-02-29T23:59:59Z",
+            ),
+            False,
+        )
+    )
+    return [s for s, ok in want.items() if bool(rendered.search(s)) is not ok]
+
+
+def _rc052_problems(
+    docs: dict[str, dict], reference: Any
+) -> list[tuple[str, str, object, str]]:
+    """Every relation RC-052 states, without the pins."""
+    schema = _mapping(docs.get(RC052_SCHEMA))
+    if not schema:
+        return [(RC052_SCHEMA, "file", None, "schema missing or unparsable")]
+    out: list[tuple[str, str, object, str]] = []
+
+    def need(ok: bool, path: str, field: str, value: object, why: str) -> None:
+        if not ok:
+            out.append((path, field, value, why))
+
+    for field, want in (
+        ("schema", "l9.schema-definition/v1"),
+        ("canonical", True),
+        ("artifact_id", RC052_ARTIFACT),
+    ):
+        got = schema.get(field)
+        need(got == want, RC052_SCHEMA, field, got, f"expected {want!r}")
+    const = _mapping(_mapping(schema.get("properties")).get("schema")).get("const")
+    need(const == RC052_IR, RC052_SCHEMA, "properties.schema.const", const, RC052_IR)
+    governed = _mapping(schema.get("governed_by"))
+    known = {
+        _mapping(c).get("id")
+        for c in _list(_mapping(docs.get("semantics/contracts.yaml")).get("contracts"))
+    }
+    refs = _list(governed.get("contracts"))
+    need(
+        set(governed) == {"contracts"} and bool(refs) and set(refs) <= known,
+        RC052_SCHEMA,
+        "governed_by",
+        governed,
+        "an IR schema names defined contracts and no profile",
+    )
+    manifest = _mapping(docs.get("semantics/generic_compiler_manifest.yaml"))
+    listed = _list(_mapping(manifest.get("requires")).get("artifact_schemas"))
+    count = listed.count(Path(RC052_SCHEMA).name)
+    need(
+        count == 1,
+        "semantics/generic_compiler_manifest.yaml",
+        "requires.artifact_schemas",
+        count,
+        "schema not listed exactly once",
+    )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    irs = [_mapping(e) for e in _list(catalog.get("irs"))]
+    entry = [
+        (e.get("semantic_class"), e.get("schema"))
+        for e in irs
+        if e.get("id") == RC052_IR
+    ]
+    need(
+        entry == [(RC052_CLASS, RC052_ARTIFACT)],
+        "semantics/ir_catalog.yaml",
+        f"irs[{RC052_IR}]",
+        entry,
+        "exactly one entry that names this schema",
+    )
+    moves = [_mapping(t) for t in _list(catalog.get("allowed_transitions"))]
+    need(
+        {
+            "from": "l9.contract-ir/v1",
+            "to": RC052_IR,
+            "operations": ["derivation"],
+        }
+        in moves,
+        "semantics/ir_catalog.yaml",
+        "allowed_transitions",
+        RC052_IR,
+        "the transition every document's provenance names is not admitted",
+    )
+    # enforcement.semantic_rules is UNKNOWN because no stage consumes this IR.
+    consumed = RC052_CLASS in json.dumps(
+        docs.get("semantics/compilation_profiles.yaml"), default=str
+    )
+    enforcement = str(_mapping(schema.get("enforcement")).get("semantic_rules") or "")
+    need(
+        enforcement.startswith("UNKNOWN") is not consumed,
+        RC052_SCHEMA,
+        "enforcement.semantic_rules",
+        enforcement[:40],
+        "a stage consumes this IR iff its solver is named",
+    )
+
+    # The grammar, stated three times: schema text, reference validator, binding.
+    grammar = _mapping(schema.get("grammar"))
+    types = _mapping(grammar.get("semantic_types"))
+    stated = {
+        str(name): tuple(_list(_mapping(t).get("constraints")))
+        for name, t in types.items()
+    }
+    for field, got, want in (
+        ("grammar.semantic_types", stated, reference.TYPE_CONSTRAINTS),
+        (
+            "grammar.semantic_types.always_stated",
+            {
+                n: tuple(_list(_mapping(t).get("always_stated")))
+                for n, t in types.items()
+                if _mapping(t).get("always_stated")
+            },
+            reference.ALWAYS_STATED,
+        ),
+        (
+            "grammar.node_kinds",
+            set(_mapping(grammar.get("node_kinds"))),
+            set(reference.NODE_KINDS),
+        ),
+        (
+            "grammar.constraints",
+            set(_mapping(grammar.get("constraints"))),
+            {c for names in reference.TYPE_CONSTRAINTS.values() for c in names},
+        ),
+        (
+            "grammar.formats",
+            set(_mapping(grammar.get("formats"))),
+            set(reference.FORMATS),
+        ),
+        (
+            "unresolved_reasons",
+            set(_mapping(schema.get("unresolved_reasons"))),
+            set(reference.UNRESOLVED_REASONS),
+        ),
+    ):
+        need(
+            got == want,
+            RC052_SCHEMA,
+            field,
+            str(got)[:80],
+            "differs from the reference validator",
+        )
+
+    bindings = [
+        _mapping(b) for b in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings"))
+    ]
+    v1 = [b for b in bindings if b.get("id") == RC052_BINDING_V1]
+    v2 = [b for b in bindings if b.get("id") == RC052_BINDING_V2]
+    successors = [b for b in bindings if b.get("successor_of") == RC052_BINDING_V1]
+    need(
+        len(v1) == len(v2) == len(successors) == 1 and successors == v2,
+        RC052_BINDINGS,
+        "bindings",
+        [len(v1), len(v2), len(successors)],
+        "exactly one @1 and one @2, its only successor",
+    )
+    if out:
+        return out
+    old, new = v1[0], v2[0]
+
+    def bind(ok: bool, field: str, value: object, why: str) -> None:
+        need(ok, RC052_BINDINGS, f"{RC052_BINDING_V2}.{field}", value, why)
+
+    for field in ("class", "source_ir", "target_ir", "target", "schema_uri"):
+        bind(new.get(field) == old.get(field), field, new.get(field), "differs from @1")
+    bind(
+        new.get("schema_ref") == RC052_ARTIFACT,
+        "schema_ref",
+        new.get("schema_ref"),
+        RC052_ARTIFACT,
+    )
+    type_map = _mapping(new.get("semantic_type_map"))
+    bind(
+        type_map
+        == {**_mapping(old.get("semantic_type_map")), "null": {"type": "null"}},
+        "semantic_type_map",
+        sorted(map(str, type_map)),
+        "must be the @1 map plus null",
+    )
+    bind(set(type_map) == set(types), "semantic_type_map", None, "must map every type")
+    maps = _mapping(new.get("maps"))
+    bind(
+        set(maps) == reference.grammar_constructs(),
+        "maps",
+        sorted(set(maps) ^ reference.grammar_constructs()),
+        "must map every construct of the grammar and nothing else",
+    )
+    bind(
+        maps == RC052_MAPS,
+        "maps",
+        sorted(k for k in maps if maps[k] != RC052_MAPS.get(k)),
+        "maps a construct to a keyword that does not enforce it",
+    )
+    formats = _mapping(new.get("format_map"))
+    bind(
+        set(formats) == set(reference.FORMATS),
+        "format_map",
+        sorted(formats),
+        "must map every format",
+    )
+    for name, text in formats.items():
+        why = reference.pattern_problem(text) if isinstance(text, str) else "not text"
+        errors = [why] if why else _rc052_date_time_errors(text)
+        bind(not errors, f"format_map.{name}", errors[:3], "is not the format exactly")
+    rendering = str(_mapping(new.get("value_rendering")).get("pattern") or "")
+    bind(
+        RC052_END_OF_INPUT in rendering,
+        "value_rendering.pattern",
+        rendering[:40],
+        "must state how the end of input is rendered",
+    )
+    for block, statements in RC052_STATEMENTS.items():
+        made = {k for k, v in _mapping(new.get(block)).items() if v}
+        bind(made == statements, block, sorted(made ^ statements), "statements differ")
+    ignored = _list(_mapping(new.get("observation")).get("ignored"))
+    bind(
+        set(ignored) <= RC052_IGNORABLE,
+        "observation.ignored",
+        sorted(set(ignored) - RC052_IGNORABLE),
+        "ignores a keyword that can enforce",
+    )
+    bind(
+        frozenset(_list(new.get("rules"))) == RC052_RULES,
+        "rules",
+        sorted(set(_list(new.get("rules"))) ^ RC052_RULES),
+        "rule set differs",
+    )
+    return out
+
+
+def _rc052_unpinned(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """The pinned texts that are not the ones pinned."""
+    entries = {
+        _mapping(entry).get("id"): entry
+        for entry in _list(_mapping(docs.get(RC052_BINDINGS)).get("bindings"))
+    }
+    return [
+        (path, field, got[:16], "is not the pinned text")
+        for path, field, text, pin in (
+            (
+                RC052_BINDINGS,
+                RC052_BINDING_V1,
+                entries.get(RC052_BINDING_V1),
+                RC052_BINDING_V1_DIGEST,
+            ),
+            (
+                RC052_BINDINGS,
+                RC052_BINDING_V2,
+                entries.get(RC052_BINDING_V2),
+                RC052_BINDING_V2_DIGEST,
+            ),
+            (RC052_SCHEMA, "digest", docs.get(RC052_SCHEMA), RC052_SCHEMA_DIGEST),
+        )
+        if (got := _rc034_digest(text)) != pin
+    ]
+
+
+def check_rc052(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import structural_requirements_ir as reference
+    finally:
+        sys.path.pop(0)
+    for path, field, value, why in _rc052_problems(docs, reference):
+        report.fail("RC-052", path, field, value, why)
+    for path, field, value, why in _rc052_unpinned(docs):
+        report.fail("RC-052", path, field, value, why)
+    if len(report.failures) != before:
+        return
+
+    # Negative controls run on the relations alone, so none is rejected by a pin.
+    def binding(d: dict) -> dict:
+        return next(
+            b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V2
+        )
+
+    def ir(d: dict) -> dict:
+        irs = d["semantics/ir_catalog.yaml"]["irs"]
+        return next(e for e in irs if e["id"] == RC052_IR)
+
+    def date_time(d: dict, old: str, new: str) -> None:
+        formats = binding(d)["format_map"]
+        name = next(iter(formats))
+        if old not in formats[name]:
+            raise ValueError(old)
+        formats[name] = formats[name].replace(old, new)
+
+    mutations = {
+        "IR names no schema": lambda d: ir(d).pop("schema"),
+        "manifest omits the schema": lambda d: d[
+            "semantics/generic_compiler_manifest.yaml"
+        ]["requires"]["artifact_schemas"].remove(Path(RC052_SCHEMA).name),
+        "schema governs a profile": lambda d: d[RC052_SCHEMA]["governed_by"].update(
+            projection_profile_ref="l9.projection/x@1"
+        ),
+        "solver claimed though no stage consumes the IR": lambda d: d[RC052_SCHEMA][
+            "enforcement"
+        ].update(semantic_rules="contract-semantic/v1"),
+        "construct added to the schema alone": lambda d: d[RC052_SCHEMA]["grammar"][
+            "constraints"
+        ].update(multiple_of="Integer literal."),
+        "type loses a constraint": lambda d: d[RC052_SCHEMA]["grammar"][
+            "semantic_types"
+        ]["string"]["constraints"].remove("pattern"),
+        "openness gains a default": lambda d: d[RC052_SCHEMA]["grammar"][
+            "semantic_types"
+        ]["object"]["always_stated"].remove("additional_properties"),
+        "construct left unmapped": lambda d: binding(d)["maps"].pop(
+            "additional_properties"
+        ),
+        "construct kept only as metadata": lambda d: binding(d)["maps"].update(
+            unique_items="$comment"
+        ),
+        "construct mapped to a weaker keyword": lambda d: binding(d)["maps"].update(
+            one_of="anyOf"
+        ),
+        "keyword mapped from nothing": lambda d: binding(d)["maps"].update(
+            multiple_of="multipleOf"
+        ),
+        "format emitted as an annotation": lambda d: binding(d)["maps"].update(
+            format="format"
+        ),
+        "type map weakened": lambda d: binding(d)["semantic_type_map"]["reference"].pop(
+            "minLength"
+        ),
+        "format without a pattern": lambda d: binding(d)["format_map"].update(
+            date="full-date"
+        ),
+        "date-time accepts a leap second": lambda d: date_time(
+            d, ":[0-5][0-9](?:\\.", ":(?:[0-5][0-9]|60)(?:\\."
+        ),
+        "date-time accepts seconds 61 to 69": lambda d: date_time(
+            d, ":[0-5][0-9](?:\\.", ":(?:[0-5][0-9]|6[1-9])(?:\\."
+        ),
+        "date-time knows two minutes and two seconds": lambda d: date_time(
+            d, ":[0-5][0-9]:[0-5][0-9]", ":(?:00|59):(?:00|59)"
+        ),
+        "date-time accepts 30 February": lambda d: date_time(d, "2[0-8]", "2[0-9]|30"),
+        "date-time forgets the century rule": lambda d: date_time(
+            d, "[02468][048]|[13579][26]", "[0-9]{2}"
+        ),
+        "date-time is not anchored": lambda d: date_time(d, "^", ""),
+        "end of input rendered as $": lambda d: binding(d)["value_rendering"].update(
+            pattern="The dialect text, unchanged."
+        ),
+        "observation is not stated": lambda d: binding(d).pop("observation"),
+        "document is not stated": lambda d: binding(d).pop("document"),
+        "the rendered form is not stated": lambda d: binding(d)["value_rendering"].pop(
+            "source_form"
+        ),
+        "observation ignores a constraint": lambda d: binding(d)["observation"][
+            "ignored"
+        ].append("minLength"),
+        "observation ignores format": lambda d: binding(d)["observation"][
+            "ignored"
+        ].append("format"),
+        "source copy judged as equivalence": lambda d: binding(d)["rules"].remove(
+            "provenance_is_a_digest_reference_and_never_an_equivalence_input"
+        ),
+        "wrong predecessor": lambda d: binding(d).update(successor_of="pytest/v1"),
+        "binding names another schema": lambda d: binding(d).update(
+            schema_ref="l9.schema/law-ir@1"
+        ),
+    }
+
+    # Every name and every relation stays; only what a sentence means changes.
+    def reword(section: dict, name: str, old: str, new: str) -> None:
+        if old not in section[name]:
+            raise ValueError(old)
+        section[name] = section[name].replace(old, new)
+
+    rewordings = {
+        "an unmapped keyword is ignored": lambda d: reword(
+            binding(d)["observation"], "unmapped", "is a divergence", "is ignored"
+        ),
+        "definitions stand at another pointer": lambda d: reword(
+            binding(d)["value_rendering"], "definition", "#/$defs/", "#/definitions/"
+        ),
+        "the declared form is rendered": lambda d: reword(
+            binding(d)["value_rendering"], "source_form", "never", "or"
+        ),
+        "const is inverted": lambda d: reword(
+            d[RC052_SCHEMA]["grammar"]["node_kinds"], "const", "equals", "is not"
+        ),
+        "the depth limit is another": lambda d: reword(
+            d[RC052_SCHEMA]["enforcement"], "max_depth", "256", "4"
+        ),
+        "a property is retyped": lambda d: d[RC052_SCHEMA]["properties"]["root"].update(
+            type="string"
+        ),
+        "a required field is dropped": lambda d: d[RC052_SCHEMA]["required"].remove(
+            "unresolved"
+        ),
+        "a required field is added": lambda d: d[RC052_SCHEMA]["required"].append(
+            "title"
+        ),
+        "a semantic rule is dropped": lambda d: d[RC052_SCHEMA]["semantic_rules"].pop(),
+        "a semantic rule is inverted": lambda d: d[RC052_SCHEMA][
+            "semantic_rules"
+        ].__setitem__(-1, "provenance_names_no_ir_transition_and_no_operations"),
+        "pattern_dialect is removed": lambda d: d[RC052_SCHEMA].pop("pattern_dialect"),
+        "completeness is removed": lambda d: d[RC052_SCHEMA].pop("completeness"),
+        "source_digest is removed": lambda d: d[RC052_SCHEMA].pop("source_digest"),
+        "@1 is reworded in place": lambda d: next(
+            b for b in d[RC052_BINDINGS]["bindings"] if b["id"] == RC052_BINDING_V1
+        )["rules"].pop(),
+    }
+    touched = (
+        RC052_SCHEMA,
+        RC052_BINDINGS,
+        "semantics/ir_catalog.yaml",
+        "semantics/generic_compiler_manifest.yaml",
+    )
+    rejected = 0
+    controls = [
+        *((label, mutate, False) for label, mutate in mutations.items()),
+        *((label, mutate, True) for label, mutate in rewordings.items()),
+    ]
+    for label, mutate, by_pin in controls:
+        d = {**docs, **{path: copy.deepcopy(docs[path]) for path in touched}}
+        mutate(d)
+        if _rc052_unpinned(d) if by_pin else _rc052_problems(d, reference):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-052", RC052_SCHEMA, "negative case", label, "mutation was accepted"
+            )
+    try:
+        passes, failures = reference.run_suite(
+            root / RC052_FIXTURES, root / RC052_SCHEMA
+        )
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        passes, failures = [], [f"suite could not run: {type(exc).__name__}: {exc}"]
+    for line in failures or ([] if passes else ["suite reported no case"]):
+        report.fail("RC-052", RC052_FIXTURES, "suite", line[:80], line)
+    if len(report.failures) == before:
+        report.ok(
+            "RC-052",
+            f"{RC052_ARTIFACT} is the schema {RC052_IR} names, listed once under artifact_schemas; its grammar "
+            f"equals the reference validator's and {RC052_BINDING_V2} maps each of its {len(RC052_MAPS)} constructs "
+            f"and {len(reference.TYPE_CONSTRAINTS)} types to an enforcing keyword and no other; the date-time "
+            f"pattern agrees with the calendar and the clock; both bindings and the schema are the pinned texts; {rejected} negative "
+            f"cases rejected; suite {len(passes)} passed, 0 failed",
+        )
+
+
 # RC-042 (scu-2026-12, Quantum-L9/.github#307, decision OWN-1 #307 (a); lifecycle
 # phase 2 input contract). l9.schema/repository-spec@1 defines the RepositorySpec
 # seed (payload id l9.repository-semantics/v1) by the owner-governed grammar alone:
@@ -24818,6 +25413,7 @@ def main(argv: list[str]) -> int:
     check_rc041(docs, report)
     check_rc048(docs, report)
     check_rc049(root, docs, report)
+    check_rc052(root, docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)
     check_rc044(docs, report)
