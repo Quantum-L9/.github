@@ -76,6 +76,31 @@ Parsing a record cannot show that its author held authority. Evidence binds a de
 
 Releases before v3.28.0 predate this record shape. Identities unchanged since v3.28.0 are admitted through ADR-025's approved tree, which covers them. ADR-025 does not need to name them, because v3.28.0 did not introduce them.
 
+## After the merge: evidence delivery and activation (successors)
+
+Founder decision, 2026-12-20, after v3.62.0: the owner decides once, for an exact subject. Everything after that decision is mechanical. Three states are kept apart, and no tool reports one as another.
+
+| State | True when | Who can see it |
+| --- | --- | --- |
+| **Effective** | The decision packet is on main: the admission pull request merged. | Git alone |
+| **Evidence-ready** | `admission_runtime.evaluate_release` returns `ADMITTED`: read live, or replayed offline from `docs/semantic-foundation/admission-evidence/<version>.json`. | A reader with a GitHub token at once; every other reader once the envelope is on main |
+| **Activated** | A consumer's currency basis is that release. | The consumer, through `check_admission_closure.admitted_head` |
+
+Proof of a merge cannot exist before the merge, so there is always a gap between effective and evidence-ready for readers without a token. In that gap the release is `UNRESOLVED` with failure `evidence_pending`. It is never `ADMITTED`, never a candidate, and never skipped.
+
+What closes the gap, with no person in the loop:
+
+1. The push that lands the admission runs `verify_released.py --capture-missing DIR --require-evidence --corroborate`. It verifies the release live and writes its envelope. An `ADMITTED` release with neither an envelope in the tree nor a capture from this run is `evidence_delivery: INCOMPLETE`, exit 3.
+2. The `deliver-evidence` job runs `deliver_evidence.py`. It opens, or finds, the one pull request on branch `admission-evidence/<version>` that adds exactly that envelope, and puts it in the merge queue. Re-running is safe: evidence already on main is `DELIVERED`, the branch and pull request are reused, and bytes that differ from what main or the branch holds are `REFUSED`, never overwritten.
+3. The evidence pull request's own run replays the envelope offline and corroborates it against GitHub (`--corroborate`): `ADMITTED` both ways, the same owner record and merge, the same set of records, the same owner comment and pull request facts. `deliver_evidence.py --guard` fails an evidence branch that changes anything else.
+4. When the envelope lands, every reader verifies the release offline and consumers activate it.
+
+An envelope is evidence, never authority. Its digests prove its bodies are intact. They do not prove GitHub served them, and a release whose envelope is in the tree is verified from it alone, so corroboration is the only check of origin. Never merge an evidence pull request whose corroboration did not pass, whoever opened it.
+
+What consumers do in the gap: `admitted_head(repo, main)` returns the newest evidence-ready release (`release`, its admission `commit`, its approved `subject_commit`) and lists the releases waiting above it in `activation_pending`. A consumer whose inputs did not change stays valid on that release and reports the pending one. It never reports the pending release as admitted and never reports the older one as the newest. A newer release that is unresolved for any other reason blocks, as before. `strict=True` blocks on a pending release too.
+
+If delivery fails, the admission is still effective and nothing downstream has activated it. Fix the cause the job names and re-run it; do not hand-write an envelope. The capture is the run's `admission-evidence` artifact.
+
 ## What an agent must never do
 
 - Write `Accepted`, flip a status line to ADMITTED, or fill a decider reference without the owner's explicit decision in the conversation or on GitHub. A gate passing is evidence. It is not a decision.
@@ -84,3 +109,5 @@ Releases before v3.28.0 predate this record shape. Identities unchanged since v3
 - Edit an admitted profile in place. RC-028, RC-030 and RC-032 pin some profiles and schemas by canonical-JSON digest, and `membership_change_requires_new_version`. A changed meaning is `@N+1`.
 - Delete a declared constraint to turn `unknown` into `pass`. Prove equivalence or implement the criterion, and let the owner choose.
 - Treat a verified consumer bundle as admission. `PROJECTION_PUBLICATION.md` says it is "verified, not admitted".
+- Write, edit or re-encode an admission evidence envelope by hand, or merge one that was not corroborated against GitHub. Capture it with `verify_released.py --capture-missing`.
+- Report a release whose evidence is pending as admitted, or resolve "the latest admitted release" by skipping one that is unresolved. Use `admitted_head`.

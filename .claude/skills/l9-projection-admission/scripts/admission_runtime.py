@@ -128,6 +128,10 @@ UNMERGED = "unmerged_pull_request"
 ADMISSION_REFUSED = "refused_admission"
 DEPENDENCY_HOLD = "dependency_hold"
 EVIDENCE_UNAVAILABLE = "evidence_unavailable"
+# The decision packet is on main and no admission evidence can be read: no recorded envelope
+# in the tree and no live reader. The release is unresolved, never admitted and never a
+# candidate; it is the gap between an admission merge and its evidence reaching main.
+EVIDENCE_PENDING = "evidence_pending"
 TIMEOUT = "timeout"
 SUBJECT_MISMATCH = "subject_mismatch"
 
@@ -755,6 +759,11 @@ def evidence_envelope(
         raw = _envelope_raw(Path(checkout), path, None)
     if raw is None:
         return None
+    return checked_envelope(raw, version, path)
+
+
+def checked_envelope(raw: bytes, version: str, path: str) -> dict[str, Any]:
+    """*raw* as the v2 admission evidence of *version*; EvidenceUnavailable when it is not."""
 
     def malformed(why: str) -> EvidenceUnavailable:
         return EvidenceUnavailable(EVIDENCE_MALFORMED, f"{path}: {why}")
@@ -1036,12 +1045,13 @@ def effectiveness_problems(number: int, github: GitHub) -> tuple[list[str], str 
 def merge_evidence_problems(number: int, github: GitHub) -> list[str]:
     """How the admission merge must be evidenced, by the queue state on main at the merge.
 
-    .github has no merge queue (operator ruling, M-DIR-FND-118), so the no-queue path is
-    the admission path: every required check passed on the commit GitHub tested for the
-    pull request. A queue that was demonstrably active at the merge must have built it
-    (its ``merge_group`` evidence). A state that cannot be established (a disabled queue
-    ruleset edited after the merge) depends on no queue: either evidence proves the
-    merge. ``merged_by`` is never read.
+    The path is read from the rulesets as they stood at the merge, never assumed. A queue
+    that was demonstrably active at the merge must have built it (its ``merge_group``
+    evidence): that is main since ruleset ``merge-que`` became active (#434). With no queue
+    active at the merge (the releases merged under M-DIR-FND-118), every required check
+    passed on the commit GitHub tested for the pull request. A state that cannot be
+    established (a disabled queue ruleset edited after the merge) depends on no queue:
+    either evidence proves the merge. ``merged_by`` is never read.
     """
     state = github.queue_state(number)
     where = f"pull request #{number}"
@@ -1068,17 +1078,62 @@ def merge_evidence_problems(number: int, github: GitHub) -> list[str]:
     return [reason]
 
 
-def binding_problems(checkout: Path, tree: str, merge_sha: str) -> list[str]:
-    """The merged ``semantics/`` must be exactly the approved tree."""
+def binding_problems(
+    checkout: Path,
+    tree: str,
+    merge_sha: str,
+    *,
+    version: str | None = None,
+    commit: str | None = None,
+) -> list[str]:
+    """The owner's decision admits exactly the approved tree, and main must carry it.
+
+    The plain case: the decision's merge commit carries exactly the approved ``semantics/``
+    tree. That is every release admitted by the pull request that introduced its semantics.
+
+    The candidate-first case: a release whose semantics were merged to main as a candidate
+    before the decision, with a later candidate merged on top of it. Main then carries more
+    than this release, and no merge can carry the approved tree again. The decision still
+    binds when all of these hold, and nothing else does:
+
+    - the approved subject commit (*commit*) is an ancestor of the decision's merge, so main
+      contains the approved subject;
+    - the decision's merge changes no ``semantics/`` (its tree is its first parent's), so the
+      decision brings in nothing the owner did not see;
+    - a release above *version* was already recorded on main before the merge (at its first
+      parent). The semantics main holds beyond the approved tree belong to that release,
+      which needs its own decision: until then it is pending and is never read as admitted.
+
+    The approved tree stays the tree of the subject commit, and the subject is still derived
+    from the admitted predecessor to that commit, so the owner's line is unchanged.
+    """
     merged = semantics_tree(checkout, merge_sha)
     if merged is None:
         return [f"merge commit {merge_sha} has no semantics/ tree in the checkout"]
-    if merged != tree:
+    if merged == tree:
+        return []
+    mismatch = (
+        f"merge commit {merge_sha} carries semantics/ tree {merged}, "
+        f"not the approved tree {tree}"
+    )
+    if version is None or commit is None:
+        return [mismatch]
+    parent = _commit_of(checkout, f"{merge_sha}^1")
+    if parent is None:
+        return [mismatch + f": merge commit {merge_sha} has no parent in the checkout"]
+    if not _is_ancestor(checkout, commit, merge_sha):
+        return [mismatch + f": the approved subject {commit} is not in its history"]
+    if semantics_tree(checkout, parent) != merged:
+        return [mismatch + ": the decision's own merge changed semantics/"]
+    try:
+        later = [v for v in _versions_at(checkout, parent) if _key(v) > _key(version)]
+    except RuntimeInputError:
+        later = []
+    if not later:
         return [
-            (
-                f"merge commit {merge_sha} carries semantics/ tree {merged}, "
-                f"not the approved tree {tree}"
-            )
+            mismatch
+            + f": no release above {version} was recorded on main before the merge, "
+            "so nothing accounts for the difference"
         ]
     return []
 
@@ -1210,6 +1265,30 @@ def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[
             )
         ]
     return []
+
+
+def decision_not_on_main(checkout: Path, version: str) -> str | None:
+    """Why the packet being evaluated cannot be effective yet, or None.
+
+    A decision takes effect only when its pull request merges and that merge puts the packet
+    on main (``effectiveness_problems``, ``packet_merge_problems``). So when the checkout
+    knows main (``MAIN_REF``) and main holds no packet for *version*, the packet under
+    evaluation is a decision that has not merged: pending, never admitted. That is read
+    from git alone. It can only ever say "not yet": a checkout whose main is stale reports a
+    merged decision as pending until it fetches, never the reverse. A checkout that does not
+    know main (no ``MAIN_REF``) is not judged here.
+
+    Consulted only when the GitHub evidence could not be read. Evidence that can be read
+    decides the release, whatever this checkout's main holds.
+    """
+    if not _resolves(checkout, MAIN_REF):
+        return None
+    if _packet_texts(checkout, version, MAIN_REF):
+        return None
+    return (
+        f"{version}: its decision packet is not on {MAIN_REF}: "
+        "the pull request holding the decision is not merged"
+    )
 
 
 def decision_order_problems(
@@ -1558,11 +1637,58 @@ def _evaluate_release(
         approved_tree=tree,
         authority_ref=packet["authority_ref"],
     )
-    if github is None:
+
+    def unmerged_or(unresolved: Verdict) -> Verdict:
+        # The owner record and the merge could not be read (Core's run has no GitHub token).
+        # One thing is still known from git alone: a packet main does not carry cannot have
+        # taken effect. That is the decision's own pull request before it merges: pending,
+        # never unresolved. A packet main does carry stays unresolved until it can be read.
+        try:
+            waiting = decision_not_on_main(checkout, version)
+        except RuntimeInputError:
+            return unresolved
+        if waiting is None:
+            return evidence_pending_or(unresolved)
+        return verdict(NOT_ADMITTED, [waiting, *unresolved.reasons], UNMERGED)
+
+    def evidence_pending_or(unresolved: Verdict) -> Verdict:
+        # Main carries the packet, the records could not be read, and the tree holds no
+        # recorded evidence for this release: its evidence has not been delivered yet. Typed,
+        # so a consumer can tell this gap from any other unreadable evidence. Still UNRESOLVED.
+        if unresolved.failure != EVIDENCE_UNAVAILABLE:
+            return unresolved
+        try:
+            # "Main carries it" is read from git, never assumed: a checkout that does not
+            # know main proves nothing about where the packet is.
+            carried = main_ref or MAIN_REF
+            if not _resolves(checkout, carried) or not _packet_texts(
+                checkout, version, carried
+            ):
+                return unresolved
+            if evidence_envelope(checkout, version, ref) is not None:
+                return unresolved
+        except RuntimeInputError:
+            return unresolved
         return verdict(
             UNRESOLVED,
-            ["no GitHub reader: the owner record cannot be read"],
-            EVIDENCE_UNAVAILABLE,
+            [
+                (
+                    f"{version}: main carries the decision packet and its admission "
+                    f"evidence is not in the tree ({EVIDENCE_DIR}/{version}.json) and "
+                    "could not be read live: evidence delivery is pending"
+                ),
+                *unresolved.reasons,
+            ],
+            EVIDENCE_PENDING,
+        )
+
+    if github is None:
+        return unmerged_or(
+            verdict(
+                UNRESOLVED,
+                ["no GitHub reader: the owner record cannot be read"],
+                EVIDENCE_UNAVAILABLE,
+            )
         )
     # Every GitHub and git read of the owner record, the merge and its binding is inside
     # one typed boundary: evidence that cannot be read is UNRESOLVED, evidence that is read
@@ -1584,7 +1710,9 @@ def _evaluate_release(
             if order and failure is None:
                 failure = OWNER_APPROVAL_ABSENT
             if merge_sha is not None:
-                bound_problems = binding_problems(checkout, tree, merge_sha)
+                bound_problems = binding_problems(
+                    checkout, tree, merge_sha, version=version, commit=commit
+                )
                 problems += bound_problems
                 if bound_problems and failure is None:
                     failure = SUBJECT_MISMATCH
@@ -1599,7 +1727,8 @@ def _evaluate_release(
                     failure = SUBJECT_MISMATCH
                 bound["merge_commit"] = merge_sha
     except RuntimeInputError as exc:
-        return unreadable("admission evidence unreadable", exc)
+        unread = unreadable("admission evidence unreadable", exc)
+        return unmerged_or(unread) if unread.status == UNRESOLVED else unread
     if refusals:
         return verdict(REFUSED, refusals + problems, ADMISSION_REFUSED)
     if problems:
@@ -1732,6 +1861,61 @@ def pending_between(
         if verdict.status != ADMITTED and verdict.failure in PENDING_FAILURES:
             held.append((prior, str(verdict.failure)))
     return held
+
+
+def admitted_head(
+    checkout: Path,
+    *,
+    github: GitHub | None,
+    main_ref: str | None = None,
+    strict: bool = False,
+) -> dict[str, Any]:
+    """The admitted release consumers may bind to on *main_ref*, and what waits above it.
+
+    Three states are kept apart: an admission is *effective* once its decision packet is on
+    main; it is *evidence-ready* once this runtime verifies it ADMITTED (live, or offline from
+    its recorded evidence); a consumer *activates* it only then. The result names the newest
+    evidence-ready release as ``release`` with its admission ``commit`` and approved
+    ``subject_commit``, and lists in ``activation_pending`` every newer release whose packet
+    main carries while its evidence is pending delivery (``EVIDENCE_PENDING``). Those are
+    never reported admitted, and the older release is never reported as the newest: the
+    caller sees both. A newer release that is unresolved for any other reason, or any
+    unresolved release with *strict*, raises ``EvidenceUnavailable``: nothing is passed over
+    silently. A release that is decided and not admitted, or has no packet yet, is a
+    candidate and is passed over, as every entry point does.
+    """
+    main = main_ref or MAIN_REF
+    pending: list[str] = []
+    for version in reversed(_versions_at(Path(checkout), main)):
+        verdict = evaluate_release(
+            checkout, version, github=github, main_ref=main, ref=main
+        )
+        if verdict.status == UNRESOLVED:
+            if verdict.failure == EVIDENCE_PENDING and not strict:
+                pending.append(version)
+                continue
+            raise EvidenceUnavailable(
+                verdict.failure or EVIDENCE_UNAVAILABLE,
+                f"{version} is unresolved: {'; '.join(verdict.reasons)}",
+            )
+        if verdict.status != ADMITTED:
+            continue
+        if verdict.legacy_reader_consulted:
+            proof = json.loads(verdict.evidence_bytes)
+            commit, subject = proof.get("admission_commit"), proof.get("subject_commit")
+        else:
+            commit, subject = verdict.merge_commit, verdict.subject_commit
+        if not commit or not subject:
+            raise RuntimeInputError(
+                f"{version} is admitted but its admission or subject commit is not bound"
+            )
+        return {
+            "release": version,
+            "commit": commit,
+            "subject_commit": subject,
+            "activation_pending": sorted(pending, key=_key),
+        }
+    raise RuntimeInputError(f"no release is admitted on {main}")
 
 
 def derive_subject(

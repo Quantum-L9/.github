@@ -18,12 +18,25 @@ each released successor that is ADMITTED and has no admission evidence in the ch
 GitHub record the runtime read to verify it, verbatim, to ``DIR/<version>.json``. A capture
 is written only for an ADMITTED release, is evidence and never authority, and is replayed
 offline by ``admission_runtime.evaluate_release`` once committed under
-``docs/semantic-foundation/admission-evidence/``. It never changes the exit status.
+``docs/semantic-foundation/admission-evidence/``. Alone it never changes the exit status.
+
+``--require-evidence`` makes that evidence a completion obligation: an ADMITTED released
+successor with neither evidence in the checkout nor a capture written by this run is
+``evidence_delivery: INCOMPLETE`` and the exit status is 3. An admission is not complete
+while the evidence every offline verifier replays does not exist.
+
+``--corroborate`` checks every envelope the checkout adds or changes against *main_ref*
+with GitHub itself. An envelope's digests prove its bodies are intact, never where they came
+from, and a release whose envelope is in the tree is otherwise verified from it alone. So the
+release is captured again live and the two must agree: ADMITTED both ways, the same owner
+record and merge, the same set of records, and the same owner comment and pull request
+facts. A disagreement is exit 1; a live read that cannot complete is exit 3.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import sys
 import time
@@ -126,12 +139,198 @@ def capture_missing(
     return results
 
 
+def evidence_delivery(checkout: Path, report: dict[str, Any]) -> dict[str, Any]:
+    """Whether every ADMITTED released successor has durable or freshly captured evidence."""
+    captured = {
+        c["version"]
+        for c in report.get("captures", [])
+        if c.get("status") == "CAPTURED"
+    }
+    committed, undelivered, missing = [], [], []
+    for row in report["releases"]:
+        version = row["version"]
+        if row["status"] != rt.ADMITTED or not rt.is_successor(version):
+            continue
+        if (checkout / rt.EVIDENCE_DIR / f"{version}.json").exists():
+            committed.append(version)
+        elif version in captured:
+            undelivered.append(version)
+        else:
+            missing.append(version)
+    status = (
+        "INCOMPLETE"
+        if missing
+        else ("CAPTURED_UNDELIVERED" if undelivered else "COMPLETE")
+    )
+    return {
+        "status": status,
+        "committed": committed,
+        "captured_undelivered": undelivered,
+        "missing": missing,
+    }
+
+
+# The facts of each record that do not change after the merge. Whole bodies are not compared:
+# GitHub embeds repository counters (open issues, size, pushed_at) that move with every push.
+_STABLE = {
+    "issues/comments/": (
+        ("id",),
+        ("body",),
+        ("created_at",),
+        ("updated_at",),
+        ("issue_url",),
+        ("user", "login"),
+        ("user", "id"),
+        ("user", "type"),
+        ("performed_via_github_app",),
+    ),
+    "pulls/": (
+        ("number",),
+        ("merged",),
+        ("merged_at",),
+        ("merge_commit_sha",),
+        ("head", "sha"),
+        ("base", "ref"),
+    ),
+}
+
+
+def _facts(path: str, record: dict[str, Any]) -> dict[str, Any] | None:
+    """The stable facts of one recorded body, or None when the record is not compared."""
+    for marker, fields in _STABLE.items():
+        if f"/{marker}" not in path or "?" in path:
+            continue
+        doc = json.loads(base64.b64decode(record["body_base64"]))
+        facts: dict[str, Any] = {}
+        for field in fields:
+            value: Any = doc
+            for part in field:
+                value = value.get(part) if isinstance(value, dict) else None
+            facts[".".join(field)] = value
+        return facts
+    return None
+
+
+def envelope_disagreements(
+    committed: dict[str, Any], live: dict[str, Any]
+) -> list[str]:
+    """Why a committed envelope is not the evidence GitHub serves for the same release."""
+    problems = []
+    for key in ("version", "authority_comment_id", "merge_commit_sha"):
+        if committed.get(key) != live.get(key):
+            problems.append(
+                f"{key}: the envelope records {committed.get(key)!r}, "
+                f"GitHub serves {live.get(key)!r}"
+            )
+    ours, theirs = committed["records"], live["records"]
+    for path in sorted(set(ours) - set(theirs)):
+        problems.append(
+            f"the envelope records {path}, which verification does not read"
+        )
+    for path in sorted(set(theirs) - set(ours)):
+        problems.append(f"the envelope holds no record of {path}")
+    for path in sorted(set(ours) & set(theirs)):
+        if ours[path]["sha256"] == theirs[path]["sha256"]:
+            continue
+        try:
+            recorded, served = _facts(path, ours[path]), _facts(path, theirs[path])
+        except (ValueError, KeyError, AttributeError) as exc:
+            problems.append(f"{path}: unreadable record ({exc})")
+            continue
+        if recorded is None:
+            problems.append(f"{path}: the recorded body is not the body GitHub serves")
+        elif recorded != served:
+            changed = sorted(k for k in recorded if recorded[k] != served.get(k))
+            problems.append(f"{path}: differs from GitHub in {', '.join(changed)}")
+    return problems
+
+
+def corroborate(
+    checkout: Path,
+    main_ref: str,
+    report: dict[str, Any],
+    live: Any = None,
+) -> list[dict[str, Any]]:
+    """Check each envelope the checkout adds or changes against a fresh live capture."""
+    live = live or capture
+    statuses = {row["version"]: row["status"] for row in report["releases"]}
+    results = []
+    folder = checkout / rt.EVIDENCE_DIR
+    for target in sorted(folder.glob("v*.json")) if folder.is_dir() else []:
+        version = target.stem
+        path = f"{rt.EVIDENCE_DIR}/{target.name}"
+        if target.read_bytes() == rt._envelope_raw(checkout, path, main_ref):
+            continue  # main already carries these bytes: corroborated when they landed
+        result: dict[str, Any] = {"version": version, "path": path}
+        try:
+            committed = rt.checked_envelope(target.read_bytes(), version, path)
+        except rt.EvidenceUnavailable as exc:
+            results.append({**result, "status": "MISMATCH", "reasons": [str(exc)]})
+            continue
+        if statuses.get(version) != rt.ADMITTED:
+            results.append(
+                {
+                    **result,
+                    "status": "MISMATCH",
+                    "reasons": [
+                        (
+                            f"replayed from this envelope, {version} is "
+                            f"{statuses.get(version, 'not a release on ' + main_ref)}"
+                        )
+                    ],
+                }
+            )
+            continue
+        code, served = live(checkout, version, main_ref)
+        if code == 3:
+            results.append(
+                {**result, "status": "UNRESOLVED", "reasons": served.get("reasons")}
+            )
+        elif code != 0:
+            results.append(
+                {
+                    **result,
+                    "status": "MISMATCH",
+                    "reasons": [
+                        f"read live, {version} is {served.get('status')}",
+                        *(served.get("reasons") or []),
+                    ],
+                }
+            )
+        else:
+            problems = envelope_disagreements(committed, served)
+            results.append(
+                {
+                    **result,
+                    "status": "MISMATCH" if problems else "CORROBORATED",
+                    "reasons": problems,
+                }
+            )
+    return results
+
+
+def exit_status(report: dict[str, Any]) -> int:
+    """0 pass; 1 a refused release or a contradicted envelope; 3 anything unresolved."""
+    checks = report.get("corroboration", [])
+    if report["status"] == "fail" or any(c["status"] == "MISMATCH" for c in checks):
+        return 1
+    if (
+        report["status"] == "unresolved"
+        or any(c["status"] == "UNRESOLVED" for c in checks)
+        or (report.get("evidence_delivery") or {}).get("status") == "INCOMPLETE"
+    ):
+        return 3
+    return 0
+
+
 @cac.reuse_invocation
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     parser.add_argument("--main-ref", default=rt.MAIN_REF)
     parser.add_argument("--capture-missing", type=Path, default=None, metavar="DIR")
+    parser.add_argument("--require-evidence", action="store_true")
+    parser.add_argument("--corroborate", action="store_true")
     args = parser.parse_args(argv)
     checkout = args.checkout.resolve()
     report = evaluate(checkout, args.main_ref, rt.default_github(checkout=checkout))
@@ -139,8 +338,12 @@ def main(argv: list[str] | None = None) -> int:
         report["captures"] = capture_missing(
             checkout, args.main_ref, report, args.capture_missing
         )
+    if args.require_evidence:
+        report["evidence_delivery"] = evidence_delivery(checkout, report)
+    if args.corroborate:
+        report["corroboration"] = corroborate(checkout, args.main_ref, report)
     print(json.dumps(report, indent=2, sort_keys=True))
-    return {"pass": 0, "fail": 1, "unresolved": 3}[report["status"]]
+    return exit_status(report)
 
 
 if __name__ == "__main__":

@@ -77,6 +77,7 @@ else
     ops/test-continuous-sync-branch-guard.js \
     ops/test-distribution-triggers.js \
     ops/test-governance-pr-body.js \
+    ops/test-birth-bootstrap-workflow.js \
     ops/test-birth-registry-workflow.js \
     ops/test-org-admission-workflow.js \
     ops/test-registry-completeness.js \

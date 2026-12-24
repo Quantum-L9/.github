@@ -63,7 +63,7 @@ function extractScript(file, nth = 0) {
  * @param {string} file      absolute path to the workflow YAML
  * @param {string} [tmpTag]  prefix for the temp dir, for readable failures
  * @param {number} [nth]     which `script: |` block (0 = first)
- * @returns {(github: object, core: object, context: object, require: Function) => Promise<void>}
+ * @returns {(github: object, core: object, context: object, require: Function, getOctokit?: Function) => Promise<void>}
  */
 function loadScriptModule(file, tmpTag = "workflow-script-", nth = 0) {
 	const body = extractScript(file, nth);
@@ -71,7 +71,7 @@ function loadScriptModule(file, tmpTag = "workflow-script-", nth = 0) {
 	const mod = path.join(dir, `${path.basename(file, ".yml")}.script.js`);
 	fs.writeFileSync(
 		mod,
-		`'use strict';\nmodule.exports = async (github, core, context, require) => {\n${body}\n};\n`,
+		`'use strict';\nmodule.exports = async (github, core, context, require, getOctokit) => {\n${body}\n};\n`,
 	);
 	try {
 		return require(mod);

@@ -8,8 +8,8 @@ metadata:
   tags: [l9, semantics, admission, projection, release, closure]
   owner: Quantum-L9/.github
   status: active
-  version: "2.1.0"
-  updated: "2026-12-11"
+  version: "2.2.0"
+  updated: "2026-12-20"
   license: Proprietary
   tier: strong
 ---
@@ -47,6 +47,9 @@ When two sources conflict, the higher one wins. Report the lower one as stale.
 | **Verify** a rung: registration, qualification, release, admission, downstream | `scripts/check_admission_closure.py` | No |
 | **Verify** admission evidence for one release | `scripts/verify_admission_evidence.py` | No |
 | **Decide** whether a release is admitted: from its AdmissionDecisionPacket above the cutover, from the frozen legacy reader at or below it | `scripts/admission_runtime.py` (`evaluate_release`) | No |
+| **Complete** an admission after its merge: capture, require and corroborate the evidence | `scripts/verify_released.py --capture-missing DIR --require-evidence --corroborate` | No |
+| **Deliver** captured evidence to main: one queued pull request per release | `scripts/deliver_evidence.py` (CI's `deliver-evidence` job) | Opens the evidence pull request only. Evidence, never authority. |
+| **Resolve** what consumers may bind to: the newest evidence-ready release and what waits above it | `scripts/check_admission_closure.py` (`admitted_head`) | No |
 | **Apply**: edit `semantics/`, cut the release, write the ADR, flip the status, merge | You, through the governed PR path | Yes. Admission steps need the owner's decision first. |
 
 A passing plan or verify step never leads automatically to apply. Technical qualification is not authorization.
@@ -62,6 +65,7 @@ A passing plan or verify step never leads automatically to apply. Technical qual
 | 5 | RELEASE CANDIDATE | Cut exactly one successor directory as `ADDITIVE SUCCESSOR CANDIDATE` and generate the full `HASHES.sha256`. | `--require released` |
 | 6 | AUTHORIZE | **Owner only.** Present the subject digest, the approved `semantics/` tree, the discovery and the evidence. Get the owner's explicit decision for that exact subject. | No tool decides this |
 | 7 | ADMIT | Write the ADR in the ADR-025 shape (`references/admission-lifecycle.md`), index it, flip the status lines, regenerate hashes, and merge through `make pr`. | On `main`: `--require admitted` |
+| 7a | DELIVER EVIDENCE | **Automatic.** The push that lands the admission captures the GitHub records that prove it; CI opens and queues the one pull request that adds `docs/semantic-foundation/admission-evidence/vX.Y.Z.json`. Until it lands, readers without a token report `UNRESOLVED (evidence_pending)` and consumers stay on the previous release with `activation_pending` (`references/admission-lifecycle.md`). The admission is not complete before this. | On `main`, with no GitHub token: `verify_released.py` exits 0 |
 | 8 | CONFIRM | On a clean checkout whose HEAD is `origin/main`, run the real producer twice, verify every artifact independently, then hand off to consumers. | `--require downstream --compiler-src <engine> --output-root <scratch>` |
 
 Commands for each stage:
@@ -84,12 +88,13 @@ python3 $S/check_admission_closure.py --checkout . --subject subject.json --requ
 - **At or below the cutover:** the release goes to the frozen legacy reader. That reader is `verify_admission_evidence.py` exactly as pinned in `LEGACY_READER_PIN` (commit and file sha256s). It is extracted from git and digest-checked, never run from the working copy, and run against main's history (`MAIN_REF`, `origin/main`). Its evidence for every such release is byte-identical to before (T6, W3). No packet is written for history.
 - **Above the cutover:** a release is admitted only by exactly one AdmissionDecisionPacket in its release directory (`admission-decision.json`). Its fields are read from the *base* `semantics/packet_catalog.yaml`, never the candidate's (trust bootstrap). Admission also needs two GitHub records, read over REST:
   - an owner-authored record (a human with admin permission, not an app) carrying exactly `ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`, where the tree is the approved `semantics/` tree of the packet's `candidate_ref.commit`;
-  - the admission PR merged into main, its merge commit carrying exactly that tree, and the merge evidenced by every required check succeeding on the commit GitHub tested for that PR. .github has no merge queue (M-DIR-FND-118), so that is the admission path; only a queue demonstrably active at the merge would instead require its own `merge_group` run. `merged_by` is never read.
+  - the admission PR merged into main, its merge commit carrying exactly that tree, and the merge evidenced by every required check succeeding on the commit GitHub tested for that PR. The default branch has a merge queue (ruleset `merge-que`, active; #434 merged through it), so the evidence is the queue's own `merge_group` run on the commit that landed. The runtime reads which applies from the rulesets recorded at verification: a merge with no queue demonstrably active is evidenced by the required checks on the pull request's tested commit instead. The earlier "no merge queue" ruling (M-DIR-FND-118) is superseded by the active ruleset. `merged_by` is never read.
+  - candidate-first releases: when the release's semantics were merged to main as a candidate and a later candidate was merged on top before the decision, no merge can carry the approved tree again. The decision then binds when the approved subject commit is an ancestor of the admission merge, that merge changes no `semantics/`, and a release above this one was already recorded on main before it (`admission_runtime.binding_problems`). The semantics main holds beyond the approved tree belong to that later release, which stays pending until its own decision. The owner's line is the same: the tree is the subject commit's, not main's.
 
   `merged_by` is never read. With no packet the release is `NOT_ADMITTED`, and the legacy reader is not consulted. No ADR or README wording changes the result.
 - **Legacy grammar:** the decision-prose grammar (status lines, `Accepted for vX`) and the hand-written `l9.selector/v1` mirror live only under `scripts/legacy/`. They are frozen: add nothing there. `tests/runtime` T8 fails if they reappear elsewhere.
 
-Every entry point decides a successor through the runtime. `check_admission_closure.py`, `verify_admission_evidence.py` and `discover_admission_subject.py` call `release_status`, `release_decision`, `admission_commit` and `release_admission`. Above the cutover, each of those returns the runtime's verdict (`check_admission_closure.successor_verdict`): the release is `ADMITTED` or a `CANDIDATE`, and a verdict whose evidence could not be read is raised as `UNRESOLVED <version> (<failure>)`, never a candidate; its decision record is its packet, and its admission commit is the admission PR's merge commit. The README status line and the ADR are documentation there. The make target (`repo-validate`) runs this suite only under `GITHUB_ACTIONS` (#405), and in CI it runs once per context: Core's required Analyze check for pull requests to main, `projection-admission-tests` for stacked pull requests and pushes. That workflow also runs `scripts/verify_released.py`, which evaluates every released successor on main with the runtime, and `tests/runtime` `EntryPointsUseThePacketRuntime` fails if any entry point reaches the legacy grammar for a successor.
+Every entry point decides a successor through the runtime. `check_admission_closure.py`, `verify_admission_evidence.py` and `discover_admission_subject.py` call `release_status`, `release_decision`, `admission_commit` and `release_admission`. Above the cutover, each of those returns the runtime's verdict (`check_admission_closure.successor_verdict`): the release is `ADMITTED` or a `CANDIDATE`, and a verdict whose evidence could not be read is raised as `UNRESOLVED <version> (<failure>)`, never a candidate; its decision record is its packet, and its admission commit is the admission PR's merge commit. The README status line and the ADR are documentation there. The make target (`repo-validate`) runs this suite only under `GITHUB_ACTIONS` (#405), and in CI it runs once per context: Core's required Analyze check for pull requests to main, `projection-admission-tests` for stacked pull requests and pushes. That workflow also runs `scripts/verify_released.py`, which evaluates every released successor on main with the runtime, requires and corroborates its admission evidence, and hands a fresh capture to the `deliver-evidence` job, and `tests/runtime` `EntryPointsUseThePacketRuntime` fails if any entry point reaches the legacy grammar for a successor.
 
 ## Verdicts
 
@@ -151,5 +156,5 @@ State the exact gap from the report: its file, its id and the rung it blocks. Fi
 - `references/registration-surfaces.md`: type-specific registration policy, entry shapes, the digest cascade and the successor release record.
 - `references/admission-lifecycle.md`: authority, rungs, the ADR-025 precedent, the admission evidence schema, and what an agent must never do.
 - `references/downstream-confirmation.md`: the producer run, independent verification, replay, negative controls, consumers and wording.
-- `scripts/`: the deterministic, read-only tools above. `scripts/legacy/` holds the frozen pre-cutover grammar. `scripts/admission_errors.py` holds the shared error types.
+- `scripts/`: the deterministic, read-only tools above, and `deliver_evidence.py`, the one tool that writes to GitHub (the evidence pull request, nothing else). `scripts/legacy/` holds the frozen pre-cutover grammar. `scripts/admission_errors.py` holds the shared error types.
 - `tests/`: synthetic rung, closure, evidence and adversarial tests, plus real-repository integration tests. Run them with `python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests`.

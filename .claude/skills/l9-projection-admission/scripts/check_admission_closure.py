@@ -1758,6 +1758,28 @@ def successor_verdict(tree: Tree, version: str) -> runtime.Verdict:
     return verdict
 
 
+def admitted_head(repo: Path, main: str, *, strict: bool = False) -> dict[str, Any]:
+    """The newest evidence-ready admitted release on *main* and what waits above it.
+
+    ``runtime.admitted_head`` for consumers: ``{release, commit, subject_commit,
+    activation_pending}``. A release whose decision packet main carries while its admission
+    evidence is pending delivery is listed in ``activation_pending``, never admitted and
+    never passed over silently; any other unresolved release, or any with *strict*, raises
+    ``InputError`` as ``successor_verdict`` does.
+    """
+    try:
+        return runtime.admitted_head(
+            repo,
+            github=runtime.default_github(checkout=repo),
+            main_ref=main,
+            strict=strict,
+        )
+    except runtime.EvidenceUnavailable as exc:
+        raise InputError(f"UNRESOLVED admitted head ({exc.failure}): {exc}") from exc
+    except runtime.RuntimeInputError as exc:
+        raise InputError(f"UNRESOLVED admitted head: {exc}") from exc
+
+
 def release_decision(tree: Tree, version: str) -> str | None:
     """The record that decides *version*: its packet above the cutover, else its ADR.
 
