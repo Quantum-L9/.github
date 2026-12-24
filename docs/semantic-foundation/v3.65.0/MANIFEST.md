@@ -163,8 +163,8 @@ One subject: `l9.schema/structural-requirements-ir@1` and `l9.binding/json-schem
 
 ## Lineage
 
-- Assumed base: v3.64.0 (Quantum-L9/.github#444 at `d79811d0`, open and not admitted; assumed for this measurement).
+- Assumed base: v3.64.0 (Quantum-L9/.github#444 at `55fdaa4ae9b02dab3fa11eeaa28b86e95c23c092`, open and not admitted; assumed for this measurement). That head contains v3.63.0 as #437 holds it at `c392db71`.
 
 ## Replacement basis
 
-Immediate predecessor on this branch: `docs/semantic-foundation/v3.64.0/`, preserved unchanged. v3.63.0 (Quantum-L9/.github#437) lands before v3.64.0; this record is then measured again.
+Immediate predecessor on this branch: `docs/semantic-foundation/v3.64.0/`, preserved unchanged. v3.63.0 (Quantum-L9/.github#437) is below v3.64.0 on this branch. If either changes before it is admitted, its head is merged in and this record is measured again.
