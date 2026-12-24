@@ -11,7 +11,8 @@
 #                                 git here, never in the test phase; skipped
 #                                 when Core provides SEED_COMPOSER_ROOT)
 #   make validate  repo-validate  SHA pins and semantic-foundation closure (no
-#                                 starter suite)
+#                                 starter suite); in CI, also the
+#                                 projection-admission suite when it applies
 #   make check     repo-check     static subset: none (the SHA-pin audit runs
 #                                 once, in validate; tracked bytecode is a
 #                                 Core org check)
@@ -74,7 +75,10 @@ preflight: ## Run preflight health check (read-only)
 	@bash scripts/preflight.sh
 
 # Local validate is the SHA-pin audit and semantic-foundation closure.
-# The projection-admission suite runs here only when GITHUB_ACTIONS is true.
+# The projection-admission suite (~17 min) runs here only in CI, and only when
+# ops/admission_suite_scope.py says so: every night, and on a pull request or
+# merge group that changes a file it reads. Any doubt runs it. It stays in this
+# phase because Core's receipt of this phase is what proves an admission.
 repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (no starter suite)
 	@set -euo pipefail; $(USE_VENV) \
 	bash ops/audit-sha-pins.sh; \
@@ -86,7 +90,8 @@ repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (
 	  PY=.venv/bin/python; \
 	fi; \
 	"$$PY" scripts/validate-semantics.py; \
-	if [ "$${GITHUB_ACTIONS:-}" = true ]; then \
+	if [ "$${GITHUB_ACTIONS:-}" = true ] \
+	   && [ "$$("$$PY" ops/admission_suite_scope.py || echo run)" != skip ]; then \
 	  if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
 	    echo "repo-validate: shallow checkout; fetching full history for the release-history tests"; \
 	    git fetch --quiet --unshallow origin; \
