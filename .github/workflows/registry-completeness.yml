@@ -11,10 +11,10 @@
 # An unreadable listing is UNKNOWN and fails the job too: it is never
 # reported as complete.
 #
-# Auth: the org secret GH_TOKEN from the governance-distribution environment,
-# the same one auto-seed-new-repo.yml lists the organization with. The default
-# GITHUB_TOKEN of this repository cannot see the organization's private
-# repositories, so it would under-report. The deterministic logic is proven on
+# Auth: the org secret GH_TOKEN, a read-only token for every Quantum-L9
+# repository; this job only lists them. The default GITHUB_TOKEN of this
+# repository cannot see the organization's private repositories, so it would
+# under-report. The deterministic logic is proven on
 # every PR by ops/test-registry-completeness.js (the `make test` suite), so
 # this networked job runs only where that secret is available.
 name: Registry completeness

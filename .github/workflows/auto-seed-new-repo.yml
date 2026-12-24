@@ -1,6 +1,8 @@
 # Auto-seeds applicable org capabilities into newly created repositories.
 # Same payload as seed-governance.yml (ops/build-seed-payload.js).
-# Auth: org secret GH_TOKEN (AWS openclaw-igorbot/github#token) — see seed-governance.yml.
+# Auth: every write uses a short-lived token of the l9-governance-seeder App (see
+# seed-governance.yml). The org secret GH_TOKEN is a read-only token; only the
+# `admit` job's Observe step reads with it.
 # Advisory only — opens a PR, never pushes directly to main.
 #
 # Repo-class aware: each target resolves its class from
@@ -83,15 +85,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Require org GH_TOKEN
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::org secret GH_TOKEN is empty — sync from AWS openclaw-igorbot/github#token"
-            exit 1
-          fi
+      # A targeted run gets a token for that one repository; a sweep, for every
+      # repository the App is installed on.
+      # contents: seed branch and commit. pull-requests: the seed PR. workflows: the
+      # governance caller under .github/workflows/. administration (read): the
+      # platform-team lookup, GET /repos/{owner}/{repo}/teams.
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          repositories: ${{ inputs.target_repo || github.event.client_payload.repository || '' }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+          permission-administration: read
 
       # The one PR-body renderer (Cursor-Governance ops/scripts/compose_pr_body.py)
       # at the commit governance-pr.yml pins; ops/test-distribution-triggers.js
@@ -113,12 +122,14 @@ jobs:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         env:
           # Fetches the seed commit for the composer, as an HTTP header via env.
-          SEED_GIT_TOKEN: ${{ secrets.GH_TOKEN }}
+          SEED_GIT_TOKEN: ${{ steps.token.outputs.token }}
+          # The App's commit identity, for the seed-branch provenance check.
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           TARGET_REPO: ${{ inputs.target_repo || github.event.client_payload.repository || '' }}
           REPO_CLASS: ${{ inputs.repo_class || github.event.client_payload.repo_class || '' }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ steps.token.outputs.token }}
           script: |
             const fs = require('fs');
             const {
@@ -139,6 +150,7 @@ jobs:
               seedPayloadDigest,
               PAYLOAD_TRAILER,
               isEmptyRepoError,
+              FORMER_SEEDER_LOGINS,
             } = require('./ops/seed-branch-safety.js');
             const {
               loadRepoClasses,
@@ -163,6 +175,7 @@ jobs:
             // run rather than silently fall back to the wider default payload.
             if (FORCED_CLASS) resolveProfile(classes, FORCED_CLASS, { strict: true });
             const BRANCH = 'chore/auto-seed-governance';
+            const SEEDER_LOGIN = process.env.APP_SLUG ? `${process.env.APP_SLUG}[bot]` : '';
 
             // Only a 404 means "absent". 403, 409, 5xx, or a directory where a
             // file belongs are not answers: they throw, so an unreadable repo
@@ -350,6 +363,9 @@ jobs:
                   // explicit run must still recognise a broader run's branch.
                   allowedPaths: [...new Set([...Object.keys(payload), ...classSeedPaths({ fs, profile, repository: `${o}/${n}` })])],
                   payloadDigest,
+                  // An installation token cannot call /user: name the App's bot.
+                  seederLogin: SEEDER_LOGIN,
+                  formerSeederLogins: FORMER_SEEDER_LOGINS,
                 });
                 if (gate.action === 'skip') {
                   rows.push([n, profile.name, gate.declined ? `DECLINED: ${gate.reason}` : gate.reason]);
@@ -602,6 +618,17 @@ jobs:
             --observed-at "${OBSERVED_AT}" \
             --write-result
 
+      - id: pr-token
+        if: ${{ steps.observe.outputs.action == 'admit' && inputs.dry_run != true }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          repositories: .github
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Open or update the admission PR
         if: ${{ steps.observe.outputs.action == 'admit' && inputs.dry_run != true }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
@@ -609,7 +636,7 @@ jobs:
           RESULT_PATH: ${{ runner.temp }}/org-admission/admission.json
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ steps.pr-token.outputs.token }}
           script: |
             const fs = require('fs');
             const { execFileSync } = require('child_process');

@@ -13,8 +13,13 @@
 # seed PR opens at birth rather than on the next weekly sweep — one owner per
 # capability, never two.
 #
-# Auth: org secret GH_TOKEN (AWS openclaw-igorbot/github#token), same as the
-# other org-write workflows.
+# Auth: every write uses a short-lived token of the l9-governance-seeder App
+# (GOVERNANCE_APP_ID, GOVERNANCE_APP_PRIVATE_KEY on the governance-distribution
+# environment), one token per purpose, each limited to one repository. The org
+# secret GH_TOKEN is a read-only token; only the `register` job's clone uses it.
+# The repository settings need the App permission "Administration: Read and
+# write". Without that grant everything else is still applied and attested, and
+# the run fails on the repo_settings check, which names the permission.
 name: Repo birth bootstrap
 
 on:
@@ -50,15 +55,45 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Require org GH_TOKEN
+      # The tokens below are limited to this repository. A blank name would mean
+      # every repository instead, so it stops here.
+      - name: Require one target repository
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          TARGET_REPO: ${{ inputs.target_repo || github.event.client_payload.repository || '' }}
         run: |
           set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::org secret GH_TOKEN is empty — sync from AWS openclaw-igorbot/github#token"
+          if ! [[ "${TARGET_REPO}" =~ ^[A-Za-z0-9._-]{1,100}$ ]]; then
+            echo "::error::target_repo must be one repository name, without the owner"
             exit 1
           fi
+
+      # pull-requests: creating and updating labels (GitHub accepts this or
+      # issues: write). contents: reading files, and GitHub shows a repository's
+      # merge settings only to a token that can also write contents.
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          repositories: ${{ inputs.target_repo || github.event.client_payload.repository }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Used for one call, PATCH /repos/{owner}/{repo}. Minting fails while the
+      # installation lacks Administration: Read and write; the script then fails
+      # the repo_settings check and says so, instead of losing the attestation.
+      - name: Mint the settings token
+        id: settings-token
+        if: ${{ inputs.dry_run != true }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          repositories: ${{ inputs.target_repo || github.event.client_payload.repository }}
+          permission-administration: write
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -75,8 +110,9 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           TARGET_REPO: ${{ inputs.target_repo || github.event.client_payload.repository || '' }}
           REPO_CLASS: ${{ inputs.repo_class || github.event.client_payload.repo_class || '' }}
+          SETTINGS_TOKEN: ${{ steps.settings-token.outputs.token }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ steps.token.outputs.token }}
           script: |
             const fs = require('fs');
             const {
@@ -214,11 +250,15 @@ jobs:
               } else if (DRY) {
                 record('repo_settings', true,
                   `would fix ${drift.map((d) => `${d.key}=${d.actual}→${d.expected}`).join(', ')}`);
+              } else if (!process.env.SETTINGS_TOKEN) {
+                record('repo_settings', false,
+                  `NOT applied (${drift.map((d) => d.key).join(', ')}): no settings token. The l9-governance-seeder App ` +
+                  'needs the repository permission "Administration: Read and write" (see step "Mint the settings token")');
               } else {
                 const patch = {};
                 for (const d of drift) patch[d.key] = d.expected;
                 try {
-                  await github.rest.repos.update({ owner: ORG, repo: TARGET, ...patch });
+                  await getOctokit(process.env.SETTINGS_TOKEN).rest.repos.update({ owner: ORG, repo: TARGET, ...patch });
                   record('repo_settings', true, `fixed ${drift.map((d) => d.key).join(', ')}`);
                 } catch (e) {
                   record('repo_settings', false, `${e.message}`.slice(0, 80));
@@ -289,6 +329,17 @@ jobs:
               core.setFailed(`${failures} birth attestation check(s) failed for ${ORG}/${TARGET}`);
             }
 
+      # The dispatch event below goes to this repository, not to the target.
+      - id: dispatch-token
+        if: ${{ success() && inputs.dry_run != true }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          repositories: .github
+          permission-contents: write
+
       # MATERIALIZE at birth: hand exactly this repository to the seeder now.
       # Runs only after a passing attestation and never on a dry run; the
       # seeder resolves the class itself and stays missing-only.
@@ -301,7 +352,7 @@ jobs:
           TARGET_REPO: ${{ inputs.target_repo || github.event.client_payload.repository || '' }}
           REPO_CLASS: ${{ inputs.repo_class || github.event.client_payload.repo_class || '' }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ steps.dispatch-token.outputs.token }}
           script: |
             const repository = process.env.TARGET_REPO.trim();
             if (!/^[A-Za-z0-9._-]+$/.test(repository)) {
@@ -378,13 +429,23 @@ jobs:
             --checkout "${GITHUB_WORKSPACE}" \
             --changes-out "${RUNNER_TEMP}/birth/registration.json"
 
+      - id: pr-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          repositories: .github
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Open or update the registration PR
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         env:
           RESULT_PATH: ${{ runner.temp }}/birth/registration.json
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ steps.pr-token.outputs.token }}
           script: |
             const fs = require('fs');
             const { execFileSync } = require('child_process');

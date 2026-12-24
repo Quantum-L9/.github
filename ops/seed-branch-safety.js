@@ -36,6 +36,14 @@ const PAYLOAD_TRAILER_RE = new RegExp(
 	`^${PAYLOAD_TRAILER}: (sha256:[0-9a-f]{64})$`,
 	"m",
 );
+// GitHub signs an App installation's API commits itself: the committer is this
+// account and the author is the App's own `<app-slug>[bot]`.
+const GITHUB_SIGNER = "web-flow";
+// The account the seeders wrote as before they moved to the governance App (its
+// personal token is retired). Seed branches it left behind stay rebuildable,
+// always under the path proof: its API commits were never signed.
+const FORMER_SEEDER_LOGINS = Object.freeze(["cryptoxdog"]);
+
 /** Locale-independent code-unit order. */
 function byCodeUnit(a, b) {
 	if (a < b) return -1;
@@ -89,21 +97,25 @@ function isSeedCommitMessage(message, subject = SEED_COMMIT_SUBJECT) {
  * Classify an existing seed branch against the consumer's default branch.
  *
  * Provenance is proven, not assumed: the single ahead commit must carry the
- * seeder subject and must be committed by the identity the seeder itself runs
- * as. Then one of two proofs:
- *   - GitHub verified the commit (an App token's API commits are signed); or
+ * seeder subject and must come from the identity the seeder itself runs as (or
+ * one it used before, `formerSeederLogins`). Then one of two proofs:
+ *   - GitHub verified the commit. An App token's API commits are signed by
+ *     GitHub, which makes `web-flow` the committer and the App's bot the author,
+ *     so that pair counts as the seeder only on a verified commit; or
  *   - every file it changes is one the seeder may write (`allowedPaths`), each
- *     added or modified. A personal-token seeder's API commits are never
- *     signed, so requiring a signature alone left every such branch
+ *     added or modified. The former personal-token seeder's API commits were
+ *     never signed, so requiring a signature alone left every such branch
  *     un-rebuildable (2026-11-03 audit). A commit that also changed any other
- *     path, renamed or deleted one, is human work and is left alone.
+ *     path, renamed or deleted one, is human work and is left alone. A former
+ *     identity always needs this proof, signed or not.
  *
  * @param {object} comparison
  * @param {number} comparison.aheadBy   compare `ahead_by` (branch commits not on base)
  * @param {Array<{sha?: string, message?: string, committerLogin?: string|null,
- *   verified?: boolean}>} comparison.commits
+ *   authorLogin?: string|null, verified?: boolean}>} comparison.commits
  *   compare `commits`, oldest first
  * @param {string|null} comparison.seederLogin  login the seeder authenticates as
+ * @param {readonly string[]} [comparison.formerSeederLogins]  logins it used before
  * @param {Array<{filename: string, status: string}>|null} [comparison.files]
  *   compare `files`; required for the unsigned proof
  * @param {string[]|null} [comparison.allowedPaths] paths the seeder may write
@@ -113,6 +125,7 @@ function classifySeedBranch({
 	aheadBy,
 	commits,
 	seederLogin,
+	formerSeederLogins = [],
 	subject = SEED_COMMIT_SUBJECT,
 	files = null,
 	allowedPaths = null,
@@ -163,13 +176,18 @@ function classifySeedBranch({
 				"cannot resolve the seeder identity — cannot prove the branch is seeder-authored",
 		};
 	}
-	if (only.committerLogin !== seederLogin) {
+	const signedForSeeder =
+		only.verified === true &&
+		only.committerLogin === GITHUB_SIGNER &&
+		only.authorLogin === seederLogin;
+	const former = formerSeederLogins.includes(only.committerLogin);
+	if (only.committerLogin !== seederLogin && !signedForSeeder && !former) {
 		return {
 			safeToReplace: false,
 			reason: `holds a commit committed by ${only.committerLogin || "an unknown identity"}, not the seeder`,
 		};
 	}
-	if (only.verified === true) {
+	if (only.verified === true && !former) {
 		return {
 			safeToReplace: true,
 			reason: "holds only the seeder's own verified commit",
@@ -245,6 +263,8 @@ async function resolveSeederLogin(github) {
  * @param {string} [opts.seederLogin]   committer login, when the client cannot
  *   resolve its own (a GitHub App installation token cannot call /user; pass
  *   `<app-slug>[bot]`)
+ * @param {readonly string[]} [opts.formerSeederLogins]  logins the seeder used
+ *   before; their unsigned commits still need the `allowedPaths` proof
  * @param {string[]} [opts.allowedPaths]  every path the seeder may write here;
  *   enables the unsigned-commit proof (see classifySeedBranch)
  * @param {string} [opts.payloadDigest]   seedPayloadDigest of this run's writes;
@@ -260,6 +280,7 @@ async function assessSeedBranch({
 	branch,
 	subject = SEED_COMMIT_SUBJECT,
 	seederLogin,
+	formerSeederLogins = [],
 	allowedPaths = null,
 	payloadDigest = null,
 }) {
@@ -344,9 +365,11 @@ async function assessSeedBranch({
 			sha: c.sha,
 			message: c.commit?.message,
 			committerLogin: c.committer?.login ?? null,
+			authorLogin: c.author?.login ?? null,
 			verified: c.commit?.verification?.verified === true,
 		})),
 		seederLogin: seederLogin || (await resolveSeederLogin(github)),
+		formerSeederLogins,
 		subject,
 		files: Array.isArray(cmp.data.files)
 			? cmp.data.files.map((f) => ({ filename: f.filename, status: f.status }))
@@ -561,6 +584,7 @@ function isEmptyRepoError(e) {
 
 module.exports = {
 	COMPARE_FILES_CAP,
+	FORMER_SEEDER_LOGINS,
 	isEmptyRepoError,
 	PAYLOAD_TRAILER,
 	seedPayloadDigest,
