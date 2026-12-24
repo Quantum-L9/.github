@@ -1,10 +1,10 @@
-# SCE-BR01 FS-2: drafts and evidence for v3.66.0
+# SCE-BR01 FS-2: evidence for the topology provider inputs of v3.63.0
 
 Not canonical, and not a release record. The change itself is in `semantics/product_topology.schema.yaml` and `semantics/semantic_dependency_model.yaml`; the decision record is ADR-056.
 
-`docs/semantic-foundation/v3.66.0/` is cut from `README.release-draft.md` and `RELEASE_VALIDATION.release-draft.md`: the leading comment is dropped and every `<measure>` is filled at the subject commit. It is cut again after each change below it. SC-008 says whether it is current: it fails while a file it lists has other bytes.
+The release record is `docs/semantic-foundation/v3.63.0/`. This change was first cut as v3.66.0 (Quantum-L9/.github#451) and is cut again there, unchanged, with ADR-055 and ADR-057.
 
-Each table below holds for the commit it names, not for a later one.
+Each table below holds for the commit it names, not for a later one. Those commits, and the release numbers in the tables, are of the branch of #451.
 
 ## Evidence at `2d852370`
 
@@ -39,7 +39,7 @@ The second verification of the compiler found that an entry with an invalid inpu
 | F-451-2 | a port or adapter with a new field and no ref is refused by place | 3 of 3 new cases fail |
 | F-451-3 | the text names the port-obligation deriver as the reporter of an unplaced obligation | RC-053 fails |
 | F-451-4 | RC-053 pins the content before the revision and the content it adds | 5 of 5 new mutations accepted |
-| F-451-5 | these drafts | not applicable |
+| F-451-5 | the release drafts, which this release does not carry | not applicable |
 | F-451-6 | the dependency model lists the three ledgers the refusals read | RC-053 fails |
 
 | Command | Result |

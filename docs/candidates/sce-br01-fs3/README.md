@@ -1,4 +1,4 @@
-# SCE-BR01 FS-3: specimens, falsifying cases and drafts for v3.67.0
+# SCE-BR01 FS-3: specimens and falsifying cases for the behavior contracts of v3.63.0
 
 Not canonical, and not a release record. The change is in `semantics/`; the decision record is ADR-057. Everything here is synthetic: no product owns `slot`, `order`, `coverage` or `item`.
 
@@ -27,6 +27,6 @@ Not canonical, and not a release record. The change is in `semantics/`; the deci
 
 The reference check tests that each example fits its document: declared calls, sorts, reason codes and coverage. It computes no expected result.
 
-## Release drafts
+## Release record
 
-`docs/semantic-foundation/v3.67.0/` is the release record. It is cut from `README.release-draft.md` and `RELEASE_VALIDATION.release-draft.md`: the leading comment is dropped and every `<measure>` is filled at the subject commit. The two files stay here only as that source, because the record is cut again after each change below it. Where they differ, the record states what was measured. SC-008 says whether it is current: it fails while a file it lists has other bytes.
+`docs/semantic-foundation/v3.63.0/`. This change was first cut as v3.67.0 (Quantum-L9/.github#452) and is cut again there, unchanged, with ADR-055 and ADR-056.

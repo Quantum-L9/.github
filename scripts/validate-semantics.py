@@ -19228,7 +19228,7 @@ TOPOLOGY_PREDECESSOR = (
 )
 TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
     {
-        "release": "v3.66.0",
+        "release": "v3.63.0 (ADR-056)",
         "digest": "0b635ea11075b7509bff3ac6a8123ada74f9d224136739c35ba01e6a52ffd61f",
         "reworded": {
             "entry_shapes.purpose": (
@@ -19266,7 +19266,7 @@ TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
         },
     },
     {
-        "release": "v3.67.0",
+        "release": "v3.63.0 (ADR-057)",
         "digest": "a90c579c575e6fe41d8e8a9a428c5364bdb2e00254a83bf6cd4c6c73a14c5b79",
         "reworded": {},
         "added": {
