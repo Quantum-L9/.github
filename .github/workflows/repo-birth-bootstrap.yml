@@ -372,9 +372,9 @@ jobs:
   # REGISTER at birth (ADR-039): turn the newborn's attested birth record into
   # one reviewable repository-registry PR on this repository. The entry is
   # derived only from the factory's receipt, root commit and integrity
-  # verifier (ops/register-birth.py), never from operator input; the owner's
-  # merge of that exact entry is the admission decision, and this job never
-  # merges. Runs only after a passing, non-dry-run attestation.
+  # verifier (ops/register-birth.py), never from operator input. The owner
+  # admits that exact entry with an ADMIT-SUBJECT record before the merge
+  # (registry-admission.yml), and this job never merges. Runs only after a passing, non-dry-run attestation.
   register:
     needs: bootstrap
     if: ${{ success() && inputs.dry_run != true }}
@@ -449,6 +449,7 @@ jobs:
           script: |
             const fs = require('fs');
             const { execFileSync } = require('child_process');
+            const { readBranch, registrationIsCurrent } = require('./ops/registry-branch.js');
             const result = JSON.parse(fs.readFileSync(process.env.RESULT_PATH, 'utf8'));
             const { owner, repo } = context.repo;
             const base = process.env.BASE_BRANCH;
@@ -475,14 +476,18 @@ jobs:
               if (e.status !== 404) throw e;
             }
             // Never discard work the registrar did not author: every commit the
-            // branch carries beyond the base must be a registration commit.
+            // branch carries beyond the base must be a registration commit or
+            // the owner's decision packet (ops/registry-branch.js).
+            let decided = false;
             if (branchSha) {
               const cmp = await github.rest.repos.compareCommitsWithBasehead({
                 owner, repo, basehead: `${baseSha}...${branchSha}`,
               });
-              const foreign = cmp.data.commits.filter(
-                (c) => !c.commit.message.startsWith(subject),
-              );
+              const carried = await readBranch(github, {
+                owner, repo, commits: cmp.data.commits, subject,
+              });
+              const { foreign } = carried;
+              decided = carried.decided;
               if (foreign.length) {
                 core.setFailed(
                   `${branch} carries ${foreign.length} commit(s) the registrar did not author; ` +
@@ -492,18 +497,21 @@ jobs:
               }
             }
 
+            const files = result.changed_paths.map((path) => ({
+              path, mode: '100644', type: 'blob',
+              content: fs.readFileSync(path, 'utf8'),
+            }));
             const tree = await github.rest.git.createTree({
-              owner, repo,
-              base_tree: baseCommit.data.tree.sha,
-              tree: result.changed_paths.map((path) => ({
-                path, mode: '100644', type: 'blob',
-                content: fs.readFileSync(path, 'utf8'),
-              })),
+              owner, repo, base_tree: baseCommit.data.tree.sha, tree: files,
             });
             let unchanged = false;
             if (branchSha) {
               const head = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
-              unchanged = head.data.tree.sha === tree.data.sha;
+              const headTree = head.data.tree.sha;
+              unchanged = headTree === tree.data.sha ||
+                (decided && await registrationIsCurrent(github, {
+                  owner, repo, headTree, tree: files,
+                }));
             }
             if (unchanged) {
               core.notice(`${branch} already carries this registration`);
@@ -551,7 +559,7 @@ jobs:
               '(`ops/register-birth.py`). The semantic validator passed on this tree before the PR was opened.',
               '',
               'Registration is repository identity and RepositoryClass assignment only — not product admission.',
-              'Merging this exact entry is the admission decision. This workflow never merges.',
+              'The merge alone does not admit it. Before the merge, the owner posts the ADMIT-SUBJECT line that the `Registry owner line` check shows. This workflow never merges.',
               '',
               // pr-gates.yml requires these three sections on every PR, including this one.
               '## Problem',

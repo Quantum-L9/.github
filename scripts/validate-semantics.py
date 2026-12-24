@@ -6255,8 +6255,9 @@ RC023_REPOSITORY_LIFECYCLES = {"golden-repo": "retired"}
 RC023_GRANDFATHERED_IDS = {"dot-github": ".github"}
 # v3.42.0 (ADR-039): a factory-born entry. The census above stays a pin for the
 # repositories admitted before the factory existed. An entry that carries
-# `birth_provenance` is admitted by the merge of the reviewable PR that
-# `ops/register-birth.py` opens from the factory's attested birth record, so it
+# `birth_provenance` is proposed by the reviewable PR that
+# `ops/register-birth.py` opens from the factory's attested birth record, and
+# admitted by the owner's ADMIT-SUBJECT record on that PR before it merges, so it
 # is checked by shape instead of by a second hand-maintained pin: its id is a
 # function of its coordinate, its provenance names the factory, the receipt
 # schema, the receipt digest and the commits the receipt binds. Provenance is
@@ -6378,8 +6379,8 @@ def rc023_factory_entry_problems(entry: object) -> list[str]:
 
 # v3.43.0 (ADR-040): an organization-admitted entry. A repository created in
 # the organization after v3.43.0 is proposed by ops/register-org-repository.py
-# from the organization listing; the owner's merge of that exact entry admits
-# it. Like a factory-born entry it is checked by shape, not by a second
+# from the organization listing; the owner's ADMIT-SUBJECT record on that pull
+# request, made before the merge, admits it (ops/registry-admission.py). Like a factory-born entry it is checked by shape, not by a second
 # hand-maintained pin. The marker is evidence of the observation that prompted
 # the proposal and confers no authority (L9-EVIDENCE-001).
 RC023_ORG_ADMISSION_BASIS = "organization_completeness"

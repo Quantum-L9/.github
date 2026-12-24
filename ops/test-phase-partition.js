@@ -141,6 +141,7 @@ function assertNoWorkflowRunsTheSuite(workflows) {
 const REGISTRATION_SUITES = [
 	"ops/test-register-birth.py",
 	"ops/test-register-org-repository.py",
+	"ops/test-registry-admission.py",
 	"ops/test-admit-profiles.py",
 ];
 function assertRegistrationSuitesPlaced(starters, workflows) {

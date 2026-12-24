@@ -20,6 +20,7 @@ const {
 	assertPassesPrGates,
 	loadScriptModule,
 	makeRegistryPrRunner,
+	assertDecisionPacketRules,
 	scriptIndexAfter,
 } = require("./workflow-script-harness.js");
 
@@ -71,6 +72,15 @@ const scenario = makeRegistryPrRunner({
 });
 
 (async () => {
+	// The owner's decision packet is dropped from a stale branch, kept on a current one.
+	{
+		await assertDecisionPacketRules({
+			run: scenario,
+			subject: SUBJECT,
+			baseSha: BASE_SHA,
+		});
+		console.log("ok: decision packet dropped when stale, kept when current");
+	}
 	// 1. First birth: new branch, one commit on base, one PR.
 	{
 		const r = await scenario({});
