@@ -17,11 +17,13 @@ name: Seed org templates into consumers
 # Matches ops/sync-org-files.sh. CI is not distributed from here — see
 # docs/BOUNDARIES.md.
 #
-# Auth: org secret `GH_TOKEN` (SSOT = AWS openclaw-igorbot/github#token).
-# A fine-grained PAT / classic admin PAT can write `.github/workflows/*`.
-# The l9-governance-seeder App also requests workflows:write, but an org install
-# only gains that scope after a browser "Accept new permissions" — there is no
-# REST accept endpoint. Prefer the PAT so seed is not blocked on that click.
+# Auth: a short-lived token of the l9-governance-seeder App, minted per run from
+# GOVERNANCE_APP_ID and GOVERNANCE_APP_PRIVATE_KEY on the governance-distribution
+# environment, with only the permissions the token step lists. The installation
+# holds workflows: write (its Manual Update PRs of 2026-11-18 re-pinned
+# .github/workflows/governance.yml), so the governance caller needs no other
+# credential. The org secret GH_TOKEN is not used here: the personal token it
+# held is retired, and it is now a read-only token.
 #
 # Default behavior: add missing files, and replace a managed file
 # (MANAGED_SEED_PATHS in ops/build-seed-payload.js: .github/CODEOWNERS and the
@@ -34,9 +36,11 @@ name: Seed org templates into consumers
 # and fails that repository. A repository opts out of managed replacement with
 # `.l9/no-sync`.
 #
-# Targets: every active Quantum-L9 repository, plus `extra_targets` in
-# policies/repo-classes.yml (repositories outside the org, seeded with the same
-# GH_TOKEN; one it cannot read is reported, not skipped silently).
+# Targets: every active Quantum-L9 repository. `extra_targets` in
+# policies/repo-classes.yml names repositories outside the org. An installation
+# token reaches only the organization the App is installed on, so they are NOT
+# seeded here: every run reports each one as NOT_SEEDED, in the summary and as a
+# warning. Seed them from a local checkout with ops/sync-org-files.sh.
 #
 # Manual only (workflow_dispatch). It stays manual until a seed PR is proven
 # green and complete.
@@ -67,12 +71,6 @@ on:
           closed): on-org-update.
         type: string
         default: all
-      extra_targets:
-        description: >-
-          Also seed the repositories outside the org listed in
-          policies/repo-classes.yml `extra_targets` (e.g. cryptoxdog/IB-Odoo_19).
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -84,15 +82,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Require org GH_TOKEN
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::org secret GH_TOKEN is empty — sync from AWS openclaw-igorbot/github#token"
-            exit 1
-          fi
+      # A token for every repository the App is installed on: the run sweeps them.
+      # contents: seed branch and commit. pull-requests: the seed PR. workflows: the
+      # governance caller under .github/workflows/. administration (read): the
+      # platform-team lookup, GET /repos/{owner}/{repo}/teams.
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
+          owner: Quantum-L9
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+          permission-administration: read
 
       # The one PR-body renderer (Cursor-Governance ops/scripts/compose_pr_body.py)
       # at the commit governance-pr.yml pins; ops/test-distribution-triggers.js
@@ -114,14 +117,15 @@ jobs:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           # Fetches the seed commit for the composer, as an HTTP header via env.
-          SEED_GIT_TOKEN: ${{ secrets.GH_TOKEN }}
+          SEED_GIT_TOKEN: ${{ steps.token.outputs.token }}
+          # The App's commit identity, for the seed-branch provenance check.
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
           # Pass dispatch inputs via env — never interpolate into script: (CodeQL js/actions/code-injection)
           SEED_MODE: ${{ inputs.mode }}
           SEED_REPO_FILTER: ${{ inputs.repo_filter }}
           SEED_CATEGORIES: ${{ inputs.categories }}
-          SEED_EXTRA_TARGETS: ${{ inputs.extra_targets }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ steps.token.outputs.token }}
           script: |
             const fs = require('fs');
             const {
@@ -145,6 +149,7 @@ jobs:
               seedPayloadDigest,
               PAYLOAD_TRAILER,
               isEmptyRepoError,
+              FORMER_SEEDER_LOGINS,
             } = require('./ops/seed-branch-safety.js');
             const {
               loadRepoClasses,
@@ -163,6 +168,7 @@ jobs:
             const MODE = process.env.SEED_MODE || 'dry-run';
             const FILTER = process.env.SEED_REPO_FILTER || '';
             const BRANCH = 'chore/seed-governance';
+            const SEEDER_LOGIN = process.env.APP_SLUG ? `${process.env.APP_SLUG}[bot]` : '';
             const classes = loadRepoClasses(fs);
 
             // `all` is not a category list: it means "whatever this repo's
@@ -252,10 +258,11 @@ jobs:
             let failures = 0;
 
             // Repositories outside the org, named in policies/repo-classes.yml
-            // `extra_targets`. Each must be readable with this GH_TOKEN; one
-            // that is not is a failure row, never silently dropped.
-            const EXTRA = process.env.SEED_EXTRA_TARGETS !== 'false' ? (classes.extra_targets || []) : [];
-            for (const full of EXTRA) {
+            // `extra_targets`. The App's installation token cannot reach them,
+            // so each is reported NOT_SEEDED and no call is made for it. It is
+            // a declared outcome, not a failure of the org sweep.
+            const outside = [];
+            for (const full of classes.extra_targets || []) {
               const [eo, en] = String(full).split('/');
               if (!eo || !en) {
                 failures += 1;
@@ -263,17 +270,8 @@ jobs:
                 continue;
               }
               if (FILTER && !en.includes(FILTER)) continue;
-              try {
-                const r = (await github.rest.repos.get({ owner: eo, repo: en })).data;
-                if (r.archived) {
-                  rows.push([full, '-', 'skipped (archived)']);
-                  continue;
-                }
-                targets.push(r);
-              } catch (e) {
-                failures += 1;
-                rows.push([full, '-', `failed: extra target unreadable with GH_TOKEN (${e.status || 'error'})`]);
-              }
+              outside.push(full);
+              rows.push([full, '-', 'NOT_SEEDED: outside Quantum-L9, where the governance App has no installation; seed it from a local checkout with ops/sync-org-files.sh']);
             }
 
             core.info(`categories=${categoriesLabel} (default class ${DEFAULT_CATEGORIES.join(',')}; all known ${ALL_CATEGORIES.join(',')})`);
@@ -398,6 +396,9 @@ jobs:
                   // explicit run must still recognise a broader run's branch.
                   allowedPaths: [...new Set([...Object.keys(payload), ...classSeedPaths({ fs, profile, repository: `${o}/${n}` })])],
                   payloadDigest,
+                  // An installation token cannot call /user: name the App's bot.
+                  seederLogin: SEEDER_LOGIN,
+                  formerSeederLogins: FORMER_SEEDER_LOGINS,
                 });
                 if (gate.action === 'skip') {
                   rows.push([n, profile.name, gate.declined ? `DECLINED: ${gate.reason}` : gate.reason]);
@@ -544,7 +545,7 @@ jobs:
                 const needsWorkflows = /Resource not accessible|must have .*workflows|Workflows/i.test(msg)
                   || /\.github\/workflows\//.test(msg);
                 const hint = needsWorkflows
-                  ? ' — grant App permission Workflows: Read and write, then re-accept the install'
+                  ? ' — check that the l9-governance-seeder installation still has Workflows: Read and write'
                   : '';
                 const line = `failed: ${msg}${hint}`;
                 core.error(`${n}: ${line}`);
@@ -565,6 +566,12 @@ jobs:
               ])
               .write();
 
+            if (outside.length) {
+              core.warning(
+                `${outside.length} repo(s) outside Quantum-L9 were NOT seeded: ${outside.join(', ')} — ` +
+                  'the governance App cannot reach them; seed each from a local checkout with ops/sync-org-files.sh',
+              );
+            }
             if (uninitialized.length) {
               core.warning(
                 `${uninitialized.length} repo(s) have no commits and were NOT seeded: ${uninitialized.join(', ')}`,
