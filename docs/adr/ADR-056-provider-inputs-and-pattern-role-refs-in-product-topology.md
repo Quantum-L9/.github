@@ -80,8 +80,10 @@ If the owner holds that an admitted schema never changes in place, the alternati
 |---|---|
 | Release | v3.66.0 |
 | Subject | canonical sources `l9.source/product-topology-schema@1` and `l9.source/semantic-dependency-model@1`; no declared revision |
-| Candidate subject commit, approved `semantics/` tree, subject digest | Measured after v3.65.0 is merged below this candidate. An owner record made before that would name a tree this release will not have. |
-| Assumed predecessor | v3.65.0 (not admitted) |
+| Candidate subject commit | `f407c8606632c7cd2152337bf2a5e30150f3ec71` |
+| Approved `semantics/` tree | `2dc0f9ea5bdc56c532bc441bc5b7a6a509384df5` |
+| Subject digest | `sha256:3334fc4a7a4c0d9b6ca0afffa5ac9a40e52afb08f2d51839c0129179395e102c` |
+| Assumed predecessor | v3.65.0 (Quantum-L9/.github#450 at `186270060ac99b01654e9659caa08182dec25ed2`, open and not admitted; assumed for this measurement). The values are measured again if a release below changes `semantics/` before it is admitted, and the owner's record names the values measured then. |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
 ## Evidence
