@@ -307,6 +307,19 @@ class NegativeWitnesses(_CI):
         evidence = _relog(ci_evidence(self.repo.root), extra=extra)
         self.assert_outcome(evidence, "satisfied")
 
+    def test_a_record_of_the_scope_base_does_not_narrow_the_scope(self):
+        # F-448-1: Core's "record only" line says how the base was proven, not what ran.
+        for name, line in BASE_RECORDS.items():
+            with self.subTest(name):
+                evidence = _relog(ci_evidence(self.repo.root), extra=[line])
+                self.assert_outcome(evidence, "satisfied")
+
+    def test_a_subset_line_is_refused_beside_or_dressed_as_a_base_record(self):
+        for name, extra in SUBSET_LINES.items():
+            with self.subTest(name):
+                evidence = _relog(ci_evidence(self.repo.root), extra=extra)
+                self.assert_outcome(evidence, "not_satisfied", "scoped")
+
     def test_log_without_a_pass_line_is_unresolved(self):
         evidence = _relog(ci_evidence(self.repo.root), pass_line="something else")
         self.assert_outcome(evidence, "unresolved", "PASS lines")
@@ -564,6 +577,43 @@ class MergeRevisionCoordinate(_CI):
 
 RECORDED_CORE_LOG = Path(__file__).with_name("recorded_core_log_47970859733.txt")
 RECORDED_MERGE = "95d5f2af1b3ec0dfae5f81c0042d68bbf23d1319"
+# F-448-1. The two lines Core's `_summarise_base_proof` prints (l9-ci-core
+# run-repository-verification/run.py). "proven" is line 5891 of the log of job
+# 156470868888 (run 50707687157), byte for byte; the other two follow Core's format.
+BASE_RECORDS = {
+    "proven": (
+        "pr-test-scope: base 8f25fd24455a proven by merge_group run 50646395897 (full); "
+        "record only"
+    ),
+    "unproven": (
+        "pr-test-scope: base 8f25fd24455a unproven (no merge_group run (for this tree)); "
+        "record only"
+    ),
+    "unknown base": "pr-test-scope: base unknown unproven (None); record only",
+}
+# Lines that say fewer tests ran, alone, beside a base record, or worded like one.
+SUBSET_LINES = {
+    "a subset": [
+        "pr-test-scope: run 3 of 1011 test file(s) (1 changed path); coverage off"
+    ],
+    "a subset beside a base record": [
+        BASE_RECORDS["proven"],
+        "pr-test-scope: run 3 of 1011 test file(s) (1 changed path(s) reach 3 test file(s))",
+    ],
+    "a skip": [
+        "pr-test-scope: skip the test phase (scope: no affected tests; docs only)"
+    ],
+    "a delta": ["pr-test-scope: R2 delta from run 50646395897 (8f25fd24455a)"],
+    "a subset that ends like a record": [
+        "pr-test-scope: run 3 of 1011 test file(s) (base 8f25fd24455a); record only"
+    ],
+    "a record with a subset before it": [
+        "pr-test-scope: run 3 file(s); base 8f25fd24455a unproven (x); record only"
+    ],
+    "a record with a subset after it": [
+        BASE_RECORDS["proven"] + "; run 3 test file(s)"
+    ],
+}
 RECORDED_CORE = "f750d4bbc740b88637035c01f395c58e9efd3ddd"
 
 
@@ -607,6 +657,30 @@ class RecordedCoreLogShape(_CI):
         self.assertIn(old, text)
         evidence["job_log"]["text"] = text.replace(old, new)
         return evidence
+
+    def test_a_record_of_the_scope_base_keeps_the_recorded_log_satisfied(self):
+        # F-448-1: the line Core printed on this repository's pull-request runs since
+        # 2026-12-20, placed where Core prints it, before the test phase.
+        main = PreMerge.pull_request_head(self)
+        last = "Z repository verification: PASS"
+        for name, line in BASE_RECORDS.items():
+            with self.subTest(name):
+                evidence = self._narrowed(
+                    main, last, f"Z {line}\n2026-12-08T02:27:44.0884079{last}"
+                )
+                result = self.ci(evidence)
+                self.assertEqual(result["status"], "satisfied", result["reasons"])
+                self.assertEqual(result["binding"]["test_scope"]["mode"], "required")
+
+    def test_a_subset_line_narrows_the_recorded_log(self):
+        main = PreMerge.pull_request_head(self)
+        last = "Z repository verification: PASS"
+        for name, extra in SUBSET_LINES.items():
+            with self.subTest(name):
+                lines = "".join(f"Z {x}\n2026-12-08T02:27:44.0884079" for x in extra)
+                result = self.ci(self._narrowed(main, last, lines + last))
+                self.assertEqual(result["status"], "not_satisfied", result["reasons"])
+                self.assertIn("scoped", " ".join(result["reasons"]))
 
     # The scope negatives (audit cases 08-11) on a two-echo merge log: each now fails for
     # its own reason, not as an unresolved REVISION count.
@@ -2501,6 +2575,34 @@ class TestPhaseLeftToTheNightly(_CI):
         self.assertEqual(
             result["receipt"]["applicable_constraint_refs"], ["make validate"]
         )
+
+    def test_the_claim_does_not_say_each_named_command_ran(self):
+        # F-447-5: the recipe names the suite command; the claim is that the run passed.
+        receipt = self.ci(self.evidence())["receipt"]
+        self.assertIn(f"discover -s {SUITE}", receipt["claim"])
+        self.assertIn("may not have run", receipt["claim"])
+        self.assertNotIn("executed scope passed", receipt["claim"])
+
+    def test_a_record_of_the_scope_base_does_not_narrow_a_deferred_run(self):
+        # F-448-1, with the nightly statement.
+        for name, line in BASE_RECORDS.items():
+            with self.subTest(name):
+                extra = [self.DEFERRED.format("pull_request"), line]
+                evidence = self.with_receipt(self.evidence(extra=extra))
+                result = self.ci(evidence)
+                self.assertEqual(result["status"], "satisfied", result["reasons"])
+                self.assertEqual(
+                    result["binding"]["test_scope"]["test_phase"], "nightly"
+                )
+                self.assert_suite(evidence, "satisfied", "collected every")
+
+    def test_a_subset_line_narrows_a_deferred_run(self):
+        for name, lines in SUBSET_LINES.items():
+            with self.subTest(name):
+                extra = [self.DEFERRED.format("pull_request"), *lines]
+                result = self.ci(self.evidence(extra=extra))
+                self.assertEqual(result["status"], "not_satisfied", result["reasons"])
+                self.assertIn("scoped", " ".join(result["reasons"]))
 
     def test_the_deferral_alone_does_not_prove_the_suite(self):
         self.assert_suite(self.evidence(), "unresolved", cac.CI_NOT_EXECUTED)
