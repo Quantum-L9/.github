@@ -7772,6 +7772,25 @@ RC024_AUTHORITY_DEFINITION = (
     "Explicitly granted authority to create, revise, or supersede the Strategy represented by the Strategic Plan "
     "within a bounded scope."
 )
+# What a strategic_authority_ref names (v3.68.0+). The candidate and graph digests cover the
+# reference, and the human decision names those digests, so the reference can only name the
+# authority itself: a reference to the decision would have to exist before the decision.
+RC024_AUTHORITY_ID = "l9.authority/strategic"
+RC024_AUTHORITY_GRANT = {
+    "granted_by_actor_kind": "human",
+    "granted_to_role": "plan_keeper",
+    "form": "explicit_human_decision_admitting_one_exact_revision_candidate",
+    "binds": ["plan_ref", "candidate_digest", "graph_digest"],
+    "bounded_scope": "scope_of_the_bound_strategic_plan_graph",
+    "standing_grant_permitted": False,
+}
+RC024_AUTHORITY_RULES = {
+    "strategic_authority_ref_names_this_authority_and_never_a_grant_decision_or_holder",
+    "strategic_authority_ref_with_any_other_value_is_unresolved",
+    "resolving_strategic_authority_ref_does_not_prove_a_grant",
+    "grant_is_external_to_the_candidate_and_graph_whose_digests_it_binds",
+    "agent_may_not_grant_or_originate_strategic_authority",
+}
 RC024_GHOSTS = {
     "maintained_strategic_direction",
     "revise_strategic_direction_within_explicitly_granted_strategic_authority",
@@ -7852,6 +7871,29 @@ def _evaluate_rc024(docs: dict[str, dict], report: Report) -> None:
             "strategic_authority.grant_must_be_explicit",
             authority.get("grant_must_be_explicit"),
             "Strategic Authority must be explicitly granted",
+        )
+    if (
+        authority.get("id") != RC024_AUTHORITY_ID
+        or authority.get("strategic_authority_ref_resolves_to") != RC024_AUTHORITY_ID
+    ):
+        report.fail(
+            "RC-024",
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+            authority.get("strategic_authority_ref_resolves_to"),
+            "a strategic_authority_ref must resolve to Strategic Authority itself, never to a grant",
+        )
+    if authority.get(
+        "grant"
+    ) != RC024_AUTHORITY_GRANT or not RC024_AUTHORITY_RULES <= set(
+        _list(authority.get("rules"))
+    ):
+        report.fail(
+            "RC-024",
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+            authority.get("grant"),
+            "Strategic Authority must be granted only by an explicit human decision for one exact revision candidate",
         )
 
     resolution = _mapping(
@@ -7939,6 +7981,84 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
             case,
             STRATEGY_AUTHORITY_PATH,
             "strategic_authority",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    del case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "strategic_authority_ref_resolves_to"
+    ]
+    cases.append(
+        (
+            "Strategic Authority reference resolves to nothing",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "strategic_authority_ref_resolves_to"
+    ] = "operator_decision"
+    cases.append(
+        (
+            "Strategic Authority reference names a decision",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
+        "granted_by_actor_kind"
+    ] = "agent"
+    cases.append(
+        (
+            "an agent grants Strategic Authority",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
+        "standing_grant_permitted"
+    ] = True
+    cases.append(
+        (
+            "standing Strategic Authority grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"]["binds"].remove(
+        "graph_digest"
+    )
+    cases.append(
+        (
+            "grant not bound to the exact graph",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["rules"].remove(
+        "resolving_strategic_authority_ref_does_not_prove_a_grant"
+    )
+    cases.append(
+        (
+            "a resolved reference proves a grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
         )
     )
 
