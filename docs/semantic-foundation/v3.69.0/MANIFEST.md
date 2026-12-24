@@ -1,4 +1,4 @@
-# Semantic Foundation Manifest v3.66.0
+# Semantic Foundation Manifest v3.69.0
 
 Release status: **ADDITIVE SUCCESSOR CANDIDATE**
 

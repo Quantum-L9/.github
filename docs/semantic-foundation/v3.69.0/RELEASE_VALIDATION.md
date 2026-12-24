@@ -1,4 +1,4 @@
-# Release Validation v3.66.0
+# Release Validation v3.69.0
 
 Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Number and measurements are provisional.
 
@@ -13,7 +13,7 @@ These coordinates are a forecast, not values to admit. They change when the rele
 
 ## Release placement
 
-v3.66.0 does not directly follow v3.62.3, so the release-sequence gate cannot pass until the compiler releases are below it or the number changes.
+v3.69.0 does not directly follow v3.62.3, and v3.62.3 is not on `main` yet, so the release-sequence gate reports two new releases. It can pass only after #416 and the compiler releases land and this record takes the next number.
 
 ## Closure
 

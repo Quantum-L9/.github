@@ -2,7 +2,7 @@
 
 Not admitted. Decision record: `docs/adr/ADR-058-website-product-kind-and-static-site-target-binding.md`.
 
-The number **v3.66.0 is provisional**. The release follows v3.62.3 (#416) and the compiler releases re-cut above it (from v3.63.0). It is cut from #416's head `80b3dd0c` and uses nothing from #437, #439, #444 or #457.
+The number **v3.69.0 is provisional**: it is the first one no open pull request holds, not the release's place in the order. The release follows v3.62.3 (#416) and the compiler releases re-cut above it (from v3.63.0). It is cut from #416's head `80b3dd0c` and uses nothing from #437, #439, #444 or #457.
 
 ## Proof with the real compiler
 
@@ -56,7 +56,7 @@ Both `product-build` runs exit 2 before and after, for the same specimen-owned r
 Run from the repository root after merging the release below this one. `V` is the final version, `P` its predecessor. Rename this release's directory and the version named in ADR-058, `README.md`, `RELEASE_VALIDATION.md` and this file first, and commit any `semantics/` merge before measuring.
 
 ```bash
-V=v3.66.0 P=v3.62.3
+V=v3.69.0 P=v3.62.3
 python3 - "$V" "$P" <<'PY'
 import hashlib, pathlib, re, sys
 version, prior = sys.argv[1:]

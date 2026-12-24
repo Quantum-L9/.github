@@ -1,6 +1,6 @@
 # ADR-058 — Website is a ProductKind, realized by one static-site target binding
 
-**Status:** Proposed for semantic-foundation v3.66.0 (provisional number, ADDITIVE SUCCESSOR CANDIDATE), pending the repository owner. Not accepted. Admission needs the repository owner's explicit decision for the exact subject (`semantics/authority_model.yaml#admission_rules`). No agent writes that decision.
+**Status:** Proposed for semantic-foundation v3.69.0 (provisional number, ADDITIVE SUCCESSOR CANDIDATE), pending the repository owner. Not accepted. Admission needs the repository owner's explicit decision for the exact subject (`semantics/authority_model.yaml#admission_rules`). No agent writes that decision.
 
 ## Decision form
 

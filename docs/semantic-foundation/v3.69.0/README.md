@@ -1,6 +1,6 @@
-# Semantic Foundation v3.66.0
+# Semantic Foundation v3.69.0
 
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). The number is provisional. Admission needs the repository owner's explicit decision for the exact subject. `admission-decision.json` is committed here only after the owner's ADMIT-SUBJECT comment.
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). The number is provisional: it is the first one no open pull request holds, and it changes when the releases below land. Admission needs the repository owner's explicit decision for the exact subject. `admission-decision.json` is committed here only after the owner's ADMIT-SUBJECT comment.
 
 ## What this release adds
 

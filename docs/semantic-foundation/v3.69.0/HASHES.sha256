@@ -1,6 +1,6 @@
-f7560f9ef9fe4b540870ec1d2ceade2a2ebfef554faf228ced1c6f79184ce22f  ./MANIFEST.md
-99f4c4f628b73d8aa65aa5dd56e6d1f5cb29af1dfc4ef7f53cccbf686a8bb859  ./README.md
-b934232672fc8ced92f3f3d4826199e1045d2ea1ea659079ffa31a262f6df809  ./RELEASE_VALIDATION.md
+5843a2374f4628e6f5ecce94a8284136902e3f8d3b3921735e29df0950b28178  ./MANIFEST.md
+16d919b45d8ae92ae0e389d669b72ae944cd15fdffdb22374b6e8546fe27b35f  ./README.md
+1aec256d489ee7283a9972544d46354a8fda7900e2ffc1bd90de3a0876718527  ./RELEASE_VALIDATION.md
 9ed2313bcc280003101ac6394c99c46254f00ec99bc24c4983aee3d2c54cce29  ./docs/adr/ADR-001-github-global-semantic-authority.md
 da9db13e009a80b8b60969ed37144fc4f7e79d1e88b7d17f1e8efa3d5c09bf17  ./docs/adr/ADR-002-flat-ledgers-single-contract-catalog.md
 4f7d3f67c9eca57978be24e085bf585675d60bff3d1ee096babfc5a91f6ae4bd  ./docs/adr/ADR-003-product-topology-first-class-product-contract.md
@@ -54,8 +54,8 @@ ab4bdc35ec2bb5f15ac5a358c3ea00a4e7277164098293f4ec8d05431237a3bf  ./docs/adr/ADR
 c0d9963c2a86627c1ec97af9dec68591bcc68e55b48041c63a51000d528f6d7d  ./docs/adr/ADR-051-admission-of-v3.59.0-autonomy-v1-and-technical-coordination-v3.md
 48249d9fe8ddf1cd7ce698698a5b5a33a0b4deea959fc9b6613e847e5197b485  ./docs/adr/ADR-052-admission-of-v3.60.0-gar-v2-and-strategic-planner-v2.md
 7b2b43677b1b66705ccffa8c81af2a6a1e31e0a4864bfefd74fc5350840780c4  ./docs/adr/ADR-053-admission-of-v3.61.0-receipt-evidence-reuse.md
-9ebbd26d455920cd413897de01e156966ee983453ccaffcc07277ab6099dc771  ./docs/adr/ADR-058-website-product-kind-and-static-site-target-binding.md
-264e3bfcd3ee82e908c8b3b5f79668ec1b36b2106a7358d2cffae8027412f9dc  ./docs/adr/README.md
+063b1304ab0099efcdb8823e20946707da32a43a118e1a5a96bffd66e4f98fad  ./docs/adr/ADR-058-website-product-kind-and-static-site-target-binding.md
+ee871291dc06f1ca424056751db7bcd554390f26bfd93646d778c1d2ed68e143  ./docs/adr/README.md
 0cda6b34cb95e70b0436c6a7675c78591c036f18e819584e6078194b2c50b557  ./semantics/actor_registry.yaml
 09d7a4f945771bb785340c06bd554d83ef813a9f8674cb542ffdd08bf58c68f4  ./semantics/affected_strategic_closure.schema.yaml
 d6d81cb1a804b1e957d064790bcf70d855ece0b58f82522863a9e55159761694  ./semantics/architecture_break_test_composition.schema.yaml
