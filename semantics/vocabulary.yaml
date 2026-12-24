@@ -1085,6 +1085,11 @@ terms:
       installable artifact.
     rules:
     - departs_only_through_an_admitted_product_kind_exception_bound_to_the_exact_product
+  website:
+    semantic_class: product_kind
+    subtype_of: product_kind
+    definition: L9 product whose canonical consumption is public web retrieval and canonical deployment is a published
+      site artifact.
   product_kind_exception:
     semantic_class: architecture_classification
     definition: Canonical, owner-admitted departure that lets one exactly identified product keep its ProductKind while
@@ -1676,6 +1681,7 @@ semantic_build_stages:
   - product_kinds
   - node_archetypes
   - dependency_archetypes
+  - website_archetypes
   operations:
   - projection
   - validation
@@ -1756,6 +1762,7 @@ semantic_build_stages:
   - architecture_rules
   - node_archetypes
   - dependency_archetypes
+  - website_archetypes
   - applicable_contracts
   operations:
   - projection

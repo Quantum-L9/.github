@@ -601,6 +601,7 @@ contracts:
   guarantees:
   - node_means_remote_invocation_plus_independent_runtime
   - dependency_means_local_composition_plus_consumer_bound_artifact_unless_an_admitted_product_kind_exception_binds_the_exact_product
+  - website_means_public_web_retrieval_plus_published_site_artifact
   - kind_does_not_transfer_semantic_ownership
   - kind_specific_archetype_catalog_is_selected_mechanically
   - product_kind_exception_displaces_only_enumerated_obligations_of_its_exact_subject
