@@ -180,7 +180,11 @@ def add_entry(birth, registry_text: str, entry: dict[str, Any]) -> tuple[str, st
         if same_id and same_repo:
             return registry_text, "present"
         if same_id or same_repo:
-            which = f"id {entry['id']}" if same_id else "/".join(entry["coordinate"].values())
+            which = (
+                f"id {entry['id']}"
+                if same_id
+                else "/".join(entry["coordinate"].values())
+            )
             raise OrgAdmissionError(
                 f"registry already holds a different identity for {which}; refusing a duplicate"
             )
