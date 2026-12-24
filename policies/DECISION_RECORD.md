@@ -46,6 +46,10 @@ The other three files in the table above are unchanged.
 - GitHub's bypass covers every rule of the ruleset, its pull-request rule included. The entry permits a merge without the check, not a direct push, which `change_control` still forbids.
 - `bypass_policy` `default`, `maximum_duration` and `authorized_actor_groups`, and `exemption_policy`, are unchanged. The `authorized_bypass` assertion still evaluates break-glass bypasses only.
 
+- The same pull request adds the entry to `rulesets/l9-canonical-ci-required.json` (`bypass_actors`), so the recorded ruleset and the policy change together. Without `SBE-001` that record must carry no bypass actor.
+- Order: Quantum-L9/.github#441 merges first. It makes `scripts/verify-pack.sh` admit a recorded bypass actor only when `standing_entries` lists it for that file, and runs the script in `make validate`. Before #441, `scripts/verify-pack.sh` on `main` requires an empty bypass set and would fail on this entry.
+- Live, read on 2026-12-24 through `GET /repos/Quantum-L9/.github/rulesets/21895545`: the entry is already on ruleset 21895545, which has had no required workflow and no required check since 2026-12-21. A second organization ruleset, 30371789 (`L9 Core CI required on .github`, created 2026-12-23), requires `Analyze (central Core)` on this repository with no bypass actor. `SBE-001` does not name it, so on `.github` an administrator cannot merge past that check today.
+
 Merging this version is the owner's act under `L9-ORG-007`. This file records the proposal, not the authorization.
 
 ## Still required of the owner
