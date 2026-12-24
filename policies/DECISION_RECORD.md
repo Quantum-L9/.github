@@ -36,13 +36,15 @@ This section is the current candidate. The digest table and the delta above desc
 
 | Path | SHA-256 |
 | --- | --- |
-| `policies/ORG_INVARIANTS.yaml` (4.2.0) | `19ebefb2248cf31c923b0b979923923df9c0564831766b4ffa2b483d3aa1723d` |
+| `policies/ORG_INVARIANTS.yaml` (4.2.0) | `5ca3cf8893b20a73070abc70464686ac883e685f1ee6319986cc0177234c4371` |
 
 The other three files in the table above are unchanged.
 
 - `L9-ORG-013` admitted a bypass only as break-glass: at most PT4H, linked to an incident, held by `break-glass-admins`. The live organization ruleset 21895545 carries `OrganizationAdmin` with `bypass_mode: always`, and the founder decided on 2026-12-22 to keep it. No exemption can cover that, because `exemption_policy.critical_invariants_exemptible` is `false`.
 - `bypass_policy.standing_entries` is new and holds one entry, `SBE-001`, for that ruleset, actor type and mode. `L9-ORG-013` names the list as its only exception. Any standing bypass that is not listed stays denied.
-- The entry covers human use only. `agent_may_bypass: false` and the `coding_agent` entry in `forbidden_actors` are unchanged. GitHub cannot enforce that limit when an agent uses an administrator's account, and the policy says so.
+- The entry is for the operator only: the organization founder, acting in person (operator instruction 2026-12-24, "bypass only for operator"). `permitted_human` says so. It permits no other organization administrator, and no agent, App or automation, including one that acts through the operator's own account or session. `agent_use: forbidden`, `agent_may_bypass: false` and the `coding_agent` entry in `forbidden_actors` are unchanged.
+- That limit is policy, not platform-enforced. The recorded actor is `OrganizationAdmin`, as live carries it, and GitHub applies it to every organization administrator account. GitHub also cannot tell an agent that uses the operator's account from the operator. The policy says both.
+- What would make part of it platform-enforced: GitHub's REST reference for organization rulesets (`https://docs.github.com/en/rest/orgs/rules`, read 2026-12-24) lists the `bypass_actors` `actor_type` values `Integration`, `OrganizationAdmin`, `RepositoryRole`, `Team`, `DeployKey` and `User`, with `actor_id` required for `User`. Replacing the `OrganizationAdmin` actor, here and live, with a `User` actor for the operator's account, or with a team that holds only the operator, would stop other administrators. Neither is recorded or created here; this was read from the documentation and not tried against the API. It is a later owner decision, and it changes `SBE-001`. No actor type separates the operator from an agent on the operator's account.
 - GitHub's bypass covers every rule of the ruleset, its pull-request rule included. The entry permits a merge without the check, not a direct push, which `change_control` still forbids.
 - `bypass_policy` `default`, `maximum_duration` and `authorized_actor_groups`, and `exemption_policy`, are unchanged. The `authorized_bypass` assertion still evaluates break-glass bypasses only.
 
