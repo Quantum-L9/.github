@@ -8,7 +8,7 @@ This record is narrative, not acceptance grammar. The executable decision is the
 
 ## Context
 
-`l9.requirement-model/global@1` requires every requirement to carry `satisfaction_semantics` and gives that key no type, criterion, revision or owner. `evidence_requirement` is equally untyped. Every product that evaluates requirements must invent the missing form, and l9-cognitive-runtime records it as a material unknown it may not author. That is the case ADR-010 admits a ledger for. The candidate is `docs/candidates/req-sem-v1/` (Quantum-L9/.github#330; auditor PASS on the candidate document at `eeafd9128652` and `92a011fe6f84`, whose candidate YAML blob `5fd41b0e` is the one promoted here).
+`l9.requirement-model/global@1` requires every requirement to carry `satisfaction_semantics` and gives that key no type, criterion, revision or owner. `evidence_requirement` is equally untyped. Every product that evaluates requirements must invent the missing form, and l9-cognitive-runtime records it as a material unknown it may not author. That is the case ADR-010 admits a ledger for. The candidate is `docs/candidates/req-sem-v1/` (Quantum-L9/.github#330; auditor PASS on the candidate document at `eeafd9128652` and `92a011fe6f84`, whose candidate YAML blob `5fd41b0e` is the one promoted here, with the three differences listed below).
 
 ## Decision (proposed)
 
@@ -19,6 +19,14 @@ Admit one additive ledger, `semantics/requirement_model_v2.yaml` (`l9.requiremen
 - Requirement-level results combine into an acceptance result in the existing `hard-constraint@1` outcome domain.
 
 `requirement_model.yaml` keeps its bytes. No profile, source class, compilation stage, composition or consumer binding selects @2, so no consumer migrates.
+
+## Differences from the audited candidate
+
+The auditor's PASS covers the candidate document. The promoted ledger differs from its `successor_document` in these places, and they are put to the owner with this subject:
+
+1. `requirement_identity.material_content` also lists `applicability_conditions`. The candidate added that field to `requirement_entry_contract` and left it out of material content, so two declarations of one id that differed only there would have merged as one requirement, unreported. That contradicts the ledger's own rule `same_identity_conflict_is_reported_never_resolved_by_order`, its `equivalence_basis` entry `scope_and_applicability_conditions`, and `l9.contract/unknown-and-degradation@1` (no silent conflict reconciliation). Such a pair is now a conflict. Every entry field except `id` (the identity) and `source_ref` (the origin) is material content.
+2. The five acceptance facts are defined in `acceptance_aggregation.fact_definitions`, the reading of a `condition` in `condition_semantics`, and the revision and files behind every `path:line` in `reference_frame`. The candidate stated all three in YAML comments, which no consumer parses and no digest pins. The definitions restate those comments; no case, result or reference changed. One wording is a reading: the comment's "one has unresolved applicability" is recorded as `a_hard_requirement_has_unresolved_applicability`.
+3. RC-051 checks both, reads `reference_frame` for every cited line, and evaluates every UNKNOWN in the ledger: five name their owner, and `evidence_obligation.verifier.declared_verifier_set` is reported as the one with none. No owner is assigned to it here.
 
 ## Admitted undecided
 
@@ -38,13 +46,13 @@ That contract requires `satisfaction_semantics`. This record reads the @2 criter
 | Item | Value |
 |---|---|
 | Release | v3.64.0 |
-| Candidate subject commit | `ebeddc63a57a9828b05bea8d4f973de2c2b841df` |
-| Approved `semantics/` tree | `933d1b9f3f37110ed17f30504705cea6af1f2390` |
-| Assumed predecessor | v3.62.2 (registered on `main` at `5d5f78c9`, not yet admitted; assumed for this measurement) |
-| Subject digest | `sha256:f6864179e14e76ed0e2b1e254c4249ead5cd006a68ce769f9e80d7e865af1d32` |
+| Candidate subject commit | the commit that carries this record; the pull request states it |
+| Approved `semantics/` tree | `197a804c0302bc89c83b4bb6874d63c3fd25e219` |
+| Assumed predecessor | v3.63.0 (Quantum-L9/.github#437 at its head `c392db716454fba55adada3f80c4628fdecd84f5`; open, not admitted; assumed for this measurement) |
+| Subject digest | `sha256:70405c44baf82e507b0556403f199b9aaa7d278250d65b959bd069cc8afc8506` |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
-The tree and digest are measured on `main` at `5d5f78c9` with v3.62.2 assumed admitted. They are measured again after v3.62.1, v3.62.2 and v3.63.0 (Quantum-L9/.github#437) are decided, and the owner's record names the values measured then.
+The tree and digest are measured on `main` at `a30754a6` with #437's head `c392db71` merged in and v3.63.0 assumed admitted. This release is held behind v3.62.1 (#443), v3.62.2 (#445) and v3.63.0 (#437). If any of them changes `semantics/` before it is admitted, this record is measured again, and the owner's record names the values measured then.
 
 ## Evidence
 

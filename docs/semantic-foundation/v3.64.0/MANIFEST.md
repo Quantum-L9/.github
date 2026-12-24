@@ -158,11 +158,13 @@ One subject: `l9.requirement-model/global@2`. No admitted record changes meaning
 - `semantics/canonical_sources.yaml`: `l9.source/requirement-model@2`.
 - `semantics/generic_compiler_manifest.yaml`: `requires.semantic_catalogs` gains `requirement_model_v2.yaml`.
 - `scripts/validate-semantics.py` RC-051.
+- Three repairs to the promoted text, recorded in ADR-054 ("Differences from the audited candidate"): `applicability_conditions` is material content; the acceptance facts, the condition semantics and the reference frame of every `path:line` are data; RC-051 checks both and every UNKNOWN.
 
 ## Lineage
 
-- Assumed base: v3.62.2 (registered on `main` at `5d5f78c9`, not yet admitted; assumed for this measurement).
+- Last admission on record: `docs/semantic-foundation/v3.62.0/`.
+- Assumed base: v3.63.0 (Quantum-L9/.github#437, open, at its head `c392db716454fba55adada3f80c4628fdecd84f5`, merged into this branch; not on `main`, not admitted; assumed for this measurement). Below it `main` holds v3.62.1 and v3.62.2, both undecided.
 
 ## Replacement basis
 
-Immediate predecessor on `main` at this measurement: `docs/semantic-foundation/v3.62.2/`, preserved unchanged. v3.63.0 (Quantum-L9/.github#437) is to land between them; this record is then measured again.
+Immediate predecessor: `docs/semantic-foundation/v3.63.0/`, as #437 holds it at `c392db71`, preserved unchanged. If #437 changes again before it is admitted, its head is merged in and this record is measured again.

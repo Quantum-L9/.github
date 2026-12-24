@@ -121,6 +121,7 @@ requirement_identity:
     - owner
     - hardness
     - scope
+    - applicability_conditions
     - satisfaction_criterion_binding
     - depends_on
     - conflicts_with
@@ -271,25 +272,38 @@ acceptance_aggregation:
   # Each decided case restates its admitted line; undecided cases are UNKNOWN, naming
   # their owner, the reason they stay open, and the admitted line they are consistent
   # with. No precedence is chosen. B07's interim precedence is not adopted.
-  # Partition: every hard case states all five facts about the closure through
-  # `condition` (true / false; `any_of` = at least one of the listed facts is true;
-  # an absent fact is unconstrained). The facts are: an applicable hard requirement
-  # is unsupported, one is unverified, one has unresolved applicability, a
-  # same-identity conflict is present (R6-4; requirement-resolution `ambiguous`,
-  # R:29, contracts.yaml:714), and at least one hard requirement is applicable.
-  # verify_candidate.py P3 enumerates every combination and proves that exactly one
-  # hard case matches each.
+  # Partition: every hard case states the five facts about the closure through
+  # `condition`. `fact_definitions` and `condition_semantics` below define them as
+  # data. verify_candidate.py P3 enumerates every combination and proves that exactly
+  # one hard case matches each.
   lifecycle_phase: acceptance
   subject: the_complete_resolved_requirement_closure_for_one_bound_subject
   outcome_source: l9.contract/hard-constraint@1#outcomes
-  # Frame contracts.yaml@aa10386; I = invariants.yaml, R = resolution_model.yaml,
-  # RM1 = requirement_model.yaml.
+  # Every `path:line` in decided_by, consistent_with and the case notes is read
+  # through reference_frame: the file its prefix names, at that exact revision.
+  reference_frame:
+    revision: aa10386465ed4945be11b1ce4c37678c8219fd39
+    files:
+      contracts.yaml: semantics/contracts.yaml
+      I: semantics/invariants.yaml
+      R: semantics/resolution_model.yaml
+      RM1: semantics/requirement_model.yaml
   facts:
     - unsupported
     - unverified
     - unresolved_applicability
     - same_identity_conflict
     - some_hard_requirement_applicable
+  fact_definitions:
+    unsupported: an_applicable_hard_requirement_is_unsupported
+    unverified: an_applicable_hard_requirement_is_unverified
+    unresolved_applicability: a_hard_requirement_has_unresolved_applicability
+    same_identity_conflict: a_same_identity_conflict_is_present_per_requirement_identity_and_requirement_resolution_ambiguous
+    some_hard_requirement_applicable: at_least_one_hard_requirement_is_applicable
+  condition_semantics:
+    true_or_false: the_named_fact_holds_or_does_not_hold
+    any_of: at_least_one_of_the_listed_facts_is_true
+    absent_fact: unconstrained
   cases:
     - case: at_least_one_hard_requirement_applicable_every_applicable_one_supported_all_applicability_resolved_and_no_same_identity_conflict
       condition: {unsupported: false, unverified: false, unresolved_applicability: false, same_identity_conflict: false, some_hard_requirement_applicable: true}
