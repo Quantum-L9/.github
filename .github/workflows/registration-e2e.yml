@@ -18,6 +18,7 @@ on:
       - "ops/test-registry-admission.py"
       - "ops/test-register-org-repository.py"
       - "ops/admit-profiles.py"
+      - ".github/workflows/profile-admission.yml"
       - "ops/test-admit-profiles.py"
       - "scripts/validate-semantics.py"
       - "scripts/birth-runner/**"
