@@ -41,7 +41,7 @@ capture_ci_evidence = importlib.import_module("capture_ci_evidence")
 
 REPO = f"repos/{rt.REPOSITORY}"
 JOB = cac.CI_DEFAULT_REQUIREMENT["job"]
-TOKEN = "ghs_fixture_token_that_must_never_be_printed"
+TOKEN = "fixture-token-that-must-never-be-printed"
 
 
 def _refuse_process(argv: list[str], **_: Any) -> Any:
