@@ -13654,6 +13654,467 @@ def check_rc029(root: Path, docs: dict[str, dict], report: Report) -> None:
             )
 
 
+# RC-055 (ADR-058): the website ProductKind and its one target binding. An
+# admitted kind is closed only when every ledger that decides by kind knows it,
+# so the closure half runs over every admitted kind; the rest pins what website
+# means and that exactly one target binding applies to it.
+RC055_KIND = "website"
+RC055_CATALOG = "website_archetypes.yaml"
+RC055_ARCHETYPE = "l9.website-archetype/static-client-site@1"
+RC055_BINDING = "l9.binding/astro-static-website@1"
+RC055_MODELS = {
+    "consumption_model": "public_web_retrieval",
+    "deployment_model": "published_site_artifact",
+}
+RC055_GUARANTEE = "website_means_public_web_retrieval_plus_published_site_artifact"
+RC055_KIND_FORBIDDEN = {
+    "implicit_gate_registration",
+    "independent_constellation_identity_as_website",
+    "inter_product_capability_invocation_as_canonical_consumption",
+    "provider_identity_as_product_identity",
+}
+RC055_BINDING_RULES = {
+    "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate",
+    "applies_only_to_a_resolved_manifest_of_product_kind_website_and_every_other_kind_is_refused",
+    "selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance",
+    "every_route_page_claim_and_asset_comes_from_product_declared_input_and_none_is_invented",
+    "emits_no_request_time_server_execution",
+    "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity",
+}
+RC055_ARCHETYPE_STAGES = ("product_topology", "semantic_resolution")
+RC055_ARCHETYPE_DEPENDENTS = (
+    "product_topology",
+    "architecture_resolution",
+    "product_archetype_resolution",
+)
+
+
+def _rc055_kind_closure(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """Every admitted kind is known to every ledger that decides by kind."""
+    out: list[tuple[str, str, object, str]] = []
+    kinds_doc = _mapping(docs.get(PRODUCT_KINDS_PATH))
+    kinds = _mapping(kinds_doc.get("kinds"))
+    status = _mapping(kinds_doc.get("catalog_status"))
+    admitted = _list(status.get("admitted_kinds"))
+    if sorted(map(str, admitted)) != sorted(map(str, kinds)):
+        out.append(
+            (
+                PRODUCT_KINDS_PATH,
+                "catalog_status.admitted_kinds",
+                admitted,
+                "admitted kinds must be exactly the defined kinds",
+            )
+        )
+    sources = [
+        _mapping(s).get("path")
+        for s in _list(
+            _mapping(docs.get("semantics/canonical_sources.yaml")).get("sources")
+        )
+    ]
+    rule_kinds = [
+        _mapping(_mapping(r).get("when")).get("product_kind")
+        for r in _list(
+            _mapping(docs.get("semantics/architecture_rules.yaml")).get("rules")
+        )
+    ]
+    terms = _mapping(_mapping(docs.get(VOCABULARY_PATH)).get("terms"))
+    dependency_rules = _mapping(
+        _mapping(docs.get("semantics/semantic_dependency_model.yaml")).get(
+            "dependency_rules"
+        )
+    )
+    build = _rc029_by_id(
+        _mapping(docs.get(COMPILATION_PROFILES_PATH)).get("profiles"),
+        "l9.compilation/product-build@1",
+    )
+    stages = {
+        _mapping(s).get("id"): _list(_mapping(s).get("consumes"))
+        for s in _list(_mapping(build).get("stages"))
+    }
+    models: set[tuple[object, object]] = set()
+    for name in map(str, kinds):
+        entry = _mapping(kinds.get(name))
+        models.add((entry.get("consumption_model"), entry.get("deployment_model")))
+        catalog = str(entry.get("archetype_catalog"))
+        input_name = catalog.removesuffix(".yaml")
+        rules = _mapping(_mapping(docs.get(f"semantics/{catalog}")).get("global_rules"))
+        term = _mapping(terms.get(name))
+        checks = (
+            (
+                rules.get(f"catalog_applies_only_to_product_kind_{name}") is True,
+                f"semantics/{catalog}",
+                f"global_rules.catalog_applies_only_to_product_kind_{name}",
+                "archetype catalog must exist and apply only to its kind",
+            ),
+            (
+                sources.count(f"semantics/{catalog}") == 1,
+                "semantics/canonical_sources.yaml",
+                "sources",
+                "archetype catalog must be registered exactly once",
+            ),
+            (
+                rule_kinds.count(name) == 1,
+                "semantics/architecture_rules.yaml",
+                "rules[].when.product_kind",
+                "exactly one architecture rule per admitted kind",
+            ),
+            (
+                term.get("semantic_class") == "product_kind"
+                and term.get("subtype_of") == "product_kind",
+                VOCABULARY_PATH,
+                f"terms.{name}",
+                "admitted kind must be a product_kind term",
+            ),
+            (
+                all(input_name in stages.get(s, []) for s in RC055_ARCHETYPE_STAGES),
+                COMPILATION_PROFILES_PATH,
+                "product-build@1.stages",
+                "every stage that resolves archetypes must consume the catalog",
+            ),
+            (
+                all(
+                    input_name
+                    in _list(_mapping(dependency_rules.get(d)).get("depends_on"))
+                    for d in RC055_ARCHETYPE_DEPENDENTS
+                ),
+                "semantics/semantic_dependency_model.yaml",
+                "dependency_rules",
+                "a changed archetype catalog must invalidate what resolves from it",
+            ),
+        )
+        out.extend(
+            (path, field, name, message)
+            for ok, path, field, message in checks
+            if not ok
+        )
+    if len(models) != len(kinds):
+        out.append(
+            (
+                PRODUCT_KINDS_PATH,
+                "kinds",
+                len(models),
+                "two kinds share one consumption and deployment model",
+            )
+        )
+    return out
+
+
+def _rc055_website(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """What the website kind, its archetype and its one target binding must state."""
+    kind = _mapping(
+        _mapping(_mapping(docs.get(PRODUCT_KINDS_PATH)).get("kinds")).get(RC055_KIND)
+    )
+    archetype = _mapping(
+        _rc029_by_id(
+            _mapping(docs.get(f"semantics/{RC055_CATALOG}")).get("archetypes"),
+            RC055_ARCHETYPE,
+        )
+    )
+    bindings = [
+        _mapping(b)
+        for b in _list(
+            _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
+        )
+    ]
+    applicable = [
+        b
+        for b in bindings
+        if b.get("class") == "target"
+        and _mapping(b.get("applies_to")).get("product_kind") == RC055_KIND
+    ]
+    binding = applicable[0] if len(applicable) == 1 else {}
+    target = _mapping(binding.get("target"))
+    realization = _mapping(binding.get("realization"))
+    contract = _mapping(_rc029_contract(docs, "l9.contract/product-kind@1"))
+    kinds, catalog = PRODUCT_KINDS_PATH, "semantics/binding_catalog.yaml"
+    checks = (
+        (
+            {k: kind.get(k) for k in RC055_MODELS} == RC055_MODELS,
+            kinds,
+            "kinds.website",
+            "consumption and deployment model define the kind",
+        ),
+        (
+            kind.get("identity_dimensions") == ["product_identity", "release_identity"]
+            and "no_independent_constellation_runtime_identity"
+            in _list(kind.get("requires")),
+            kinds,
+            "kinds.website.identity_dimensions",
+            "a website holds no runtime or Constellation identity",
+        ),
+        (
+            RC055_KIND_FORBIDDEN <= set(_list(kind.get("forbidden"))),
+            kinds,
+            "kinds.website.forbidden",
+            "website prohibitions removed",
+        ),
+        (
+            RC055_GUARANTEE in _list(contract.get("guarantees")),
+            CONTRACTS_PATH,
+            "contracts[l9.contract/product-kind@1].guarantees",
+            "the contract must state what a website is",
+        ),
+        (
+            "request_time_server_execution" in _list(archetype.get("forbidden")),
+            f"semantics/{RC055_CATALOG}",
+            RC055_ARCHETYPE,
+            "a static client site executes no L9-owned code at request time",
+        ),
+        (
+            [b.get("id") for b in applicable] == [RC055_BINDING],
+            catalog,
+            "bindings",
+            "exactly one target binding applies to a website",
+        ),
+        (
+            binding.get("source_ir") == "implementation_ir"
+            and binding.get("target_ir") == "target_ir"
+            and target.get("technology") == "astro"
+            and "transport_technology" not in target,
+            catalog,
+            RC055_BINDING,
+            "binding must lower implementation_ir to Astro with no transport",
+        ),
+        (
+            RC055_BINDING_RULES <= set(_list(binding.get("rules"))),
+            catalog,
+            f"{RC055_BINDING}.rules",
+            "binding rule removed",
+        ),
+        (
+            realization.get("status") == "unknown"
+            and all(
+                realization.get(k) for k in ("unknown_code", "unknown_owner", "reason")
+            ),
+            catalog,
+            f"{RC055_BINDING}.realization",
+            "realization stays a typed Unknown until a route and page representation is admitted",
+        ),
+    )
+    return [
+        (path, field, RC055_KIND, message)
+        for ok, path, field, message in checks
+        if not ok
+    ]
+
+
+def _rc055_witness() -> dict:
+    return {
+        "schema": "l9.product-topology/v1",
+        "product": {
+            "id": "rc055-witness:product/ordinary-website",
+            "kind": RC055_KIND,
+            "archetype_ref": RC055_ARCHETYPE,
+        },
+        "identity": {
+            "canonical_repository": "Quantum-L9/rc055-ordinary-website",
+            "dimensions": {
+                "product": {"applicable": True},
+                "release": {"applicable": True},
+            },
+        },
+        "consumption": {"model": RC055_MODELS["consumption_model"]},
+        "deployment": {"model": RC055_MODELS["deployment_model"]},
+        "architecture": {"required_pattern_refs": []},
+        "communication": {"constellation_boundary_required": False},
+    }
+
+
+def _evaluate_rc055(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    return _rc055_kind_closure(docs) + _rc055_website(docs)
+
+
+def check_rc055(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    for path, field, value, message in _evaluate_rc055(docs):
+        report.fail("RC-055", path, field, value, message)
+    for field, message in _rc029_topology_coherence(docs, _rc055_witness()):
+        report.fail("RC-055", VALIDATOR_PATH, f"witness.{field}", RC055_KIND, message)
+    if len(report.failures) != before:
+        return
+
+    kinds, bind = PRODUCT_KINDS_PATH, "semantics/binding_catalog.yaml"
+    arch, deps = (
+        "semantics/architecture_rules.yaml",
+        "semantics/semantic_dependency_model.yaml",
+    )
+
+    def kind(d):
+        return d[kinds]["kinds"][RC055_KIND]
+
+    def binding(d):
+        return next(b for b in d[bind]["bindings"] if b.get("id") == RC055_BINDING)
+
+    def stage(d, name):
+        profile = _rc029_by_id(
+            d[COMPILATION_PROFILES_PATH]["profiles"], "l9.compilation/product-build@1"
+        )
+        return next(s for s in profile["stages"] if s["id"] == name)["consumes"]
+
+    cases = [
+        (
+            "kind left out of the admitted set",
+            lambda d: d[kinds]["catalog_status"]["admitted_kinds"].remove(RC055_KIND),
+        ),
+        (
+            "kind admitted without a definition",
+            lambda d: d[kinds]["catalog_status"]["admitted_kinds"].append("sdk"),
+        ),
+        (
+            "kind takes Node's models",
+            lambda d: kind(d).update(
+                consumption_model="remote_invocation",
+                deployment_model="independent_runtime",
+            ),
+        ),
+        (
+            "kind takes Dependency's catalog",
+            lambda d: kind(d).update(archetype_catalog="dependency_archetypes.yaml"),
+        ),
+        (
+            "kind gains runtime identity",
+            lambda d: kind(d)["identity_dimensions"].append("runtime_identity"),
+        ),
+        (
+            "kind drops the Gate prohibition",
+            lambda d: kind(d)["forbidden"].remove("implicit_gate_registration"),
+        ),
+        (
+            "contract guarantee removed",
+            lambda d: _rc029_contract(d, "l9.contract/product-kind@1")[
+                "guarantees"
+            ].remove(RC055_GUARANTEE),
+        ),
+        (
+            "vocabulary term removed",
+            lambda d: d[VOCABULARY_PATH]["terms"].pop(RC055_KIND),
+        ),
+        (
+            "architecture rule removed",
+            lambda d: d[arch].update(
+                rules=[
+                    r
+                    for r in d[arch]["rules"]
+                    if _mapping(r.get("when")).get("product_kind") != RC055_KIND
+                ]
+            ),
+        ),
+        (
+            "catalog unregistered",
+            lambda d: d["semantics/canonical_sources.yaml"].update(
+                sources=[
+                    s
+                    for s in d["semantics/canonical_sources.yaml"]["sources"]
+                    if s["path"] != f"semantics/{RC055_CATALOG}"
+                ]
+            ),
+        ),
+        (
+            "catalog dropped from stage 1",
+            lambda d: stage(d, "product_topology").remove("website_archetypes"),
+        ),
+        (
+            "catalog dropped from invalidation",
+            lambda d: d[deps]["dependency_rules"]["product_archetype_resolution"][
+                "depends_on"
+            ].remove("website_archetypes"),
+        ),
+        (
+            "archetype admits request-time code",
+            lambda d: d[f"semantics/{RC055_CATALOG}"]["archetypes"][0][
+                "forbidden"
+            ].remove("request_time_server_execution"),
+        ),
+        (
+            "second website binding",
+            lambda d: d[bind]["bindings"].append(
+                dict(copy.deepcopy(binding(d)), id="l9.binding/other-website@1")
+            ),
+        ),
+        (
+            "binding applies to node",
+            lambda d: binding(d).update(applies_to={"product_kind": "node"}),
+        ),
+        (
+            "binding gains Gate transport",
+            lambda d: binding(d)["target"].update(
+                transport_technology="gate-sdk-transport"
+            ),
+        ),
+        (
+            "binding claims realization",
+            lambda d: binding(d)["realization"].update(status="provided"),
+        ),
+        (
+            "binding may invent content",
+            lambda d: binding(d)["rules"].remove(
+                "every_route_page_claim_and_asset_comes_from_product_declared_input_and_none_is_invented"
+            ),
+        ),
+    ]
+    witnesses = [
+        (
+            "website declared as remote invocation",
+            "consumption",
+            "model",
+            "remote_invocation",
+        ),
+        (
+            "website with a Dependency archetype",
+            "product",
+            "archetype_ref",
+            "l9.dependency-archetype/semantic-subsystem@1",
+        ),
+        (
+            "website holding runtime identity",
+            "identity",
+            "dimensions",
+            {"runtime": {"applicable": True}},
+        ),
+        (
+            "website claiming the Memory exception",
+            "product",
+            "kind_exception_ref",
+            RC029_EXCEPTION_ID,
+        ),
+    ]
+    rejected = 0
+    for label, mutate in cases:
+        candidate = copy.deepcopy(docs)
+        mutate(candidate)
+        accepted = not _evaluate_rc055(candidate)
+        rejected += not accepted
+        if accepted:
+            report.fail(
+                "RC-055",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    for label, section, field, value in witnesses:
+        topology = _rc055_witness()
+        topology[section][field] = value
+        accepted = not _rc029_topology_coherence(docs, topology)
+        rejected += not accepted
+        if accepted:
+            report.fail(
+                "RC-055",
+                VALIDATOR_PATH,
+                "negative witness",
+                label,
+                "topology was accepted",
+            )
+    if len(report.failures) == before:
+        admitted = ", ".join(map(str, docs[kinds]["catalog_status"]["admitted_kinds"]))
+        report.ok(
+            "RC-055",
+            f"every admitted kind ({admitted}) has a catalog, source, term, architecture rule, stage input and "
+            f"invalidation edge; {RC055_BINDING} is the one target binding of a website and claims no realization; "
+            f"{rejected} negative cases rejected",
+        )
+
+
 # RC-030 Architecture-intelligence projection, source-namespaced composition,
 # payload schemas, and forbidden-constraint criteria (semantic foundation
 # v3.22.0 candidate). The projection profile and the composition profile are
@@ -24823,6 +25284,7 @@ def main(argv: list[str]) -> int:
     check_rc027(docs, report)
     check_rc028(docs, report)
     check_rc029(root, docs, report)
+    check_rc055(docs, report)
     check_rc030(docs, report)
     check_rc032(docs, report)
     check_rc033(docs, report)

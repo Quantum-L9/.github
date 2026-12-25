@@ -43,6 +43,7 @@ requires:
   - product_manifest.schema.yaml
   - product_kinds.yaml
   - dependency_archetypes.yaml
+  - website_archetypes.yaml
   - identity_model.yaml
   - identity_assertion.schema.yaml
   - actor_registry.yaml
