@@ -185,7 +185,7 @@ Registration and checks: `semantics/canonical_sources.yaml` and `semantics/gener
 
 ## Lineage
 
-- Base: v3.63.0 (Quantum-L9/.github#461), subject commit `2eaac7b3de23cb18da50f99d143deec1ed597be3`; assumed admitted for this measurement.
+- Base: v3.63.0, admitted at `main` `1a98aa83a5c71492ea8a5746ebea63de0495783b` (Quantum-L9/.github#461).
 
 ## Replacement basis
 

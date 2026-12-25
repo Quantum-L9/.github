@@ -1,12 +1,12 @@
 # Release Validation v3.64.0
 
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge, and no ADMIT-SUBJECT may be posted for it, before v3.63.0 is admitted.
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge before the owner's own ADMIT-SUBJECT record.
 
 ## Subject
 
 - Candidate subject commit: `17df77b27919668f9e0a000743f8ff99e7324e63`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
 - Approved `semantics/` tree: `c9961be4ea9aadf65636058b4d1e2c57b3e62add`.
-- Subject digest, with v3.63.0 assumed as the admitted predecessor: `sha256:987c6845ebf448200c79807bbc9bc1ad2d93f454f203153bee64a6f8f002fc4f`, by `admission_runtime.derive_subject` from v3.63.0's subject commit `2eaac7b3de23cb18da50f99d143deec1ed597be3`.
+- Subject digest, with v3.63.0 as the admitted predecessor: `sha256:987c6845ebf448200c79807bbc9bc1ad2d93f454f203153bee64a6f8f002fc4f`, by `admission_runtime.derive_subject`, measured on `main` `1a98aa83a5c71492ea8a5746ebea63de0495783b`, where the runtime resolves v3.63.0 as the admitted predecessor.
 - Items (25):
   - 3 new canonical sources: `l9.source/requirement-model@2`, `l9.source/website-archetypes@1` and `l9.source/service-archetypes@1`;
   - 14 changed canonical sources: `affected-strategic-closure-schema@1`, `architecture-rules@1`, `authority-model@1`, `binding-catalog@1`, `compilation-profiles@1`, `domain-consumer-bindings@1`, `product-kinds@1`, `product-topology-schema@1`, `semantic-dependency-model@1`, `strategic-plan-graph-schema@1`, `strategic-plan-revision-candidate-schema@1`, `strategic-planning-episode-schema@1`, `technology-capabilities@1` and `vocabulary@1`;
@@ -18,7 +18,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge, and 
 
 ## When the coordinates change
 
-The values are a forecast. They hold if v3.63.0 is admitted with `semantics/` tree `df4fd546b830fc64f8b89f1ff216be401998ed04`. If `semantics/` below this release changes first, `main` is merged in (never rebased) and the values above and `HASHES.sha256` are measured again. An owner record made before that would name a tree this release will not have.
+The values hold while v3.63.0 (tree `df4fd546b830fc64f8b89f1ff216be401998ed04`) is the highest admitted release. If `semantics/` below this release changes first, `main` is merged in (never rebased) and the values above and `HASHES.sha256` are measured again. An owner record made before that would name a tree this release will not have.
 
 ## Content
 

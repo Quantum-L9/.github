@@ -39,7 +39,7 @@ The owner admits or refuses all five together. If one is refused, the others are
 
 ## Order
 
-This release follows v3.63.0 (#461) and is built on its head. **It must not merge, and no ADMIT-SUBJECT may be posted for it, before v3.63.0 is admitted.** The digest in `RELEASE_VALIDATION.md` assumes v3.63.0 admitted with `semantics/` tree `df4fd546b830fc64f8b89f1ff216be401998ed04`.
+v3.63.0 (#461) is admitted. The commit, tree and digest in `RELEASE_VALIDATION.md` are measured on `main` `1a98aa83a5c71492ea8a5746ebea63de0495783b`, where v3.63.0 is the highest admitted release. This release must not merge before the owner's own ADMIT-SUBJECT record.
 
 The v3.63.0 record reserves ADR-054 and RC-051 for #444. They are used here for that part.
 
