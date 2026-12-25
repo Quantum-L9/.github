@@ -22,6 +22,7 @@
 - { name: "needs:triage", color: "ededed", description: "Awaiting maintainer review" }
 - { name: "needs:info", color: "ededed", description: "Blocked on the reporter; eligible for stale" }
 - { name: "needs:external", color: "ededed", description: "Blocked on another repository or vendor; exempt from stale" }
+- { name: "needs:operator", color: "b60205", description: "Only the operator can do this; Command Center lists it first" }
 - { name: "pinned", color: "fef2c0", description: "Keep open; exempt from stale" }
 - { name: "stale", color: "ededed", description: "No activity; set and cleared by stale.yml" }
 - { name: "advisory", color: "ededed", description: "Advisory report; informs, never blocks (governance-report.yml)" }
