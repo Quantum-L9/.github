@@ -34,6 +34,7 @@ requires:
   - workflow_spec.schema.yaml
   - workflow_calculus.yaml
   - requirement_model.yaml
+  - requirement_model_v2.yaml
   - resolution_model.yaml
   - capability_resolution.yaml
   - architecture_rules.yaml

@@ -15698,6 +15698,10 @@ DOMAIN_BINDING_IDS = tuple(
     # host has exactly the surfaces claude-code-cli and claude-code-web. The
     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
     "l9.domain-consumer-binding/claude-code@2",
+    "l9.domain-consumer-binding/pr-audit@1",
+    "l9.domain-consumer-binding/coding-agent@2",
+    "l9.domain-consumer-binding/claude-code@3",
+    "l9.domain-consumer-binding/cursor@2",
     # Successor of strategic-planner@1 (FND-L3 candidate): the same consumer identity,
     # now carried by skills/l9-strategic-plan/SKILL.md in cursor-governance.
     "l9.domain-consumer-binding/strategic-planner@2",
@@ -16780,7 +16784,8 @@ def _rc034_bindings(
             path,
             "bindings",
             ids,
-            "must declare exactly the seven v1 bindings and the claude-code@2, strategic-planner@2 and gar@2 successors once each",
+            "must declare exactly these bindings once each: "
+            + ", ".join(sorted(DOMAIN_BINDING_IDS)),
             report,
         )
     by_id = {str(b.get("id")): b for b in bindings}
@@ -22841,6 +22846,386 @@ def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-051 (ADR-054; candidate docs/candidates/req-sem-v1, Quantum-L9/.github#330).
+# l9.requirement-model/global@2 is the additive successor of @1. @1 keeps its bytes.
+# @2 carries every @1 requirement class, global rule and hardness value, and every @1
+# closure rule except the one U-06 replaces; its entry contract differs from @1 by
+# exactly the stated delta; every entry field except the identity (id) and the origin
+# (source_ref) is material content; its acceptance cases partition every closure over
+# five facts the ledger defines as data, and every path:line it cites is read through
+# the ledger's own reference frame; every value it leaves UNKNOWN either names its
+# owner or is the one recorded as having none (the declared verifier set), and every
+# proposed rule names who decides it; and nothing in it grants authority. The
+# canonical-JSON pins cover the parsed data, comments excluded, and refuse any other
+# in-place edit of it: a decision on an UNKNOWN is @3.
+RM1_PATH = "semantics/requirement_model.yaml"
+RM2_PATH = "semantics/requirement_model_v2.yaml"
+RM1_DIGEST = "5005bb9490d5323a1a45291a61410978a6f30e77832380e01dc391cdde23d84d"
+RM2_DIGEST = "16fd7f245006433ba1a92d3a4a60764ab6af27026a6f08bb4b689c1a7c9e3aab"
+RC051_REPLACED_CLOSURE_RULE = (
+    "duplicate_semantic_requirements_may_be_canonicalized_without_losing_provenance"
+)
+RC051_ENTRY_DELTA = {
+    "satisfaction_semantics": ("required", None),
+    "satisfaction_criterion_binding": (None, "required"),
+    "evidence_requirement": ("optional", None),
+    "owner": ("optional", "required"),
+    "applicability_conditions": (None, "optional"),
+}
+RC051_FACTS = (
+    "unsupported",
+    "unverified",
+    "unresolved_applicability",
+    "same_identity_conflict",
+    "some_hard_requirement_applicable",
+)
+RC051_RESULTS = frozenset({"admissible", "inadmissible", "unresolved", "UNKNOWN"})
+RC051_NOT_MATERIAL = frozenset({"id", "source_ref"})
+# The one UNKNOWN the ledger records as having no owner. Any other UNKNOWN names one.
+RC051_UNASSIGNED_UNKNOWNS = frozenset(
+    {"evidence_obligation.verifier.declared_verifier_set"}
+)
+RC051_LINE_REFERENCE = re.compile(r"^([^:#]+):\d+(?:-\d+)?$")
+RC051_SOFT_CASE = "does_not_change_the_hard_result"
+
+
+def _rc051_roles(contract: object) -> dict[str, str]:
+    entry = _mapping(contract)
+    return {
+        str(name): role
+        for role in ("required", "optional")
+        for name in _list(entry.get(role))
+    }
+
+
+def _rc051_matches(condition: dict, world: dict[str, bool]) -> bool:
+    for fact, want in condition.items():
+        if fact == "any_of":
+            if not any(world.get(str(f), False) for f in _list(want)):
+                return False
+        elif world.get(fact) is not want:
+            return False
+    return True
+
+
+def _rc051_partition_problems(cases: list[dict]) -> list[str]:
+    hard = [c for c in cases if c.get("result") != RC051_SOFT_CASE]
+    problems = []
+    for bits in range(2 ** len(RC051_FACTS)):
+        world = {f: bool(bits >> i & 1) for i, f in enumerate(RC051_FACTS)}
+        hits = [c for c in hard if _rc051_matches(_mapping(c.get("condition")), world)]
+        if len(hits) != 1:
+            true = [f for f, v in world.items() if v]
+            problems.append(f"{len(hits)} cases match {true or 'no fact'}")
+    return problems
+
+
+def _rc051_unknowns(node: object, path: str = "") -> list[tuple[str, object]]:
+    """(path, stated owner) of every value in *node* that is exactly UNKNOWN.
+
+    The owner of an UNKNOWN ``result`` is its sibling ``result_owner``; the owner of any
+    other key is its sibling ``<key>_owner``.
+    """
+    found: list[tuple[str, object]] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{path}.{key}" if path else str(key)
+            if value == "UNKNOWN" and isinstance(value, str):
+                if key == "result":
+                    found.append((path, node.get("result_owner")))
+                else:
+                    found.append((here, node.get(f"{key}_owner")))
+            else:
+                found.extend(_rc051_unknowns(value, here))
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            found.extend(_rc051_unknowns(item, f"{path}[{index}]"))
+    return found
+
+
+def _rc051_proposed(node: object, path: str = "") -> list[tuple[str, object]]:
+    """(path, stated result_owner) of every mapping whose status is ``proposed``."""
+    found: list[tuple[str, object]] = []
+    if isinstance(node, dict):
+        if node.get("status") == "proposed":
+            found.append((path, node.get("result_owner")))
+        for key, value in node.items():
+            found.extend(_rc051_proposed(value, f"{path}.{key}" if path else str(key)))
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            found.extend(_rc051_proposed(item, f"{path}[{index}]"))
+    return found
+
+
+def _rc051_unassigned(owner: object) -> bool:
+    return isinstance(owner, str) and owner.startswith("unassigned")
+
+
+def _rc051_problems(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """Every relation RC-051 states, without the byte pins."""
+    v1, v2 = _mapping(docs.get(RM1_PATH)), _mapping(docs.get(RM2_PATH))
+    if not v2:
+        return [(RM2_PATH, "file", None, "requirement-model@2 missing or unparsable")]
+    out: list[tuple[str, str, object, str]] = []
+
+    def need(ok: bool, field: str, value: object, why: str) -> None:
+        if not ok:
+            out.append((RM2_PATH, field, value, why))
+
+    need(
+        v2.get("artifact_id") == "l9.requirement-model/global@2",
+        "artifact_id",
+        v2.get("artifact_id"),
+        "must be l9.requirement-model/global@2",
+    )
+    need(
+        v2.get("successor_of") == v1.get("artifact_id"),
+        "successor_of",
+        v2.get("successor_of"),
+        "must name requirement-model@1",
+    )
+    need(
+        v2.get("requirement_classes") == v1.get("requirement_classes"),
+        "requirement_classes",
+        None,
+        "must equal @1",
+    )
+    rules_v2 = _mapping(v2.get("global_rules"))
+    for key, value in _mapping(v1.get("global_rules")).items():
+        need(rules_v2.get(key) == value, "global_rules", key, "@1 rule not carried")
+    closure_v2 = _list(v2.get("closure_rules"))
+    for rule in _list(v1.get("closure_rules")):
+        want = rule != RC051_REPLACED_CLOSURE_RULE
+        need((rule in closure_v2) is want, "closure_rules", rule, "@1 rule delta")
+    entry_v1 = _mapping(v1.get("requirement_entry_contract"))
+    entry_v2 = _mapping(v2.get("requirement_entry_contract"))
+    need(
+        entry_v2.get("hardness_domain") == entry_v1.get("hardness_domain"),
+        "requirement_entry_contract.hardness_domain",
+        entry_v2.get("hardness_domain"),
+        "must equal @1",
+    )
+    before, after = _rc051_roles(entry_v1), _rc051_roles(entry_v2)
+    delta = {
+        k: (before.get(k), after.get(k))
+        for k in set(before) | set(after)
+        if before.get(k) != after.get(k)
+    }
+    need(
+        delta == RC051_ENTRY_DELTA,
+        "requirement_entry_contract",
+        sorted(delta),
+        "must differ from @1 by exactly the stated delta",
+    )
+    material = [
+        str(f)
+        for f in _list(_mapping(v2.get("requirement_identity")).get("material_content"))
+    ]
+    declared = set(after) - RC051_NOT_MATERIAL
+    need(
+        set(material) == declared and len(material) == len(set(material)),
+        "requirement_identity.material_content",
+        sorted(declared ^ set(material)),
+        "must list every entry field except id and source_ref, once each",
+    )
+    aggregation = _mapping(v2.get("acceptance_aggregation"))
+    cases = [_mapping(c) for c in _list(aggregation.get("cases"))]
+    need(
+        tuple(map(str, _list(aggregation.get("facts")))) == RC051_FACTS,
+        "acceptance_aggregation.facts",
+        aggregation.get("facts"),
+        "must be the five closure facts",
+    )
+    definitions = _mapping(aggregation.get("fact_definitions"))
+    need(
+        set(definitions) == set(RC051_FACTS)
+        and all(isinstance(v, str) and v for v in definitions.values()),
+        "acceptance_aggregation.fact_definitions",
+        sorted(map(str, definitions)),
+        "must define each of the five facts, and nothing else",
+    )
+    frame = _mapping(aggregation.get("reference_frame"))
+    files = _mapping(frame.get("files"))
+    need(
+        bool(re.fullmatch(r"[0-9a-f]{40}", str(frame.get("revision") or ""))),
+        "acceptance_aggregation.reference_frame.revision",
+        frame.get("revision"),
+        "must name one exact commit",
+    )
+    for alias, target in files.items():
+        need(
+            target in docs,
+            "acceptance_aggregation.reference_frame.files",
+            alias,
+            "must name a canonical semantic file",
+        )
+    cited = [
+        str(ref)
+        for entry in cases + [_mapping(r) for r in _list(aggregation.get("rules"))]
+        for key in ("decided_by", "consistent_with")
+        for ref in _list(entry.get(key))
+    ]
+    for ref in cited:
+        line = RC051_LINE_REFERENCE.match(ref)
+        need(
+            bool(line) and line.group(1) in files,
+            "acceptance_aggregation.reference_frame",
+            ref,
+            "a cited path:line must resolve through reference_frame.files",
+        )
+    for problem in _rc051_partition_problems(cases)[:3]:
+        need(False, "acceptance_aggregation.cases", problem, "exactly one must match")
+    for case in cases:
+        result = case.get("result")
+        need(
+            result in RC051_RESULTS or result == RC051_SOFT_CASE,
+            "acceptance_aggregation.cases.result",
+            result,
+            "outside hard-constraint@1 outcomes",
+        )
+        basis = "result_owner" if result == "UNKNOWN" else "decided_by"
+        need(
+            bool(case.get(basis)),
+            "acceptance_aggregation.cases",
+            case.get("case"),
+            f"states no {basis}",
+        )
+    unknowns = _rc051_unknowns(v2)
+    for where, owner in unknowns:
+        need(
+            isinstance(owner, str) and bool(owner),
+            where,
+            "UNKNOWN",
+            "an UNKNOWN names its owner, or states that it has none",
+        )
+    unassigned = {where for where, owner in unknowns if _rc051_unassigned(owner)}
+    need(
+        unassigned == RC051_UNASSIGNED_UNKNOWNS,
+        "UNKNOWN without an owner",
+        sorted(unassigned ^ RC051_UNASSIGNED_UNKNOWNS),
+        "exactly the declared verifier set is recorded as having no owner",
+    )
+    for where, owner in _rc051_proposed(v2):
+        need(
+            isinstance(owner, str) and bool(owner) and not _rc051_unassigned(owner),
+            where,
+            "proposed",
+            "a proposed rule names who decides it",
+        )
+    for section in ("satisfaction_evaluation_record", "acceptance_aggregation"):
+        grants = _mapping(_mapping(v2.get(section)).get("authority"))
+        need(
+            bool(grants) and all(v is False for v in grants.values()),
+            f"{section}.authority",
+            grants or None,
+            "must grant nothing",
+        )
+    return out
+
+
+def check_rc051(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    for path, pin in ((RM1_PATH, RM1_DIGEST), (RM2_PATH, RM2_DIGEST)):
+        got = _rc034_digest(_mapping(docs.get(path)))
+        if got != pin:
+            report.fail("RC-051", path, "digest", got[:16], "changed in place")
+    for path, field, value, why in _rc051_problems(docs):
+        report.fail("RC-051", path, field, value, why)
+    if len(report.failures) != before:
+        return
+
+    # Negative controls run on the relations alone, so none is rejected by a pin.
+    def cases(d: dict) -> list:
+        return d[RM2_PATH]["acceptance_aggregation"]["cases"]
+
+    def entry(d: dict) -> dict:
+        return d[RM2_PATH]["requirement_entry_contract"]
+
+    mutations = {
+        "@1 class dropped": lambda d: d[RM2_PATH]["requirement_classes"].pop(
+            "semantic"
+        ),
+        "@1 global rule relaxed": lambda d: d[RM2_PATH]["global_rules"].update(
+            hard_requirements_are_non_compensable=False
+        ),
+        "replaced closure rule restored": lambda d: d[RM2_PATH]["closure_rules"].append(
+            RC051_REPLACED_CLOSURE_RULE
+        ),
+        "criterion binding dropped": lambda d: entry(d)["required"].remove(
+            "satisfaction_criterion_binding"
+        ),
+        "untyped satisfaction restored": lambda d: entry(d)["required"].append(
+            "satisfaction_semantics"
+        ),
+        "acceptance case dropped": lambda d: cases(d).pop(4),
+        "acceptance cases overlap": lambda d: cases(d)[4]["condition"].pop(
+            "same_identity_conflict"
+        ),
+        "UNKNOWN without owner": lambda d: cases(d)[3].pop("result_owner"),
+        "UNKNOWN silently decided": lambda d: cases(d)[5].update(result="admissible"),
+        "foreign acceptance result": lambda d: cases(d)[0].update(result="resolved"),
+        "basis class owner dropped": lambda d: d[RM2_PATH][
+            "equivalence_declaration"
+        ].pop("verification_basis_class_owner"),
+        "applicability conditions not material": lambda d: d[RM2_PATH][
+            "requirement_identity"
+        ]["material_content"].remove("applicability_conditions"),
+        "verifier set owner statement dropped": lambda d: d[RM2_PATH][
+            "evidence_obligation"
+        ]["verifier"].pop("declared_verifier_set_owner"),
+        "verifier set silently given an owner": lambda d: d[RM2_PATH][
+            "evidence_obligation"
+        ]["verifier"].update(declared_verifier_set_owner="requirement_semantic_owner"),
+        "basis class silently left unowned": lambda d: d[RM2_PATH][
+            "equivalence_declaration"
+        ].update(verification_basis_class_owner="unassigned"),
+        "proposed rule owner dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "rules"
+        ][1].pop("result_owner"),
+        "fact definition dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "fact_definitions"
+        ].pop("unsupported"),
+        "reference file alias dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "reference_frame"
+        ]["files"].pop("I"),
+        "reference revision abbreviated": lambda d: d[RM2_PATH][
+            "acceptance_aggregation"
+        ]["reference_frame"].update(revision="aa10386"),
+        "satisfaction grants admission": lambda d: d[RM2_PATH][
+            "satisfaction_evaluation_record"
+        ]["authority"].update(grants_admission=True),
+        "wrong predecessor": lambda d: d[RM2_PATH].update(
+            successor_of="l9.requirement-model/global@2"
+        ),
+        "successor missing": lambda d: d.pop(RM2_PATH),
+    }
+    rejected = 0
+    for label, mutate in mutations.items():
+        d = {
+            RM1_PATH: copy.deepcopy(docs[RM1_PATH]),
+            RM2_PATH: copy.deepcopy(docs[RM2_PATH]),
+        }
+        mutate(d)
+        if _rc051_problems(d):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-051", RM2_PATH, "negative case", label, "mutation was accepted"
+            )
+    if len(report.failures) == before:
+        unknowns = _rc051_unknowns(_mapping(docs.get(RM2_PATH)))
+        unowned = sorted(RC051_UNASSIGNED_UNKNOWNS)
+        report.ok(
+            "RC-051",
+            "requirement-model@2 is @1 (byte-pinned) plus the stated entry-contract delta and one "
+            "replaced closure rule; every entry field except id and source_ref is material content; "
+            "its acceptance cases partition every closure over five defined facts; of its "
+            f"{len(unknowns)} UNKNOWN values {len(unknowns) - len(unowned)} name their owner and "
+            f"{len(unowned)} is recorded as having none ({', '.join(unowned)}); "
+            f"{rejected} negative cases rejected",
+        )
+
+
 # RC-052 (ADR-055). l9.schema/structural-requirements-ir@1 completes the declared
 # l9.structural-requirements-ir/v1 with a closed constraint grammar, and
 # l9.binding/json-schema-2020-12@2 maps every construct of that grammar, and nothing
@@ -27086,6 +27471,7 @@ def main(argv: list[str]) -> int:
     check_rc041(docs, report)
     check_rc048(docs, report)
     check_rc049(root, docs, report)
+    check_rc051(docs, report)
     check_rc052(root, docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)

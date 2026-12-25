@@ -156,6 +156,12 @@ sources:
   canonical: true
   projection_allowed: true
   derivation_allowed: true
+- id: l9.source/requirement-model@2
+  path: semantics/requirement_model_v2.yaml
+  format: yaml
+  canonical: true
+  projection_allowed: true
+  derivation_allowed: true
 - id: l9.source/resolution-model@1
   path: semantics/resolution_model.yaml
   format: yaml
