@@ -347,8 +347,17 @@ class ApplyTests(unittest.TestCase):
 
 #: Stands in for the pinned compiler's CLI, with its binding rule (binding_selection.py,
 #: ADR-0010 there): an explicit binding must be the kind's; with none given, the catalog must
-#: hold exactly one for the declared kind.
-FAKE_COMPILER = """
+#: hold exactly one for the declared kind. A binding that states NAMED_ONLY_RULE is never an
+#: implied choice (implementation.py there, since v0.24.0), so it does not count.
+NAMED_ONLY_RULE = (
+    "is_selected_only_when_named_explicitly_and_is_never_the_implied_choice"
+    "_of_a_product_that_names_no_target_binding"
+)
+FAKE_COMPILER = (
+    f"""
+NAMED_ONLY_RULE = {NAMED_ONLY_RULE!r}
+"""
+    + """
 import json, pathlib, sys, yaml
 def main(argv):
     out = pathlib.Path(argv[argv.index("--output-dir") + 1])
@@ -360,6 +369,9 @@ def main(argv):
             and (b.get("applies_to") or {}).get("product_kind") == kind]
     if "--target-binding" in argv:
         refs = [r for r in refs if r == argv[argv.index("--target-binding") + 1]]
+    else:
+        refs = [b["id"] for b in bindings
+                if b["id"] in refs and NAMED_ONLY_RULE not in (b.get("rules") or ())]
     if len(refs) != 1:
         print("status: refused")
         return 2
@@ -368,6 +380,7 @@ def main(argv):
         json.dumps({"conformance": {"required": True}, "binding": refs[0]}))
     return 0
 """
+)
 
 
 class BirthRequirementsStepTest(unittest.TestCase):
@@ -441,10 +454,23 @@ class BirthRequirementsStepTest(unittest.TestCase):
         }
         self.assertEqual(self.run_step({"kind": "node"}, [second]), (2, "", None))
 
+    def test_a_named_only_binding_is_never_the_implied_choice(self) -> None:
+        named_only = {
+            "id": "l9.binding/other-node@1",
+            "class": "target",
+            "target": {"technology": "python"},
+            "applies_to": {"product_kind": "node"},
+            "rules": [NAMED_ONLY_RULE],
+        }
+        self.assertEqual(
+            self.run_step({"kind": "node"}, [named_only]),
+            (0, "required=true\n", "l9.binding/python-gate-node@1"),
+        )
+
     def test_a_newborn_without_a_product_is_a_no_op(self) -> None:
         self.assertEqual(self.run_step(None), (0, "required=false\n", None))
 
-    def test_the_catalog_holds_exactly_one_target_binding_per_admitted_kind(
+    def test_the_catalog_holds_exactly_one_implied_target_binding_per_admitted_kind(
         self,
     ) -> None:
         """Omitting the flag is exact only while this holds."""
@@ -455,7 +481,9 @@ class BirthRequirementsStepTest(unittest.TestCase):
         kinds = [
             b["applies_to"]["product_kind"]
             for b in load("binding_catalog.yaml")["bindings"]
-            if b.get("class") == "target" and "applies_to" in b
+            if b.get("class") == "target"
+            and "applies_to" in b
+            and NAMED_ONLY_RULE not in (b.get("rules") or ())
         ]
         self.assertCountEqual(kinds, load("product_kinds.yaml")["kinds"])
 
