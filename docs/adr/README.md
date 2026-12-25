@@ -74,8 +74,11 @@ ProductTopology
 - ADR-051: Admission of v3.59.0: autonomy@1 and technical-coordination@3 (Proposed)
 - ADR-052: Admission of v3.60.0: gar@2 and strategic-planner@2 consumer bindings (Proposed)
 - ADR-053: Admission of v3.61.0: evidence reuse in the receipt catalog (Proposed)
+- ADR-055: Admission of v3.63.0: structural-requirements-ir@1 and json-schema-2020-12@2 (Proposed)
+- ADR-056: Provider inputs and pattern role refs in the ProductTopology (v3.63.0, Proposed)
+- ADR-057: Behavior contracts and the bindings that generate behavior (v3.63.0, Proposed)
 
-ADR-001 through ADR-053 are the global semantic decisions. They live in this
+ADR-001 through ADR-053 and ADR-055 through ADR-057 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions

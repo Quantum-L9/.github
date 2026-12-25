@@ -25,6 +25,7 @@ irs:
 - id: l9.structural-requirements-ir/v1
   semantic_class: structural_requirements_ir
   purpose: Structural obligations derived from an admitted contract without inventing unspecified structure.
+  schema: l9.schema/structural-requirements-ir@1
 - id: l9.json-schema-ir/v1
   semantic_class: json_schema_ir
   purpose: JSON-Schema-specific intermediate representation produced from structural requirements under an explicit
@@ -80,6 +81,17 @@ irs:
   purpose: Implementation representation l9.implementation-ir/v1 plus the public programmatic surfaces of a dependency
     product, preserved exactly from the resolved manifest (schema l9.schema/implementation-ir@2). It adds no product
     meaning.
+- id: l9.implementation-ir/v3
+  semantic_class: implementation_ir
+  purpose: Implementation representation l9.implementation-ir/v2 plus the optional behavior-contract reference of a public
+    programmatic surface, so the behavior of a dependency product can be recorded, bound by digest and generated (schema
+    l9.schema/implementation-ir@3). It adds no product meaning.
+- id: l9.behavior-contract/v1
+  semantic_class: behavior_contract
+  purpose: Product-authored declaration of the complete behavior of one interface action or public programmatic surface,
+    named by digest from ProductTopology contracts.behavior and lowered through a target binding that maps generated
+    behavior. It is product semantics that the compiler reads and never derives. It is no law, proof or fixture.
+  schema: l9.schema/behavior-contract@1
 - id: l9.target-ir/v1
   semantic_class: target_ir
   purpose: Concrete target representation immediately preceding deterministic rendering into final artifacts.
@@ -288,6 +300,32 @@ allowed_transitions:
   operations:
   - binding_selection
   - lowering
+- from: l9.provider-binding-ir/v1
+  to: l9.implementation-ir/v3
+  operations:
+  - projection
+  - synthesis
+  - lowering
+  requires_additional_inputs:
+  - l9.port-ir/v1
+- from: l9.product-manifest-ir/v1
+  to: l9.implementation-ir/v3
+  operations:
+  - projection
+  - synthesis
+  - lowering
+- from: l9.implementation-ir/v3
+  to: l9.target-ir/v1
+  operations:
+  - binding_selection
+  - lowering
+- from: l9.behavior-contract/v1
+  to: l9.target-ir/v1
+  operations:
+  - binding_selection
+  - lowering
+  requires_additional_inputs:
+  - implementation_ir
 
 abstraction_rules:
 - ir_must_have_defined_semantics

@@ -60,6 +60,9 @@ dependency_rules:
     - node_archetypes
     - dependency_archetypes
     - technology_profile_semantics
+    - technology_capabilities
+    - binding_catalog
+    - architecture_patterns
     change_effect: product_kind_archetype_requirement_and_resolution_closure_stale
   requirement_closure:
     depends_on:
