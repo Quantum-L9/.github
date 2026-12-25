@@ -13,13 +13,15 @@ realization of one topology (`semantics/product_manifest.schema.yaml`). A
 manifest records what was resolved. Schemas check shape. The compiler carries
 out decisions recorded in these ledgers (`semantics/compiler_contract.yaml`).
 
-`semantics/product_kinds.yaml` admits three ProductKinds. A Node is
+`semantics/product_kinds.yaml` admits four ProductKinds. A Node is
 remote invocation with an independent runtime. A Dependency is installed and
-composed inside a consumer. A Website is retrieved from the public web and
-published as a site artifact with no L9 runtime (ADR-058). SDK is not an admitted kind. Kind follows
+composed inside a consumer. SDK is not an admitted kind. Kind follows
 consumption and deployment. Archetypes specialize a kind:
-`semantics/node_archetypes.yaml`, `semantics/dependency_archetypes.yaml` and
-`semantics/website_archetypes.yaml`.
+`semantics/node_archetypes.yaml` and `semantics/dependency_archetypes.yaml`.
+A Website is retrieved from the public web and published as a site artifact
+with no L9 runtime (ADR-058, `semantics/website_archetypes.yaml`). A Service
+is an independent runtime used directly at an endpoint it operates, outside
+the Constellation (ADR-059, `semantics/service_archetypes.yaml`).
 The only departure is `product_kinds.yaml#kind_exceptions`, which v3.21.0
 admits for the hosted Memory Dependency alone (ADR-011, amendment of
 2026-10-14). It binds by exact product and repository, and RC-029 pins it.
@@ -68,6 +70,7 @@ distribution plane. That plane does not own product meaning. Its map is
 | `semantics/node_archetypes.yaml` | Architecture obligations for a Node |
 | `semantics/dependency_archetypes.yaml` | Architecture obligations for a Dependency |
 | `semantics/website_archetypes.yaml` | Architecture obligations for a Website |
+| `semantics/service_archetypes.yaml` | Architecture obligations for a Service |
 | `semantics/identity_model.yaml` | Identity dimensions and resolution |
 | `semantics/identity_assertion.schema.yaml` | Shape of a resolved identity assertion |
 | `semantics/actor_registry.yaml` | Canonical ActorIdentity IDs and typed historical aliases |

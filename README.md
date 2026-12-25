@@ -20,7 +20,7 @@ compiler carries out decisions recorded in these ledgers
 
 ## What a product declares
 
-`semantics/product_kinds.yaml` admits three ProductKinds. Kind follows
+`semantics/product_kinds.yaml` admits four ProductKinds. Kind follows
 consumption and deployment. It is not inferred from repository shape, package
 format, provider, complexity, or the presence of a process.
 
@@ -29,11 +29,13 @@ format, provider, complexity, or the presence of a process.
 | Node | remote invocation | independent runtime |
 | Dependency | installed, composed inside the consumer | consumer-bound |
 | Website | public web retrieval | published site artifact, no L9 runtime |
+| Service | direct call at an endpoint the product operates | independent runtime outside the Constellation |
 
 SDK is not an admitted kind. Archetypes specialize a kind without redefining
 it: `semantics/node_archetypes.yaml`,
-`semantics/dependency_archetypes.yaml` and
-`semantics/website_archetypes.yaml`.
+`semantics/dependency_archetypes.yaml`,
+`semantics/website_archetypes.yaml` and
+`semantics/service_archetypes.yaml`.
 
 Since v3.21.0, `semantics/product_kinds.yaml#kind_exceptions` holds exactly one
 product-scoped exception (ADR-011, amendment of 2026-10-14). It applies to
