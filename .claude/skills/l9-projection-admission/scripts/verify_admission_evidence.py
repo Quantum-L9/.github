@@ -45,7 +45,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -853,7 +853,7 @@ def _residual_grammar_gaps(residual: str, version: str, adr: str) -> list[str]:
         for key, fmt in (("date", "%Y-%m-%d"), ("timestamp", "%Y-%m-%dT%H:%MZ")):
             if key in values:
                 try:
-                    datetime.strptime(values[key], fmt).replace(tzinfo=timezone.utc)
+                    datetime.strptime(values[key], fmt).replace(tzinfo=UTC)
                 except ValueError:
                     gaps.append(
                         f"residual sentence {key} {values[key]!r} is not a real "
@@ -2015,7 +2015,7 @@ def source_class_schema_gaps(
     results = native_strict_violations(compiler_src, [(v, d) for _, v, d in pairs])
     return [
         f"{ref}: payload schema (native strict, {cls}): {violation}"
-        for (cls, _, _), found in zip(pairs, results)
+        for (cls, _, _), found in zip(pairs, results, strict=True)
         for violation in found
     ]
 

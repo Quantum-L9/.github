@@ -14,14 +14,19 @@ on:
       - "ops/register-birth.py"
       - "ops/test-register-birth.py"
       - "ops/register-org-repository.py"
+      - "ops/registry-admission.py"
+      - "ops/test-registry-admission.py"
       - "ops/test-register-org-repository.py"
       - "ops/admit-profiles.py"
+      - ".github/workflows/profile-admission.yml"
       - "ops/test-admit-profiles.py"
       - "scripts/validate-semantics.py"
       - "scripts/birth-runner/**"
       - "semantics/**"
       - "docs/**"
       - ".github/workflows/registration-e2e.yml"
+      - ".github/workflows/registry-admission.yml"
+      - ".github/workflows/registry-owner-line.yml"
   push:
     branches:
       - main
@@ -48,6 +53,7 @@ jobs:
         suite:
           - ops/test-register-birth.py
           - ops/test-register-org-repository.py
+          - ops/test-registry-admission.py
           - ops/test-admit-profiles.py
     steps:
       - name: Checkout
