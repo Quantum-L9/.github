@@ -1,0 +1,284 @@
+# CANDIDATE — not admitted, not registered. Envelope style of semantics/composed_projection.schema.yaml.
+#
+# Every object and every `items` block below declares `type: object`. The repository's interpreter
+# (scripts/fixture_conformance_ir.py schema_violations) applies `required` and `properties` only
+# under that type, so an untyped `items` block checks nothing (evidence/gap.md, observation O1).
+# The hostile documents this shape refuses, and the ones only `rules` can refuse, are in
+# evidence/probe.md.
+schema: l9.schema-definition/v1
+artifact_id: l9.schema/domain-composition-result@1
+canonical: true
+type: object
+required:
+  - schema
+  - binding
+  - governing_revision
+  - revision_compatibility
+  - members
+  - not_activated
+  - contracts
+  - criteria
+  - outcome
+  - unresolved
+  - generated_by
+  - result_digest
+properties:
+  schema:
+    const: l9.domain-composition-result/v1
+  binding:
+    # the_domain_consumer_binding_id_and_binding_digest_are_recorded
+    type: object
+    required:
+      - ref
+      - digest
+    properties:
+      ref:
+        type: semantic_ref
+      digest:
+        type: semantic_digest          # binding_digest_rule.candidate.yaml
+  governing_revision:
+    # source_repository_and_source_commit_are_recorded. The revision at which the binding record
+    # and the two governing contracts were resolved.
+    type: object
+    required: &revision_required
+      - repository
+      - commit
+    properties: &revision_properties
+      repository:
+        type: string
+      commit:
+        type: string
+  revision_compatibility:
+    # every_member_resolves_against_one_governing_revision_or_an_explicit_compatibility
+    # _declaration_between_its_revisions. Empty when every member revision equals
+    # governing_revision. Otherwise one entry per declaration relied on. No admitted artifact is
+    # such a declaration today (README, "What this pack does not decide"), so a set across two
+    # revisions records its revisions in members[].revision and is `unresolved` on that requirement.
+    type: array
+    items:
+      type: object
+      required:
+        - declaration_ref
+        - declaration_digest
+        - revisions
+      properties:
+        declaration_ref:
+          type: semantic_ref
+        declaration_digest:
+          type: semantic_digest
+        revisions:
+          type: array
+          min_items: 2
+          items:
+            type: object
+            required: *revision_required
+            properties: *revision_properties
+  members:
+    # every_member_names_an_exact_domain_profile_id_profile_digest_canonical_source_coordinates
+    # _source_digests_and_output_schema. One entry per required domain and per conditional domain
+    # whose (profile, activation) pair was requested, in the binding's declared order.
+    type: array
+    min_items: 1
+    items:
+      type: object
+      required:
+        - profile_ref
+        - profile_digest
+        - composition_profile_ref
+        - composition_profile_digest
+        - composition_digest
+        - output_schema
+        - revision
+        - sources
+        - activation
+        - engines
+      properties:
+        profile_ref:
+          type: semantic_ref
+        profile_digest:
+          type: semantic_digest
+        composition_profile_ref:
+          # The composition profile whose composes.projection_profile equals profile_ref.
+          type: semantic_ref
+        composition_profile_digest:
+          type: semantic_digest
+        composition_digest:
+          type: semantic_digest
+        output_schema:
+          type: string
+        revision:
+          # The revision this member's sources and profiles were resolved at.
+          type: object
+          required: *revision_required
+          properties: *revision_properties
+        sources:
+          # each_canonical_artifact_id_and_canonical_artifact_digest_is_recorded
+          type: array
+          min_items: 1
+          items:
+            type: object
+            required:
+              - source_ref
+              - source_digest
+            properties:
+              source_ref:
+                type: semantic_ref
+              source_digest:
+                type: semantic_digest
+        activation:
+          # `required`, or the activation condition the binding declares for this profile.
+          type: string
+        engines:
+          # the_projection_and_composition_engine_identity_and_version_are_recorded, for the
+          # engines that produced this member: producer_identity of its projection receipts and
+          # of its composition receipt.
+          type: object
+          required:
+            - projection
+            - composition
+          properties:
+            projection:
+              type: array
+              min_items: 1
+              items:
+                type: object
+                required: &engine_required
+                  - compiler
+                  - version
+                properties: &engine_properties
+                  compiler:
+                    type: string
+                  version:
+                    type: string
+            composition:
+              type: object
+              required: *engine_required
+              properties: *engine_properties
+  not_activated:
+    # conditional_domains_activate_only_under_a_declared_activation_condition: a conditional
+    # domain whose (profile, activation) pair was not requested is listed here, is not a member
+    # and is not evaluated.
+    type: array
+    items:
+      type: object
+      required:
+        - profile_ref
+        - activation_condition
+      properties:
+        profile_ref:
+          type: semantic_ref
+        activation_condition:
+          type: string
+  contracts:
+    # each_governing_composition_contract_id_and_its_catalog_digest_are_recorded. This pack reads
+    # "catalog digest" as the source_digest of semantics/contracts.yaml at governing_revision; no
+    # admitted ledger defines the term (README, "What this pack does not decide").
+    type: array
+    min_items: 2
+    items:
+      type: object
+      required:
+        - ref
+        - catalog_digest
+      properties:
+        ref:
+          type: semantic_ref
+        catalog_digest:
+          type: semantic_digest
+  criteria:
+    # Keyed by the six `requires` items of l9.contract/domain-composition-compatibility@1
+    # (semantics/contracts.yaml:1387-1392), all six required, so a result that leaves a
+    # requirement out is refused by shape. A successor of the contract needs a successor of this
+    # schema.
+    type: object
+    required:
+      - every_member_names_an_exact_domain_profile_id_profile_digest_canonical_source_coordinates_source_digests_and_output_schema
+      - every_member_resolves_against_one_governing_revision_or_an_explicit_compatibility_declaration_between_its_revisions
+      - an_identity_bearing_record_selected_by_two_members_is_canonically_equivalent_and_has_one_owner
+      - every_required_member_and_its_required_semantic_dependencies_resolve_without_undeclared_substitution
+      - every_material_unresolved_input_of_any_member_remains_unresolved_in_the_result
+      - members_carrying_different_claim_classes_are_kept_distinct
+    properties:
+      every_member_names_an_exact_domain_profile_id_profile_digest_canonical_source_coordinates_source_digests_and_output_schema: &criterion
+        type: object
+        required:
+          - result
+          - evidence
+        properties:
+          result:
+            enum:
+              - satisfied
+              - violated
+              - unresolved
+          evidence:
+            # What was read or compared to reach the result, or the missing rule, coordinate or
+            # evidence that left it unresolved.
+            type: array
+            min_items: 1
+            items:
+              type: string
+      every_member_resolves_against_one_governing_revision_or_an_explicit_compatibility_declaration_between_its_revisions: *criterion
+      an_identity_bearing_record_selected_by_two_members_is_canonically_equivalent_and_has_one_owner: *criterion
+      every_required_member_and_its_required_semantic_dependencies_resolve_without_undeclared_substitution: *criterion
+      every_material_unresolved_input_of_any_member_remains_unresolved_in_the_result: *criterion
+      members_carrying_different_claim_classes_are_kept_distinct: *criterion
+  outcome:
+    # outcomes of l9.contract/domain-composition-compatibility@1 (semantics/contracts.yaml:1407-1410).
+    enum:
+      - compatible
+      - incompatible
+      - unresolved
+  unresolved:
+    # every_material_unresolved_input_of_any_member_remains_unresolved_in_the_result, and every
+    # unresolved coordinate of the binding record itself, each with what it blocks.
+    type: array
+    items:
+      type: object
+      required:
+        - origin
+        - coordinate
+        - reason
+      properties:
+        origin:
+          # The binding ref, or the profile_ref of the member the input belongs to.
+          type: semantic_ref
+        coordinate:
+          type: string
+        reason:
+          type: string
+        blocks:
+          # Copied from the binding record's `unresolved` entry when origin is the binding.
+          type: string
+  generated_by:
+    # the_projection_and_composition_engine_identity_and_version_are_recorded, for the engine that
+    # ran this evaluation. Field name and shape of semantics/projection_artifact.schema.yaml:28-32.
+    # compiler and version equal producer_identity of the evaluation receipt.
+    type: object
+    required:
+      - engine_contract
+      - compiler
+      - version
+    properties:
+      engine_contract:
+        type: semantic_ref
+      compiler:
+        type: string
+      version:
+        type: string
+  result_digest:
+    type: semantic_digest
+rules:
+  # Proposed. Shape cannot state these; a validator must. evidence/probe.md shows each of the
+  # first eight refusing a document the shape accepts.
+  - criteria_has_exactly_the_six_requires_items_of_the_compatibility_contract_as_keys_and_no_other_key
+  - compatible_requires_every_criterion_to_be_satisfied
+  - any_violated_criterion_makes_the_outcome_incompatible
+  - any_unresolved_criterion_without_a_violated_one_makes_the_outcome_unresolved
+  - an_unresolved_entry_that_blocks_binding_activation_makes_the_outcome_unresolved_unless_a_criterion_is_violated
+  - a_profile_is_a_member_at_most_once_and_is_never_both_a_member_and_not_activated
+  - a_member_revision_that_differs_from_governing_revision_is_named_by_a_recorded_compatibility_declaration_or_the_revision_criterion_is_not_satisfied
+  - contracts_names_each_of_the_two_governing_composition_contracts_exactly_once
+  - generated_by_equals_the_producer_identity_of_the_evaluation_receipt
+  - the_result_carries_no_member_payload
+  - the_result_is_derived_and_noncanonical
+  - the_result_grants_no_permission_or_action_authority
