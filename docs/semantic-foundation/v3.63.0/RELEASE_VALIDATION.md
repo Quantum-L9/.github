@@ -1,17 +1,17 @@
 # Release Validation v3.63.0
 
-Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). **HELD behind v3.62.3 (Quantum-L9/.github#416). This release must not merge, and no ADMIT-SUBJECT may be posted for it, before v3.62.1 (#443), v3.62.2 (#445) and v3.62.3 (#416) are admitted.**
+Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge before the owner's own ADMIT-SUBJECT record.
 
 ## Subject
 
 - Candidate subject commit: `2eaac7b3de23cb18da50f99d143deec1ed597be3`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
 - Approved `semantics/` tree: `df4fd546b830fc64f8b89f1ff216be401998ed04`.
-- Items: schemas `behavior_contract.schema.yaml`, `implementation_ir_v3.schema.yaml` and `structural_requirements_ir.schema.yaml` (new); canonical sources `l9.source/binding-catalog@1`, `l9.source/ir-catalog@1`, `l9.source/product-topology-schema@1` and `l9.source/semantic-dependency-model@1` (changed, additive). `discover_admission_subject.py`, measured from #416 at `80b3dd0c`, reports these seven and nothing else, with no gap, no revision and no required dependency.
-- Subject digest, with v3.62.3 as the admitted predecessor: `sha256:b5005c13a53aed3a6c9d481a841cd5e77bcef1fd7f1d103d481709640530711c` (11 registration records), by `admission_runtime.derive_subject`, measured from #416 at `80b3dd0cee024ef620874aee267177c0ae7607f2` (open and not admitted; assumed for this measurement).
+- Items: schemas `behavior_contract.schema.yaml`, `implementation_ir_v3.schema.yaml` and `structural_requirements_ir.schema.yaml` (new); canonical sources `l9.source/binding-catalog@1`, `l9.source/ir-catalog@1`, `l9.source/product-topology-schema@1` and `l9.source/semantic-dependency-model@1` (changed, additive). `discover_admission_subject.py`, measured from v3.62.3, reports these seven and nothing else, with no gap, no revision and no required dependency.
+- Subject digest, with v3.62.3 as the admitted predecessor: `sha256:b5005c13a53aed3a6c9d481a841cd5e77bcef1fd7f1d103d481709640530711c` (11 registration records), by `admission_runtime.derive_subject`, measured on `main` `d1caeeb889284e907abd078a666d02e0096acf13`, where the runtime resolves v3.62.3 as the admitted predecessor.
 
-## Coordinates that are not final
+## When the coordinates change
 
-v3.62.1, v3.62.2 and v3.62.3 are undecided. The values hold if v3.62.3 is admitted with the `semantics/` it has at `80b3dd0c` (tree `cd0942cb1747f42593b2be6dbbc96cd372b2d7e8`). If `semantics/` below this release changes first, `main` is merged in (never rebased) and the values above and `HASHES.sha256` are measured again. An owner record made before that would name a tree this release will not have.
+The values hold while v3.62.3 (tree `cd0942cb1747f42593b2be6dbbc96cd372b2d7e8`) is the highest admitted release. If `semantics/` below this release changes first, `main` is merged in (never rebased) and the values above and `HASHES.sha256` are measured again. An owner record made before that would name a tree this release will not have.
 
 ## Content
 
@@ -35,4 +35,4 @@ v3.62.1, v3.62.2 and v3.62.3 are undecided. The values hold if v3.62.3 is admitt
 
 ## Admission state
 
-Not admitted; pending the repository owner, and held behind #443, #445 and #416.
+Not admitted; pending the repository owner.

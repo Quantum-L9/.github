@@ -175,7 +175,7 @@ Registration and checks: `semantics/generic_compiler_manifest.yaml` lists the th
 
 ## Lineage
 
-- Assumed base: v3.62.3 (Quantum-L9/.github#416 at `80b3dd0cee024ef620874aee267177c0ae7607f2`, open and not admitted; assumed for this measurement).
+- Base: v3.62.3, admitted at `main` `d1caeeb889284e907abd078a666d02e0096acf13` (Quantum-L9/.github#416).
 
 ## Replacement basis
 

@@ -23,7 +23,7 @@ The consequence is that the owner admits or refuses all three together. If one i
 
 ## Order
 
-**HELD behind v3.62.3 (Quantum-L9/.github#416). This release must not merge, and no ADMIT-SUBJECT may be posted for it, before v3.62.1 (#443), v3.62.2 (#445) and v3.62.3 (#416) are admitted.** The commit, tree and digest in `RELEASE_VALIDATION.md` are measured on #416 at `80b3dd0c`.
+v3.62.1 (#443), v3.62.2 (#445) and v3.62.3 (#416) are admitted. The commit, tree and digest in `RELEASE_VALIDATION.md` are measured on `main` `d1caeeb889284e907abd078a666d02e0096acf13`, where v3.62.3 is the highest admitted release. This release must not merge before the owner's own ADMIT-SUBJECT record.
 
 ## Not in this release
 
