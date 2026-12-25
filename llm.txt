@@ -16,9 +16,10 @@ Do not copy `semantics/` into a product repository. Cite `artifact_id`. The comp
 - [Contracts](semantics/contracts.yaml): the single global contract catalog
 - [Invariants](semantics/invariants.yaml): global invariants
 - [Product topology schema](semantics/product_topology.schema.yaml): shape of the authoritative product contract
-- [Product kinds](semantics/product_kinds.yaml): Node and Dependency; kind follows consumption and deployment; one product-scoped exception (hosted Memory Dependency)
+- [Product kinds](semantics/product_kinds.yaml): Node, Dependency and Website; kind follows consumption and deployment; one product-scoped exception (hosted Memory Dependency)
 - [Node archetypes](semantics/node_archetypes.yaml): architecture obligations for a Node
 - [Dependency archetypes](semantics/dependency_archetypes.yaml): architecture obligations for a Dependency
+- [Website archetypes](semantics/website_archetypes.yaml): architecture obligations for a Website
 - [Identity model](semantics/identity_model.yaml): identity dimensions stay distinct
 - [Identity assertion schema](semantics/identity_assertion.schema.yaml): shape of a resolved identity assertion
 - [Product manifest schema](semantics/product_manifest.schema.yaml): shape of a derived realization

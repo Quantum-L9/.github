@@ -21,7 +21,7 @@ derivation:
       admission: canonical_active
     - artifact: contracts.yaml
       artifact_id: l9.contracts/global@1
-      sha256: 6c3b72233ff41e9919bb186d2f1bd3efdabdb81cabd638956452b623bec8c700
+      sha256: 964ac9161726b27f53aa56f1521c843403fbe47c170f7f8cc47b52e86901ad5a
       item_count: 32
       admission: canonical_active
   rule: >

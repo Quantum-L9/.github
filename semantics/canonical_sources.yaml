@@ -216,6 +216,12 @@ sources:
   canonical: true
   projection_allowed: true
   derivation_allowed: true
+- id: l9.source/website-archetypes@1
+  path: semantics/website_archetypes.yaml
+  format: yaml
+  canonical: true
+  projection_allowed: true
+  derivation_allowed: true
 - id: l9.source/identity-model@1
   path: semantics/identity_model.yaml
   format: yaml

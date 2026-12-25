@@ -82,6 +82,10 @@ ProductTopology
 ADR-001 through ADR-057 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
+Proposed and held behind other releases, so not yet in the sequence above:
+
+- ADR-058: Website is a ProductKind, realized by one static-site target binding (Proposed)
+
 ## Domain decisions
 
 [`template.md`](./template.md) is for a decision a domain repository makes
