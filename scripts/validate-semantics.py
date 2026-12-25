@@ -7773,6 +7773,41 @@ RC024_AUTHORITY_DEFINITION = (
     "Explicitly granted authority to create, revise, or supersede the Strategy represented by the Strategic Plan "
     "within a bounded scope."
 )
+# What a strategic_authority_ref names (v3.68.0+). The candidate and graph digests cover the
+# reference, and the human decision names those digests, so the reference names the authority
+# itself. The whole block is pinned: a key or rule added beside these could widen the grant.
+RC024_AUTHORITY_ID = "l9.authority/strategic"
+RC024_AUTHORITY_BLOCK = {
+    "id": RC024_AUTHORITY_ID,
+    "definition": RC024_AUTHORITY_DEFINITION,
+    "strategy_concept_ref": "strategic_cognition_model.yaml#concepts.strategy",
+    "grant_must_be_explicit": True,
+    "may_not_be_inferred_from": [
+        "reasoning_capability",
+        "projection_consumption",
+        "metacognitive_output",
+    ],
+    "strategic_authority_ref_resolves_to": RC024_AUTHORITY_ID,
+    "grant": {
+        "granted_by_actor_kind": "human",
+        "granted_to_role": "plan_keeper",
+        "form": "explicit_human_decision_admitting_one_exact_revision_candidate",
+        "binds": ["plan_ref", "candidate_digest", "proposed_graph_digest"],
+        "bounded_scope": "scope_of_the_bound_strategic_plan_graph",
+        "standing_grant_permitted": False,
+    },
+    "inherits_rules": ["admission_rules", "human_authority", "escalation_rules"],
+    "rules": [
+        "strategic_authority_ref_names_this_authority_and_never_a_grant_decision_or_holder",
+        "strategic_authority_ref_with_any_other_value_is_unresolved",
+        "resolving_strategic_authority_ref_does_not_prove_a_grant",
+        "grant_is_external_to_the_candidate_and_graph_whose_digests_it_binds",
+        "changed_candidate_or_proposed_graph_always_requires_a_new_human_decision",
+        "grant_with_empty_or_unresolved_graph_scope_grants_nothing",
+        "grant_does_not_confer_ownership_of_strategic_intent",
+        "agent_may_not_grant_or_originate_strategic_authority",
+    ],
+}
 RC024_GHOSTS = {
     "maintained_strategic_direction",
     "revise_strategic_direction_within_explicitly_granted_strategic_authority",
@@ -7853,6 +7888,28 @@ def _evaluate_rc024(docs: dict[str, dict], report: Report) -> None:
             "strategic_authority.grant_must_be_explicit",
             authority.get("grant_must_be_explicit"),
             "Strategic Authority must be explicitly granted",
+        )
+    if (
+        authority.get("id") != RC024_AUTHORITY_ID
+        or authority.get("strategic_authority_ref_resolves_to") != RC024_AUTHORITY_ID
+    ):
+        report.fail(
+            "RC-024",
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+            authority.get("strategic_authority_ref_resolves_to"),
+            "a strategic_authority_ref must resolve to Strategic Authority itself, never to a grant",
+        )
+    if {
+        **authority,
+        "definition": _rc024_norm(authority.get("definition")),
+    } != RC024_AUTHORITY_BLOCK:
+        report.fail(
+            "RC-024",
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+            authority.get("grant"),
+            "Strategic Authority must be granted only by an explicit human decision for one exact revision candidate, with nothing declared beside it",
         )
 
     resolution = _mapping(
@@ -7944,6 +8001,123 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
     )
 
     case = copy.deepcopy(docs)
+    del case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "strategic_authority_ref_resolves_to"
+    ]
+    cases.append(
+        (
+            "Strategic Authority reference resolves to nothing",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "strategic_authority_ref_resolves_to"
+    ] = "operator_decision"
+    cases.append(
+        (
+            "Strategic Authority reference names a decision",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
+        "granted_by_actor_kind"
+    ] = "agent"
+    cases.append(
+        (
+            "an agent grants Strategic Authority",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
+        "standing_grant_permitted"
+    ] = True
+    cases.append(
+        (
+            "standing Strategic Authority grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"]["binds"].remove(
+        "proposed_graph_digest"
+    )
+    cases.append(
+        (
+            "grant not bound to the exact graph",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["rules"].remove(
+        "resolving_strategic_authority_ref_does_not_prove_a_grant"
+    )
+    cases.append(
+        (
+            "a resolved reference proves a grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["delegated_grant"] = {
+        "granted_by_actor_kind": "agent"
+    }
+    cases.append(
+        (
+            "a delegated grant declared beside the grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["rules"].append(
+        "standing_grant_is_permitted_for_the_plan_keeper"
+    )
+    cases.append(
+        (
+            "a rule added that widens the grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "may_not_be_inferred_from"
+    ] = []
+    cases.append(
+        (
+            "Strategic Authority inferable from capability",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
     case[STRATEGY_MODEL_PATH]["roles"][PLAN_KEEPER]["may"][0] = (
         "revise_strategic_direction_within_explicitly_granted_strategic_authority"
     )
@@ -8019,6 +8193,45 @@ PLAN_GRAPH_SCHEMA_PATH = "semantics/strategic_plan_graph.schema.yaml"
 PLAN_GRAPH_SCHEMA_ID = "l9.schema/strategic-plan-graph@1"
 PLAN_GRAPH_SOURCE_ID = "l9.source/strategic-plan-graph-schema@1"
 PLAN_GRAPH_SCOPE = "l9_global_strategic_plan_graph_schema"
+# Initialization and digest coverage (v3.68.0). The absent revision is the declared
+# predecessor of an initial revision; its graph digest is the semantic digest of the
+# JSON value null, derived here and never restated.
+PLAN_ABSENT_REVISION_REF = "l9.strategic-plan-revision/absent@1"
+PLAN_ABSENT_GRAPH_DIGEST = "sha256:" + hashlib.sha256(b"null").hexdigest()
+PLAN_INITIAL_REVISION_RULES = {
+    "revision_without_predecessor_revision_ref_is_initial_revision_of_its_plan_lineage",
+    "plan_lineage_admits_at_most_one_initial_revision",
+    "absent_revision_may_not_appear_as_revision_ref_or_predecessor_revision_ref",
+}
+PLAN_SEMANTIC_DIGEST_REF = (
+    "projection_engine_contract.yaml#binding_conventions.semantic_digest"
+)
+
+
+def _plan_digest_rule(field: str) -> str:
+    return f"{field}_is_semantic_digest_of_this_document_without_its_{field}_field"
+
+
+def _plan_digest_coverage(
+    rule_id: str, path: str, schema: dict, field: str, report: Report
+) -> None:
+    """The schema declares what its own digest field covers, and by which digest form."""
+    if (
+        _plan_digest_rule(field) not in _list(schema.get("semantic_rules"))
+        or _mapping(schema.get("governed_by")).get("digest_ref")
+        != PLAN_SEMANTIC_DIGEST_REF
+        or _mapping(_mapping(schema.get("properties")).get(field)).get("type")
+        != "semantic_digest"
+    ):
+        report.fail(
+            rule_id,
+            path,
+            "semantic_rules.digest_coverage",
+            sorted(_list(schema.get("semantic_rules"))),
+            f"{field} must be declared as the semantic digest of the document without that field",
+        )
+
+
 FEDERATED_GRAPH_PATTERN_ID = "l9.pattern/federated-authority-graphs@1"
 PLAN_GRAPH_REQUIRED = {
     "schema",
@@ -8292,6 +8505,34 @@ def _rc025_schema(docs: dict[str, dict], report: Report) -> None:
             revisions,
             "Plan revision identity, immutability, lineage, and digest binding must remain closed",
         )
+    if not all(revisions.get(rule) is True for rule in PLAN_INITIAL_REVISION_RULES):
+        report.fail(
+            "RC-025",
+            PLAN_GRAPH_SCHEMA_PATH,
+            "revision_rules.initial_revision",
+            revisions,
+            "the initial revision of a Plan lineage must stay the one revision without a predecessor",
+        )
+    absent = _mapping(revisions.get("absent_revision"))
+    if (
+        absent.get("meaning") != "no_revision_of_the_plan_lineage_has_been_admitted"
+        or absent.get("revision_ref") != PLAN_ABSENT_REVISION_REF
+        or absent.get("graph_digest") != PLAN_ABSENT_GRAPH_DIGEST
+        or absent.get("graph_digest_basis") != "semantic_digest_of_the_json_value_null"
+        or absent.get("is_strategic_plan_revision") is not False
+        or absent.get("may_be_serialized_or_admitted_as_strategic_plan_graph")
+        is not False
+    ):
+        report.fail(
+            "RC-025",
+            PLAN_GRAPH_SCHEMA_PATH,
+            "revision_rules.absent_revision",
+            absent,
+            "the absent revision must stay a declared non-revision whose digest is the semantic digest of null",
+        )
+    _plan_digest_coverage(
+        "RC-025", PLAN_GRAPH_SCHEMA_PATH, graph, "graph_digest", report
+    )
 
 
 def _rc025_registration(docs: dict[str, dict], report: Report) -> None:
@@ -8494,6 +8735,47 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
         x for x in case[registry_path]["sources"] if x.get("id") != PLAN_GRAPH_SOURCE_ID
     ]
     cases.append(("schema registration removed", case, registry_path, "sources"))
+    case = copy.deepcopy(docs)
+    case[model]["revision_rules"][
+        "plan_lineage_admits_at_most_one_initial_revision"
+    ] = False
+    cases.append(
+        ("second initial revision", case, model, "revision_rules.initial_revision")
+    )
+    case = copy.deepcopy(docs)
+    case[model]["revision_rules"]["absent_revision"]["is_strategic_plan_revision"] = (
+        True
+    )
+    cases.append(
+        (
+            "absent revision becomes a revision",
+            case,
+            model,
+            "revision_rules.absent_revision",
+        )
+    )
+    case = copy.deepcopy(docs)
+    case[model]["revision_rules"]["absent_revision"]["graph_digest"] = (
+        "sha256:" + "0" * 64
+    )
+    cases.append(
+        (
+            "absent revision digest is not the digest of null",
+            case,
+            model,
+            "revision_rules.absent_revision",
+        )
+    )
+    case = copy.deepcopy(docs)
+    case[model]["semantic_rules"].remove(_plan_digest_rule("graph_digest"))
+    cases.append(
+        (
+            "graph digest coverage undeclared",
+            case,
+            model,
+            "semantic_rules.digest_coverage",
+        )
+    )
 
     for label, candidate, path, field in cases:
         candidate_report = Report()
@@ -9109,10 +9391,79 @@ def _rc026_registration(docs: dict[str, dict], report: Report) -> None:
             )
 
 
+RC026_INITIAL_CANDIDATE_RULES = {
+    "candidate_whose_predecessor_equals_absent_revision_is_initial_revision_candidate",
+    "initial_revision_candidate_proposed_graph_must_omit_predecessor_revision_ref",
+    "proposed_graph_without_predecessor_revision_ref_requires_absent_revision_predecessor",
+    "absent_revision_predecessor_is_current_only_while_plan_lineage_has_no_admitted_revision",
+}
+RC026_ABSENT_REVISION_REF = (
+    "strategic_plan_graph.schema.yaml#revision_rules.absent_revision"
+)
+RC026_EPISODE_INITIAL_RULE = "episode_over_plan_lineage_without_admitted_revision_binds_absent_revision_as_plan_revision_ref_and_plan_graph_digest"
+RC026_META_VIEW_RULES = {
+    "current_meta_view_ref_is_the_composition_profile_ref_of_one_composed_projection_and_its_digest_is_that_composition_digest",
+    "current_meta_view_is_never_a_strategic_plan_metacognitive_analysis_and_requires_no_metacognitive_reasoner",
+    "episode_without_one_resolvable_composed_projection_as_current_meta_view_is_not_expressible",
+}
+
+
+def _rc026_initialization_and_digests(docs: dict[str, dict], report: Report) -> None:
+    """Initialization, digest coverage and the Current Meta View source (v3.68.0)."""
+    closure = _mapping(docs.get(AFFECTED_CLOSURE_SCHEMA_PATH))
+    episode = _mapping(docs.get(PLANNING_EPISODE_SCHEMA_PATH))
+    candidate = _mapping(docs.get(PLAN_REVISION_CANDIDATE_SCHEMA_PATH))
+    for path, schema, field in (
+        (AFFECTED_CLOSURE_SCHEMA_PATH, closure, "closure_digest"),
+        (PLANNING_EPISODE_SCHEMA_PATH, episode, "episode_digest"),
+        (PLAN_REVISION_CANDIDATE_SCHEMA_PATH, candidate, "candidate_digest"),
+    ):
+        _plan_digest_coverage("RC-026", path, schema, field, report)
+    rules = _mapping(candidate.get("candidate_rules"))
+    if (
+        not all(rules.get(key) is True for key in RC026_INITIAL_CANDIDATE_RULES)
+        or _mapping(candidate.get("governed_by")).get("absent_revision_ref")
+        != RC026_ABSENT_REVISION_REF
+    ):
+        report.fail(
+            "RC-026",
+            PLAN_REVISION_CANDIDATE_SCHEMA_PATH,
+            "candidate_rules.initial_revision",
+            rules,
+            "an initial revision candidate must bind the declared absent revision and nothing else",
+        )
+    episode_rules = set(_list(episode.get("semantic_rules")))
+    if (
+        RC026_EPISODE_INITIAL_RULE not in episode_rules
+        or _mapping(episode.get("governed_by")).get("absent_revision_ref")
+        != RC026_ABSENT_REVISION_REF
+    ):
+        report.fail(
+            "RC-026",
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.initial_revision",
+            sorted(episode_rules),
+            "an episode over a lineage with no admitted revision must bind the declared absent revision",
+        )
+    if (
+        not RC026_META_VIEW_RULES <= episode_rules
+        or _mapping(episode.get("governed_by")).get("current_meta_view_ref")
+        != "strategic_cognition_model.yaml#concepts.current_meta_view"
+    ):
+        report.fail(
+            "RC-026",
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.current_meta_view",
+            sorted(episode_rules),
+            "the Current Meta View must stay one composed projection bound by its profile ref and composition digest",
+        )
+
+
 def _evaluate_rc026(docs: dict[str, dict], report: Report) -> None:
     _rc026_closure(docs, report)
     _rc026_episode(docs, report)
     _rc026_candidate(docs, report)
+    _rc026_initialization_and_digests(docs, report)
     _rc026_meta(docs, report)
     _rc026_semantic_anchors(docs, report)
     _rc026_registration(docs, report)
@@ -9385,6 +9736,71 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
             case,
             STRATEGIC_COGNITION_MODEL_PATH,
             "reasoning_artifacts.strategic_plan_metacognitive_analysis.schema_ref",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["candidate_rules"][
+        "absent_revision_predecessor_is_current_only_while_plan_lineage_has_no_admitted_revision"
+    ] = False
+    cases.append(
+        (
+            "absent predecessor admissible over an admitted lineage",
+            case,
+            PLAN_REVISION_CANDIDATE_SCHEMA_PATH,
+            "candidate_rules.initial_revision",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["semantic_rules"].remove(
+        _plan_digest_rule("candidate_digest")
+    )
+    cases.append(
+        (
+            "candidate digest coverage undeclared",
+            case,
+            PLAN_REVISION_CANDIDATE_SCHEMA_PATH,
+            "semantic_rules.digest_coverage",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[AFFECTED_CLOSURE_SCHEMA_PATH]["governed_by"]["digest_ref"] = (
+        "projection_engine_contract.yaml#binding_conventions.source_digest"
+    )
+    cases.append(
+        (
+            "closure digest takes a second digest form",
+            case,
+            AFFECTED_CLOSURE_SCHEMA_PATH,
+            "semantic_rules.digest_coverage",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLANNING_EPISODE_SCHEMA_PATH]["semantic_rules"].remove(
+        RC026_EPISODE_INITIAL_RULE
+    )
+    cases.append(
+        (
+            "inaugural episode loses its declared absent revision",
+            case,
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.initial_revision",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLANNING_EPISODE_SCHEMA_PATH]["semantic_rules"].remove(
+        "current_meta_view_is_never_a_strategic_plan_metacognitive_analysis_and_requires_no_metacognitive_reasoner"
+    )
+    cases.append(
+        (
+            "Current Meta View made to depend on the Meta-Planner",
+            case,
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.current_meta_view",
         )
     )
 
