@@ -32,14 +32,15 @@ TIMES: collections.Counter[str] = collections.Counter()
 EVAL_KEYS: collections.Counter[str] = collections.Counter()
 TEST_TIMES: list[dict[str, object]] = []
 CURRENT = {"id": ""}
-TEST_COUNTS: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
+TEST_COUNTS: dict[str, collections.Counter[str]] = collections.defaultdict(
+    collections.Counter
+)
 
 
 def classify(args: object) -> str:
     if isinstance(args, (list, tuple)) and args:
         cmd = str(args[0])
         name = Path(cmd).name
-        joined = " ".join(map(str, args[:6]))
         if name == "git" or cmd.endswith("/git"):
             op = str(args[1]) if len(args) > 1 else ""
             if op == "-C" and len(args) > 3:
@@ -169,7 +170,9 @@ def main() -> int:
         "times": {k: round(v, 3) for k, v in TIMES.items()},
         "evaluate_release_unique_keys": len(EVAL_KEYS),
         "evaluate_release_repeated_keys": sum(1 for n in EVAL_KEYS.values() if n > 1),
-        "evaluate_release_repeat_extra_calls": sum(n - 1 for n in EVAL_KEYS.values() if n > 1),
+        "evaluate_release_repeat_extra_calls": sum(
+            n - 1 for n in EVAL_KEYS.values() if n > 1
+        ),
         "evaluate_release_top_repeats": EVAL_KEYS.most_common(25),
         "top_tests": top_tests,
         "top_classes": sorted(
@@ -177,7 +180,9 @@ def main() -> int:
             key=lambda r: r["seconds"],
             reverse=True,
         )[:20],
-        "top_test_counts": {row["id"]: dict(TEST_COUNTS[str(row["id"])]) for row in top_tests},
+        "top_test_counts": {
+            row["id"]: dict(TEST_COUNTS[str(row["id"])]) for row in top_tests
+        },
         "failure_ids": [t.id() for t, _ in result.failures],
         "error_ids": [t.id() for t, _ in result.errors],
     }

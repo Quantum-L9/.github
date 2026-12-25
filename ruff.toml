@@ -1,0 +1,22 @@
+# Ruff policy for the Python this repository runs. The rules are l9-ci-core's
+# presets/python-tooling/ruff.toml; the width is the one this tree is already
+# formatted to.
+line-length = 88
+target-version = "py312"
+force-exclude = true
+extend-exclude = [
+    # Admission candidates and evidence. Their bytes are what an audit or a
+    # SHA256SUMS file recorded, so no formatter or fixer may rewrite them.
+    "docs/**",
+    "L9_SV_Signal_Versioned_Successor_Profiles_v4_2026-11-10/**",
+]
+
+[lint]
+select = ["E", "F", "B", "I", "UP"]
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+# A script imports its siblings after putting scripts/ on sys.path, and the
+# suite's modules bind `load_tests` last, for unittest.
+"scripts/*.py" = ["E402"]
+".claude/skills/l9-projection-admission/tests/**" = ["E402"]
