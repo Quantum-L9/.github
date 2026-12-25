@@ -1,8 +1,6 @@
 {
   "admission_subjects": {
-    "canonical_sources": [
-      "l9.source/repository-registry@1"
-    ],
+    "canonical_sources": [],
     "compiler_artifacts": [],
     "composition_profiles": [],
     "contracts": [],
@@ -15,26 +13,24 @@
     "vocabulary_terms": []
   },
   "admitted_base": {
-    "admission_commit": "218057b03a76f7af51cf51f5cc647831b1de772e",
-    "admitted_semantics_tree": "1643885ea5e6631ed9df2609b305f8ea23a5de87",
+    "admission_commit": "495158144092566708b1c926078984bad6242b0b",
+    "admitted_semantics_tree": "4b6f49cd9d17aa97f654a611a2021631454f2681",
     "adr": null,
-    "release": "v3.62.0",
-    "subject_commit": "218057b03a76f7af51cf51f5cc647831b1de772e",
+    "release": "v3.62.2",
+    "subject_commit": "495158144092566708b1c926078984bad6242b0b",
     "tried": []
   },
-  "base": "218057b03a76f7af51cf51f5cc647831b1de772e",
-  "base_semantics": "218057b03a76f7af51cf51f5cc647831b1de772e",
+  "base": "495158144092566708b1c926078984bad6242b0b",
+  "base_semantics": "495158144092566708b1c926078984bad6242b0b",
   "candidate": "WORKTREE",
   "changed_derived_coordinates": [],
   "gaps": [],
   "identities": {
     "canonical_sources": {
-      "changed": [
-        "l9.source/repository-registry@1"
-      ],
+      "changed": [],
       "new": [],
       "removed": [],
-      "unchanged": 49
+      "unchanged": 50
     },
     "compiler_artifacts": {
       "changed": [],
