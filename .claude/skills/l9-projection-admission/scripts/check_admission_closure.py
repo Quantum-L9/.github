@@ -15,7 +15,9 @@ reports the highest rung every lower rung supports:
                       runs and accepts only as CI evidence bound to HEAD's commit and tree
                       (for a pull-request run, a merge of exactly current main and HEAD), the
                       required workflow path at a commit on its main, the required job, step
-                      and full test scope, and one run id and attempt (`ci_verification`);
+                      and full test scope, and one run id and attempt (`ci_verification`).
+                      A run whose test phase Core left to its nightly ran no `make test`:
+                      it is accepted for setup, validate and check only (CI_DEFERRED_PHASE);
                       the highest release record
                       (subject coverage and the complete SC-008 inventory); the release
                       sequence; or the subject's closure against the admitted base (an omitted
@@ -160,21 +162,26 @@ RELEASES = "docs/semantic-foundation"
 VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # The release-README status grammar (STATUS_LINE ... NOT_ADMITTED) is legacy/status_grammar.
 # Targeted local validation: the gates this script runs itself. `make test`, the full
-# suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*).
+# suite, is not among them: it is CI's, and is proven by CI evidence (see CI_*) only for
+# a run that executed it. A run whose test phase Core left to its nightly never did
+# (CI_DEFERRED_PHASE).
 # `make validate` is not either (M-DIR-FND-315 F02): it re-runs validate-semantics.py,
 # which ``run_validator`` already ran once (and, under GITHUB_ACTIONS, this skill's
 # suite, #405). Its SHA-pin audit is CI's `validate` phase (CI_REQUIRED_PHASES),
 # proven by the same evidence.
 MAKE_GATES = ("check",)
 # The full suite, as a separate obligation: never executed here, only verified from the
-# records of a CI run bound to the exact candidate (ci_verification).
+# records of a CI run bound to the exact candidate (ci_verification). A satisfied run
+# executed it only when its log's PASS line lists `test` (CI_DEFERRED_PHASE).
 CI_SUITE_TARGET = "test"
 CI_EVIDENCE_SCHEMA = "l9.projection-admission-ci-evidence/v1"
-# The required full-suite run on this repository's pull requests: the organization ruleset
-# (21895545) requires the check `Analyze (central Core)` from Core's org-ci.yml at
-# refs/heads/main, whose step `Run repository verification contract` runs `make setup
-# validate check test` and logs the coordinates it ran at (CORE_SHA, REVISION) and the phases
-# it passed. A workflow blob, when the operator names one, must match too.
+# The required run on this repository's pull requests: an organization ruleset (30371789,
+# as read on 2026-12-24) requires the check `Analyze (central Core)` from
+# Core's org-ci.yml at refs/heads/main. Its step `Run repository verification contract` runs
+# `make setup validate check`, and `make test` only on an event whose test phase Core does
+# not leave to its nightly (CI_DEFERRED_PHASE below: today no pull request, merge group or
+# push runs it). It logs the coordinates it ran at (CORE_SHA, REVISION) and the phases it
+# passed. A workflow blob, when the operator names one, must match too.
 CI_DEFAULT_REQUIREMENT: dict[str, Any] = {
     "workflow_repository": "Quantum-L9/l9-ci-core",
     "workflow_path": ".github/workflows/org-ci.yml",
@@ -183,13 +190,31 @@ CI_DEFAULT_REQUIREMENT: dict[str, Any] = {
     "step": "Run repository verification contract",
     "log_scope": "core-repository-verification",
 }
-# The phases the full suite must have passed, read from the Core verification line.
+# The phases the run must have passed, read from the Core verification line (`test` may be
+# absent only as CI_DEFERRED_PHASE allows).
 CI_REQUIRED_PHASES = ("setup", "validate", "check", "test")
+# Since 2026-12-21 Core runs no test phase on a pull request, merge group or push and leaves
+# `make test` to its nightly (l9-ci-core docs/test-phase-nightly.md, TEST-NIGHTLY). `test` may
+# be absent only when Core's own log says so for the run's event. The obligation then attests
+# setup, validate and check; every suite in CI_SUITES is still proven by Core's receipt.
+CI_DEFERRED_PHASE = "test"
+CORE_TEST_DEFERRED = re.compile(
+    r"^TEST-NIGHTLY: no test phase on (?P<event>[a-z_]+); the nightly full suite runs it$"
+)
+# Core's record of whether the scope base was proven passed (l9-ci-core
+# run-repository-verification `_summarise_base_proof`). It says nothing about which tests
+# ran ("record only"), so it never narrows the scope. Every other `pr-test-scope:` line
+# without the words `full test phase` does: a subset, a skip, a delta.
+CORE_SCOPE_BASE_RECORD = re.compile(
+    r"^pr-test-scope: base (?:[0-9a-f]{1,40}|unknown) "
+    r"(?:proven by merge_group run \S+ \([^()]*\)|unproven \(.*\)); record only$"
+)
 CI_FAILED = frozenset({"failure", "timed_out", "startup_failure"})
 CI_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
 CI_RECEIPT_TYPE = "l9.receipt/validation@1"
 # Suites whose full-suite obligation is separate from the CI run's own scope. A satisfied run
 # attests only what it executed: `make test` runs the candidate's repo-test recipe (Repo.mk),
+# `make validate` its repo-validate recipe when Core left the test phase to its nightly,
 # or an in-repository workflow runs its step's `run:` text. A suite that neither that text nor
 # a script it names refers to was not executed in CI and stays unresolved.
 CI_SUITES: dict[str, str] = {
@@ -2416,8 +2441,8 @@ def run_validator(repo: Path) -> dict[str, Any]:
 def run_make_gates(repo: Path) -> dict[str, Any]:
     """Targeted local validation: `make check` (MAKE_GATES); the validator runs once, apart.
 
-    `make test`, the full suite, is never run here: it is a separate obligation proven by
-    CI evidence bound to the candidate (ci_verification).
+    `make test`, the full suite, is never run here: it is a separate obligation, proven by
+    CI evidence bound to the candidate only when that run executed it (ci_verification).
     """
     if shutil.which("make") is None:
         raise InputError("make is not installed; the repository gates cannot run")
@@ -2499,8 +2524,12 @@ def _log_values(lines: list[str], name: str) -> set[str]:
     return set(_log_entries(lines, name))
 
 
-def _core_scope(lines: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
-    """The scope Core's verification step reports it ran, and why it is narrower if it is."""
+def _core_scope(
+    lines: list[str], event: str
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """The scope Core's verification step reports it ran, and why it is narrower if it is.
+
+    `test_phase: nightly` marks a run whose test phase Core left to its nightly."""
     passes = [m for m in (CORE_PASS.match(ln.strip()) for ln in lines) if m]
     if len(passes) != 1:
         return None, [f"{len(passes)} Core verification PASS lines in the job log"]
@@ -2515,15 +2544,27 @@ def _core_scope(lines: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
     if scope["mode"] != "required":
         narrower.append(f"verification mode is {scope['mode']}, not required")
     missing = [p for p in CI_REQUIRED_PHASES if p not in phases]
-    if missing:
+    deferred = [m for m in (CORE_TEST_DEFERRED.match(ln.strip()) for ln in lines) if m]
+    if missing == [CI_DEFERRED_PHASE] and {m["event"] for m in deferred} == {event}:
+        scope["test_phase"] = "nightly"
+    elif missing:
         narrower.append("phases not run: " + ", ".join(missing))
     for ln in lines:
         text = ln.strip()
-        if text.startswith("pr-test-scope:") and "full test phase" not in text:
+        if (
+            text.startswith("pr-test-scope:")
+            and "full test phase" not in text
+            and not CORE_SCOPE_BASE_RECORD.match(text)
+        ):
             narrower.append(f"the test phase was scoped ({text})")
         if text.startswith("phase test skipped"):
             narrower.append(f"the test phase was skipped ({text})")
     return scope, narrower
+
+
+def _test_deferred(binding: dict[str, Any] | None) -> bool:
+    """Whether the bound run left its test phase to Core's nightly."""
+    return _ci_field(binding, "test_scope", "test_phase") == "nightly"
 
 
 def ci_verification(
@@ -2545,7 +2586,8 @@ def ci_verification(
                    repository; a named blob must match, and an in-repository blob is HEAD's;
       scope        exactly one required job, completed, whose required step ran and, for
                    Core's step, whose log reports PASS in required mode for setup, validate,
-                   check and test with no scoped or skipped test phase;
+                   check and test with no scoped or skipped test phase, or without test
+                   when that log says Core left it to the nightly for the run's event;
       coordinates  every job and the log carry the run's id, attempt and head SHA.
     Outcomes: satisfied; not_satisfied (another or superseded revision, a stale base,
     another workflow, a workflow commit off main, a narrower scope); failed (the run, job or
@@ -2851,13 +2893,18 @@ def ci_verification(
         binding["tested_revision"] = head
         binding["tested_tree"] = tree
     if req.get("log_scope") == "core-repository-verification":
-        scope, narrower = _core_scope(lines)
+        scope, narrower = _core_scope(lines, run["event"])
         binding["test_scope"] = scope
         if scope is None:
             return outcome("unresolved", *narrower)
         if narrower:
             return outcome(
                 "not_satisfied", "the test scope is narrower: " + "; ".join(narrower)
+            )
+        if _test_deferred(binding):
+            result["obligation"] = (
+                f"make setup validate check in CI (make {CI_SUITE_TARGET} is left to "
+                "Core's nightly)"
             )
     else:
         binding["test_scope"] = {"job": req["job"], "step": req["step"]}
@@ -2869,7 +2916,14 @@ def ci_verification(
             "observed": binding["test_scope"],
         }
     )
-    binding["executed_scope"] = executed_scope(repo, head, req, definition, in_repo)
+    binding["executed_scope"] = executed_scope(
+        repo,
+        head,
+        req,
+        definition,
+        in_repo,
+        "validate" if _test_deferred(binding) else CI_SUITE_TARGET,
+    )
     return outcome("satisfied")
 
 
@@ -2912,23 +2966,27 @@ def executed_scope(
     req: dict[str, Any],
     definition: dict[str, Any],
     in_repo: bool,
+    target: str = CI_SUITE_TARGET,
 ) -> dict[str, Any]:
     """What the CI run executed, read from the candidate at HEAD (no test runs).
 
     Core's step runs `make test`, which the make-v1 facade sends to the candidate's
-    repo-test recipe in Repo.mk; an in-repository workflow runs its step's `run:` text.
+    repo-test recipe in Repo.mk (`target` validate, so repo-validate, when Core left the test
+    phase to its nightly); an in-repository workflow runs its step's `run:` text.
     `commands` is that recipe or run text with comments stripped, `argv` the words of each
     command, and `scripts` the repository scripts a command invokes (a word, never free
     text). A source that cannot be read leaves the scope unknown (`commands` None).
+    It is text, not a trace: a command under a shell condition is named whether or not the
+    run reached it, so no entry here proves that a command, or a suite, ran.
     """
     commands: list[str] | None = None
     if not in_repo:
-        source = f"Repo.mk repo-test (make {CI_SUITE_TARGET})"
+        source = f"Repo.mk repo-{target} (make {target})"
         text = run_git(repo, "show", f"{head}:Repo.mk")
         if text.returncode == 0:
             lines = text.stdout.splitlines()
             for i, line in enumerate(lines):
-                if re.match(r"^repo-test\s*:", line):
+                if re.match(rf"^repo-{target}\s*:", line):
                     body = []
                     for rest in lines[i + 1 :]:
                         if not rest.startswith("\t"):
@@ -2958,10 +3016,10 @@ def executed_scope(
     argv = [_argv(c) or [] for c in commands or []]
     scripts = sorted(
         {
-            _repo_path(w)
+            _repo_path(w.rstrip(";"))
             for words in argv
             for w in words
-            if CI_SCRIPT.fullmatch(_repo_path(w))
+            if CI_SCRIPT.fullmatch(_repo_path(w.rstrip(";")))
         }
     )
     return {"source": source, "commands": commands, "argv": argv, "scripts": scripts}
@@ -3562,7 +3620,8 @@ CORE_RECEIPT_KEYS = (
     "completeness", "obligations", "verdict", "raw_report", "errors",
 )  # fmt: skip
 CORE_PHASE_STATUSES = ("pass", "fail", "not_run", "unknown")
-CORE_SUITE_ACTIONS = ("full", "scoped", "none", "not_run", "unknown")
+#: ``nightly``: the event ran no test phase and Core's nightly runs it (l9-ci-core#748).
+CORE_SUITE_ACTIONS = ("full", "scoped", "none", "nightly", "not_run", "unknown")
 CORE_RAW_REPORT_KEYS = ("phases", "test_scope", "expected_tests")
 CORE_COUNT_FIELDS = (
     "collected",
@@ -3872,7 +3931,17 @@ def core_receipt_verdict(
             f"Core's receipt reports the run failed ({result}): "
             + "; ".join(open_obligations)
         ]
-    if result != "pass" or open_obligations:
+    # A run that left its test phase to the nightly never reads pass: Core reports
+    # tests_passed unknown and the verdict incomplete (l9-ci-core#748). That one open
+    # obligation is about the phase that did not run. The suite's own phase is judged
+    # below from its status, counts and completeness, as strictly as in any other run.
+    deferred = _ci_field(receipt, "selected_suite", "action") == "nightly"
+    if deferred:
+        still_open = [o["id"] for o in obligations if o.get("status") != "satisfied"]
+        accepted = result == "incomplete" and still_open == ["tests_passed"]
+    else:
+        accepted = result == "pass" and not open_obligations
+    if not accepted:
         return "unresolved", [
             f"Core's receipt verdict is {result!r}: "
             + ("; ".join(open_obligations) or "")
@@ -3921,6 +3990,13 @@ def core_receipt_verdict(
     # Core's scope decides only the final phase; an earlier phase always runs whole.
     # A measured final phase must therefore have been selected in full.
     suite = receipt["selected_suite"]
+    if (suite["action"] == "nightly") != _test_deferred(binding):
+        return "unresolved", [
+            (
+                f"Core's receipt says the test phase was {suite['action']!r}, and the bound "
+                f"log says {'nightly' if _test_deferred(binding) else 'it ran'}"
+            )
+        ]
     if phase is final and suite["action"] != "full":
         return "unresolved", [
             (
@@ -4127,7 +4203,7 @@ def ci_suite_obligations(
             ]
             found["core_receipt_verdicts"] = [
                 {"artifact": e["artifact"].get("name"), "status": v[0], "reasons": v[1]}
-                for e, v in zip(found["core_receipts"], receipts)
+                for e, v in zip(found["core_receipts"], receipts, strict=True)
             ]
             found["core_receipts"] = [e["artifact"] for e in found["core_receipts"]]
             if receipts:
@@ -4173,8 +4249,11 @@ def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
             "base_revision": binding.get("base_revision"),
             "event": binding.get("event"),
         },
+        # The commands are recipe or step text (executed_scope): the claim is that the run
+        # passed, never that each named command ran.
         "claim": (
-            f"the CI run's executed scope passed for the exact candidate: "
+            "the CI run passed for the exact candidate; the text it ran through (a command "
+            "under a shell condition may not have run, and no suite is proven by it): "
             f"{(binding.get('executed_scope') or {}).get('commands')}"
         ),
         "governing_coordinates": {
@@ -4203,7 +4282,9 @@ def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
         "validator_or_solver_ref": binding.get("workflow_path"),
         "validator_or_solver_version": binding.get("workflow_sha"),
         "validation_profile_or_ruleset_digest": digest(req),
-        "applicable_constraint_refs": [f"make {CI_SUITE_TARGET}"],
+        "applicable_constraint_refs": [
+            f"make {'validate' if _test_deferred(binding) else CI_SUITE_TARGET}"
+        ],
         # error_taxonomy.result_domains.validation; evidence for another subject or workflow
         # is no evaluation of this candidate, so it stays UNKNOWN.
         "result": {"satisfied": "PASS", "failed": "FAIL"}.get(status, "UNKNOWN"),

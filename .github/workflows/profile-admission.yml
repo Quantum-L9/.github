@@ -115,10 +115,12 @@ jobs:
             echo "required=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
+          # No --target-binding: the compiler takes the one binding the product's own locked
+          # catalog holds for its declared kind, and refuses (exit 2) for a kind with none or
+          # several. Naming one here would impose it on every kind.
           PYTHONPATH="${base}/engine/src" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from l9_semantic_compiler.cli import main; raise SystemExit(main(sys.argv[2:]))' \
             "${base}/engine/src" birth-closure \
             --output-dir "${base}/closure" \
-            --target-binding l9.binding/python-gate-node@1 \
             --source-revision "${ROOT_SHA}"
           required="$(python3 -I -c 'import json,sys; print(str(json.load(open(sys.argv[1]))["conformance"]["required"]).lower())' "${base}/closure/birth-requirements.json")"
           echo "required=${required}" >> "${GITHUB_OUTPUT}"

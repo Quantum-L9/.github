@@ -3,13 +3,13 @@
 /**
  * The phase partition of Repo.mk, the repository-owned make-v1 implementation.
  *
- * repo-validate is the SHA-pin and semantic-foundation closure gate; it no
- * longer runs the starter suite. repo-check does not re-run that audit and
+ * repo-validate is the SHA-pin, recorded-ruleset (scripts/verify-pack.sh) and
+ * semantic-foundation closure gate; it no longer runs the starter suite. repo-check does not re-run that audit and
  * does not run a local bytecode guard: tracked bytecode is a Core org check.
  * The SHA-pin audit runs once, in repo-validate.
  * repo-test runs ops/validate-starters.sh — the suite's only run, so a
- * starter-contract change is exercised exactly once even though Core runs
- * all four phases in order. The root Makefile facade routes validate, check
+ * starter-contract change is exercised exactly once across the phases Core
+ * runs (setup, validate and check on a pull request, test nightly). The root Makefile facade routes validate, check
  * and test to those leaves and is never edited here.
  *
  * The witness also reads .github/workflows: a workflow that invoked the
@@ -87,6 +87,19 @@ function assertPartition(mk, facade) {
 		/scripts\/validate-semantics\.py/,
 		"repo-validate keeps the semantic-foundation closure",
 	);
+	// scripts/verify-pack.sh is the only gate on the recorded canonical CI
+	// ruleset (rulesets/l9-canonical-ci-required.json). It runs once, in the
+	// phase Core runs on every pull request.
+	const packRuns = Object.values(phases).reduce(
+		(n, recipe) => n + times(recipe, "scripts/verify-pack.sh"),
+		0,
+	);
+	assert.strictEqual(
+		times(phases["repo-validate"], "bash scripts/verify-pack.sh"),
+		1,
+		"repo-validate runs scripts/verify-pack.sh",
+	);
+	assert.strictEqual(packRuns, 1, "scripts/verify-pack.sh runs in exactly one phase");
 	assert.doesNotMatch(
 		phases["repo-check"],
 		/ops\/check-no-bytecode\.sh/,
@@ -141,6 +154,7 @@ function assertNoWorkflowRunsTheSuite(workflows) {
 const REGISTRATION_SUITES = [
 	"ops/test-register-birth.py",
 	"ops/test-register-org-repository.py",
+	"ops/test-registry-admission.py",
 	"ops/test-admit-profiles.py",
 ];
 function assertRegistrationSuitesPlaced(starters, workflows) {
@@ -163,6 +177,7 @@ function assertRegistrationSuitesPlaced(starters, workflows) {
 const SINGLE_RUN_INVOCATIONS = [
 	/bash\s+(\.\/)?ops\/audit-sha-pins\.sh/,
 	/python3?\s+(\.\/)?scripts\/validate-semantics\.py/,
+	/bash\s+(\.\/)?scripts\/verify-pack\.sh/,
 ];
 function assertNoWorkflowReRunsAnalyze(workflows) {
 	for (const [name, text] of Object.entries(workflows)) {
@@ -185,7 +200,7 @@ assertNoWorkflowRunsTheSuite(workflowTexts());
 assertRegistrationSuitesPlaced(starters, workflowTexts());
 assertNoWorkflowReRunsAnalyze(workflowTexts());
 console.log(
-	"ok: repo-validate keeps the SHA-pin audit and semantic closure, repo-check re-runs neither, the starter suite runs exactly once, in repo-test, no workflow names it or re-runs the pin audit or semantic validator, and registration-e2e.yml runs the registration suites",
+	"ok: repo-validate keeps the SHA-pin audit, scripts/verify-pack.sh and semantic closure, repo-check re-runs neither, the starter suite runs exactly once, in repo-test, no workflow names it or re-runs the pin audit or semantic validator, and registration-e2e.yml runs the registration suites",
 );
 
 // Negative controls: a partition that moves a phase role must fail.
@@ -231,6 +246,14 @@ assert.throws(
 	() => assertPartition(pinsTwice, facade),
 	assert.AssertionError,
 	"the SHA-pin audit run twice is not caught",
+);
+
+const packGone = mk.replace("\tbash scripts/verify-pack.sh; \\\n", "");
+assert.notStrictEqual(packGone, mk, "negative control did not change its fixture");
+assert.throws(
+	() => assertPartition(packGone, facade),
+	assert.AssertionError,
+	"scripts/verify-pack.sh out of repo-validate is not caught",
 );
 
 assert.throws(
