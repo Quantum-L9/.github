@@ -171,3 +171,20 @@ Its gate, `scripts/check_admission_closure.py` inside the skill, reports the
 highest rung reached: `INCOMPLETE`, `REGISTERED`, `RELEASED_CANDIDATE`,
 `ADMITTED` or `DOWNSTREAM_USABLE`. The gate is evidence. It never admits
 anything itself.
+
+> **2026-12-24 correction (additive; this file is append-only).**
+> "Repository execution" above says "Core runs all four phases in order" and that
+> `make validate` is the SHA-pin audit and semantic-foundation closure gate. Both
+> are superseded.
+>
+> - On a pull request and in the merge queue Core runs `make setup`,
+>   `make validate` and `make check`, in order. It runs `make test` nightly, not
+>   on a pull request (`l9-ci-core` `docs/test-phase-nightly.md`;
+>   `rulesets/README.md` "What it blocks").
+> - `make validate` also runs `scripts/verify-pack.sh`. That script is the only
+>   gate on the recorded canonical CI ruleset
+>   (`rulesets/l9-canonical-ci-required.json`): its targets, required workflow,
+>   required check, pull-request rule and bypass actors. It reads the recorded
+>   file only, never the live ruleset.
+> - `make check` runs no audit of its own; the SHA-pin audit runs once, in
+>   `make validate` (`Repo.mk`, pinned by `ops/test-phase-partition.js`).
