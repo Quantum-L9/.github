@@ -45,6 +45,7 @@ requires:
   - product_kinds.yaml
   - dependency_archetypes.yaml
   - website_archetypes.yaml
+  - service_archetypes.yaml
   - identity_model.yaml
   - identity_assertion.schema.yaml
   - actor_registry.yaml

@@ -7773,7 +7773,7 @@ RC024_AUTHORITY_DEFINITION = (
     "Explicitly granted authority to create, revise, or supersede the Strategy represented by the Strategic Plan "
     "within a bounded scope."
 )
-# What a strategic_authority_ref names (v3.68.0+). The candidate and graph digests cover the
+# What a strategic_authority_ref names (v3.64.0+). The candidate and graph digests cover the
 # reference, and the human decision names those digests, so the reference names the authority
 # itself. The whole block is pinned: a key or rule added beside these could widen the grant.
 RC024_AUTHORITY_ID = "l9.authority/strategic"
@@ -8193,7 +8193,7 @@ PLAN_GRAPH_SCHEMA_PATH = "semantics/strategic_plan_graph.schema.yaml"
 PLAN_GRAPH_SCHEMA_ID = "l9.schema/strategic-plan-graph@1"
 PLAN_GRAPH_SOURCE_ID = "l9.source/strategic-plan-graph-schema@1"
 PLAN_GRAPH_SCOPE = "l9_global_strategic_plan_graph_schema"
-# Initialization and digest coverage (v3.68.0). The absent revision is the declared
+# Initialization and digest coverage (v3.64.0). The absent revision is the declared
 # predecessor of an initial revision; its graph digest is the semantic digest of the
 # JSON value null, derived here and never restated.
 PLAN_ABSENT_REVISION_REF = "l9.strategic-plan-revision/absent@1"
@@ -9409,7 +9409,7 @@ RC026_META_VIEW_RULES = {
 
 
 def _rc026_initialization_and_digests(docs: dict[str, dict], report: Report) -> None:
-    """Initialization, digest coverage and the Current Meta View source (v3.68.0)."""
+    """Initialization, digest coverage and the Current Meta View source (v3.64.0)."""
     closure = _mapping(docs.get(AFFECTED_CLOSURE_SCHEMA_PATH))
     episode = _mapping(docs.get(PLANNING_EPISODE_SCHEMA_PATH))
     candidate = _mapping(docs.get(PLAN_REVISION_CANDIDATE_SCHEMA_PATH))
@@ -12738,6 +12738,8 @@ def _rc029_topology_coherence(
         found.append(
             ("credentials", "credential material may not appear in a ProductTopology")
         )
+    if kind_name == RC055_SERVICE:
+        found.extend(_rc055_service_declarations(topology))
     if kind_name == "dependency":
         node = _mapping(kinds.get("node"))
         if (
@@ -14070,10 +14072,11 @@ def check_rc029(root: Path, docs: dict[str, dict], report: Report) -> None:
             )
 
 
-# RC-055 (ADR-058): the website ProductKind and its one target binding. An
-# admitted kind is closed only when every ledger that decides by kind knows it,
-# so the closure half runs over every admitted kind; the rest pins what website
-# means and that exactly one target binding applies to it.
+# RC-055 (ADR-058, ADR-059): the website and service ProductKinds. An admitted
+# kind is closed only when every ledger that decides by kind knows it, so the
+# closure half runs over every admitted kind. The rest pins what each of the two
+# kinds means, that exactly one target binding applies to a website, and that
+# none applies to a service.
 RC055_KIND = "website"
 RC055_CATALOG = "website_archetypes.yaml"
 RC055_ARCHETYPE = "l9.website-archetype/static-client-site@1"
@@ -14103,6 +14106,82 @@ RC055_ARCHETYPE_DEPENDENTS = (
     "architecture_resolution",
     "product_archetype_resolution",
 )
+RC055_SERVICE = "service"
+RC055_SERVICE_CATALOG = "service_archetypes.yaml"
+RC055_SERVICE_ARCHETYPE = "l9.service-archetype/standalone-service@1"
+RC055_SERVICE_MODELS = {
+    "consumption_model": "direct_service_invocation",
+    "deployment_model": "independent_runtime",
+}
+RC055_SERVICE_GUARANTEE = "service_means_direct_service_invocation_plus_independent_runtime_outside_the_constellation"
+RC055_SERVICE_REQUIRES = {
+    "independent_runtime_identity",
+    "independent_health_and_readiness",
+    "declared_operated_endpoint",
+    "declared_authentication_contract",
+    "explicit_constellation_non_participation",
+    "no_independent_constellation_identity",
+    "every_invoked_l9_product_is_a_declared_relationship",
+    "actor_identity_when_consequential_authorship_exists",
+    "surface_identity_when_multiple_execution_surfaces_exist",
+}
+RC055_SERVICE_FORBIDDEN = {
+    "implicit_gate_registration",
+    "independent_constellation_identity_as_service",
+    "direct_invocation_of_a_node_capability",
+    "gate_admitted_capability_offered_at_a_direct_endpoint",
+    "provider_identity_as_product_identity",
+}
+# The topology lists that declare a contract by its ref.
+RC055_CONTRACT_LISTS = ("public", "consumed", "produced", "required")
+
+
+def _rc055_service_declarations(topology: dict) -> list[tuple[str, str]]:
+    """What one ProductTopology of kind service must state, as far as the file alone shows it.
+
+    Not decided here: what the authentication contract says, and whether every product the
+    service invokes is listed. product_topology.schema.yaml#semantic_rules states both.
+    """
+    found: list[tuple[str, str]] = []
+    communication = _mapping(topology.get("communication"))
+    if communication.get("constellation_boundary_required") is not False:
+        found.append(
+            (
+                "communication.constellation_boundary_required",
+                "a Service states false; an absent value is never read as false",
+            )
+        )
+    entry_modes = _mapping(topology.get("consumption")).get("public_entry_modes")
+    if not _rc055_texts(entry_modes):
+        found.append(
+            (
+                "consumption.public_entry_modes",
+                "a Service declares the endpoint it operates",
+            )
+        )
+    contracts = _mapping(topology.get("contracts"))
+    declared = {
+        ref
+        for name in RC055_CONTRACT_LISTS
+        for ref in _list(contracts.get(name))
+        if isinstance(ref, str)
+    }
+    refs = _mapping(topology.get("security")).get("authentication_contract_refs")
+    if not _rc055_texts(refs) or not set(_list(refs)) <= declared:
+        found.append(
+            (
+                "security.authentication_contract_refs",
+                "a Service names its authentication contract, and the topology declares that contract",
+            )
+        )
+    return found
+
+
+def _rc055_texts(value: object) -> bool:
+    """*value* is a non-empty list of non-empty strings."""
+    return bool(_list(value)) and all(
+        isinstance(item, str) and item.strip() for item in _list(value)
+    )
 
 
 def _rc055_kind_closure(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
@@ -14134,6 +14213,9 @@ def _rc055_kind_closure(docs: dict[str, dict]) -> list[tuple[str, str, object, s
         )
     ]
     terms = _mapping(_mapping(docs.get(VOCABULARY_PATH)).get("terms"))
+    guarantees = _list(
+        _mapping(_rc029_contract(docs, "l9.contract/product-kind@1")).get("guarantees")
+    )
     dependency_rules = _mapping(
         _mapping(docs.get("semantics/semantic_dependency_model.yaml")).get(
             "dependency_rules"
@@ -14180,6 +14262,22 @@ def _rc055_kind_closure(docs: dict[str, dict]) -> list[tuple[str, str, object, s
                 VOCABULARY_PATH,
                 f"terms.{name}",
                 "admitted kind must be a product_kind term",
+            ),
+            (
+                all(
+                    entry.get(model)
+                    in _mapping(_mapping(terms.get(model)).get("admitted_values"))
+                    for model in ("consumption_model", "deployment_model")
+                ),
+                VOCABULARY_PATH,
+                "terms.consumption_model, terms.deployment_model",
+                "the models of an admitted kind must be admitted values",
+            ),
+            (
+                sum(str(g).startswith(f"{name}_means_") for g in guarantees) == 1,
+                CONTRACTS_PATH,
+                "contracts[l9.contract/product-kind@1].guarantees",
+                "the contract must state once what each admitted kind means",
             ),
             (
                 all(input_name in stages.get(s, []) for s in RC055_ARCHETYPE_STAGES),
@@ -14314,6 +14412,128 @@ def _rc055_website(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
     ]
 
 
+def _rc055_service(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """What the service kind and its archetype must state, and that nothing realizes it yet."""
+    kind = _mapping(
+        _mapping(_mapping(docs.get(PRODUCT_KINDS_PATH)).get("kinds")).get(RC055_SERVICE)
+    )
+    archetype = _mapping(
+        _rc029_by_id(
+            _mapping(docs.get(f"semantics/{RC055_SERVICE_CATALOG}")).get("archetypes"),
+            RC055_SERVICE_ARCHETYPE,
+        )
+    )
+    contract = _mapping(_rc029_contract(docs, "l9.contract/product-kind@1"))
+    terms = _mapping(_mapping(docs.get(VOCABULARY_PATH)).get("terms"))
+    model = _mapping(terms.get(RC055_SERVICE_MODELS["consumption_model"]))
+    bound = [
+        b.get("id")
+        for b in map(
+            _mapping,
+            _list(_mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")),
+        )
+        if b.get("class") == "target"
+        and _mapping(b.get("applies_to")).get("product_kind") == RC055_SERVICE
+    ]
+    kinds = PRODUCT_KINDS_PATH
+    checks = (
+        (
+            {k: kind.get(k) for k in RC055_SERVICE_MODELS} == RC055_SERVICE_MODELS,
+            kinds,
+            "kinds.service",
+            "consumption and deployment model define the kind",
+        ),
+        (
+            kind.get("identity_dimensions")
+            == ["product_identity", "release_identity", "runtime_identity"],
+            kinds,
+            "kinds.service.identity_dimensions",
+            "a service holds a runtime identity and no Constellation identity",
+        ),
+        (
+            RC055_SERVICE_REQUIRES <= set(_list(kind.get("requires"))),
+            kinds,
+            "kinds.service.requires",
+            "service requirement removed",
+        ),
+        (
+            RC055_SERVICE_FORBIDDEN <= set(_list(kind.get("forbidden"))),
+            kinds,
+            "kinds.service.forbidden",
+            "service prohibition removed",
+        ),
+        (
+            RC055_SERVICE_GUARANTEE in _list(contract.get("guarantees")),
+            CONTRACTS_PATH,
+            "contracts[l9.contract/product-kind@1].guarantees",
+            "the contract must state what a service is",
+        ),
+        (
+            "product_kind_service_declares_this_value_and_never_remote_invocation"
+            in _list(model.get("rules")),
+            VOCABULARY_PATH,
+            "terms.direct_service_invocation.rules",
+            "the model must stay apart from remote_invocation",
+        ),
+        (
+            "implicit_gate_registration" in _list(archetype.get("forbidden")),
+            f"semantics/{RC055_SERVICE_CATALOG}",
+            RC055_SERVICE_ARCHETYPE,
+            "a standalone service never registers with Gate",
+        ),
+        (
+            not bound,
+            "semantics/binding_catalog.yaml",
+            "bindings",
+            f"no target binding of a service is admitted: {bound}",
+        ),
+    )
+    return [
+        (path, field, RC055_SERVICE, message)
+        for ok, path, field, message in checks
+        if not ok
+    ]
+
+
+def _rc055_service_witness() -> dict:
+    authentication = "rc055-witness:contract/bearer-authentication@1"
+    return {
+        "schema": "l9.product-topology/v1",
+        "product": {
+            "id": "rc055-witness:product/ordinary-service",
+            "kind": RC055_SERVICE,
+            "archetype_ref": RC055_SERVICE_ARCHETYPE,
+        },
+        "identity": {
+            "canonical_repository": "Quantum-L9/rc055-ordinary-service",
+            "dimensions": {
+                "product": {"applicable": True},
+                "release": {"applicable": True},
+                "runtime": {"applicable": True},
+            },
+        },
+        "consumption": {
+            "model": RC055_SERVICE_MODELS["consumption_model"],
+            "public_entry_modes": ["https"],
+        },
+        "deployment": {"model": RC055_SERVICE_MODELS["deployment_model"]},
+        "architecture": {"required_pattern_refs": []},
+        "contracts": {"public": [authentication]},
+        "communication": {"constellation_boundary_required": False},
+        "security": {"authentication_contract_refs": [authentication]},
+        # Reads another product through Gate as a client: calling Gate is not being behind it.
+        "relationships": {
+            "products": [
+                {
+                    "relation": "invoke",
+                    "product_ref": "l9.state",
+                    "contract_ref": "urn:l9:state:StateReadRequest:1.0",
+                }
+            ]
+        },
+    }
+
+
 def _rc055_witness() -> dict:
     return {
         "schema": "l9.product-topology/v1",
@@ -14337,15 +14557,22 @@ def _rc055_witness() -> dict:
 
 
 def _evaluate_rc055(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
-    return _rc055_kind_closure(docs) + _rc055_website(docs)
+    return _rc055_kind_closure(docs) + _rc055_website(docs) + _rc055_service(docs)
 
 
 def check_rc055(docs: dict[str, dict], report: Report) -> None:
     before = len(report.failures)
     for path, field, value, message in _evaluate_rc055(docs):
         report.fail("RC-055", path, field, value, message)
-    for field, message in _rc029_topology_coherence(docs, _rc055_witness()):
-        report.fail("RC-055", VALIDATOR_PATH, f"witness.{field}", RC055_KIND, message)
+    for witness in (_rc055_witness(), _rc055_service_witness()):
+        for field, message in _rc029_topology_coherence(docs, witness):
+            report.fail(
+                "RC-055",
+                VALIDATOR_PATH,
+                f"witness.{field}",
+                witness["product"]["kind"],
+                message,
+            )
     if len(report.failures) != before:
         return
 
@@ -14357,6 +14584,9 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
 
     def kind(d):
         return d[kinds]["kinds"][RC055_KIND]
+
+    def service(d):
+        return d[kinds]["kinds"][RC055_SERVICE]
 
     def binding(d):
         return next(b for b in d[bind]["bindings"] if b.get("id") == RC055_BINDING)
@@ -14467,6 +14697,116 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
                 "every_route_page_claim_and_asset_comes_from_product_declared_input_and_none_is_invented"
             ),
         ),
+        (
+            "model dropped from the vocabulary's admitted values",
+            lambda d: d[VOCABULARY_PATH]["terms"]["deployment_model"][
+                "admitted_values"
+            ].pop("published_site_artifact"),
+        ),
+        (
+            "service takes Node's models",
+            lambda d: service(d).update(consumption_model="remote_invocation"),
+        ),
+        (
+            "service gains Constellation identity",
+            lambda d: service(d)["identity_dimensions"].append(
+                "constellation_identity"
+            ),
+        ),
+        (
+            "service no longer declares its authentication",
+            lambda d: service(d)["requires"].remove("declared_authentication_contract"),
+        ),
+        (
+            "service may offer a Gate-admitted capability directly",
+            lambda d: service(d)["forbidden"].remove(
+                "gate_admitted_capability_offered_at_a_direct_endpoint"
+            ),
+        ),
+        (
+            "service guarantee removed",
+            lambda d: _rc029_contract(d, "l9.contract/product-kind@1")[
+                "guarantees"
+            ].remove(RC055_SERVICE_GUARANTEE),
+        ),
+        (
+            "service model merged with remote_invocation",
+            lambda d: d[VOCABULARY_PATH]["terms"]["direct_service_invocation"].pop(
+                "rules"
+            ),
+        ),
+        (
+            "service archetype may register with Gate",
+            lambda d: d[f"semantics/{RC055_SERVICE_CATALOG}"]["archetypes"][0][
+                "forbidden"
+            ].remove("implicit_gate_registration"),
+        ),
+        (
+            "the Gate binding applied to a service",
+            lambda d: next(
+                b
+                for b in d[bind]["bindings"]
+                if b.get("id") == "l9.binding/python-gate-node@1"
+            ).update(applies_to={"product_kind": RC055_SERVICE}),
+        ),
+    ]
+    # (label, section, field, value); a value of None removes the field.
+    service_witnesses = [
+        (
+            "service declared as remote invocation",
+            "consumption",
+            "model",
+            "remote_invocation",
+        ),
+        ("service without an entry mode", "consumption", "public_entry_modes", []),
+        (
+            "service with the entry mode left out",
+            "consumption",
+            "public_entry_modes",
+            None,
+        ),
+        (
+            "service behind Gate",
+            "communication",
+            "constellation_boundary_required",
+            True,
+        ),
+        (
+            "service that leaves the boundary out",
+            "communication",
+            "constellation_boundary_required",
+            None,
+        ),
+        (
+            "service without an authentication contract",
+            "security",
+            "authentication_contract_refs",
+            [],
+        ),
+        (
+            "service whose authentication contract is declared nowhere",
+            "security",
+            "authentication_contract_refs",
+            ["rc055-witness:contract/undeclared@1"],
+        ),
+        (
+            "service with a Node archetype",
+            "product",
+            "archetype_ref",
+            "l9.node-archetype/authoritative-state@1",
+        ),
+        (
+            "service holding Constellation identity",
+            "identity",
+            "dimensions",
+            {"constellation": {"applicable": True}},
+        ),
+        (
+            "service claiming the Memory exception",
+            "product",
+            "kind_exception_ref",
+            RC029_EXCEPTION_ID,
+        ),
     ]
     witnesses = [
         (
@@ -14508,9 +14848,13 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
                 label,
                 "mutation was accepted",
             )
-    for label, section, field, value in witnesses:
-        topology = _rc055_witness()
+    negatives = [(_rc055_witness, *case) for case in witnesses]
+    negatives += [(_rc055_service_witness, *case) for case in service_witnesses]
+    for build, label, section, field, value in negatives:
+        topology = build()
         topology[section][field] = value
+        if value is None:
+            del topology[section][field]
         accepted = not _rc029_topology_coherence(docs, topology)
         rejected += not accepted
         if accepted:
@@ -14526,7 +14870,9 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
         report.ok(
             "RC-055",
             f"every admitted kind ({admitted}) has a catalog, source, term, architecture rule, stage input and "
-            f"invalidation edge; {RC055_BINDING} is the one target binding of a website and claims no realization; "
+            f"invalidation edge, admitted models and one guarantee; {RC055_BINDING} is the one target binding of a "
+            "website and claims no realization; a service states its boundary, entry mode and authentication "
+            "contract and has no target binding; "
             f"{rejected} negative cases rejected",
         )
 
@@ -20163,6 +20509,21 @@ TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
             "properties.contracts.fields": ["behavior"],
             "product_file_resolution.applies_to": [
                 "properties.contracts.fields.behavior"
+            ],
+        },
+    },
+    {
+        "release": "v3.64.0 (ADR-059)",
+        "digest": "4eb678073cc97e9f019e29d1ea3f7567b01b146462a2b4b1476a18126eb283b7",
+        "reworded": {},
+        "added": {
+            "semantic_rules": [
+                "a_product_of_kind_service_declares_communication_constellation_boundary_required_as_false_and_an_absent_value_is_invalid_never_read_as_false",
+                "a_product_of_kind_service_declares_at_least_one_consumption_public_entry_mode",
+                "a_product_of_kind_service_declares_at_least_one_security_authentication_contract_ref_and_each_names_a_contract_the_topology_declares_under_contracts",
+                "the_authentication_contract_of_a_product_of_kind_service_names_every_deliberately_public_path",
+                "a_product_of_kind_service_names_every_l9_product_it_invokes_in_relationships_products_with_relation_invoke_and_its_contract",
+                "service_topology_rules_change_no_obligation_of_any_other_product_kind",
             ],
         },
     },

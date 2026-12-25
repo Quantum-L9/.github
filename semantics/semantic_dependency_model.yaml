@@ -58,6 +58,7 @@ dependency_rules:
     - capability_semantics
     - product_kinds
     - website_archetypes
+    - service_archetypes
     - node_archetypes
     - dependency_archetypes
     - technology_profile_semantics
@@ -93,6 +94,7 @@ dependency_rules:
     - architecture_rules
     - architecture_patterns
     - website_archetypes
+    - service_archetypes
     - node_archetypes
     - dependency_archetypes
     change_effect: ports_and_product_manifest_stale
@@ -154,6 +156,7 @@ dependency_rules:
     - product_topology
     - product_kind_resolution
     - website_archetypes
+    - service_archetypes
     - node_archetypes
     - dependency_archetypes
     change_effect: architecture_ports_and_manifest_stale

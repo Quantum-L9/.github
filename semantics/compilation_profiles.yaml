@@ -41,6 +41,7 @@ profiles:
     - node_archetypes
     - dependency_archetypes
     - website_archetypes
+    - service_archetypes
     operations:
     - projection
     - validation
@@ -125,6 +126,7 @@ profiles:
     - node_archetypes
     - dependency_archetypes
     - website_archetypes
+    - service_archetypes
     - applicable_contracts
     operations:
     - projection

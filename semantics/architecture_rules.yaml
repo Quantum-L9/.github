@@ -81,6 +81,22 @@ rules:
   - L9-SEM-001
   - L9-IDENTITY-001
   - L9-OWNER-001
+- id: l9.arch-rule/product-kind-service@1
+  when:
+    product_kind: service
+  derive:
+    architecture_obligations:
+    - direct_service_invocation
+    - independent_runtime
+    - independent_runtime_identity
+    - independent_health_and_readiness
+    - declared_authentication_contract
+    - no_independent_constellation_identity
+  source_refs:
+  - L9-SEM-001
+  - L9-IDENTITY-001
+  - L9-OWNER-001
+  - L9-CAPABILITY-001
 - id: l9.arch-rule/product-kind-exception@1
   when:
     requirement: admitted_product_kind_exception

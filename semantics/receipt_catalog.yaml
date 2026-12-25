@@ -20,11 +20,11 @@ derivation:
       admission: canonical_active
     - artifact: contracts.yaml
       artifact_id: l9.contracts/global@1
-      sha256: 964ac9161726b27f53aa56f1521c843403fbe47c170f7f8cc47b52e86901ad5a
+      sha256: a5d28e962a4e9b931bda0c77cd78cebffed37b4591847aa58445bd0a6646c37f
       admission: canonical_active
     - artifact: capabilities.yaml
       artifact_id: l9.capabilities/global@1
-      sha256: 8d752b1bbf57c32864a08e61c7b3e829db0cdbd130882956798a89ce30734119
+      sha256: cec5a58f73ed07c26fe94367f37d7f7289e078b6bc4337742091c929b9d80588
       admission: canonical_active
   rule: >
     Define one global receipt kernel and a bounded family registry without
