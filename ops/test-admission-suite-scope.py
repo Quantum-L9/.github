@@ -292,6 +292,7 @@ class RecipeTests(Repository):
         for name in ("Makefile", "Repo.mk"):
             shutil.copy(ROOT / name, self.root / name)
         self.write("ops/audit-sha-pins.sh", "exit 0\n")
+        self.write("scripts/verify-pack.sh", "exit 0\n")
         self.write("scripts/validate-semantics.py", "")
         self.write(
             f"{SUITE}/test_x.py",
