@@ -412,7 +412,10 @@ function scriptIndexAfter(file, label) {
  * @param {string} o.owner
  * @param {string} o.repo
  * @param {string} o.baseSha    the base commit `git rev-parse` reports
- * @returns {(o?: {status?, branch?, openPRs?, treeMatches?}) => Promise<{calls, names, failures, notices, find}>}
+ * A branch's `messages` are its commits beyond base, oldest first: a message, or
+ * `{message, files, parents}` for a commit whose changes the script reads.
+ * `registrationCurrent`: writing the registration over the branch's tree changes nothing.
+ * @returns {(o?: {status?, branch?, openPRs?, treeMatches?, registrationCurrent?}) => Promise<{calls, names, failures, notices, find}>}
  */
 function makeRegistryPrRunner({
 	script,
@@ -430,6 +433,7 @@ function makeRegistryPrRunner({
 		branch = null,
 		openPRs = [],
 		treeMatches = false,
+		registrationCurrent = false,
 	} = {}) {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), tmpTag));
 		const changed = [
@@ -470,7 +474,14 @@ function makeRegistryPrRunner({
 						if (!branch) throw notFound("no branch");
 						return { data: { object: { sha: branch.sha } } };
 					}),
-					createTree: rec("createTree", () => ({ data: { sha: "new-tree" } })),
+					createTree: rec("createTree", ({ base_tree }) => ({
+						data: {
+							sha:
+								base_tree !== "base-tree" && registrationCurrent
+									? base_tree
+									: "new-tree",
+						},
+					})),
 					createCommit: rec("createCommit", () => ({
 						data: { sha: "f".repeat(40) },
 					})),
@@ -480,11 +491,18 @@ function makeRegistryPrRunner({
 				repos: {
 					compareCommitsWithBasehead: rec("compare", () => ({
 						data: {
-							commits: (branch?.messages || []).map((message) => ({
-								commit: { message },
+							commits: (branch?.messages || []).map((m, i) => ({
+								sha: String(i),
+								commit: { message: m.message ?? m },
 							})),
 						},
 					})),
+					getCommit: rec("repos.getCommit", ({ ref }) => {
+						const { files = [], parents = 1 } = branch.messages[Number(ref)];
+						return {
+							data: { files, parents: Array(parents).fill({ sha: "p" }) },
+						};
+					}),
 				},
 				pulls: {
 					list: rec("pulls.list", () => ({
@@ -551,6 +569,61 @@ function makeRegistryPrRunner({
 }
 
 /**
+ * A registrar and the owner's decision packet on its branch: a stale branch is advanced
+ * without the packet, a current one keeps it, and nothing else passes as a packet.
+ */
+async function assertDecisionPacketRules({ run, subject, baseSha }) {
+	const sha = "9".repeat(40);
+	const message =
+		"feat(admission): v3.62.3 decision packet from the owner's record (issue comment 11)";
+	const packet = {
+		status: "added",
+		filename: "docs/semantic-foundation/v3.62.3/admission-decision.json",
+	};
+	const decided = (change = {}, after = []) => ({
+		branch: {
+			sha,
+			messages: [subject, { message, files: [packet], ...change }, ...after],
+		},
+		openPRs: [7],
+	});
+	const stale = await run(decided());
+	assert.deepStrictEqual(stale.failures, []);
+	assert.deepStrictEqual(stale.find("createCommit").args.parents, [
+		sha,
+		baseSha,
+	]);
+	const first = stale.find("createTree").args;
+	assert.strictEqual(first.base_tree, "base-tree");
+	assert.ok(!first.tree.some((f) => f.path === packet.filename));
+	assert.strictEqual(stale.find("createCommit").args.tree, "new-tree");
+
+	const current = await run({ ...decided(), registrationCurrent: true });
+	assert.deepStrictEqual(current.failures, []);
+	assert.ok(!current.names.includes("createCommit"));
+	assert.ok(!current.names.includes("updateRef"));
+
+	const notPackets = {
+		"another file as well": decided({
+			files: [packet, { status: "modified", filename: "ops/x.py" }],
+		}),
+		"another file": decided({
+			files: [{ status: "added", filename: "ops/x.py" }],
+		}),
+		"a changed packet": decided({ files: [{ ...packet, status: "modified" }] }),
+		"a merge commit": decided({ parents: 2 }),
+		"another message": decided({ message: "fix: hand edit" }),
+		"work after the packet": decided({}, ["fix: hand edit"]),
+	};
+	for (const [label, options] of Object.entries(notPackets)) {
+		const r = await run({ ...options, registrationCurrent: true });
+		assert.strictEqual(r.failures.length, 1, label);
+		assert.match(r.failures[0], /did not author/, label);
+		assert.ok(!r.names.includes("updateRef"), label);
+	}
+}
+
+/**
  * The three rules .github/workflows/pr-gates.yml applies to every PR body, for
  * a generated registry PR body (registration PR #250 failed them before the
  * body carried these sections). The body carries no HTML comments, so its
@@ -598,5 +671,6 @@ module.exports = {
 	loadGovernanceGates,
 	scriptIndexAfter,
 	makeRegistryPrRunner,
+	assertDecisionPacketRules,
 	assertPassesPrGates,
 };

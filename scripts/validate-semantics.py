@@ -6255,8 +6255,9 @@ RC023_REPOSITORY_LIFECYCLES = {"golden-repo": "retired"}
 RC023_GRANDFATHERED_IDS = {"dot-github": ".github"}
 # v3.42.0 (ADR-039): a factory-born entry. The census above stays a pin for the
 # repositories admitted before the factory existed. An entry that carries
-# `birth_provenance` is admitted by the merge of the reviewable PR that
-# `ops/register-birth.py` opens from the factory's attested birth record, so it
+# `birth_provenance` is proposed by the reviewable PR that
+# `ops/register-birth.py` opens from the factory's attested birth record, and
+# admitted by the owner's ADMIT-SUBJECT record on that PR before it merges, so it
 # is checked by shape instead of by a second hand-maintained pin: its id is a
 # function of its coordinate, its provenance names the factory, the receipt
 # schema, the receipt digest and the commits the receipt binds. Provenance is
@@ -6378,8 +6379,8 @@ def rc023_factory_entry_problems(entry: object) -> list[str]:
 
 # v3.43.0 (ADR-040): an organization-admitted entry. A repository created in
 # the organization after v3.43.0 is proposed by ops/register-org-repository.py
-# from the organization listing; the owner's merge of that exact entry admits
-# it. Like a factory-born entry it is checked by shape, not by a second
+# from the organization listing; the owner's ADMIT-SUBJECT record on that pull
+# request, made before the merge, admits it (ops/registry-admission.py). Like a factory-born entry it is checked by shape, not by a second
 # hand-maintained pin. The marker is evidence of the observation that prompted
 # the proposal and confers no authority (L9-EVIDENCE-001).
 RC023_ORG_ADMISSION_BASIS = "organization_completeness"
@@ -11053,7 +11054,7 @@ def _rc037_negative_cases(
         "forbidden_constraints.definitions.obligation_not_admitted_in_a_selected_source",
     )
     case, _, profile = mutated()
-    profile["purpose"] = datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc)
+    profile["purpose"] = datetime.datetime(2026, 12, 1, tzinfo=datetime.UTC)
     add(
         "non-serializable profile entry",
         case,
@@ -16009,7 +16010,7 @@ def _rc034_model(docs: dict[str, dict], report: Report) -> dict[str, dict]:
             "must declare exactly the eight v1 domains once each",
             report,
         )
-    for index, record in enumerate(domains):
+    for record in domains:
         if not isinstance(record, dict):
             continue
         rid = str(record.get("id"))
@@ -17061,7 +17062,7 @@ def _rc034_bindings(
                 _mapping(profile).get("sources")
             ).items():
                 for selector in _mapping(spec).get("selectors") or []:
-                    for node_path, value in (
+                    for _node_path, value in (
                         _rc034_nodes(sources.get(source_class), selector) or []
                     ):
                         if isinstance(value, dict) and isinstance(value.get("id"), str):
@@ -23693,8 +23694,12 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         fn(d, r)
         return d, r
 
-    s = lambda d: d[REPO_SPEC]
-    p = lambda d: d[REPO_SPEC]["properties"]
+    def s(d):
+        return d[REPO_SPEC]
+
+    def p(d):
+        return d[REPO_SPEC]["properties"]
+
     cases = [
         (
             "payload id renamed",
@@ -24220,14 +24225,22 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
         fn(d)
         return d
 
-    v2 = lambda d: d[AUDITOR_V2_SCHEMA_PATH]
-    shape = lambda d, i: v2(d)["source_shapes"][i]
-    prof = lambda d: next(
-        p
-        for p in d[PROFILES_PATH]["projection_profiles"]
-        if p.get("id") == AUDITOR_V2_PROFILE_ID
-    )
-    am = lambda d, name: shape(d, 2)["descriptor"]["fields"][name]
+    def v2(d):
+        return d[AUDITOR_V2_SCHEMA_PATH]
+
+    def shape(d, i):
+        return v2(d)["source_shapes"][i]
+
+    def prof(d):
+        return next(
+            p
+            for p in d[PROFILES_PATH]["projection_profiles"]
+            if p.get("id") == AUDITOR_V2_PROFILE_ID
+        )
+
+    def am(d, name):
+        return shape(d, 2)["descriptor"]["fields"][name]
+
     cases = [
         ("@1 edited in place", lambda d: d[AUDITOR_SCHEMA_PATH].update(purpose="x")),
         (
@@ -25584,9 +25597,14 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
         fn(d, r)
         return d, r
 
-    c = lambda d: d[WORKFLOW_CALCULUS]
-    s = lambda d: d[WORKFLOW_SPEC]
-    srcs = lambda d: d["semantics/canonical_sources.yaml"]["sources"]
+    def c(d):
+        return d[WORKFLOW_CALCULUS]
+
+    def s(d):
+        return d[WORKFLOW_SPEC]
+
+    def srcs(d):
+        return d["semantics/canonical_sources.yaml"]["sources"]
 
     def unregister(source_id):
         return lambda d, r: srcs(d).__setitem__(
@@ -25873,7 +25891,10 @@ def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
         ]
 
     v1, v2 = RC047_SCHEMAS
-    rd = lambda d: d[RC047_RESOLUTION]["result_domain"]
+
+    def rd(d):
+        return d[RC047_RESOLUTION]["result_domain"]
+
     cases = [
         ("v1 enum loses a result", lambda d, r: (enum_of(d, v1).remove("unsat"), r)[1]),
         ("v2 enum loses a result", lambda d, r: (enum_of(d, v2).remove("unsat"), r)[1]),

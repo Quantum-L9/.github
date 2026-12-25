@@ -115,6 +115,15 @@ else
   FAIL=$((FAIL+1))
 fi
 
+# When `make validate` runs the projection-admission suite (needs PyYAML).
+if python3 ops/test-admission-suite-scope.py; then
+  echo "✅ ops/test-admission-suite-scope.py"
+  PASS=$((PASS+1))
+else
+  echo "❌ ops/test-admission-suite-scope.py"
+  FAIL=$((FAIL+1))
+fi
+
 if bash ops/test-ci-signal-output.sh; then
   echo "✅ ops/test-ci-signal-output.sh"
   PASS=$((PASS+1))
