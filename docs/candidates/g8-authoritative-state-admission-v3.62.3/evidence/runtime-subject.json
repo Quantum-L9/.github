@@ -1,0 +1,19 @@
+{
+  "version": "v3.62.3",
+  "approved_semantics_tree": "cd0942cb1747f42593b2be6dbbc96cd372b2d7e8",
+  "candidate_commit": "75e376a2fc4ddb027353478106a539e27265a75e",
+  "main_at_measurement": "495158144092566708b1c926078984bad6242b0b",
+  "measured": {
+    "admitted_predecessor": {
+      "release": "v3.62.2",
+      "admission_commit": "495158144092566708b1c926078984bad6242b0b",
+      "subject_commit": "5d5f78c99e06dbf3521c5a0e4ba58a36b42be4ab"
+    },
+    "subject": [
+      "source_classes:conformance_profiles"
+    ],
+    "subject_digest": "sha256:a6e8a3292d4c7fd42ff331b78608b7001ad635aab40bcb2c102b4985a1550a04",
+    "refusal": null,
+    "owner_line": "ADMIT-SUBJECT v3.62.3 cd0942cb1747f42593b2be6dbbc96cd372b2d7e8 sha256:a6e8a3292d4c7fd42ff331b78608b7001ad635aab40bcb2c102b4985a1550a04 verify=PASS"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "admissible": [
+    {
+      "conformance_class": "core",
+      "digest": "sha256:fc94cd8e4eb7e2df70b76855b8e8f6618e65f16e7c086dcce68f9d6d1cf2f4bf",
+      "distribution_path": "l9_conformance/catalog/fixture-profile-authoritative-state-core-1.yaml",
+      "distribution_repository": "Quantum-L9/l9-conformance",
+      "id": "l9.fixture-profile/authoritative-state-core@1"
+    },
+    {
+      "conformance_class": "capability",
+      "digest": "sha256:b587bf15af621baaecc8e10be7efa58de781bafa36679a743287a05438a090e4",
+      "distribution_path": "l9_conformance/catalog/fixture-profile-authoritative-state-capability-1.yaml",
+      "distribution_repository": "Quantum-L9/l9-conformance",
+      "id": "l9.fixture-profile/authoritative-state-capability@1"
+    },
+    {
+      "conformance_class": "runtime",
+      "digest": "sha256:a9ef89c0ab5e645dd8b965e43f0de613893404a5f9b99615983dfba1857f557e",
+      "distribution_path": "l9_conformance/catalog/fixture-profile-authoritative-state-runtime-1.yaml",
+      "distribution_repository": "Quantum-L9/l9-conformance",
+      "id": "l9.fixture-profile/authoritative-state-runtime@1"
+    },
+    {
+      "conformance_class": "adapter",
+      "digest": "sha256:695340a81a5c5aeb86974140b1d0e87f76fde13147e20923215c12b0629d47a1",
+      "distribution_path": "l9_conformance/catalog/fixture-profile-authoritative-state-adapter-1.yaml",
+      "distribution_repository": "Quantum-L9/l9-conformance",
+      "id": "l9.fixture-profile/authoritative-state-adapter@1"
+    }
+  ],
+  "catalog_index": "l9_conformance/catalog/INDEX.yaml",
+  "changed_paths": [
+    "semantics/projection_profiles.yaml",
+    "docs/semantic-foundation/v3.62.3/MANIFEST.md",
+    "docs/semantic-foundation/v3.62.3/README.md",
+    "docs/semantic-foundation/v3.62.3/RELEASE_VALIDATION.md",
+    "docs/semantic-foundation/v3.62.3/HASHES.sha256"
+  ],
+  "gaps": [],
+  "present": [],
+  "product_ref": "l9.state",
+  "release": "v3.62.3",
+  "status": "proposed"
+}

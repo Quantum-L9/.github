@@ -1,0 +1,10 @@
+{
+  "schema": "l9.projection-admission-subject/v1",
+  "description": "discovered against base 495158144092566708b1c926078984bad6242b0b",
+  "source_classes": [
+    "conformance_profiles"
+  ],
+  "revisions": [
+    "source_classes:conformance_profiles"
+  ]
+}
