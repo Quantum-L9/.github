@@ -1,6 +1,6 @@
 # ADR-054 — Admission of v3.64.0: requirement-model@2, typed satisfaction and equivalence
 
-**Status:** Proposed for semantic-foundation v3.64.0 (ADDITIVE SUCCESSOR CANDIDATE), pending the repository owner. Not accepted. Admission needs the repository owner's explicit decision for the exact subject below (`semantics/authority_model.yaml#admission_rules`). No agent writes that decision.
+**Status:** Proposed for semantic-foundation v3.64.0 (ADDITIVE SUCCESSOR CANDIDATE), pending the repository owner. Not accepted. Admission needs the repository owner's explicit decision for the exact subject of that release (`semantics/authority_model.yaml#admission_rules`). No agent writes that decision.
 
 ## Decision form
 
@@ -22,7 +22,7 @@ Admit one additive ledger, `semantics/requirement_model_v2.yaml` (`l9.requiremen
 
 ## Differences from the audited candidate
 
-The auditor's PASS covers the candidate document. The promoted ledger differs from its `successor_document` in these places, and they are put to the owner with this subject:
+The auditor's PASS covers the candidate document. The promoted ledger differs from its `successor_document` in these places, and they are put to the owner with this release:
 
 1. `requirement_identity.material_content` also lists `applicability_conditions`. The candidate added that field to `requirement_entry_contract` and left it out of material content, so two declarations of one id that differed only there would have merged as one requirement, unreported. That contradicts the ledger's own rule `same_identity_conflict_is_reported_never_resolved_by_order`, its `equivalence_basis` entry `scope_and_applicability_conditions`, and `l9.contract/unknown-and-degradation@1` (no silent conflict reconciliation). Such a pair is now a conflict. Every entry field except `id` (the identity) and `source_ref` (the origin) is material content.
 2. The five acceptance facts are defined in `acceptance_aggregation.fact_definitions`, the reading of a `condition` in `condition_semantics`, and the revision and files behind every `path:line` in `reference_frame`. The candidate stated all three in YAML comments, which no consumer parses and no digest pins. The definitions restate those comments; no case, result or reference changed. One wording is a reading: the comment's "one has unresolved applicability" is recorded as `a_hard_requirement_has_unresolved_applicability`.
@@ -43,16 +43,14 @@ That contract requires `satisfaction_semantics`. This record reads the @2 criter
 
 ## Subject
 
+This decision is one part of release v3.64.0, which has one subject: the union of its parts. `docs/semantic-foundation/v3.64.0/RELEASE_VALIDATION.md` states the release's commit, tree, digest and predecessor, once.
+
 | Item | Value |
 |---|---|
 | Release | v3.64.0 |
-| Candidate subject commit | the commit that carries this record; the pull request states it |
-| Approved `semantics/` tree | `197a804c0302bc89c83b4bb6874d63c3fd25e219` |
-| Assumed predecessor | v3.63.0 (Quantum-L9/.github#437 at its head `c392db716454fba55adada3f80c4628fdecd84f5`; open, not admitted; assumed for this measurement) |
-| Subject digest | `sha256:70405c44baf82e507b0556403f199b9aaa7d278250d65b959bd069cc8afc8506` |
+| Predecessor | v3.63.0 (Quantum-L9/.github#461) |
+| This decision's part | the new source `l9.source/requirement-model@2` (`semantics/requirement_model_v2.yaml`) and its registration |
 | Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
-
-The tree and digest are measured on `main` at `a30754a6` with #437's head `c392db71` merged in and v3.63.0 assumed admitted. This release is held behind v3.62.1 (#443), v3.62.2 (#445) and v3.63.0 (#437). If any of them changes `semantics/` before it is admitted, this record is measured again, and the owner's record names the values measured then.
 
 ## Evidence
 

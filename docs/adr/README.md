@@ -78,13 +78,11 @@ ProductTopology
 - ADR-055: Admission of v3.63.0: structural-requirements-ir@1 and json-schema-2020-12@2 (Proposed)
 - ADR-056: Provider inputs and pattern role refs in the ProductTopology (v3.63.0, Proposed)
 - ADR-057: Behavior contracts and the bindings that generate behavior (v3.63.0, Proposed)
+- ADR-058: Website is a ProductKind, realized by one static-site target binding (v3.64.0, Proposed)
+- ADR-059: Service is a ProductKind, outside the Constellation (v3.64.0, Proposed)
 
-ADR-001 through ADR-057 are the global semantic decisions. They live in this
+ADR-001 through ADR-059 are the global semantic decisions. They live in this
 directory because this repository owns that law.
-
-Proposed and held behind other releases, so not yet in the sequence above:
-
-- ADR-058: Website is a ProductKind, realized by one static-site target binding (Proposed)
 
 ## Domain decisions
 

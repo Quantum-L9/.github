@@ -2,7 +2,7 @@
 
 Not admitted. Decision record: `docs/adr/ADR-058-website-product-kind-and-static-site-target-binding.md`.
 
-The number **v3.69.0 is provisional**: it is the first one no open pull request holds, not the release's place in the order. The release follows v3.62.3 (#416) and the compiler releases re-cut above it (from v3.63.0). It is cut from #416's head `80b3dd0c` and uses nothing from #437, #439, #444 or #457.
+The release record is `docs/semantic-foundation/v3.64.0/`. This change was first cut as v3.69.0 (Quantum-L9/.github#460) on #416's head `80b3dd0c` and is carried there with its semantics unchanged. The proof below was observed on that first cut, with a compiler older than v0.24.0.
 
 ## Proof with the real compiler
 
@@ -50,37 +50,3 @@ Compared between #416 and this candidate with the compiler's own code, on `tests
 | ProductManifest | only revision, lock path, profile digest and its own digest differ | the same |
 
 Both `product-build` runs exit 2 before and after, for the same specimen-owned reasons.
-
-## Regenerating the record
-
-Run from the repository root after merging the release below this one. `V` is the final version, `P` its predecessor. Rename this release's directory and the version named in ADR-058, `README.md`, `RELEASE_VALIDATION.md` and this file first, and commit any `semantics/` merge before measuring.
-
-```bash
-V=v3.69.0 P=v3.62.3
-python3 - "$V" "$P" <<'PY'
-import hashlib, pathlib, re, sys
-version, prior = sys.argv[1:]
-S = pathlib.Path("semantics")
-sha = lambda n: hashlib.sha256((S / n).read_bytes()).hexdigest()
-for name in ("capabilities.yaml", "lifecycle.yaml", "receipt_catalog.yaml"):
-    p = S / name
-    p.write_text(re.sub(r"(- artifact: (\S+\.yaml)\n\s+artifact_id: \S+\n\s+sha256: )[0-9a-f]{64}",
-                        lambda m: m[1] + sha(m[2]), p.read_text()))
-m = pathlib.Path(f"docs/semantic-foundation/{version}/MANIFEST.md")
-files = sorted(S.glob("*.yaml"))
-text = re.sub(r"contains \*\*\d+\*\* canonical semantic YAML files:\n(?:- `semantics/.*`\n)+",
-              f"contains **{len(files)}** canonical semantic YAML files:\n" + "".join(f"- `{f}`\n" for f in files),
-              m.read_text())
-adrs = len(list(pathlib.Path("docs/adr").glob("ADR-*.md")))
-text = re.sub(r"contains \*\*\d+\*\* accepted ADRs", f"contains **{adrs}** accepted ADRs", text)
-m.write_text(re.sub(r"docs/semantic-foundation/v[\d.]+/`, preserved", f"docs/semantic-foundation/{prior}/`, preserved", text))
-PY
-python3 .claude/skills/l9-projection-admission/scripts/discover_admission_subject.py --checkout . \
-  --write-subject docs/candidates/fnd-website-kind/evidence/subject.json
-( sha256sum ./semantics/*.yaml ./docs/adr/ADR-*.md ./docs/adr/README.md
-  cd "docs/semantic-foundation/$V" && sha256sum ./MANIFEST.md ./README.md ./RELEASE_VALIDATION.md
-) | LC_ALL=C sort -k2 > "docs/semantic-foundation/$V/HASHES.sha256"
-python3 scripts/validate-semantics.py
-```
-
-The subject tree and digest in `RELEASE_VALIDATION.md` are then measured again; the HASHES step runs last, after that edit.

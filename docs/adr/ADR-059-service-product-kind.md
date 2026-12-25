@@ -46,15 +46,29 @@ Node, Dependency and the Memory exception are unchanged, record for record.
 
 | Requirement | Proven by |
 |---|---|
-| Consumption and deployment equal the kind's; no Constellation dimension | The compiler today, and RC-055 on its witness |
-| `communication.constellation_boundary_required` is present and `false` | Law in the topology schema, RC-055 on its witness. The compiler must enforce it on a product |
-| `consumption.public_entry_modes` is not empty | The same |
+| Consumption and deployment equal the kind's; the archetype is the kind's; no Constellation dimension | `product-build` of the compiler today, and RC-055 on its witness |
+| `communication.constellation_boundary_required` is present and `false` | The same. `product-build` fails `authority_boundaries_valid` when the value is absent or `true` |
+| `consumption.public_entry_modes` is not empty | Law in the topology schema, and RC-055 on its witness. The compiler must enforce it on a product; v0.24.0 does not |
 | `security.authentication_contract_refs` is not empty, and the topology declares each contract under `contracts` | The same |
 | The authentication contract names each deliberately public path | Law only. It needs the contract's text, which the topology does not hold |
 | Every L9 product the service invokes is in `relationships.products` with relation `invoke` and its contract | Law only. The schema declares no shape for a relationship entry, so no key can be checked. Completeness is a reviewer's comparison with the configured addresses |
 | No direct call of a Node capability; no Gate-admitted capability offered directly | A reviewer. No single file shows it |
 
-This repository's validator reads ledgers and its own witnesses, never a product. Until the compiler enforces the topology rules, only a reviewer does.
+This repository's validator reads ledgers and its own witnesses, never a product. Until the compiler enforces a topology rule, only a reviewer does.
+
+## Qualified with a real product
+
+l9-semantic-compiler-engine v0.24.0, in a scratch copy with its authority pins moved to this candidate and both new catalogs pinned. The topologies were written in scratch from each repository's own files; nothing was written to either repository.
+
+| Product | `product-lock` | `product-build` |
+|---|---|---|
+| `Quantum-L9/l9-command-center@b6f65e52` | exit 0, verified | kind, archetype, identity, boundary and conformance classes resolve. Not resolved as a whole: see below |
+| `Quantum-L9/SEO-Bot@2f967424`, a scratch specimen its owner has not declared | exit 0, verified | the same |
+
+- `product-build` used the workflow of the compiler's own State specimen as a stand-in, because neither product has one. Its open items are the product's: the effect class of its capability, a written authentication contract, hard constraints, provider independence, and a workflow of its own. With the first four filled in for a test, only the binding of the files in their own repository and the capability's contract stay open.
+- `product-lock` alone proves little: it also locks a topology that breaks the kind. `product-build` rejects `remote_invocation`, a Node archetype, a Constellation dimension, the Memory exception, and an absent or `true` boundary. It accepts missing entry modes and a missing authentication contract.
+- `select_target_binding` refuses `service`: the catalog declares none.
+- The released compiler refuses this Foundation revision, as it does every release it does not pin.
 
 ## Not covered
 

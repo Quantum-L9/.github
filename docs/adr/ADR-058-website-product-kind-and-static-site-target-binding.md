@@ -1,6 +1,6 @@
 # ADR-058 — Website is a ProductKind, realized by one static-site target binding
 
-**Status:** Proposed for semantic-foundation v3.69.0 (provisional number, ADDITIVE SUCCESSOR CANDIDATE), pending the repository owner. Not accepted. Admission needs the repository owner's explicit decision for the exact subject (`semantics/authority_model.yaml#admission_rules`). No agent writes that decision.
+**Status:** Proposed for semantic-foundation v3.64.0 (ADDITIVE SUCCESSOR CANDIDATE), pending the repository owner. Not accepted. Admission needs the repository owner's explicit decision for the exact subject of that release (`semantics/authority_model.yaml#admission_rules`). No agent writes that decision.
 
 ## Decision form
 
@@ -34,7 +34,7 @@ Rule `l9.arch-rule/product-kind-website@1`, the vocabulary term `website`, one g
 
 ## What stays Unknown
 
-- **Realization.** `l9.implementation-ir/v2` has no route, page or content element. The binding therefore states `realization.status: unknown`. Selecting it does not claim that a site can be generated from it.
+- **Realization.** `l9.implementation-ir/v2` has no route, page or content element. Neither has `l9.implementation-ir/v3` (v3.63.0), which this binding does not read. The binding therefore states `realization.status: unknown`. Selecting it does not claim that a site can be generated from it.
 - **Astro capabilities.** Only two are registered, both from Astro's documentation, read 2026-12-24. File-based routes: "Astro leverages a routing strategy called file-based routing" (docs.astro.build/en/basics/astro-pages/). Static prerendering: "By default, your entire Astro site will be prerendered, and static HTML pages will be sent to the browser." (docs.astro.build/en/guides/on-demand-rendering/). Every other capability is absent, which `technology_capabilities.yaml` reads as not assumed.
 - **Hosting.** No hosting provider, domain or deployment is selected.
 - **The site's own facts.** Its capability effect class (specimen U-03), content, claims, contracts and conformance belong to `Quantum-L9/Website-Bot`.
@@ -43,6 +43,17 @@ Rule `l9.arch-rule/product-kind-website@1`, the vocabulary term `website`, one g
 
 - **Astro rather than plain HTML.** The binding's target is what Website-Bot builds and publishes: its template sets `output: "static"` and declares the framework `astro`. A second site technology needs a second binding, and then the product names the one it uses.
 - **Declared revision.** `l9.contract/product-kind@1` gains one guarantee. Nothing it guaranteed changes.
+
+## Subject
+
+This decision is one part of release v3.64.0, which has one subject: the union of its parts. `docs/semantic-foundation/v3.64.0/RELEASE_VALIDATION.md` states the release's commit, tree, digest and predecessor, once.
+
+| Item | Value |
+|---|---|
+| Release | v3.64.0 |
+| Predecessor | v3.63.0 (Quantum-L9/.github#461) |
+| This decision's part | kind `website`, the new source `l9.source/website-archetypes@1`, `l9.binding/astro-static-website@1`, technology `astro`, and the ledger entries the decision names |
+| Target class and authority | Canonical global semantics. `Quantum-L9/.github` owns them, and its repository owner holds `target_class_authority`. |
 
 ## Consequences
 
