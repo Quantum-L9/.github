@@ -78,10 +78,12 @@ preflight: ## Run preflight health check (read-only)
 	@bash scripts/preflight.sh
 
 # Local validate is the SHA-pin audit and semantic-foundation closure.
-# The projection-admission suite (~17 min) runs here only in CI, and only when
+# The projection-admission suite runs here only in CI, and only when
 # ops/admission_suite_scope.py says so: every night, and on a pull request or
-# merge group that changes a file it reads. Any doubt runs it. It stays in this
-# phase because Core's receipt of this phase is what proves an admission.
+# merge group that changes the admission code or a release record. Any doubt runs
+# it. It stays in this phase because Core's receipt of this phase is what proves an
+# admission. The tests that replay past releases are not in it: they run nightly in
+# repo-test (ops/test-admission-history.py).
 repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (no starter suite)
 	@set -euo pipefail; $(USE_VENV) \
 	bash ops/audit-sha-pins.sh; \
@@ -97,7 +99,7 @@ repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (
 	if [ "$${GITHUB_ACTIONS:-}" = true ] \
 	   && [ "$$("$$PY" ops/admission_suite_scope.py || echo run)" != skip ]; then \
 	  if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
-	    echo "repo-validate: shallow checkout; fetching full history for the release-history tests"; \
+	    echo "repo-validate: shallow checkout; fetching full history for the admission tests"; \
 	    git fetch --quiet --unshallow origin; \
 	  fi; \
 	  "$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests; \

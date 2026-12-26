@@ -1,44 +1,31 @@
-# Projection-admission suite on every PR that can change admitted history.
+# What a change does to admitted releases, and the delivery of admission evidence.
 #
-# #368 changed an admitted decision record (docs/adr/ADR-047) and merged with
-# every check green while .claude/skills/l9-projection-admission/tests failed
-# on main (RealHistoryCriterionIII): no pull_request workflow ran that suite.
-# Hosted Core runs that suite inside `make validate`: every night, and on a pull
-# request to the default branch that changes one of the `pull_request` paths below
-# (ops/admission_suite_scope.py reads them from this file, so there is one list).
-# That holds only while an organization ruleset requires Core's check here: read
-# on 2026-12-24, ruleset 30371789 ("L9 Core CI required on .github") is active and
-# requires `Analyze (central Core)`, and its runs 51456325246 and 51457166629 show
-# the suite inside `make validate`. Between Core's runs of 2026-12-21T01:28Z and
-# 2026-12-23T22:42Z this repository has no Core run, and the default-branch pull
-# requests pushed in that window (#447, #448) ran the suite nowhere. If the
-# requirement lapses again, widen the `if:` of the admission-suite job below.
-# This job runs the same unittest discovery for the same paths when that Core run
-# is absent: a push to main (Core's default-branch push does not execute
-# repo-validate here), and a pull request whose base is not the default branch.
+# Each thing is checked once, where the change comes in (founder decision 2026-12-26:
+# validate only the new, run it one time):
 #
-# #369 then merged at a head cut before #368 and #371 changed ADR-047 and
-# docs/adr/README.md, so its v3.57.0 HASHES.sha256 named stale bytes and main
-# failed SC-008: a pull_request run is measured against the base as it was
-# when the run started and is not re-run when main moves. That closure
-# (scripts/validate-semantics.py) runs once per PR, inside the required
-# Analyze (central Core) check (Repo.mk repo-validate; ops/test-phase-partition.js
-# forbids a second run in any workflow). Core's org-ci.yml also runs on
-# merge_group. The default branch has had a merge queue since ruleset
-# "merge-que" (29021788) became active; #434 merged through it, evidenced by
-# its merge_group run. That supersedes the 2026-12-11 "no merge queue" ruling
-# this header used to cite. The queue builds the commit that lands on main and
-# Core's required check runs on it, so a release record is closed against the
-# main it actually merges into. No job here duplicates it.
+# - The projection-admission suite (.claude/skills/l9-projection-admission/tests) runs inside
+#   Core's required `Analyze (central Core)` check, through `make validate`, on a pull request
+#   that changes a path in ops/admission-suite-paths.txt. Core reuses that run for the merge
+#   queue on the same tree. The admission-suite job below covers only a stacked pull request,
+#   whose base is not the default branch and which Core does not judge. No push repeats it.
+# - released-successors judges the releases the change brings in or touches
+#   (verify_released.py --since) and takes a release whose packet and evidence main already
+#   carries as settled. It runs no suite and no semantic closure.
+# - Replays of past releases run at night: ops/test-admission-history.py in `make test`, from
+#   committed evidence, and released-successors on this workflow's schedule, against live
+#   GitHub. Each release once per run.
 #
-# M-DIR-FND-315: the released-successors job evaluates every release above the
-# cutover on main with the packet runtime in every context (route (b)). It runs
-# no suite and no semantic closure.
+# #368 changed an admitted decision record (docs/adr/ADR-047) and merged with every check
+# green. `--since` names the release such a record decided and fails when the change undoes its
+# admission.
 #
-# The suite and the released-successors job are observational only: they read
-# the tree and the full history and write nothing (L9-VALIDATION-001).
-# Campaign foundation-12-10, lane FND-L6, master audits M-ASN-FND-04 and
-# M-BLK-FND-16.
+# The semantic closure (scripts/validate-semantics.py) runs once per pull request, inside
+# Core's required check (Repo.mk repo-validate; ops/test-phase-partition.js forbids a second
+# run in any workflow). The merge queue builds the commit that lands on main, so a release
+# record is closed against the main it merges into.
+#
+# The suite and the released-successors job are observational only: they read the tree and the
+# full history and write nothing (L9-VALIDATION-001).
 #
 # Admission evidence delivery (founder decision 2026-12-20, after v3.62.0):
 # proof of an admission merge cannot exist before the merge, so the evidence
@@ -62,10 +49,9 @@ on:
       - ".claude/skills/l9-projection-admission/**"
       - ".github/workflows/projection-admission-tests.yml"
       # What decides and launches the suite in `make validate`.
+      - "ops/admission-suite-paths.txt"
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
-      # An admission pull request holds only its record here until the owner
-      # decides, and Core's receipt for that pull request is what proves the suite.
       - "docs/candidates/**"
   push:
     branches: [main]
@@ -77,11 +63,13 @@ on:
       - ".claude/skills/l9-projection-admission/**"
       - ".github/workflows/projection-admission-tests.yml"
       # What decides and launches the suite in `make validate`.
+      - "ops/admission-suite-paths.txt"
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
-      # An admission pull request holds only its record here until the owner
-      # decides, and Core's receipt for that pull request is what proves the suite.
       - "docs/candidates/**"
+  schedule:
+    # Every released successor, once each, against live GitHub.
+    - cron: "41 8 * * *"
 
 permissions:
   contents: read
@@ -98,15 +86,12 @@ concurrency:
 
 jobs:
   admission-suite:
-    # Default-branch pull requests that change these paths run this suite inside
-    # Analyze (central Core), while a ruleset requires that check (see the header).
-    # Keep the job for pushes to main and for stacked bases.
-    if: github.event_name == 'push' || github.base_ref != github.event.repository.default_branch
+    # Stacked pull requests only: Core's required check runs the suite on every other one.
+    if: github.event_name == 'pull_request' && github.base_ref != github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # The release-history tests read every admitted release and origin/main,
-      # so the checkout carries full history and every branch ref.
+      # Fixtures read objects of this repository's history, so the checkout is full.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
@@ -121,14 +106,16 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
 
-      - name: Run the projection-admission suite
+      - name: Run the projection-admission suite when the change calls for it
         run: |
+          if [ "$(python3 ops/admission_suite_scope.py || echo run)" = skip ]; then exit 0; fi
           python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
 
-  # M-DIR-FND-315 route (b): the packet runtime evaluates every release above the
-  # cutover that main records, with the live REST reader, so CI proves the merged
-  # releases ADMITTED (v3.57.0), not only fixtures. Exit 1: a packet release is not
-  # admitted or is refused; exit 3: evidence unreadable (never treated as admitted).
+  # M-DIR-FND-315 route (b): the packet runtime evaluates releases above the cutover with
+  # the live REST reader, so CI proves the merged releases ADMITTED, not only fixtures.
+  # A pull request or a push judges what it changes since its base; the schedule replays
+  # every release. Exit 1: a packet release is not admitted or is refused; exit 3: evidence
+  # unreadable (never treated as admitted).
   released-successors:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -151,9 +138,11 @@ jobs:
       - name: Evaluate the released successors on main
         env:
           GH_TOKEN: ${{ github.token }}
+          # Empty on the schedule: everything. An unreadable revision is everything too.
+          SINCE: ${{ github.event_name == 'pull_request' && 'origin/main' || github.event.before }}
         run: |
           python3 .claude/skills/l9-projection-admission/scripts/verify_released.py \
-            --checkout "$GITHUB_WORKSPACE" --main-ref origin/main \
+            --checkout "$GITHUB_WORKSPACE" --main-ref origin/main ${SINCE:+--since "$SINCE"} \
             --capture-missing "$RUNNER_TEMP/admission-evidence" \
             --require-evidence --corroborate
 

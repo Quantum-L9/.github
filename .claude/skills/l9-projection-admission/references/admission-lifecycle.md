@@ -90,7 +90,7 @@ Proof of a merge cannot exist before the merge, so there is always a gap between
 
 What closes the gap, with no person in the loop:
 
-1. The push that lands the admission runs `verify_released.py --capture-missing DIR --require-evidence --corroborate`. It verifies the release live and writes its envelope. An `ADMITTED` release with neither an envelope in the tree nor a capture from this run is `evidence_delivery: INCOMPLETE`, exit 3.
+1. The push that lands the admission runs `verify_released.py --since BEFORE --capture-missing DIR --require-evidence --corroborate`. It verifies the release live, takes every release already settled on main as it is, and writes the new envelope. An `ADMITTED` release with neither an envelope in the tree nor a capture from this run is `evidence_delivery: INCOMPLETE`, exit 3.
 2. The `deliver-evidence` job runs `deliver_evidence.py`. It opens, or finds, the one pull request on branch `admission-evidence/<version>` that adds exactly that envelope, and puts it in the merge queue. Re-running is safe: evidence already on main is `DELIVERED`, the branch and pull request are reused, and bytes that differ from what main or the branch holds are `REFUSED`, never overwritten.
 3. The evidence pull request's own run replays the envelope offline and corroborates it against GitHub (`--corroborate`): `ADMITTED` both ways, the same owner record and merge, the same set of records, the same owner comment and pull request facts. `deliver_evidence.py --guard` fails an evidence branch that changes anything else.
 4. When the envelope lands, every reader verifies the release offline and consumers activate it.
