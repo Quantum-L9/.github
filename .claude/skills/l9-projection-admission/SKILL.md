@@ -8,8 +8,8 @@ metadata:
   tags: [l9, semantics, admission, projection, release, closure]
   owner: Quantum-L9/.github
   status: active
-  version: "2.2.0"
-  updated: "2026-12-20"
+  version: "2.3.0"
+  updated: "2026-12-26"
   license: Proprietary
   tier: strong
 ---
@@ -50,6 +50,7 @@ When two sources conflict, the higher one wins. Report the lower one as stale.
 | **Complete** an admission after its merge: capture, require and corroborate the evidence | `scripts/verify_released.py --capture-missing DIR --require-evidence --corroborate` | No |
 | **Deliver** captured evidence to main: one queued pull request per release | `scripts/deliver_evidence.py` (CI's `deliver-evidence` job) | Opens the evidence pull request only. Evidence, never authority. |
 | **Resolve** what consumers may bind to: the newest evidence-ready release and what waits above it | `scripts/check_admission_closure.py` (`admitted_head`) | No |
+| **Report** consumer impact before the decision, and **verify** consumer activation after it | `scripts/check_admission_closure.py --consumer NAME=CHECKOUT` (runs the consumer's own `tools/authority/reconcile_projection_bundles.py`; holds no consumer logic) | No |
 | **Apply**: edit `semantics/`, cut the release, write the ADR, flip the status, merge | You, through the governed PR path | Yes. Admission steps need the owner's decision first. |
 
 A passing plan or verify step never leads automatically to apply. Technical qualification is not authorization.
@@ -62,11 +63,13 @@ A passing plan or verify step never leads automatically to apply. Technical qual
 | 2 | RECONCILE | Review the discovery. Check ownership, irreducibility, compatibility and every listed revision. Declare each intended revision in `revisions`. Resolve every `required_dependencies` entry. | `discover_admission_subject.py --declared subject.json` exits 0 |
 | 3 | PREPARE | On a fresh branch from freshly fetched `origin/main` in an isolated worktree, add each item to every surface in `references/registration-surfaces.md`, then rebind the digest cascade. | `--require registered` |
 | 4 | QUALIFY | Two separate obligations. Targeted local validation: the native validator, run once, and `make check`, run by the gate. `make validate` is not run: it repeats the validator and runs this skill's suite, which CI owns. The CI obligation: Core's required run on the candidate head, passed to the gate as `--ci-evidence` (see CI evidence below). It attests `make test`, the full suite, only when that run executed a test phase. When Core left the phase to its nightly it attests `setup`, `validate` and `check`, and no evidence of `make test` on the candidate exists before the merge (see Test phase left to the nightly). Then the payload schemas and a rehearsal producer run with negative controls. | `--require registered` (`local_validation` and `ci_verification` are reported) |
+| 4a | CONSUMER IMPACT | With `--consumer NAME=CHECKOUT`, the gate asks each consumer what the candidate HEAD would invalidate (`consumer_impact`): which committed bundles stop being current, why, and which modes select them. It is a rehearsal against an unadmitted HEAD and carries no authority. A known impact is reported for the owner; an impact that cannot be read keeps the verdict at `REGISTERED`. | `--require released --consumer cursor-governance=<checkout>` |
 | 5 | RELEASE CANDIDATE | Cut exactly one successor directory as `ADDITIVE SUCCESSOR CANDIDATE` and generate the full `HASHES.sha256`. | `--require released` |
 | 6 | AUTHORIZE | **Owner only.** Present the subject digest, the approved `semantics/` tree, the discovery and the evidence. Get the owner's explicit decision for that exact subject. | No tool decides this |
 | 7 | ADMIT | Write the ADR in the ADR-025 shape (`references/admission-lifecycle.md`), index it, flip the status lines, regenerate hashes, and merge through `make pr`. | On `main`: `--require admitted` |
 | 7a | DELIVER EVIDENCE | **Automatic.** The push that lands the admission captures the GitHub records that prove it; CI opens and queues the one pull request that adds `docs/semantic-foundation/admission-evidence/vX.Y.Z.json`. Until it lands, readers without a token report `UNRESOLVED (evidence_pending)` and consumers stay on the previous release with `activation_pending` (`references/admission-lifecycle.md`). The admission is not complete before this. | On `main`, with no GitHub token: `verify_released.py` exits 0 |
-| 8 | CONFIRM | On a clean checkout whose HEAD is `origin/main`, run the real producer twice, verify every artifact independently, then hand off to consumers. | `--require downstream --compiler-src <engine> --output-root <scratch>` |
+| 8 | CONFIRM | On a clean checkout whose HEAD is `origin/main`, run the real producer twice, verify every artifact independently. This proves the producer, not the consumers. | `--require downstream --compiler-src <engine> --output-root <scratch>` |
+| 9 | ACTIVATE | Once the release is evidence-ready (7a), CI sends `l9-semantic-authority-updated` to each consumer. In the consumer, an agent runs its reconcile driver (`--plan`, then `--apply`), which regenerates only the bundles whose selection changed, and publishes them through that repository's own path. The admission is operationally closed only when this gate reads every consumer as activated. | `--require activated --consumer cursor-governance=<checkout>` |
 
 Commands for each stage:
 
@@ -107,6 +110,8 @@ Every entry point decides a successor through the runtime. `check_admission_clos
 | `RELEASED_CANDIDATE` | Every gate passes and the subject is closed, but no admitted release covers it. This is ready for an owner decision. | `admission.tried[*].reason` |
 | `ADMITTED` | Admission evidence verifies, the decision covers what the release introduced, and the records are unchanged at admission, on main and at HEAD. | `admission.evidence`, `admission.decision_scope` |
 | `DOWNSTREAM_USABLE` | Admitted, HEAD is main, and the real compiler at an exact clean revision produces PASS with empty unresolved criteria, twice, byte-identical. Every artifact and receipt verifies independently, and every negative control is rejected. A profile selecting with the `l9.selector/v2` `reference_closure` triple is verified against the selectors the producer executes (the explicit invariant selectors, then one exact-id selector per invariant the selected contracts cite, one hop), and the closure target's receipt must also bind the contracts roots source. Whether the closure resolves is registration's own judgement; an unresolved closure fails the artifact. | `downstream.verification`, `downstream.deterministic_replay` |
+
+| `OPERATIONALLY_ACTIVATED` | The producer rung holds (`DOWNSTREAM_USABLE`, or `ADMITTED` for a subject with no profile) and every `--consumer` reports, through its own verifiers, that it is bound to the newest evidence-ready release with nothing pending above it, every committed bundle current, and every mode loadable. A stale, blocked, pending, missing or unreadable consumer keeps the verdict where the producer left it. | `consumer_activation.gaps` |
 
 Exit codes: 0 means the `--require` rung was reached. 1 means it was not. 2 means UNRESOLVED: an unreadable input or ref, a rung not reached while an obligation is unresolved (`unresolved_obligations`), a missing compiler, `make`, Makefile or receipt interpreter, or malformed producer output. Never report exit 2 as a pass. A subject with no profile reports `downstream.status: not_applicable` and stays at `ADMITTED`.
 
@@ -154,6 +159,7 @@ Anything but `satisfied` keeps the verdict at `REGISTERED`. When the `--require`
 - **A candidate release is still checked.** SC-008 validates the highest directory whether or not it is admitted. If another candidate release is open, ask the owner whether to fold into it or follow it. The sequence gate allows only that open candidate to change.
 - **UNKNOWN is not PASS.** An undefined forbidden category, a `rules` entry, an `output` key other than `schema`, or `required_provenance` cannot be evaluated by compiler 0.10.0. Registration lists these under `unresolvable_declarations`, and downstream stays non-PASS. Prove the declared facts independently, then let the owner choose to drop the declaration or implement the criterion. Deleting a declaration to get green is forbidden.
 - **A gate PASS is evidence, never a decision.** Write `Accepted` only when quoting a real owner decision for the exact subject. Record that decision's reference, the approved tree and the subject in the ADR.
+- **Producer qualification is not consumer activation.** `DOWNSTREAM_USABLE` says the compiler can produce the admitted semantics. It says nothing about the bundles consumers already committed. Do not report an admission operationally closed below `OPERATIONALLY_ACTIVATED`; say "admitted, consumers not yet activated" and name `consumer_activation.gaps`.
 - **Evidence goes stale when the subject changes.** Rerun discovery and the gate after any edit to a covered file. Rerun the producer after any wording, profile or base change.
 
 ## Failure handling

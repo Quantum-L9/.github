@@ -35,6 +35,16 @@ reports the highest rung every lower rung supports:
                       byte-identical output, and every emitted artifact and receipt verifies
                       independently (digests, provenance, exact coverage, payload schema),
                       with negative controls rejected
+  OPERATIONALLY_ACTIVATED  the producer rungs above hold (DOWNSTREAM_USABLE, or ADMITTED for
+                      a subject with no profile) and every consumer named with --consumer
+                      reports, through its own reconcile entry point and its own verifiers,
+                      that it is bound to the newest evidence-ready release with nothing
+                      pending above it, every committed bundle current there, and every mode
+                      loadable. Producer qualification is not consumer activation.
+
+With --consumer and a verdict below ADMITTED, `consumer_impact` reports what the candidate
+HEAD would invalidate in each consumer (a rehearsal: no authority). An impact that cannot be
+read keeps the verdict at REGISTERED; a known impact is reported for the owner's decision.
 
 UNRESOLVED (exit 2) means an input, a git read, the compiler's output or a required tool could
 not be read or was malformed; it is never reported as a rung. Exit 2 is also returned, with
@@ -45,7 +55,8 @@ The gate is evidence. It never admits anything and never writes canonical files.
 
 Usage:
   python3 check_admission_closure.py --checkout REPO --subject SUBJECT.json
-      [--require registered|released|admitted|downstream]
+      [--require registered|released|admitted|downstream|activated]
+      [--consumer NAME=CHECKOUT ...]
       [--compiler-src ENGINE_CHECKOUT --output-root DIR [--compiler-revision SHA]]
       [--main-ref origin/main]
       [--ci-evidence CI.json [--ci-workflow-blob SHA] [--ci-workflow-repository O/R]
@@ -109,12 +120,20 @@ LADDER = [
     "RELEASED_CANDIDATE",
     "ADMITTED",
     "DOWNSTREAM_USABLE",
+    "OPERATIONALLY_ACTIVATED",
 ]
+# A consumer owns its bundles, its verifiers and its reconciliation
+# (references/downstream-confirmation.md, "Consumer side"). This gate only runs the
+# consumer's declared entry point and reads its report; it holds no consumer logic.
+CONSUMER_ENTRYPOINT = "tools/authority/reconcile_projection_bundles.py"
+CONSUMER_REPORT_SCHEMA = "l9.projection-reconcile-report/v1"
+CONSUMER_TIMEOUT_S = 1800
 REQUIRE = {
     "registered": "REGISTERED",
     "released": "RELEASED_CANDIDATE",
     "admitted": "ADMITTED",
     "downstream": "DOWNSTREAM_USABLE",
+    "activated": "OPERATIONALLY_ACTIVATED",
 }
 ITEM_KINDS = (
     "invariants",
@@ -4449,6 +4468,178 @@ def evaluate(
     return report
 
 
+def consumer_report(root: Path, checkout: Path, extra: list[str]) -> dict[str, Any]:
+    """Run one consumer's own reconcile entry point (read-only) and return its report.
+
+    The consumer's interpreter when it carries one (``.venv``), else this one. Anything but
+    one JSON report of the consumer schema is ``{"status": "UNRESOLVED", "reason": ...}``:
+    an unreadable consumer is Unknown, never current.
+    """
+    entry = root / CONSUMER_ENTRYPOINT
+    if not entry.is_file():
+        return {"status": "UNRESOLVED", "reason": f"{entry} is absent"}
+    python = root / ".venv" / "bin" / "python"
+    command = [
+        str(python) if python.is_file() else sys.executable,
+        str(entry),
+        "--authority-root",
+        str(checkout),
+        *extra,
+    ]
+    try:
+        done = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=CONSUMER_TIMEOUT_S,
+            cwd=root,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"status": "UNRESOLVED", "reason": f"{type(exc).__name__}: {exc}"}
+    try:
+        report = json.loads(done.stdout)
+    except ValueError:
+        report = None
+    if not isinstance(report, dict) or report.get("schema") != CONSUMER_REPORT_SCHEMA:
+        return {
+            "status": "UNRESOLVED",
+            "reason": f"exit {done.returncode}: no {CONSUMER_REPORT_SCHEMA} report",
+        }
+    return report
+
+
+def _consumer_gaps(name: str, found: dict[str, Any], head: dict[str, Any]) -> list[str]:
+    """Why consumer *name* is not activated on the admitted *head*; empty when it is."""
+    if found.get("status") in ("UNRESOLVED", "REFUSED"):
+        return [f"{name}: {found['status']}: {found.get('reason')}"]
+    target = found.get("target") if isinstance(found.get("target"), dict) else {}
+    bundles = found.get("bundles") if isinstance(found.get("bundles"), list) else None
+    activation = (
+        found.get("activation") if isinstance(found.get("activation"), dict) else {}
+    )
+    modes, bindings = activation.get("modes"), activation.get("bindings")
+    if bundles is None or not isinstance(modes, dict) or not isinstance(bindings, dict):
+        return [f"{name}: the report carries no bundles or no activation section"]
+    gaps: list[str] = []
+    if target.get("admitted_release") != head["release"] or not target.get(
+        "is_admitted_head"
+    ):
+        gaps.append(
+            f"{name}: bound to {target.get('admitted_release')}, not the admitted "
+            f"head {head['release']}"
+        )
+    pending = sorted(
+        {*head.get("activation_pending", []), *(target.get("activation_pending") or [])}
+    )
+    if pending:
+        gaps.append(f"{name}: activation pending for {', '.join(pending)}")
+    gaps += [
+        f"{name}: {b.get('output')} is {b.get('status')}"
+        for b in bundles
+        if not isinstance(b, dict) or b.get("status") != "CURRENT"
+    ]
+    gaps += [
+        f"{name}: binding {ref} is {(v or {}).get('status')}"
+        for ref, v in sorted(bindings.items())
+        if not isinstance(v, dict) or v.get("status") != "ADMITTED_AND_CURRENT"
+    ]
+    gaps += [
+        f"{name}: mode {mode} cannot load"
+        for mode, v in sorted(modes.items())
+        if not isinstance(v, dict) or v.get("loadable") is not True
+    ]
+    return gaps
+
+
+def apply_consumers(
+    report: dict[str, Any],
+    consumers: dict[str, Path],
+    repo: Path,
+    main_ref: str,
+    *,
+    run: Callable[[Path, Path, list[str]], dict[str, Any]] = consumer_report,
+    head_of: Callable[[Path, str], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Fold each consumer's own verdict into *report*. Observational: nothing is repaired.
+
+    Below ADMITTED this is the pre-admission impact report at the candidate HEAD. At the
+    producer's top rung it is the activation rung: the verdict becomes
+    OPERATIONALLY_ACTIVATED only when no consumer reports a gap.
+    """
+    verdict = report["verdict"]
+    if LADDER.index(verdict) < LADDER.index("ADMITTED"):
+        impact: dict[str, Any] = {}
+        for name, root in sorted(consumers.items()):
+            found = run(root, repo, ["--candidate", "--target", report["head"]])
+            bundles = (
+                found.get("bundles") if isinstance(found.get("bundles"), list) else []
+            )
+            unknown = found.get("status") in ("UNRESOLVED", "REFUSED") or any(
+                b.get("status") == "UNRESOLVED" for b in bundles if isinstance(b, dict)
+            )
+            impact[name] = {
+                "status": "unresolved" if unknown else "reported",
+                "authority": "none: a rehearsal against an unadmitted HEAD",
+                "reason": found.get("reason"),
+                "not_current": {
+                    b["output"]: {
+                        "status": b["status"],
+                        "reasons": b.get("reasons", []),
+                    }
+                    for b in bundles
+                    if isinstance(b, dict) and b.get("status") != "CURRENT"
+                },
+                "affected_modes": found.get("affected_modes", {}),
+            }
+            if unknown:
+                report.setdefault("unresolved_obligations", []).append(
+                    f"consumer_impact:{name}"
+                )
+                if LADDER.index(report["verdict"]) > LADDER.index("REGISTERED"):
+                    report["verdict"] = "REGISTERED"
+        report["consumer_impact"] = impact
+        return report
+    downstream_status = (report.get("downstream") or {}).get("status")
+    qualified = verdict == "DOWNSTREAM_USABLE" or (
+        verdict == "ADMITTED" and downstream_status == "not_applicable"
+    )
+    head = (head_of or admitted_head)(repo, main_ref)
+    gaps: list[str] = []
+    reports: dict[str, Any] = {}
+    for name, root in sorted(consumers.items()):
+        found = run(root, repo, ["--verify"])
+        found_gaps = _consumer_gaps(name, found, head)
+        reports[name] = {
+            "status": "activated" if not found_gaps else "not_activated",
+            "target": found.get("target"),
+            "modes": (found.get("activation") or {}).get("modes"),
+        }
+        gaps += found_gaps
+    report["consumer_activation"] = {
+        "status": "pass" if not gaps else "fail",
+        "admitted_head": head,
+        "producer_qualified": qualified,
+        "consumers": reports,
+        "gaps": gaps,
+    }
+    if qualified and not gaps and consumers:
+        report["verdict"] = "OPERATIONALLY_ACTIVATED"
+    return report
+
+
+def _consumers(values: list[str]) -> dict[str, Path]:
+    parsed: dict[str, Path] = {}
+    for value in values:
+        name, sep, root = value.partition("=")
+        if not sep or not name or not root or name in parsed:
+            raise InputError(
+                f"--consumer takes one NAME=CHECKOUT per consumer, got {value!r}"
+            )
+        parsed[name] = Path(root).resolve()
+    return parsed
+
+
 @reuse_invocation
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -4490,10 +4681,20 @@ def main(argv: list[str] | None = None) -> int:
         metavar="VERSION",
         help="measure scope from this ADMITTED release; its evidence gaps are reported",
     )
+    parser.add_argument(
+        "--consumer",
+        action="append",
+        default=[],
+        metavar="NAME=CHECKOUT",
+        help=f"a consumer checkout whose {CONSUMER_ENTRYPOINT} reports impact and activation",
+    )
     args = parser.parse_args(argv)
     try:
         if args.require == "downstream" and args.compiler_src is None:
             raise InputError("--require downstream needs --compiler-src")
+        consumers = _consumers(args.consumer)
+        if args.require == "activated" and not consumers:
+            raise InputError("--require activated needs at least one --consumer")
         repo = args.checkout.resolve()
         top = run_git(repo, "rev-parse", "--show-toplevel")
         if top.returncode != 0 or top.stdout.strip() != str(repo):
@@ -4515,6 +4716,8 @@ def main(argv: list[str] | None = None) -> int:
                 "step": args.ci_step,
             },
         )
+        if consumers:
+            report = apply_consumers(report, consumers, repo, args.main_ref)
     except InputError as exc:
         print(
             json.dumps(
@@ -4524,6 +4727,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
     reached = LADDER.index(report["verdict"]) >= LADDER.index(REQUIRE[args.require])
+    if (
+        args.require == "downstream"
+        and report["verdict"] == "OPERATIONALLY_ACTIVATED"
+        and (report.get("downstream") or {}).get("status") != "pass"
+    ):
+        # A subject with no profile reaches activation without a producer run; that never
+        # satisfies a request for the producer rung itself.
+        reached = False
     if reached:
         return 0
     # The rung was not reached because an obligation is unknown, not because it failed:
