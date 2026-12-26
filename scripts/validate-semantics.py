@@ -7773,6 +7773,41 @@ RC024_AUTHORITY_DEFINITION = (
     "Explicitly granted authority to create, revise, or supersede the Strategy represented by the Strategic Plan "
     "within a bounded scope."
 )
+# What a strategic_authority_ref names (v3.64.0+). The candidate and graph digests cover the
+# reference, and the human decision names those digests, so the reference names the authority
+# itself. The whole block is pinned: a key or rule added beside these could widen the grant.
+RC024_AUTHORITY_ID = "l9.authority/strategic"
+RC024_AUTHORITY_BLOCK = {
+    "id": RC024_AUTHORITY_ID,
+    "definition": RC024_AUTHORITY_DEFINITION,
+    "strategy_concept_ref": "strategic_cognition_model.yaml#concepts.strategy",
+    "grant_must_be_explicit": True,
+    "may_not_be_inferred_from": [
+        "reasoning_capability",
+        "projection_consumption",
+        "metacognitive_output",
+    ],
+    "strategic_authority_ref_resolves_to": RC024_AUTHORITY_ID,
+    "grant": {
+        "granted_by_actor_kind": "human",
+        "granted_to_role": "plan_keeper",
+        "form": "explicit_human_decision_admitting_one_exact_revision_candidate",
+        "binds": ["plan_ref", "candidate_digest", "proposed_graph_digest"],
+        "bounded_scope": "scope_of_the_bound_strategic_plan_graph",
+        "standing_grant_permitted": False,
+    },
+    "inherits_rules": ["admission_rules", "human_authority", "escalation_rules"],
+    "rules": [
+        "strategic_authority_ref_names_this_authority_and_never_a_grant_decision_or_holder",
+        "strategic_authority_ref_with_any_other_value_is_unresolved",
+        "resolving_strategic_authority_ref_does_not_prove_a_grant",
+        "grant_is_external_to_the_candidate_and_graph_whose_digests_it_binds",
+        "changed_candidate_or_proposed_graph_always_requires_a_new_human_decision",
+        "grant_with_empty_or_unresolved_graph_scope_grants_nothing",
+        "grant_does_not_confer_ownership_of_strategic_intent",
+        "agent_may_not_grant_or_originate_strategic_authority",
+    ],
+}
 RC024_GHOSTS = {
     "maintained_strategic_direction",
     "revise_strategic_direction_within_explicitly_granted_strategic_authority",
@@ -7853,6 +7888,28 @@ def _evaluate_rc024(docs: dict[str, dict], report: Report) -> None:
             "strategic_authority.grant_must_be_explicit",
             authority.get("grant_must_be_explicit"),
             "Strategic Authority must be explicitly granted",
+        )
+    if (
+        authority.get("id") != RC024_AUTHORITY_ID
+        or authority.get("strategic_authority_ref_resolves_to") != RC024_AUTHORITY_ID
+    ):
+        report.fail(
+            "RC-024",
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+            authority.get("strategic_authority_ref_resolves_to"),
+            "a strategic_authority_ref must resolve to Strategic Authority itself, never to a grant",
+        )
+    if {
+        **authority,
+        "definition": _rc024_norm(authority.get("definition")),
+    } != RC024_AUTHORITY_BLOCK:
+        report.fail(
+            "RC-024",
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+            authority.get("grant"),
+            "Strategic Authority must be granted only by an explicit human decision for one exact revision candidate, with nothing declared beside it",
         )
 
     resolution = _mapping(
@@ -7944,6 +8001,123 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
     )
 
     case = copy.deepcopy(docs)
+    del case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "strategic_authority_ref_resolves_to"
+    ]
+    cases.append(
+        (
+            "Strategic Authority reference resolves to nothing",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "strategic_authority_ref_resolves_to"
+    ] = "operator_decision"
+    cases.append(
+        (
+            "Strategic Authority reference names a decision",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.strategic_authority_ref_resolves_to",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
+        "granted_by_actor_kind"
+    ] = "agent"
+    cases.append(
+        (
+            "an agent grants Strategic Authority",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
+        "standing_grant_permitted"
+    ] = True
+    cases.append(
+        (
+            "standing Strategic Authority grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"]["binds"].remove(
+        "proposed_graph_digest"
+    )
+    cases.append(
+        (
+            "grant not bound to the exact graph",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["rules"].remove(
+        "resolving_strategic_authority_ref_does_not_prove_a_grant"
+    )
+    cases.append(
+        (
+            "a resolved reference proves a grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["delegated_grant"] = {
+        "granted_by_actor_kind": "agent"
+    }
+    cases.append(
+        (
+            "a delegated grant declared beside the grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["rules"].append(
+        "standing_grant_is_permitted_for_the_plan_keeper"
+    )
+    cases.append(
+        (
+            "a rule added that widens the grant",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
+        "may_not_be_inferred_from"
+    ] = []
+    cases.append(
+        (
+            "Strategic Authority inferable from capability",
+            case,
+            STRATEGY_AUTHORITY_PATH,
+            "strategic_authority.grant",
+        )
+    )
+
+    case = copy.deepcopy(docs)
     case[STRATEGY_MODEL_PATH]["roles"][PLAN_KEEPER]["may"][0] = (
         "revise_strategic_direction_within_explicitly_granted_strategic_authority"
     )
@@ -8019,6 +8193,45 @@ PLAN_GRAPH_SCHEMA_PATH = "semantics/strategic_plan_graph.schema.yaml"
 PLAN_GRAPH_SCHEMA_ID = "l9.schema/strategic-plan-graph@1"
 PLAN_GRAPH_SOURCE_ID = "l9.source/strategic-plan-graph-schema@1"
 PLAN_GRAPH_SCOPE = "l9_global_strategic_plan_graph_schema"
+# Initialization and digest coverage (v3.64.0). The absent revision is the declared
+# predecessor of an initial revision; its graph digest is the semantic digest of the
+# JSON value null, derived here and never restated.
+PLAN_ABSENT_REVISION_REF = "l9.strategic-plan-revision/absent@1"
+PLAN_ABSENT_GRAPH_DIGEST = "sha256:" + hashlib.sha256(b"null").hexdigest()
+PLAN_INITIAL_REVISION_RULES = {
+    "revision_without_predecessor_revision_ref_is_initial_revision_of_its_plan_lineage",
+    "plan_lineage_admits_at_most_one_initial_revision",
+    "absent_revision_may_not_appear_as_revision_ref_or_predecessor_revision_ref",
+}
+PLAN_SEMANTIC_DIGEST_REF = (
+    "projection_engine_contract.yaml#binding_conventions.semantic_digest"
+)
+
+
+def _plan_digest_rule(field: str) -> str:
+    return f"{field}_is_semantic_digest_of_this_document_without_its_{field}_field"
+
+
+def _plan_digest_coverage(
+    rule_id: str, path: str, schema: dict, field: str, report: Report
+) -> None:
+    """The schema declares what its own digest field covers, and by which digest form."""
+    if (
+        _plan_digest_rule(field) not in _list(schema.get("semantic_rules"))
+        or _mapping(schema.get("governed_by")).get("digest_ref")
+        != PLAN_SEMANTIC_DIGEST_REF
+        or _mapping(_mapping(schema.get("properties")).get(field)).get("type")
+        != "semantic_digest"
+    ):
+        report.fail(
+            rule_id,
+            path,
+            "semantic_rules.digest_coverage",
+            sorted(_list(schema.get("semantic_rules"))),
+            f"{field} must be declared as the semantic digest of the document without that field",
+        )
+
+
 FEDERATED_GRAPH_PATTERN_ID = "l9.pattern/federated-authority-graphs@1"
 PLAN_GRAPH_REQUIRED = {
     "schema",
@@ -8292,6 +8505,34 @@ def _rc025_schema(docs: dict[str, dict], report: Report) -> None:
             revisions,
             "Plan revision identity, immutability, lineage, and digest binding must remain closed",
         )
+    if not all(revisions.get(rule) is True for rule in PLAN_INITIAL_REVISION_RULES):
+        report.fail(
+            "RC-025",
+            PLAN_GRAPH_SCHEMA_PATH,
+            "revision_rules.initial_revision",
+            revisions,
+            "the initial revision of a Plan lineage must stay the one revision without a predecessor",
+        )
+    absent = _mapping(revisions.get("absent_revision"))
+    if (
+        absent.get("meaning") != "no_revision_of_the_plan_lineage_has_been_admitted"
+        or absent.get("revision_ref") != PLAN_ABSENT_REVISION_REF
+        or absent.get("graph_digest") != PLAN_ABSENT_GRAPH_DIGEST
+        or absent.get("graph_digest_basis") != "semantic_digest_of_the_json_value_null"
+        or absent.get("is_strategic_plan_revision") is not False
+        or absent.get("may_be_serialized_or_admitted_as_strategic_plan_graph")
+        is not False
+    ):
+        report.fail(
+            "RC-025",
+            PLAN_GRAPH_SCHEMA_PATH,
+            "revision_rules.absent_revision",
+            absent,
+            "the absent revision must stay a declared non-revision whose digest is the semantic digest of null",
+        )
+    _plan_digest_coverage(
+        "RC-025", PLAN_GRAPH_SCHEMA_PATH, graph, "graph_digest", report
+    )
 
 
 def _rc025_registration(docs: dict[str, dict], report: Report) -> None:
@@ -8494,6 +8735,47 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
         x for x in case[registry_path]["sources"] if x.get("id") != PLAN_GRAPH_SOURCE_ID
     ]
     cases.append(("schema registration removed", case, registry_path, "sources"))
+    case = copy.deepcopy(docs)
+    case[model]["revision_rules"][
+        "plan_lineage_admits_at_most_one_initial_revision"
+    ] = False
+    cases.append(
+        ("second initial revision", case, model, "revision_rules.initial_revision")
+    )
+    case = copy.deepcopy(docs)
+    case[model]["revision_rules"]["absent_revision"]["is_strategic_plan_revision"] = (
+        True
+    )
+    cases.append(
+        (
+            "absent revision becomes a revision",
+            case,
+            model,
+            "revision_rules.absent_revision",
+        )
+    )
+    case = copy.deepcopy(docs)
+    case[model]["revision_rules"]["absent_revision"]["graph_digest"] = (
+        "sha256:" + "0" * 64
+    )
+    cases.append(
+        (
+            "absent revision digest is not the digest of null",
+            case,
+            model,
+            "revision_rules.absent_revision",
+        )
+    )
+    case = copy.deepcopy(docs)
+    case[model]["semantic_rules"].remove(_plan_digest_rule("graph_digest"))
+    cases.append(
+        (
+            "graph digest coverage undeclared",
+            case,
+            model,
+            "semantic_rules.digest_coverage",
+        )
+    )
 
     for label, candidate, path, field in cases:
         candidate_report = Report()
@@ -9109,10 +9391,79 @@ def _rc026_registration(docs: dict[str, dict], report: Report) -> None:
             )
 
 
+RC026_INITIAL_CANDIDATE_RULES = {
+    "candidate_whose_predecessor_equals_absent_revision_is_initial_revision_candidate",
+    "initial_revision_candidate_proposed_graph_must_omit_predecessor_revision_ref",
+    "proposed_graph_without_predecessor_revision_ref_requires_absent_revision_predecessor",
+    "absent_revision_predecessor_is_current_only_while_plan_lineage_has_no_admitted_revision",
+}
+RC026_ABSENT_REVISION_REF = (
+    "strategic_plan_graph.schema.yaml#revision_rules.absent_revision"
+)
+RC026_EPISODE_INITIAL_RULE = "episode_over_plan_lineage_without_admitted_revision_binds_absent_revision_as_plan_revision_ref_and_plan_graph_digest"
+RC026_META_VIEW_RULES = {
+    "current_meta_view_ref_is_the_composition_profile_ref_of_one_composed_projection_and_its_digest_is_that_composition_digest",
+    "current_meta_view_is_never_a_strategic_plan_metacognitive_analysis_and_requires_no_metacognitive_reasoner",
+    "episode_without_one_resolvable_composed_projection_as_current_meta_view_is_not_expressible",
+}
+
+
+def _rc026_initialization_and_digests(docs: dict[str, dict], report: Report) -> None:
+    """Initialization, digest coverage and the Current Meta View source (v3.64.0)."""
+    closure = _mapping(docs.get(AFFECTED_CLOSURE_SCHEMA_PATH))
+    episode = _mapping(docs.get(PLANNING_EPISODE_SCHEMA_PATH))
+    candidate = _mapping(docs.get(PLAN_REVISION_CANDIDATE_SCHEMA_PATH))
+    for path, schema, field in (
+        (AFFECTED_CLOSURE_SCHEMA_PATH, closure, "closure_digest"),
+        (PLANNING_EPISODE_SCHEMA_PATH, episode, "episode_digest"),
+        (PLAN_REVISION_CANDIDATE_SCHEMA_PATH, candidate, "candidate_digest"),
+    ):
+        _plan_digest_coverage("RC-026", path, schema, field, report)
+    rules = _mapping(candidate.get("candidate_rules"))
+    if (
+        not all(rules.get(key) is True for key in RC026_INITIAL_CANDIDATE_RULES)
+        or _mapping(candidate.get("governed_by")).get("absent_revision_ref")
+        != RC026_ABSENT_REVISION_REF
+    ):
+        report.fail(
+            "RC-026",
+            PLAN_REVISION_CANDIDATE_SCHEMA_PATH,
+            "candidate_rules.initial_revision",
+            rules,
+            "an initial revision candidate must bind the declared absent revision and nothing else",
+        )
+    episode_rules = set(_list(episode.get("semantic_rules")))
+    if (
+        RC026_EPISODE_INITIAL_RULE not in episode_rules
+        or _mapping(episode.get("governed_by")).get("absent_revision_ref")
+        != RC026_ABSENT_REVISION_REF
+    ):
+        report.fail(
+            "RC-026",
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.initial_revision",
+            sorted(episode_rules),
+            "an episode over a lineage with no admitted revision must bind the declared absent revision",
+        )
+    if (
+        not RC026_META_VIEW_RULES <= episode_rules
+        or _mapping(episode.get("governed_by")).get("current_meta_view_ref")
+        != "strategic_cognition_model.yaml#concepts.current_meta_view"
+    ):
+        report.fail(
+            "RC-026",
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.current_meta_view",
+            sorted(episode_rules),
+            "the Current Meta View must stay one composed projection bound by its profile ref and composition digest",
+        )
+
+
 def _evaluate_rc026(docs: dict[str, dict], report: Report) -> None:
     _rc026_closure(docs, report)
     _rc026_episode(docs, report)
     _rc026_candidate(docs, report)
+    _rc026_initialization_and_digests(docs, report)
     _rc026_meta(docs, report)
     _rc026_semantic_anchors(docs, report)
     _rc026_registration(docs, report)
@@ -9385,6 +9736,71 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
             case,
             STRATEGIC_COGNITION_MODEL_PATH,
             "reasoning_artifacts.strategic_plan_metacognitive_analysis.schema_ref",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["candidate_rules"][
+        "absent_revision_predecessor_is_current_only_while_plan_lineage_has_no_admitted_revision"
+    ] = False
+    cases.append(
+        (
+            "absent predecessor admissible over an admitted lineage",
+            case,
+            PLAN_REVISION_CANDIDATE_SCHEMA_PATH,
+            "candidate_rules.initial_revision",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["semantic_rules"].remove(
+        _plan_digest_rule("candidate_digest")
+    )
+    cases.append(
+        (
+            "candidate digest coverage undeclared",
+            case,
+            PLAN_REVISION_CANDIDATE_SCHEMA_PATH,
+            "semantic_rules.digest_coverage",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[AFFECTED_CLOSURE_SCHEMA_PATH]["governed_by"]["digest_ref"] = (
+        "projection_engine_contract.yaml#binding_conventions.source_digest"
+    )
+    cases.append(
+        (
+            "closure digest takes a second digest form",
+            case,
+            AFFECTED_CLOSURE_SCHEMA_PATH,
+            "semantic_rules.digest_coverage",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLANNING_EPISODE_SCHEMA_PATH]["semantic_rules"].remove(
+        RC026_EPISODE_INITIAL_RULE
+    )
+    cases.append(
+        (
+            "inaugural episode loses its declared absent revision",
+            case,
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.initial_revision",
+        )
+    )
+
+    case = copy.deepcopy(docs)
+    case[PLANNING_EPISODE_SCHEMA_PATH]["semantic_rules"].remove(
+        "current_meta_view_is_never_a_strategic_plan_metacognitive_analysis_and_requires_no_metacognitive_reasoner"
+    )
+    cases.append(
+        (
+            "Current Meta View made to depend on the Meta-Planner",
+            case,
+            PLANNING_EPISODE_SCHEMA_PATH,
+            "semantic_rules.current_meta_view",
         )
     )
 
@@ -12322,6 +12738,8 @@ def _rc029_topology_coherence(
         found.append(
             ("credentials", "credential material may not appear in a ProductTopology")
         )
+    if kind_name == RC055_SERVICE:
+        found.extend(_rc055_service_declarations(topology))
     if kind_name == "dependency":
         node = _mapping(kinds.get("node"))
         if (
@@ -13652,6 +14070,811 @@ def check_rc029(root: Path, docs: dict[str, dict], report: Report) -> None:
                 f"{count} product-kind exception negative cases fail closed at their intended field; "
                 "malformed or unauthorized exceptions unbind Memory while ordinary witnesses keep their outcome",
             )
+
+
+# RC-055 (ADR-058, ADR-059): the website and service ProductKinds. An admitted
+# kind is closed only when every ledger that decides by kind knows it, so the
+# closure half runs over every admitted kind. The rest pins what each of the two
+# kinds means, that exactly one target binding applies to a website, and that
+# none applies to a service.
+RC055_KIND = "website"
+RC055_CATALOG = "website_archetypes.yaml"
+RC055_ARCHETYPE = "l9.website-archetype/static-client-site@1"
+RC055_BINDING = "l9.binding/astro-static-website@1"
+RC055_MODELS = {
+    "consumption_model": "public_web_retrieval",
+    "deployment_model": "published_site_artifact",
+}
+RC055_GUARANTEE = "website_means_public_web_retrieval_plus_published_site_artifact"
+RC055_KIND_FORBIDDEN = {
+    "implicit_gate_registration",
+    "independent_constellation_identity_as_website",
+    "inter_product_capability_invocation_as_canonical_consumption",
+    "provider_identity_as_product_identity",
+}
+RC055_BINDING_RULES = {
+    "consumes_only_l9_implementation_ir_v2_lowered_from_a_manifest_satisfying_the_resolved_manifest_gate",
+    "applies_only_to_a_resolved_manifest_of_product_kind_website_and_every_other_kind_is_refused",
+    "selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance",
+    "every_route_page_claim_and_asset_comes_from_product_declared_input_and_none_is_invented",
+    "emits_no_request_time_server_execution",
+    "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity",
+}
+RC055_ARCHETYPE_STAGES = ("product_topology", "semantic_resolution")
+RC055_ARCHETYPE_DEPENDENTS = (
+    "product_topology",
+    "architecture_resolution",
+    "product_archetype_resolution",
+)
+RC055_SERVICE = "service"
+RC055_SERVICE_CATALOG = "service_archetypes.yaml"
+RC055_SERVICE_ARCHETYPE = "l9.service-archetype/standalone-service@1"
+RC055_SERVICE_MODELS = {
+    "consumption_model": "direct_service_invocation",
+    "deployment_model": "independent_runtime",
+}
+RC055_SERVICE_GUARANTEE = "service_means_direct_service_invocation_plus_independent_runtime_outside_the_constellation"
+RC055_SERVICE_REQUIRES = {
+    "independent_runtime_identity",
+    "independent_health_and_readiness",
+    "declared_operated_endpoint",
+    "declared_authentication_contract",
+    "explicit_constellation_non_participation",
+    "no_independent_constellation_identity",
+    "every_invoked_l9_product_is_a_declared_relationship",
+    "actor_identity_when_consequential_authorship_exists",
+    "surface_identity_when_multiple_execution_surfaces_exist",
+}
+RC055_SERVICE_FORBIDDEN = {
+    "implicit_gate_registration",
+    "independent_constellation_identity_as_service",
+    "direct_invocation_of_a_node_capability",
+    "gate_admitted_capability_offered_at_a_direct_endpoint",
+    "provider_identity_as_product_identity",
+}
+# The topology lists that declare a contract by its ref.
+RC055_CONTRACT_LISTS = ("public", "consumed", "produced", "required")
+
+
+def _rc055_service_declarations(topology: dict) -> list[tuple[str, str]]:
+    """What one ProductTopology of kind service must state, as far as the file alone shows it.
+
+    Not decided here: what the authentication contract says, and whether every product the
+    service invokes is listed. product_topology.schema.yaml#semantic_rules states both.
+    """
+    found: list[tuple[str, str]] = []
+    communication = _mapping(topology.get("communication"))
+    if communication.get("constellation_boundary_required") is not False:
+        found.append(
+            (
+                "communication.constellation_boundary_required",
+                "a Service states false; an absent value is never read as false",
+            )
+        )
+    entry_modes = _mapping(topology.get("consumption")).get("public_entry_modes")
+    if not _rc055_texts(entry_modes):
+        found.append(
+            (
+                "consumption.public_entry_modes",
+                "a Service declares the endpoint it operates",
+            )
+        )
+    contracts = _mapping(topology.get("contracts"))
+    declared = {
+        ref
+        for name in RC055_CONTRACT_LISTS
+        for ref in _list(contracts.get(name))
+        if isinstance(ref, str)
+    }
+    refs = _mapping(topology.get("security")).get("authentication_contract_refs")
+    if not _rc055_texts(refs) or not set(_list(refs)) <= declared:
+        found.append(
+            (
+                "security.authentication_contract_refs",
+                "a Service names its authentication contract, and the topology declares that contract",
+            )
+        )
+    return found
+
+
+def _rc055_texts(value: object) -> bool:
+    """*value* is a non-empty list of non-empty strings."""
+    return bool(_list(value)) and all(
+        isinstance(item, str) and item.strip() for item in _list(value)
+    )
+
+
+def _rc055_kind_closure(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """Every admitted kind is known to every ledger that decides by kind."""
+    out: list[tuple[str, str, object, str]] = []
+    kinds_doc = _mapping(docs.get(PRODUCT_KINDS_PATH))
+    kinds = _mapping(kinds_doc.get("kinds"))
+    status = _mapping(kinds_doc.get("catalog_status"))
+    admitted = _list(status.get("admitted_kinds"))
+    if sorted(map(str, admitted)) != sorted(map(str, kinds)):
+        out.append(
+            (
+                PRODUCT_KINDS_PATH,
+                "catalog_status.admitted_kinds",
+                admitted,
+                "admitted kinds must be exactly the defined kinds",
+            )
+        )
+    sources = [
+        _mapping(s).get("path")
+        for s in _list(
+            _mapping(docs.get("semantics/canonical_sources.yaml")).get("sources")
+        )
+    ]
+    rule_kinds = [
+        _mapping(_mapping(r).get("when")).get("product_kind")
+        for r in _list(
+            _mapping(docs.get("semantics/architecture_rules.yaml")).get("rules")
+        )
+    ]
+    terms = _mapping(_mapping(docs.get(VOCABULARY_PATH)).get("terms"))
+    guarantees = _list(
+        _mapping(_rc029_contract(docs, "l9.contract/product-kind@1")).get("guarantees")
+    )
+    dependency_rules = _mapping(
+        _mapping(docs.get("semantics/semantic_dependency_model.yaml")).get(
+            "dependency_rules"
+        )
+    )
+    build = _rc029_by_id(
+        _mapping(docs.get(COMPILATION_PROFILES_PATH)).get("profiles"),
+        "l9.compilation/product-build@1",
+    )
+    stages = {
+        _mapping(s).get("id"): _list(_mapping(s).get("consumes"))
+        for s in _list(_mapping(build).get("stages"))
+    }
+    models: set[tuple[object, object]] = set()
+    for name in map(str, kinds):
+        entry = _mapping(kinds.get(name))
+        models.add((entry.get("consumption_model"), entry.get("deployment_model")))
+        catalog = str(entry.get("archetype_catalog"))
+        input_name = catalog.removesuffix(".yaml")
+        rules = _mapping(_mapping(docs.get(f"semantics/{catalog}")).get("global_rules"))
+        term = _mapping(terms.get(name))
+        checks = (
+            (
+                rules.get(f"catalog_applies_only_to_product_kind_{name}") is True,
+                f"semantics/{catalog}",
+                f"global_rules.catalog_applies_only_to_product_kind_{name}",
+                "archetype catalog must exist and apply only to its kind",
+            ),
+            (
+                sources.count(f"semantics/{catalog}") == 1,
+                "semantics/canonical_sources.yaml",
+                "sources",
+                "archetype catalog must be registered exactly once",
+            ),
+            (
+                rule_kinds.count(name) == 1,
+                "semantics/architecture_rules.yaml",
+                "rules[].when.product_kind",
+                "exactly one architecture rule per admitted kind",
+            ),
+            (
+                term.get("semantic_class") == "product_kind"
+                and term.get("subtype_of") == "product_kind",
+                VOCABULARY_PATH,
+                f"terms.{name}",
+                "admitted kind must be a product_kind term",
+            ),
+            (
+                all(
+                    entry.get(model)
+                    in _mapping(_mapping(terms.get(model)).get("admitted_values"))
+                    for model in ("consumption_model", "deployment_model")
+                ),
+                VOCABULARY_PATH,
+                "terms.consumption_model, terms.deployment_model",
+                "the models of an admitted kind must be admitted values",
+            ),
+            (
+                sum(str(g).startswith(f"{name}_means_") for g in guarantees) == 1,
+                CONTRACTS_PATH,
+                "contracts[l9.contract/product-kind@1].guarantees",
+                "the contract must state once what each admitted kind means",
+            ),
+            (
+                all(input_name in stages.get(s, []) for s in RC055_ARCHETYPE_STAGES),
+                COMPILATION_PROFILES_PATH,
+                "product-build@1.stages",
+                "every stage that resolves archetypes must consume the catalog",
+            ),
+            (
+                all(
+                    input_name
+                    in _list(_mapping(dependency_rules.get(d)).get("depends_on"))
+                    for d in RC055_ARCHETYPE_DEPENDENTS
+                ),
+                "semantics/semantic_dependency_model.yaml",
+                "dependency_rules",
+                "a changed archetype catalog must invalidate what resolves from it",
+            ),
+        )
+        out.extend(
+            (path, field, name, message)
+            for ok, path, field, message in checks
+            if not ok
+        )
+    if len(models) != len(kinds):
+        out.append(
+            (
+                PRODUCT_KINDS_PATH,
+                "kinds",
+                len(models),
+                "two kinds share one consumption and deployment model",
+            )
+        )
+    return out
+
+
+def _rc055_website(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """What the website kind, its archetype and its one target binding must state."""
+    kind = _mapping(
+        _mapping(_mapping(docs.get(PRODUCT_KINDS_PATH)).get("kinds")).get(RC055_KIND)
+    )
+    archetype = _mapping(
+        _rc029_by_id(
+            _mapping(docs.get(f"semantics/{RC055_CATALOG}")).get("archetypes"),
+            RC055_ARCHETYPE,
+        )
+    )
+    bindings = [
+        _mapping(b)
+        for b in _list(
+            _mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")
+        )
+    ]
+    applicable = [
+        b
+        for b in bindings
+        if b.get("class") == "target"
+        and _mapping(b.get("applies_to")).get("product_kind") == RC055_KIND
+    ]
+    binding = applicable[0] if len(applicable) == 1 else {}
+    target = _mapping(binding.get("target"))
+    realization = _mapping(binding.get("realization"))
+    contract = _mapping(_rc029_contract(docs, "l9.contract/product-kind@1"))
+    kinds, catalog = PRODUCT_KINDS_PATH, "semantics/binding_catalog.yaml"
+    checks = (
+        (
+            {k: kind.get(k) for k in RC055_MODELS} == RC055_MODELS,
+            kinds,
+            "kinds.website",
+            "consumption and deployment model define the kind",
+        ),
+        (
+            kind.get("identity_dimensions") == ["product_identity", "release_identity"]
+            and "no_independent_constellation_runtime_identity"
+            in _list(kind.get("requires")),
+            kinds,
+            "kinds.website.identity_dimensions",
+            "a website holds no runtime or Constellation identity",
+        ),
+        (
+            RC055_KIND_FORBIDDEN <= set(_list(kind.get("forbidden"))),
+            kinds,
+            "kinds.website.forbidden",
+            "website prohibitions removed",
+        ),
+        (
+            RC055_GUARANTEE in _list(contract.get("guarantees")),
+            CONTRACTS_PATH,
+            "contracts[l9.contract/product-kind@1].guarantees",
+            "the contract must state what a website is",
+        ),
+        (
+            "request_time_server_execution" in _list(archetype.get("forbidden")),
+            f"semantics/{RC055_CATALOG}",
+            RC055_ARCHETYPE,
+            "a static client site executes no L9-owned code at request time",
+        ),
+        (
+            [b.get("id") for b in applicable] == [RC055_BINDING],
+            catalog,
+            "bindings",
+            "exactly one target binding applies to a website",
+        ),
+        (
+            binding.get("source_ir") == "implementation_ir"
+            and binding.get("target_ir") == "target_ir"
+            and target.get("technology") == "astro"
+            and "transport_technology" not in target,
+            catalog,
+            RC055_BINDING,
+            "binding must lower implementation_ir to Astro with no transport",
+        ),
+        (
+            RC055_BINDING_RULES <= set(_list(binding.get("rules"))),
+            catalog,
+            f"{RC055_BINDING}.rules",
+            "binding rule removed",
+        ),
+        (
+            realization.get("status") == "unknown"
+            and all(
+                realization.get(k) for k in ("unknown_code", "unknown_owner", "reason")
+            ),
+            catalog,
+            f"{RC055_BINDING}.realization",
+            "realization stays a typed Unknown until a route and page representation is admitted",
+        ),
+    )
+    return [
+        (path, field, RC055_KIND, message)
+        for ok, path, field, message in checks
+        if not ok
+    ]
+
+
+def _rc055_service(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """What the service kind and its archetype must state, and that nothing realizes it yet."""
+    kind = _mapping(
+        _mapping(_mapping(docs.get(PRODUCT_KINDS_PATH)).get("kinds")).get(RC055_SERVICE)
+    )
+    archetype = _mapping(
+        _rc029_by_id(
+            _mapping(docs.get(f"semantics/{RC055_SERVICE_CATALOG}")).get("archetypes"),
+            RC055_SERVICE_ARCHETYPE,
+        )
+    )
+    contract = _mapping(_rc029_contract(docs, "l9.contract/product-kind@1"))
+    terms = _mapping(_mapping(docs.get(VOCABULARY_PATH)).get("terms"))
+    model = _mapping(terms.get(RC055_SERVICE_MODELS["consumption_model"]))
+    bound = [
+        b.get("id")
+        for b in map(
+            _mapping,
+            _list(_mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")),
+        )
+        if b.get("class") == "target"
+        and _mapping(b.get("applies_to")).get("product_kind") == RC055_SERVICE
+    ]
+    kinds = PRODUCT_KINDS_PATH
+    checks = (
+        (
+            {k: kind.get(k) for k in RC055_SERVICE_MODELS} == RC055_SERVICE_MODELS,
+            kinds,
+            "kinds.service",
+            "consumption and deployment model define the kind",
+        ),
+        (
+            kind.get("identity_dimensions")
+            == ["product_identity", "release_identity", "runtime_identity"],
+            kinds,
+            "kinds.service.identity_dimensions",
+            "a service holds a runtime identity and no Constellation identity",
+        ),
+        (
+            RC055_SERVICE_REQUIRES <= set(_list(kind.get("requires"))),
+            kinds,
+            "kinds.service.requires",
+            "service requirement removed",
+        ),
+        (
+            RC055_SERVICE_FORBIDDEN <= set(_list(kind.get("forbidden"))),
+            kinds,
+            "kinds.service.forbidden",
+            "service prohibition removed",
+        ),
+        (
+            RC055_SERVICE_GUARANTEE in _list(contract.get("guarantees")),
+            CONTRACTS_PATH,
+            "contracts[l9.contract/product-kind@1].guarantees",
+            "the contract must state what a service is",
+        ),
+        (
+            "product_kind_service_declares_this_value_and_never_remote_invocation"
+            in _list(model.get("rules")),
+            VOCABULARY_PATH,
+            "terms.direct_service_invocation.rules",
+            "the model must stay apart from remote_invocation",
+        ),
+        (
+            "implicit_gate_registration" in _list(archetype.get("forbidden")),
+            f"semantics/{RC055_SERVICE_CATALOG}",
+            RC055_SERVICE_ARCHETYPE,
+            "a standalone service never registers with Gate",
+        ),
+        (
+            not bound,
+            "semantics/binding_catalog.yaml",
+            "bindings",
+            f"no target binding of a service is admitted: {bound}",
+        ),
+    )
+    return [
+        (path, field, RC055_SERVICE, message)
+        for ok, path, field, message in checks
+        if not ok
+    ]
+
+
+def _rc055_service_witness() -> dict:
+    authentication = "rc055-witness:contract/bearer-authentication@1"
+    return {
+        "schema": "l9.product-topology/v1",
+        "product": {
+            "id": "rc055-witness:product/ordinary-service",
+            "kind": RC055_SERVICE,
+            "archetype_ref": RC055_SERVICE_ARCHETYPE,
+        },
+        "identity": {
+            "canonical_repository": "Quantum-L9/rc055-ordinary-service",
+            "dimensions": {
+                "product": {"applicable": True},
+                "release": {"applicable": True},
+                "runtime": {"applicable": True},
+            },
+        },
+        "consumption": {
+            "model": RC055_SERVICE_MODELS["consumption_model"],
+            "public_entry_modes": ["https"],
+        },
+        "deployment": {"model": RC055_SERVICE_MODELS["deployment_model"]},
+        "architecture": {"required_pattern_refs": []},
+        "contracts": {"public": [authentication]},
+        "communication": {"constellation_boundary_required": False},
+        "security": {"authentication_contract_refs": [authentication]},
+        # Reads another product through Gate as a client: calling Gate is not being behind it.
+        "relationships": {
+            "products": [
+                {
+                    "relation": "invoke",
+                    "product_ref": "l9.state",
+                    "contract_ref": "urn:l9:state:StateReadRequest:1.0",
+                }
+            ]
+        },
+    }
+
+
+def _rc055_witness() -> dict:
+    return {
+        "schema": "l9.product-topology/v1",
+        "product": {
+            "id": "rc055-witness:product/ordinary-website",
+            "kind": RC055_KIND,
+            "archetype_ref": RC055_ARCHETYPE,
+        },
+        "identity": {
+            "canonical_repository": "Quantum-L9/rc055-ordinary-website",
+            "dimensions": {
+                "product": {"applicable": True},
+                "release": {"applicable": True},
+            },
+        },
+        "consumption": {"model": RC055_MODELS["consumption_model"]},
+        "deployment": {"model": RC055_MODELS["deployment_model"]},
+        "architecture": {"required_pattern_refs": []},
+        "communication": {"constellation_boundary_required": False},
+    }
+
+
+def _evaluate_rc055(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    return _rc055_kind_closure(docs) + _rc055_website(docs) + _rc055_service(docs)
+
+
+def check_rc055(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    for path, field, value, message in _evaluate_rc055(docs):
+        report.fail("RC-055", path, field, value, message)
+    for witness in (_rc055_witness(), _rc055_service_witness()):
+        for field, message in _rc029_topology_coherence(docs, witness):
+            report.fail(
+                "RC-055",
+                VALIDATOR_PATH,
+                f"witness.{field}",
+                witness["product"]["kind"],
+                message,
+            )
+    if len(report.failures) != before:
+        return
+
+    kinds, bind = PRODUCT_KINDS_PATH, "semantics/binding_catalog.yaml"
+    arch, deps = (
+        "semantics/architecture_rules.yaml",
+        "semantics/semantic_dependency_model.yaml",
+    )
+
+    def kind(d):
+        return d[kinds]["kinds"][RC055_KIND]
+
+    def service(d):
+        return d[kinds]["kinds"][RC055_SERVICE]
+
+    def binding(d):
+        return next(b for b in d[bind]["bindings"] if b.get("id") == RC055_BINDING)
+
+    def stage(d, name):
+        profile = _rc029_by_id(
+            d[COMPILATION_PROFILES_PATH]["profiles"], "l9.compilation/product-build@1"
+        )
+        return next(s for s in profile["stages"] if s["id"] == name)["consumes"]
+
+    cases = [
+        (
+            "kind left out of the admitted set",
+            lambda d: d[kinds]["catalog_status"]["admitted_kinds"].remove(RC055_KIND),
+        ),
+        (
+            "kind admitted without a definition",
+            lambda d: d[kinds]["catalog_status"]["admitted_kinds"].append("sdk"),
+        ),
+        (
+            "kind takes Node's models",
+            lambda d: kind(d).update(
+                consumption_model="remote_invocation",
+                deployment_model="independent_runtime",
+            ),
+        ),
+        (
+            "kind takes Dependency's catalog",
+            lambda d: kind(d).update(archetype_catalog="dependency_archetypes.yaml"),
+        ),
+        (
+            "kind gains runtime identity",
+            lambda d: kind(d)["identity_dimensions"].append("runtime_identity"),
+        ),
+        (
+            "kind drops the Gate prohibition",
+            lambda d: kind(d)["forbidden"].remove("implicit_gate_registration"),
+        ),
+        (
+            "contract guarantee removed",
+            lambda d: _rc029_contract(d, "l9.contract/product-kind@1")[
+                "guarantees"
+            ].remove(RC055_GUARANTEE),
+        ),
+        (
+            "vocabulary term removed",
+            lambda d: d[VOCABULARY_PATH]["terms"].pop(RC055_KIND),
+        ),
+        (
+            "architecture rule removed",
+            lambda d: d[arch].update(
+                rules=[
+                    r
+                    for r in d[arch]["rules"]
+                    if _mapping(r.get("when")).get("product_kind") != RC055_KIND
+                ]
+            ),
+        ),
+        (
+            "catalog unregistered",
+            lambda d: d["semantics/canonical_sources.yaml"].update(
+                sources=[
+                    s
+                    for s in d["semantics/canonical_sources.yaml"]["sources"]
+                    if s["path"] != f"semantics/{RC055_CATALOG}"
+                ]
+            ),
+        ),
+        (
+            "catalog dropped from stage 1",
+            lambda d: stage(d, "product_topology").remove("website_archetypes"),
+        ),
+        (
+            "catalog dropped from invalidation",
+            lambda d: d[deps]["dependency_rules"]["product_archetype_resolution"][
+                "depends_on"
+            ].remove("website_archetypes"),
+        ),
+        (
+            "archetype admits request-time code",
+            lambda d: d[f"semantics/{RC055_CATALOG}"]["archetypes"][0][
+                "forbidden"
+            ].remove("request_time_server_execution"),
+        ),
+        (
+            "second website binding",
+            lambda d: d[bind]["bindings"].append(
+                dict(copy.deepcopy(binding(d)), id="l9.binding/other-website@1")
+            ),
+        ),
+        (
+            "binding applies to node",
+            lambda d: binding(d).update(applies_to={"product_kind": "node"}),
+        ),
+        (
+            "binding gains Gate transport",
+            lambda d: binding(d)["target"].update(
+                transport_technology="gate-sdk-transport"
+            ),
+        ),
+        (
+            "binding claims realization",
+            lambda d: binding(d)["realization"].update(status="provided"),
+        ),
+        (
+            "binding may invent content",
+            lambda d: binding(d)["rules"].remove(
+                "every_route_page_claim_and_asset_comes_from_product_declared_input_and_none_is_invented"
+            ),
+        ),
+        (
+            "model dropped from the vocabulary's admitted values",
+            lambda d: d[VOCABULARY_PATH]["terms"]["deployment_model"][
+                "admitted_values"
+            ].pop("published_site_artifact"),
+        ),
+        (
+            "service takes Node's models",
+            lambda d: service(d).update(consumption_model="remote_invocation"),
+        ),
+        (
+            "service gains Constellation identity",
+            lambda d: service(d)["identity_dimensions"].append(
+                "constellation_identity"
+            ),
+        ),
+        (
+            "service no longer declares its authentication",
+            lambda d: service(d)["requires"].remove("declared_authentication_contract"),
+        ),
+        (
+            "service may offer a Gate-admitted capability directly",
+            lambda d: service(d)["forbidden"].remove(
+                "gate_admitted_capability_offered_at_a_direct_endpoint"
+            ),
+        ),
+        (
+            "service guarantee removed",
+            lambda d: _rc029_contract(d, "l9.contract/product-kind@1")[
+                "guarantees"
+            ].remove(RC055_SERVICE_GUARANTEE),
+        ),
+        (
+            "service model merged with remote_invocation",
+            lambda d: d[VOCABULARY_PATH]["terms"]["direct_service_invocation"].pop(
+                "rules"
+            ),
+        ),
+        (
+            "service archetype may register with Gate",
+            lambda d: d[f"semantics/{RC055_SERVICE_CATALOG}"]["archetypes"][0][
+                "forbidden"
+            ].remove("implicit_gate_registration"),
+        ),
+        (
+            "the Gate binding applied to a service",
+            lambda d: next(
+                b
+                for b in d[bind]["bindings"]
+                if b.get("id") == "l9.binding/python-gate-node@1"
+            ).update(applies_to={"product_kind": RC055_SERVICE}),
+        ),
+    ]
+    # (label, section, field, value); a value of None removes the field.
+    service_witnesses = [
+        (
+            "service declared as remote invocation",
+            "consumption",
+            "model",
+            "remote_invocation",
+        ),
+        ("service without an entry mode", "consumption", "public_entry_modes", []),
+        (
+            "service with the entry mode left out",
+            "consumption",
+            "public_entry_modes",
+            None,
+        ),
+        (
+            "service behind Gate",
+            "communication",
+            "constellation_boundary_required",
+            True,
+        ),
+        (
+            "service that leaves the boundary out",
+            "communication",
+            "constellation_boundary_required",
+            None,
+        ),
+        (
+            "service without an authentication contract",
+            "security",
+            "authentication_contract_refs",
+            [],
+        ),
+        (
+            "service whose authentication contract is declared nowhere",
+            "security",
+            "authentication_contract_refs",
+            ["rc055-witness:contract/undeclared@1"],
+        ),
+        (
+            "service with a Node archetype",
+            "product",
+            "archetype_ref",
+            "l9.node-archetype/authoritative-state@1",
+        ),
+        (
+            "service holding Constellation identity",
+            "identity",
+            "dimensions",
+            {"constellation": {"applicable": True}},
+        ),
+        (
+            "service claiming the Memory exception",
+            "product",
+            "kind_exception_ref",
+            RC029_EXCEPTION_ID,
+        ),
+    ]
+    witnesses = [
+        (
+            "website declared as remote invocation",
+            "consumption",
+            "model",
+            "remote_invocation",
+        ),
+        (
+            "website with a Dependency archetype",
+            "product",
+            "archetype_ref",
+            "l9.dependency-archetype/semantic-subsystem@1",
+        ),
+        (
+            "website holding runtime identity",
+            "identity",
+            "dimensions",
+            {"runtime": {"applicable": True}},
+        ),
+        (
+            "website claiming the Memory exception",
+            "product",
+            "kind_exception_ref",
+            RC029_EXCEPTION_ID,
+        ),
+    ]
+    rejected = 0
+    for label, mutate in cases:
+        candidate = copy.deepcopy(docs)
+        mutate(candidate)
+        accepted = not _evaluate_rc055(candidate)
+        rejected += not accepted
+        if accepted:
+            report.fail(
+                "RC-055",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    negatives = [(_rc055_witness, *case) for case in witnesses]
+    negatives += [(_rc055_service_witness, *case) for case in service_witnesses]
+    for build, label, section, field, value in negatives:
+        topology = build()
+        topology[section][field] = value
+        if value is None:
+            del topology[section][field]
+        accepted = not _rc029_topology_coherence(docs, topology)
+        rejected += not accepted
+        if accepted:
+            report.fail(
+                "RC-055",
+                VALIDATOR_PATH,
+                "negative witness",
+                label,
+                "topology was accepted",
+            )
+    if len(report.failures) == before:
+        admitted = ", ".join(map(str, docs[kinds]["catalog_status"]["admitted_kinds"]))
+        report.ok(
+            "RC-055",
+            f"every admitted kind ({admitted}) has a catalog, source, term, architecture rule, stage input and "
+            f"invalidation edge, admitted models and one guarantee; {RC055_BINDING} is the one target binding of a "
+            "website and claims no realization; a service states its boundary, entry mode and authentication "
+            "contract and has no target binding; "
+            f"{rejected} negative cases rejected",
+        )
 
 
 # RC-030 Architecture-intelligence projection, source-namespaced composition,
@@ -15698,6 +16921,10 @@ DOMAIN_BINDING_IDS = tuple(
     # host has exactly the surfaces claude-code-cli and claude-code-web. The
     # admitted @1 stays unedited (bindings_are_versioned_and_immutable_once_admitted).
     "l9.domain-consumer-binding/claude-code@2",
+    "l9.domain-consumer-binding/pr-audit@1",
+    "l9.domain-consumer-binding/coding-agent@2",
+    "l9.domain-consumer-binding/claude-code@3",
+    "l9.domain-consumer-binding/cursor@2",
     # Successor of strategic-planner@1 (FND-L3 candidate): the same consumer identity,
     # now carried by skills/l9-strategic-plan/SKILL.md in cursor-governance.
     "l9.domain-consumer-binding/strategic-planner@2",
@@ -16780,7 +18007,8 @@ def _rc034_bindings(
             path,
             "bindings",
             ids,
-            "must declare exactly the seven v1 bindings and the claude-code@2, strategic-planner@2 and gar@2 successors once each",
+            "must declare exactly these bindings once each: "
+            + ", ".join(sorted(DOMAIN_BINDING_IDS)),
             report,
         )
     by_id = {str(b.get("id")): b for b in bindings}
@@ -19281,6 +20509,21 @@ TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
             "properties.contracts.fields": ["behavior"],
             "product_file_resolution.applies_to": [
                 "properties.contracts.fields.behavior"
+            ],
+        },
+    },
+    {
+        "release": "v3.64.0 (ADR-059)",
+        "digest": "4eb678073cc97e9f019e29d1ea3f7567b01b146462a2b4b1476a18126eb283b7",
+        "reworded": {},
+        "added": {
+            "semantic_rules": [
+                "a_product_of_kind_service_declares_communication_constellation_boundary_required_as_false_and_an_absent_value_is_invalid_never_read_as_false",
+                "a_product_of_kind_service_declares_at_least_one_consumption_public_entry_mode",
+                "a_product_of_kind_service_declares_at_least_one_security_authentication_contract_ref_and_each_names_a_contract_the_topology_declares_under_contracts",
+                "the_authentication_contract_of_a_product_of_kind_service_names_every_deliberately_public_path",
+                "a_product_of_kind_service_names_every_l9_product_it_invokes_in_relationships_products_with_relation_invoke_and_its_contract",
+                "service_topology_rules_change_no_obligation_of_any_other_product_kind",
             ],
         },
     },
@@ -22838,6 +24081,386 @@ def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
             f"artifact_schemas and named by ir_catalog; {RC049_SOLVER} (stage {RC049_STAGE}) is realized only "
             f"through one validation binding of family {RC049_FAMILY} whose capabilities claim nothing uncited; "
             f"{rejected} negative registration cases rejected; law-IR suite {len(passes)} passed, 0 failed",
+        )
+
+
+# RC-051 (ADR-054; candidate docs/candidates/req-sem-v1, Quantum-L9/.github#330).
+# l9.requirement-model/global@2 is the additive successor of @1. @1 keeps its bytes.
+# @2 carries every @1 requirement class, global rule and hardness value, and every @1
+# closure rule except the one U-06 replaces; its entry contract differs from @1 by
+# exactly the stated delta; every entry field except the identity (id) and the origin
+# (source_ref) is material content; its acceptance cases partition every closure over
+# five facts the ledger defines as data, and every path:line it cites is read through
+# the ledger's own reference frame; every value it leaves UNKNOWN either names its
+# owner or is the one recorded as having none (the declared verifier set), and every
+# proposed rule names who decides it; and nothing in it grants authority. The
+# canonical-JSON pins cover the parsed data, comments excluded, and refuse any other
+# in-place edit of it: a decision on an UNKNOWN is @3.
+RM1_PATH = "semantics/requirement_model.yaml"
+RM2_PATH = "semantics/requirement_model_v2.yaml"
+RM1_DIGEST = "5005bb9490d5323a1a45291a61410978a6f30e77832380e01dc391cdde23d84d"
+RM2_DIGEST = "16fd7f245006433ba1a92d3a4a60764ab6af27026a6f08bb4b689c1a7c9e3aab"
+RC051_REPLACED_CLOSURE_RULE = (
+    "duplicate_semantic_requirements_may_be_canonicalized_without_losing_provenance"
+)
+RC051_ENTRY_DELTA = {
+    "satisfaction_semantics": ("required", None),
+    "satisfaction_criterion_binding": (None, "required"),
+    "evidence_requirement": ("optional", None),
+    "owner": ("optional", "required"),
+    "applicability_conditions": (None, "optional"),
+}
+RC051_FACTS = (
+    "unsupported",
+    "unverified",
+    "unresolved_applicability",
+    "same_identity_conflict",
+    "some_hard_requirement_applicable",
+)
+RC051_RESULTS = frozenset({"admissible", "inadmissible", "unresolved", "UNKNOWN"})
+RC051_NOT_MATERIAL = frozenset({"id", "source_ref"})
+# The one UNKNOWN the ledger records as having no owner. Any other UNKNOWN names one.
+RC051_UNASSIGNED_UNKNOWNS = frozenset(
+    {"evidence_obligation.verifier.declared_verifier_set"}
+)
+RC051_LINE_REFERENCE = re.compile(r"^([^:#]+):\d+(?:-\d+)?$")
+RC051_SOFT_CASE = "does_not_change_the_hard_result"
+
+
+def _rc051_roles(contract: object) -> dict[str, str]:
+    entry = _mapping(contract)
+    return {
+        str(name): role
+        for role in ("required", "optional")
+        for name in _list(entry.get(role))
+    }
+
+
+def _rc051_matches(condition: dict, world: dict[str, bool]) -> bool:
+    for fact, want in condition.items():
+        if fact == "any_of":
+            if not any(world.get(str(f), False) for f in _list(want)):
+                return False
+        elif world.get(fact) is not want:
+            return False
+    return True
+
+
+def _rc051_partition_problems(cases: list[dict]) -> list[str]:
+    hard = [c for c in cases if c.get("result") != RC051_SOFT_CASE]
+    problems = []
+    for bits in range(2 ** len(RC051_FACTS)):
+        world = {f: bool(bits >> i & 1) for i, f in enumerate(RC051_FACTS)}
+        hits = [c for c in hard if _rc051_matches(_mapping(c.get("condition")), world)]
+        if len(hits) != 1:
+            true = [f for f, v in world.items() if v]
+            problems.append(f"{len(hits)} cases match {true or 'no fact'}")
+    return problems
+
+
+def _rc051_unknowns(node: object, path: str = "") -> list[tuple[str, object]]:
+    """(path, stated owner) of every value in *node* that is exactly UNKNOWN.
+
+    The owner of an UNKNOWN ``result`` is its sibling ``result_owner``; the owner of any
+    other key is its sibling ``<key>_owner``.
+    """
+    found: list[tuple[str, object]] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{path}.{key}" if path else str(key)
+            if value == "UNKNOWN" and isinstance(value, str):
+                if key == "result":
+                    found.append((path, node.get("result_owner")))
+                else:
+                    found.append((here, node.get(f"{key}_owner")))
+            else:
+                found.extend(_rc051_unknowns(value, here))
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            found.extend(_rc051_unknowns(item, f"{path}[{index}]"))
+    return found
+
+
+def _rc051_proposed(node: object, path: str = "") -> list[tuple[str, object]]:
+    """(path, stated result_owner) of every mapping whose status is ``proposed``."""
+    found: list[tuple[str, object]] = []
+    if isinstance(node, dict):
+        if node.get("status") == "proposed":
+            found.append((path, node.get("result_owner")))
+        for key, value in node.items():
+            found.extend(_rc051_proposed(value, f"{path}.{key}" if path else str(key)))
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            found.extend(_rc051_proposed(item, f"{path}[{index}]"))
+    return found
+
+
+def _rc051_unassigned(owner: object) -> bool:
+    return isinstance(owner, str) and owner.startswith("unassigned")
+
+
+def _rc051_problems(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    """Every relation RC-051 states, without the byte pins."""
+    v1, v2 = _mapping(docs.get(RM1_PATH)), _mapping(docs.get(RM2_PATH))
+    if not v2:
+        return [(RM2_PATH, "file", None, "requirement-model@2 missing or unparsable")]
+    out: list[tuple[str, str, object, str]] = []
+
+    def need(ok: bool, field: str, value: object, why: str) -> None:
+        if not ok:
+            out.append((RM2_PATH, field, value, why))
+
+    need(
+        v2.get("artifact_id") == "l9.requirement-model/global@2",
+        "artifact_id",
+        v2.get("artifact_id"),
+        "must be l9.requirement-model/global@2",
+    )
+    need(
+        v2.get("successor_of") == v1.get("artifact_id"),
+        "successor_of",
+        v2.get("successor_of"),
+        "must name requirement-model@1",
+    )
+    need(
+        v2.get("requirement_classes") == v1.get("requirement_classes"),
+        "requirement_classes",
+        None,
+        "must equal @1",
+    )
+    rules_v2 = _mapping(v2.get("global_rules"))
+    for key, value in _mapping(v1.get("global_rules")).items():
+        need(rules_v2.get(key) == value, "global_rules", key, "@1 rule not carried")
+    closure_v2 = _list(v2.get("closure_rules"))
+    for rule in _list(v1.get("closure_rules")):
+        want = rule != RC051_REPLACED_CLOSURE_RULE
+        need((rule in closure_v2) is want, "closure_rules", rule, "@1 rule delta")
+    entry_v1 = _mapping(v1.get("requirement_entry_contract"))
+    entry_v2 = _mapping(v2.get("requirement_entry_contract"))
+    need(
+        entry_v2.get("hardness_domain") == entry_v1.get("hardness_domain"),
+        "requirement_entry_contract.hardness_domain",
+        entry_v2.get("hardness_domain"),
+        "must equal @1",
+    )
+    before, after = _rc051_roles(entry_v1), _rc051_roles(entry_v2)
+    delta = {
+        k: (before.get(k), after.get(k))
+        for k in set(before) | set(after)
+        if before.get(k) != after.get(k)
+    }
+    need(
+        delta == RC051_ENTRY_DELTA,
+        "requirement_entry_contract",
+        sorted(delta),
+        "must differ from @1 by exactly the stated delta",
+    )
+    material = [
+        str(f)
+        for f in _list(_mapping(v2.get("requirement_identity")).get("material_content"))
+    ]
+    declared = set(after) - RC051_NOT_MATERIAL
+    need(
+        set(material) == declared and len(material) == len(set(material)),
+        "requirement_identity.material_content",
+        sorted(declared ^ set(material)),
+        "must list every entry field except id and source_ref, once each",
+    )
+    aggregation = _mapping(v2.get("acceptance_aggregation"))
+    cases = [_mapping(c) for c in _list(aggregation.get("cases"))]
+    need(
+        tuple(map(str, _list(aggregation.get("facts")))) == RC051_FACTS,
+        "acceptance_aggregation.facts",
+        aggregation.get("facts"),
+        "must be the five closure facts",
+    )
+    definitions = _mapping(aggregation.get("fact_definitions"))
+    need(
+        set(definitions) == set(RC051_FACTS)
+        and all(isinstance(v, str) and v for v in definitions.values()),
+        "acceptance_aggregation.fact_definitions",
+        sorted(map(str, definitions)),
+        "must define each of the five facts, and nothing else",
+    )
+    frame = _mapping(aggregation.get("reference_frame"))
+    files = _mapping(frame.get("files"))
+    need(
+        bool(re.fullmatch(r"[0-9a-f]{40}", str(frame.get("revision") or ""))),
+        "acceptance_aggregation.reference_frame.revision",
+        frame.get("revision"),
+        "must name one exact commit",
+    )
+    for alias, target in files.items():
+        need(
+            target in docs,
+            "acceptance_aggregation.reference_frame.files",
+            alias,
+            "must name a canonical semantic file",
+        )
+    cited = [
+        str(ref)
+        for entry in cases + [_mapping(r) for r in _list(aggregation.get("rules"))]
+        for key in ("decided_by", "consistent_with")
+        for ref in _list(entry.get(key))
+    ]
+    for ref in cited:
+        line = RC051_LINE_REFERENCE.match(ref)
+        need(
+            bool(line) and line.group(1) in files,
+            "acceptance_aggregation.reference_frame",
+            ref,
+            "a cited path:line must resolve through reference_frame.files",
+        )
+    for problem in _rc051_partition_problems(cases)[:3]:
+        need(False, "acceptance_aggregation.cases", problem, "exactly one must match")
+    for case in cases:
+        result = case.get("result")
+        need(
+            result in RC051_RESULTS or result == RC051_SOFT_CASE,
+            "acceptance_aggregation.cases.result",
+            result,
+            "outside hard-constraint@1 outcomes",
+        )
+        basis = "result_owner" if result == "UNKNOWN" else "decided_by"
+        need(
+            bool(case.get(basis)),
+            "acceptance_aggregation.cases",
+            case.get("case"),
+            f"states no {basis}",
+        )
+    unknowns = _rc051_unknowns(v2)
+    for where, owner in unknowns:
+        need(
+            isinstance(owner, str) and bool(owner),
+            where,
+            "UNKNOWN",
+            "an UNKNOWN names its owner, or states that it has none",
+        )
+    unassigned = {where for where, owner in unknowns if _rc051_unassigned(owner)}
+    need(
+        unassigned == RC051_UNASSIGNED_UNKNOWNS,
+        "UNKNOWN without an owner",
+        sorted(unassigned ^ RC051_UNASSIGNED_UNKNOWNS),
+        "exactly the declared verifier set is recorded as having no owner",
+    )
+    for where, owner in _rc051_proposed(v2):
+        need(
+            isinstance(owner, str) and bool(owner) and not _rc051_unassigned(owner),
+            where,
+            "proposed",
+            "a proposed rule names who decides it",
+        )
+    for section in ("satisfaction_evaluation_record", "acceptance_aggregation"):
+        grants = _mapping(_mapping(v2.get(section)).get("authority"))
+        need(
+            bool(grants) and all(v is False for v in grants.values()),
+            f"{section}.authority",
+            grants or None,
+            "must grant nothing",
+        )
+    return out
+
+
+def check_rc051(docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    for path, pin in ((RM1_PATH, RM1_DIGEST), (RM2_PATH, RM2_DIGEST)):
+        got = _rc034_digest(_mapping(docs.get(path)))
+        if got != pin:
+            report.fail("RC-051", path, "digest", got[:16], "changed in place")
+    for path, field, value, why in _rc051_problems(docs):
+        report.fail("RC-051", path, field, value, why)
+    if len(report.failures) != before:
+        return
+
+    # Negative controls run on the relations alone, so none is rejected by a pin.
+    def cases(d: dict) -> list:
+        return d[RM2_PATH]["acceptance_aggregation"]["cases"]
+
+    def entry(d: dict) -> dict:
+        return d[RM2_PATH]["requirement_entry_contract"]
+
+    mutations = {
+        "@1 class dropped": lambda d: d[RM2_PATH]["requirement_classes"].pop(
+            "semantic"
+        ),
+        "@1 global rule relaxed": lambda d: d[RM2_PATH]["global_rules"].update(
+            hard_requirements_are_non_compensable=False
+        ),
+        "replaced closure rule restored": lambda d: d[RM2_PATH]["closure_rules"].append(
+            RC051_REPLACED_CLOSURE_RULE
+        ),
+        "criterion binding dropped": lambda d: entry(d)["required"].remove(
+            "satisfaction_criterion_binding"
+        ),
+        "untyped satisfaction restored": lambda d: entry(d)["required"].append(
+            "satisfaction_semantics"
+        ),
+        "acceptance case dropped": lambda d: cases(d).pop(4),
+        "acceptance cases overlap": lambda d: cases(d)[4]["condition"].pop(
+            "same_identity_conflict"
+        ),
+        "UNKNOWN without owner": lambda d: cases(d)[3].pop("result_owner"),
+        "UNKNOWN silently decided": lambda d: cases(d)[5].update(result="admissible"),
+        "foreign acceptance result": lambda d: cases(d)[0].update(result="resolved"),
+        "basis class owner dropped": lambda d: d[RM2_PATH][
+            "equivalence_declaration"
+        ].pop("verification_basis_class_owner"),
+        "applicability conditions not material": lambda d: d[RM2_PATH][
+            "requirement_identity"
+        ]["material_content"].remove("applicability_conditions"),
+        "verifier set owner statement dropped": lambda d: d[RM2_PATH][
+            "evidence_obligation"
+        ]["verifier"].pop("declared_verifier_set_owner"),
+        "verifier set silently given an owner": lambda d: d[RM2_PATH][
+            "evidence_obligation"
+        ]["verifier"].update(declared_verifier_set_owner="requirement_semantic_owner"),
+        "basis class silently left unowned": lambda d: d[RM2_PATH][
+            "equivalence_declaration"
+        ].update(verification_basis_class_owner="unassigned"),
+        "proposed rule owner dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "rules"
+        ][1].pop("result_owner"),
+        "fact definition dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "fact_definitions"
+        ].pop("unsupported"),
+        "reference file alias dropped": lambda d: d[RM2_PATH]["acceptance_aggregation"][
+            "reference_frame"
+        ]["files"].pop("I"),
+        "reference revision abbreviated": lambda d: d[RM2_PATH][
+            "acceptance_aggregation"
+        ]["reference_frame"].update(revision="aa10386"),
+        "satisfaction grants admission": lambda d: d[RM2_PATH][
+            "satisfaction_evaluation_record"
+        ]["authority"].update(grants_admission=True),
+        "wrong predecessor": lambda d: d[RM2_PATH].update(
+            successor_of="l9.requirement-model/global@2"
+        ),
+        "successor missing": lambda d: d.pop(RM2_PATH),
+    }
+    rejected = 0
+    for label, mutate in mutations.items():
+        d = {
+            RM1_PATH: copy.deepcopy(docs[RM1_PATH]),
+            RM2_PATH: copy.deepcopy(docs[RM2_PATH]),
+        }
+        mutate(d)
+        if _rc051_problems(d):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-051", RM2_PATH, "negative case", label, "mutation was accepted"
+            )
+    if len(report.failures) == before:
+        unknowns = _rc051_unknowns(_mapping(docs.get(RM2_PATH)))
+        unowned = sorted(RC051_UNASSIGNED_UNKNOWNS)
+        report.ok(
+            "RC-051",
+            "requirement-model@2 is @1 (byte-pinned) plus the stated entry-contract delta and one "
+            "replaced closure rule; every entry field except id and source_ref is material content; "
+            "its acceptance cases partition every closure over five defined facts; of its "
+            f"{len(unknowns)} UNKNOWN values {len(unknowns) - len(unowned)} name their owner and "
+            f"{len(unowned)} is recorded as having none ({', '.join(unowned)}); "
+            f"{rejected} negative cases rejected",
         )
 
 
@@ -27069,6 +28692,7 @@ def main(argv: list[str]) -> int:
     check_rc027(docs, report)
     check_rc028(docs, report)
     check_rc029(root, docs, report)
+    check_rc055(docs, report)
     check_rc030(docs, report)
     check_rc032(docs, report)
     check_rc033(docs, report)
@@ -27086,6 +28710,7 @@ def main(argv: list[str]) -> int:
     check_rc041(docs, report)
     check_rc048(docs, report)
     check_rc049(root, docs, report)
+    check_rc051(docs, report)
     check_rc052(root, docs, report)
     check_rc042(root, docs, report)
     check_rc043(docs, report)

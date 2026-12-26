@@ -455,6 +455,8 @@ properties:
               enum:
               - l9.arch-rule/product-kind-node@1
               - l9.arch-rule/product-kind-dependency@1
+              - l9.arch-rule/product-kind-website@1
+              - l9.arch-rule/product-kind-service@1
               - l9.arch-rule/product-kind-exception@1
               - l9.arch-rule/product-archetype-kind-coherence@1
               - l9.arch-rule/provider-backed-semantics@1

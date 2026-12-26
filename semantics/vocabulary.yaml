@@ -1041,11 +1041,14 @@ terms:
     - archetype_does_not_create_semantic_ownership
   consumption_model:
     semantic_class: runtime_structure
-    definition: Canonical way another product consumes a product capability across the product boundary.
+    definition: Canonical way a product capability is consumed across the product boundary.
     admitted_values:
       remote_invocation: Consumer invokes another independently running product through its admitted remote capability
         boundary.
       local_composition: Consumer installs and directly composes the product into its own runtime boundary.
+      public_web_retrieval: Person or user agent retrieves the product's published pages from its declared public origin.
+      direct_service_invocation: Person, program or agent calls an independently running product at the endpoint it operates,
+        without canonical Constellation communication.
   deployment_model:
     semantic_class: runtime_structure
     definition: Canonical operational placement and lifecycle model by which a product realization runs.
@@ -1053,6 +1056,8 @@ terms:
       independent_runtime: Product operates as an independently deployed, independently lifecycle-managed runtime.
       consumer_bound_artifact: Product is distributed as an installable artifact whose running instance is owned
         by the consuming runtime.
+      published_site_artifact: Product is published as site files at its declared public origin and has no L9 runtime
+        of its own.
   remote_invocation:
     semantic_class: consumption_model
     subtype_of: consumption_model
@@ -1063,6 +1068,13 @@ terms:
     subtype_of: consumption_model
     definition: Consumption by installing, importing, injecting, or otherwise composing the product directly into
       the consumer runtime.
+  direct_service_invocation:
+    semantic_class: consumption_model
+    subtype_of: consumption_model
+    definition: Consumption by a person, program or agent calling an independently running product at an endpoint that
+      product operates, without canonical Constellation communication.
+    rules:
+    - product_kind_service_declares_this_value_and_never_remote_invocation
   independent_runtime:
     semantic_class: deployment_model
     subtype_of: deployment_model
@@ -1085,6 +1097,16 @@ terms:
       installable artifact.
     rules:
     - departs_only_through_an_admitted_product_kind_exception_bound_to_the_exact_product
+  website:
+    semantic_class: product_kind
+    subtype_of: product_kind
+    definition: L9 product whose canonical consumption is public web retrieval and canonical deployment is a published
+      site artifact.
+  service:
+    semantic_class: product_kind
+    subtype_of: product_kind
+    definition: L9 product whose canonical consumption is direct service invocation and canonical deployment is an
+      independent runtime that is not a Constellation participant.
   product_kind_exception:
     semantic_class: architecture_classification
     definition: Canonical, owner-admitted departure that lets one exactly identified product keep its ProductKind while
@@ -1676,6 +1698,8 @@ semantic_build_stages:
   - product_kinds
   - node_archetypes
   - dependency_archetypes
+  - website_archetypes
+  - service_archetypes
   operations:
   - projection
   - validation
@@ -1756,6 +1780,8 @@ semantic_build_stages:
   - architecture_rules
   - node_archetypes
   - dependency_archetypes
+  - website_archetypes
+  - service_archetypes
   - applicable_contracts
   operations:
   - projection

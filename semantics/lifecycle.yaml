@@ -17,11 +17,11 @@ derivation:
     admission: canonical_active
   - artifact: contracts.yaml
     artifact_id: l9.contracts/global@1
-    sha256: 6c3b72233ff41e9919bb186d2f1bd3efdabdb81cabd638956452b623bec8c700
+    sha256: a5d28e962a4e9b931bda0c77cd78cebffed37b4591847aa58445bd0a6646c37f
     admission: canonical_active
   - artifact: capabilities.yaml
     artifact_id: l9.capabilities/global@1
-    sha256: 9c790f706c79ede4d525806f68ff971ad3df20a988740f0c147ce95cdd381bf1
+    sha256: cec5a58f73ed07c26fe94367f37d7f7289e078b6bc4337742091c929b9d80588
     admission: canonical_active
   rule: 'Define typed lifecycle families already evidenced by the L9 semantic corpus. No universal state machine
     is imposed, and capability-state dimensions are not converted into lifecycle stages.
