@@ -353,6 +353,9 @@ NAMED_ONLY_RULE = (
     "is_selected_only_when_named_explicitly_and_is_never_the_implied_choice"
     "_of_a_product_that_names_no_target_binding"
 )
+#: Admitted kinds that deliberately have no target binding yet (ADR-059). A birth of such a
+#: kind is refused. A kind that gains its binding fails the count below until it leaves here.
+KINDS_WITHOUT_TARGET_BINDING = ("service",)
 FAKE_COMPILER = (
     f"""
 NAMED_ONLY_RULE = {NAMED_ONLY_RULE!r}
@@ -445,6 +448,11 @@ class BirthRequirementsStepTest(unittest.TestCase):
             with self.subTest(product):
                 self.assertEqual(self.run_step(product), (2, "", None))
 
+    def test_a_kind_without_a_target_binding_is_refused_never_guessed(self) -> None:
+        for kind in KINDS_WITHOUT_TARGET_BINDING:
+            with self.subTest(kind):
+                self.assertEqual(self.run_step({"kind": kind}), (2, "", None))
+
     def test_two_bindings_for_one_kind_are_refused_never_chosen(self) -> None:
         second = {
             "id": "l9.binding/other-node@1",
@@ -473,7 +481,7 @@ class BirthRequirementsStepTest(unittest.TestCase):
     def test_the_catalog_holds_exactly_one_implied_target_binding_per_admitted_kind(
         self,
     ) -> None:
-        """Omitting the flag is exact only while this holds."""
+        """Omitting the flag is exact only while this holds. A listed kind must have none."""
 
         def load(name: str):
             return yaml.safe_load((ROOT / "semantics" / name).read_text())
@@ -485,7 +493,9 @@ class BirthRequirementsStepTest(unittest.TestCase):
             and "applies_to" in b
             and NAMED_ONLY_RULE not in (b.get("rules") or ())
         ]
-        self.assertCountEqual(kinds, load("product_kinds.yaml")["kinds"])
+        self.assertCountEqual(
+            [*kinds, *KINDS_WITHOUT_TARGET_BINDING], load("product_kinds.yaml")["kinds"]
+        )
 
 
 if __name__ == "__main__":
