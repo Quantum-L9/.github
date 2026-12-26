@@ -51,6 +51,7 @@ Real-repository evidence (main `b085dba`, compiler `18215ae`): `l9.projection/au
 
 - A consumer commits a bundle (`projections/`, `receipts/`, `composed.json`, lock) and verifies it without running the producer. A failure there is `REJECTED`, `STALE` or `BLOCKED`.
 - Production is attested only by **trusted replay**. The consumer's default-branch workflow checks out this repository at the lock's authority revision and the producer at its revision, confirms both are on protected `main`, regenerates the bundle, and compares it byte for byte.
+- A consumer reconciles with its own driver, `tools/authority/reconcile_projection_bundles.py`: `--plan` lists the committed bundles whose selection changed at the admitted head, `--candidate --target <rev>` rehearses an unadmitted revision outside the tree, `--apply` regenerates only the affected bundles and is refused for anything but the admitted head, and `--verify` reports each mode binding's own verdict. `check_admission_closure.py --consumer NAME=CHECKOUT` runs that driver and reads its report (`consumer_impact` before admission, `consumer_activation` after).
 - The current consumers live in `Cursor-Governance` (`.github/workflows/l9-projection-bundle-verify.yml`, `l9-projection-bundle-trusted-replay.yml`, `generated/governance/<profile>/`). Binding a consumer is that repository's change, through its own release process, never this one's.
 
 ## Wording discipline
@@ -60,4 +61,6 @@ Real-repository evidence (main `b085dba`, compiler `18215ae`): `l9.projection/au
 | Gate verdict `DOWNSTREAM_USABLE` | "admitted and compiles to verified PASS at main `<sha>` with compiler `<sha>`" |
 | Projection PASS on a candidate branch | "rehearsal PASS at `<sha>`, not admitted" |
 | Consumer bundle verified | "verified, not admitted" (unless the gate also says ADMITTED) |
+| Gate verdict `OPERATIONALLY_ACTIVATED` | "admitted, and every named consumer is reconciled and loads at `<release>`" |
+| `DOWNSTREAM_USABLE` with `consumer_activation.gaps` | "admitted and producible; consumers not yet activated: `<gaps>`" |
 | Trusted replay green in a consumer | "production attested by replay at `<sha>`" |
