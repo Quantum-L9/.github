@@ -124,6 +124,17 @@ else
   FAIL=$((FAIL+1))
 fi
 
+# The projection-admission tests that replay this repository's own releases, each release
+# once. Core runs `make test` only at night, never on a pull request. They read the full
+# history, which the nightly's `make validate` has already fetched, and fail without it.
+if python3 ops/test-admission-history.py; then
+  echo "✅ ops/test-admission-history.py"
+  PASS=$((PASS+1))
+else
+  echo "❌ ops/test-admission-history.py"
+  FAIL=$((FAIL+1))
+fi
+
 if bash ops/test-ci-signal-output.sh; then
   echo "✅ ops/test-ci-signal-output.sh"
   PASS=$((PASS+1))

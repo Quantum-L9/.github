@@ -636,10 +636,17 @@ _UniqueKeyLoader.add_constructor(
 
 
 def load_yaml(data: bytes | str) -> Any:
-    """Parse YAML; a duplicated key raises yaml.YAMLError rather than silently collapsing."""
-    return yaml.load(
-        data, Loader=_UniqueKeyLoader
-    )  # SafeLoader subclass: no arbitrary objects
+    """Parse YAML; a duplicated key raises yaml.YAMLError rather than silently collapsing.
+
+    Inside one invocation the same bytes are parsed once: a release's evaluation reads the
+    same ledgers at many revisions. Each caller gets its own copy, and a failure is not kept.
+    """
+    store = current_reuse()
+    parsed = store.table("yaml") if store is not None else {}
+    if data not in parsed:
+        # SafeLoader subclass: no arbitrary objects
+        parsed[data] = yaml.load(data, Loader=_UniqueKeyLoader)
+    return copy.deepcopy(parsed[data]) if store is not None else parsed[data]
 
 
 def parse_yaml_mapping(data: bytes, label: str) -> dict[str, Any]:

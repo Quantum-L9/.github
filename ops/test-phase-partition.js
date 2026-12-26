@@ -170,6 +170,38 @@ function assertRegistrationSuitesPlaced(starters, workflows) {
 }
 
 /**
+ * The tests that replay this repository's own admitted releases run in the test phase, which
+ * Core runs at night, and in no phase or workflow a pull request reaches (founder decision
+ * 2026-12-26). No push repeats the projection-admission suite its pull request ran.
+ */
+const ADMISSION_HISTORY = "ops/test-admission-history.py";
+function assertAdmissionReplaysAreNightly(mk, starters, workflows) {
+	assert.strictEqual(
+		times(starters, `if python3 ${ADMISSION_HISTORY}`),
+		1,
+		`ops/validate-starters.sh runs ${ADMISSION_HISTORY} exactly once`,
+	);
+	assert.ok(
+		!recipeOf(mk, "repo-validate").includes(ADMISSION_HISTORY),
+		`repo-validate runs on every pull request and must not run ${ADMISSION_HISTORY}`,
+	);
+	for (const [name, text] of Object.entries(workflows)) {
+		const run = text.split("\n").filter((line) => !line.trimStart().startsWith("#"));
+		assert.ok(
+			!run.join("\n").includes(ADMISSION_HISTORY),
+			`${name} runs ${ADMISSION_HISTORY}; the nightly test phase is its only run`,
+		);
+	}
+	const admission = workflows["projection-admission-tests.yml"];
+	assert.match(admission, /\$\{SINCE:\+--since "\$SINCE"\}/, "a change replays every release");
+	assert.match(
+		admission,
+		/admission-suite:\n(?:\s+#.*\n)*\s+if: github\.event_name == 'pull_request' &&/,
+		"a push repeats the suite its pull request ran",
+	);
+}
+
+/**
  * The SHA-pin audit and the semantic validator run once per pull request,
  * inside the required Analyze check (repo-validate). A workflow that invoked
  * either directly would run it a second time beside it.
@@ -198,6 +230,7 @@ const starters = read("ops/validate-starters.sh");
 assertPartition(mk, facade);
 assertNoWorkflowRunsTheSuite(workflowTexts());
 assertRegistrationSuitesPlaced(starters, workflowTexts());
+assertAdmissionReplaysAreNightly(mk, starters, workflowTexts());
 assertNoWorkflowReRunsAnalyze(workflowTexts());
 console.log(
 	"ok: repo-validate keeps the SHA-pin audit, scripts/verify-pack.sh and semantic closure, repo-check re-runs neither, the starter suite runs exactly once, in repo-test, no workflow names it or re-runs the pin audit or semantic validator, and registration-e2e.yml runs the registration suites",
