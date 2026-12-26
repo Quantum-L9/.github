@@ -12,6 +12,7 @@ governed_by:
   semantic_model_ref: strategic_plan_model.yaml#reasoning_concepts.affected_strategic_closure
   strategic_plan_graph_schema_ref: l9.schema/strategic-plan-graph@1
   strategic_cognition_ref: strategic_cognition_model.yaml
+  digest_ref: projection_engine_contract.yaml#binding_conventions.semantic_digest
 purpose: >
   Define the minimum provenance-bound representation of Affected Strategic
   Closure for one exact Strategic Plan revision and one exact set of changed
@@ -84,3 +85,4 @@ semantic_rules:
 - closure_does_not_mark_plan_claims_false_or_stale_automatically
 - closure_does_not_transfer_truth_source_ownership
 - source_provenance_and_exact_digests_are_required
+- closure_digest_is_semantic_digest_of_this_document_without_its_closure_digest_field

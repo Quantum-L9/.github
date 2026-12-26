@@ -1,0 +1,37 @@
+--- a/product-topology.yaml
++++ b/product-topology.yaml
+@@ -8,8 +8,8 @@
+   id: website-bot.site/quantumaipartners_com
+   # product_kinds.yaml admits only node and dependency; a client website is neither, and
+   # product_topology.schema.yaml requires unadmitted_or_unresolved_kind_must_remain_explicit_unknown.
+-  kind: unknown
+-  archetype_ref: unknown
++  kind: website
++  archetype_ref: l9.website-archetype/static-client-site@1
+   kind_exception_ref: null
+   name: Quantum AI Partners
+   versioning_family: website-bot.site/quantumaipartners_com
+@@ -125,11 +125,11 @@
+   requires: []
+ consumption:
+   # product_kinds.yaml defines consumption models per admitted kind only; with the kind unknown, so is the model.
+-  model: unknown
++  model: public_web_retrieval
+   public_entry_modes:
+   - https://www.quantumaipartners.com
+ deployment:
+-  model: unknown
++  model: published_site_artifact
+   artifact_forms:
+   - static site source
+ contracts:
+@@ -168,7 +168,8 @@
+   - l9.contract/product-release@1
+ build:
+   compilation_profile_ref: l9.compilation/product-build@1
+-  target_binding_refs: []
++  target_binding_refs:
++  - l9.binding/astro-static-website@1
+   source_owned_surfaces:
+   - ProductTopology
+   - RepositorySpec

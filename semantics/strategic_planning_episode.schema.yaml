@@ -12,6 +12,9 @@ governed_by:
   semantic_model_ref: strategic_cognition_model.yaml#reasoning_artifacts.strategic_planning_episode
   plan_graph_schema_ref: l9.schema/strategic-plan-graph@1
   authority_ref: authority_model.yaml#strategic_authority
+  absent_revision_ref: strategic_plan_graph.schema.yaml#revision_rules.absent_revision
+  current_meta_view_ref: strategic_cognition_model.yaml#concepts.current_meta_view
+  digest_ref: projection_engine_contract.yaml#binding_conventions.semantic_digest
 purpose: >
   Define the minimum immutable record of one bounded Plan Keeper reasoning
   episode over exact planning inputs. The episode preserves observations,
@@ -222,3 +225,8 @@ semantic_rules:
 - episode_cannot_modify_strategic_plan
 - episode_cannot_grant_or_expand_strategic_authority
 - episode_is_provider_model_prompt_and_storage_neutral
+- episode_digest_is_semantic_digest_of_this_document_without_its_episode_digest_field
+- episode_over_plan_lineage_without_admitted_revision_binds_absent_revision_as_plan_revision_ref_and_plan_graph_digest
+- current_meta_view_ref_is_the_composition_profile_ref_of_one_composed_projection_and_its_digest_is_that_composition_digest
+- current_meta_view_is_never_a_strategic_plan_metacognitive_analysis_and_requires_no_metacognitive_reasoner
+- episode_without_one_resolvable_composed_projection_as_current_meta_view_is_not_expressible
