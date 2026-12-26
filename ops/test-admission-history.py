@@ -73,17 +73,20 @@ SCRIPTS = SKILL / "scripts"
 def setUpModule() -> None:
     """One invocation and one reader for the run; GitHub is unreachable throughout.
 
-    A release of this checkout evaluated twice at the same revisions fails the run.
+    A release of this checkout decided twice at the same revisions fails the run.
     """
     seen: collections.Counter[tuple[Any, ...]] = collections.Counter()
     real = admission_runtime._evaluate_release
 
     def counted(checkout: Path, version: str, **kwargs: Any) -> Any:
-        if Path(checkout).resolve() == REPO:
+        verdict = real(checkout, version, **kwargs)
+        # An unresolved release is asked again on purpose: its evidence may arrive.
+        known = verdict.status != admission_runtime.UNRESOLVED
+        if known and Path(checkout).resolve() == REPO:
             at = (kwargs.get("main_ref") or admission_runtime.MAIN_REF, kwargs["ref"])
             commits = [r and admission_runtime._commit_of(REPO, r) for r in at]
             seen[(version, *commits)] += 1
-        return real(checkout, version, **kwargs)
+        return verdict
 
     def once_each() -> None:
         repeated = {key: n for key, n in seen.items() if n > 1}
