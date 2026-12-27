@@ -13,6 +13,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
@@ -329,8 +330,6 @@ class Runner(unittest.TestCase):
     """run_admission_suite.py on a suite of its own: every outcome, and nothing lost."""
 
     def run_suite(self, body, *extra):
-        import tempfile
-
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
         script = root / cac.ADMISSION_RUNNER
@@ -414,6 +413,41 @@ class Runner(unittest.TestCase):
                 done, tests = self.run_suite(body)
                 self.assertEqual((done.returncode, tests), (2, None), done.stdout)
                 self.assertIn("UNRESOLVED", done.stderr)
+
+
+class LoadedOutsideACheckout(unittest.TestCase):
+    """Consumers read the admitted head with these scripts, copied alone into a private
+    directory (Cursor-Governance verify_canonical_binding.py). An import that needs the
+    repository around them blocks every consumer mode, as #473 did."""
+
+    SCRIPTS = Path(runner.__file__).parent
+
+    def python(self, code):
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=self.SCRIPTS,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_no_script_needs_a_directory_above_it_to_import(self):
+        names = sorted(p.name for p in self.SCRIPTS.glob("*.py"))
+        self.assertIn("check_admission_closure.py", names)
+        for name in names:
+            with self.subTest(name):
+                self.python(
+                    "import sys, types; m = types.ModuleType('loaded')\n"
+                    f"sys.modules['loaded'] = m; m.__file__ = '/{name}'\n"
+                    f"exec(compile(open({name!r}).read(), {name!r}, 'exec'), m.__dict__)"
+                )
+
+    def test_a_release_verdict_does_not_load_the_test_runner(self):
+        self.python(
+            "import sys, check_admission_closure\n"
+            "assert 'run_admission_suite' not in sys.modules"
+        )
 
 
 class TheWorkflowIsTheOneTheGateNames(unittest.TestCase):

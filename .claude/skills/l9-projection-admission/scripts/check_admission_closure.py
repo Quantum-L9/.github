@@ -94,7 +94,6 @@ from typing import Any
 from xml.etree import ElementTree
 
 import admission_runtime as runtime
-import run_admission_suite as runner
 import yaml
 
 # The error types are shared with the frozen legacy grammar; the decision-prose grammar and
@@ -4311,6 +4310,8 @@ def admission_run_verdict(
     Outcomes: satisfied; not_satisfied (a failed test, or another subject); unresolved
     (anything missing, malformed or incomplete).
     """
+    import run_admission_suite as runner  # local: a release verdict never needs it
+
     run_evidence = _ci_field(evidence, "admission_run")
     if not isinstance(run_evidence, dict):
         return (
