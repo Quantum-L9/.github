@@ -170,7 +170,7 @@ The release contains **60** accepted ADRs plus the ADR index under `docs/adr/`. 
 - `semantics/composition_profiles.yaml`: the four `l9.compose/<name>@2`.
 - Eight new payload schemas, one projection and one composition schema for each successor, listed in `semantics/generic_compiler_manifest.yaml`.
 - `semantics/domain_consumer_bindings.yaml`: `l9.domain-consumer-binding/gar@3`.
-- `semantics/capability_resolution.yaml`: two rules.
+- `semantics/capability_resolution.yaml`: two rules, and one trailing space removed.
 
 Checks: `scripts/validate-semantics.py` extends RC-034 with the declared section additions, the version 1 predecessor digests and negative cases D50 to D53. Negative case D19 names version 999 instead of version 2, which now exists.
 

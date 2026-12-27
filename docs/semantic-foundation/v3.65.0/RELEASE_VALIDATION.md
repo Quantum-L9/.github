@@ -4,9 +4,9 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge befor
 
 ## Subject
 
-- Candidate subject commit: `7f234862258beeb5ad081a59b2f811e60a11c236`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
-- Approved `semantics/` tree: `cdc4adf433fccc3668e40cb985afb1d10121561a`.
-- Subject digest, with v3.64.0 as the admitted predecessor: `sha256:da755aeb43e51849d4315754dd40610d59e38fc1627958c96cb49668fa46aa70`, by `admission_runtime.derive_subject`, measured on `main` `cbcbd643bd4c723a6d761eafc4d3ca9818ef1f45`.
+- Candidate subject commit: `754f2f24402dcdb96a2bb7171f66ebe0edf95853`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
+- Approved `semantics/` tree: `800e51f7e6acdb088309cf3cb022b86e23bbfd23`.
+- Subject digest, with v3.64.0 as the admitted predecessor: `sha256:efefe4004d33decf179eab72e58a5d24c7c92042cf919df4f4215cd145c457fa`, by `admission_runtime.derive_subject`, measured on `main` `cbcbd643bd4c723a6d761eafc4d3ca9818ef1f45`.
 - Items (18):
   - 2 changed canonical sources: `l9.source/capability-resolution@1` and `l9.source/domain-consumer-bindings@1`;
   - 4 new projection profiles and 4 new composition profiles: `architecture@2`, `governance@2`, `evidence-provenance@2` and `capabilities-dependencies@2`;
