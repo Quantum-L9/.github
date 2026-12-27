@@ -8,8 +8,10 @@ evidence are bytes main already carries, checked when they landed. What a pull r
 is the checker, and .claude/skills/l9-projection-admission/tests covers its logic on fixtures.
 
 Each release is evaluated once in this whole run: every test shares one reuse scope and one
-GitHub reader. That reader reaches nothing, so a release is ADMITTED here only from its
-committed evidence. Reads the full history; a missing commit is an error, never a skip.
+GitHub reader (``default_github``; a call with ``github=None`` would decide a release a second
+time whenever HEAD is main). That reader reaches nothing, so a release is ADMITTED here only
+from its committed evidence. Reads the full history; a missing commit is an error, never a
+skip.
 
     python3 ops/test-admission-history.py
 """
@@ -589,7 +591,7 @@ class PinnedLegacyReader(unittest.TestCase):
         for version in rt.admitted_versions_at_or_below_cutover(REPO):
             before = rt.legacy_evidence(REPO, version, reader="pinned")
             after = rt.evaluate_release(
-                REPO, version, github=None, ref="HEAD"
+                REPO, version, github=rt.default_github(checkout=REPO), ref="HEAD"
             ).evidence_bytes
             self.assertEqual(before, after, version)
 
@@ -623,7 +625,9 @@ class PinnedLegacyReader(unittest.TestCase):
                 check=True,
                 capture_output=True,
             ).stdout
-        verdict = rt.evaluate_release(REPO, "v3.56.0", github=None, ref="HEAD")
+        verdict = rt.evaluate_release(
+            REPO, "v3.56.0", github=rt.default_github(checkout=REPO), ref="HEAD"
+        )
         self.assertEqual(verdict.status, "ADMITTED")
         self.assertEqual(json.loads(reference)["status"], "pass")
         self.assertEqual(verdict.evidence_bytes, reference)
@@ -750,7 +754,11 @@ class CompleteSubjectDigest(unittest.TestCase):
     def test_incomplete_discovery_refuses(self) -> None:
         rt = runtime()
         subject = rt.derive_subject(
-            REPO, V357, PRE_V356_COMMIT, github=None, main_ref=None
+            REPO,
+            V357,
+            PRE_V356_COMMIT,
+            github=runtime().default_github(checkout=REPO),
+            main_ref=None,
         )
         self.assertEqual(subject.predecessor, "v3.56.0")
         self.assertIsNone(subject.digest)
