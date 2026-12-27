@@ -14075,8 +14075,8 @@ def check_rc029(root: Path, docs: dict[str, dict], report: Report) -> None:
 # RC-055 (ADR-058, ADR-059): the website and service ProductKinds. An admitted
 # kind is closed only when every ledger that decides by kind knows it, so the
 # closure half runs over every admitted kind. The rest pins what each of the two
-# kinds means, that exactly one target binding applies to a website, and that
-# none applies to a service.
+# kinds means, that exactly one target binding and its successor (ADR-062) apply
+# to a website, and that none applies to a service.
 RC055_KIND = "website"
 RC055_CATALOG = "website_archetypes.yaml"
 RC055_ARCHETYPE = "l9.website-archetype/static-client-site@1"
@@ -14100,6 +14100,30 @@ RC055_BINDING_RULES = {
     "emits_no_request_time_server_execution",
     "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity",
 }
+RC055_REALIZING_BINDING = "l9.binding/astro-static-website@2"
+RC055_REALIZING_RULES = RC055_BINDING_RULES | {
+    "the_site_source_is_exactly_the_outputs_of_the_one_site_realization_contract_a_provided_capability_names",
+    "a_missing_second_or_undeclared_site_realization_contract_fails_closed",
+    "every_semantic_input_template_and_asset_is_read_only_at_its_declared_digest_and_a_difference_makes_the_site_source_stale",
+    "a_semantic_input_names_its_semantic_owner_and_its_revision_and_an_unnamed_owner_or_revision_is_refused",
+    "every_route_names_exactly_one_emitted_output_and_no_two_routes_share_a_path",
+    "a_template_placeholder_without_a_value_a_value_without_a_placeholder_and_a_selection_that_resolves_to_nothing_are_refused",
+    "templated_and_copied_outputs_are_forms_of_this_binding_and_are_not_separately_selectable_target_bindings",
+    # The exact rule implementation-ir@2 reads for a consumer_owned composition root.
+    "emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle",
+    "final_conformance_is_required_before_generated_artifacts_count_as_realized",
+    "is_selected_only_when_named_explicitly_and_is_never_the_implied_choice_of_a_product_that_names_no_target_binding",
+}
+# The two rendering forms of a site output, and the only parts of the contract the binding reads.
+RC055_OUTPUT_MAPS = {
+    "publishable_site_artifact",
+    "site_output_from_template",
+    "site_output_from_asset",
+}
+RC055_CONTRACT_STATES = {"semantic_inputs", "outputs", "routes"}
+# Rendering forms the compiler names as bindings of its own. A catalog entry for one would
+# make it separately selectable.
+RC055_SUBORDINATE = ("l9.binding/templated-text@", "l9.binding/opaque-asset@")
 RC055_ARCHETYPE_STAGES = ("product_topology", "semantic_resolution")
 RC055_ARCHETYPE_DEPENDENTS = (
     "product_topology",
@@ -14336,9 +14360,12 @@ def _rc055_website(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
         if b.get("class") == "target"
         and _mapping(b.get("applies_to")).get("product_kind") == RC055_KIND
     ]
-    binding = applicable[0] if len(applicable) == 1 else {}
+    ids = [b.get("id") for b in applicable]
+    declared = ids == [RC055_BINDING, RC055_REALIZING_BINDING]
+    binding, successor = applicable if declared else ({}, {})
     target = _mapping(binding.get("target"))
     realization = _mapping(binding.get("realization"))
+    site = _mapping(successor.get("site_realization_contract"))
     contract = _mapping(_rc029_contract(docs, "l9.contract/product-kind@1"))
     kinds, catalog = PRODUCT_KINDS_PATH, "semantics/binding_catalog.yaml"
     checks = (
@@ -14375,10 +14402,10 @@ def _rc055_website(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
             "a static client site executes no L9-owned code at request time",
         ),
         (
-            [b.get("id") for b in applicable] == [RC055_BINDING],
+            declared,
             catalog,
             "bindings",
-            "exactly one target binding applies to a website",
+            "exactly one target binding and its successor apply to a website",
         ),
         (
             binding.get("source_ir") == "implementation_ir"
@@ -14403,6 +14430,51 @@ def _rc055_website(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
             catalog,
             f"{RC055_BINDING}.realization",
             "realization stays a typed Unknown until a route and page representation is admitted",
+        ),
+        (
+            successor.get("successor_of") == RC055_BINDING
+            and all(
+                successor.get(k) == binding.get(k)
+                for k in ("class", "source_ir", "target_ir", "target", "applies_to")
+            ),
+            catalog,
+            RC055_REALIZING_BINDING,
+            "the successor lowers the same IR to the same target for the same kind",
+        ),
+        (
+            RC055_REALIZING_RULES <= set(_list(successor.get("rules"))),
+            catalog,
+            f"{RC055_REALIZING_BINDING}.rules",
+            "binding rule removed",
+        ),
+        (
+            set(_mapping(successor.get("maps"))) == RC055_OUTPUT_MAPS,
+            catalog,
+            f"{RC055_REALIZING_BINDING}.maps",
+            "a site output is a filled pinned template or a copied pinned asset, and nothing else",
+        ),
+        (
+            all(site.get(k) for k in ("purpose", "named_by", "bound_by", "closed_by"))
+            and set(_mapping(site.get("states"))) == RC055_CONTRACT_STATES,
+            catalog,
+            f"{RC055_REALIZING_BINDING}.site_realization_contract",
+            "the binding states what names, binds and closes the site realization contract, and only the parts it reads",
+        ),
+        (
+            _mapping(successor.get("realization")).get("status") == "declared",
+            catalog,
+            f"{RC055_REALIZING_BINDING}.realization",
+            "a binding declares how a site is realized and never claims that one was",
+        ),
+        (
+            not [
+                b.get("id")
+                for b in bindings
+                if str(b.get("id")).startswith(RC055_SUBORDINATE)
+            ],
+            catalog,
+            "bindings",
+            "a rendering form of the website binding is not a binding of its own",
         ),
     )
     return [
@@ -14591,6 +14663,11 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
     def binding(d):
         return next(b for b in d[bind]["bindings"] if b.get("id") == RC055_BINDING)
 
+    def realizing(d):
+        return next(
+            b for b in d[bind]["bindings"] if b.get("id") == RC055_REALIZING_BINDING
+        )
+
     def stage(d, name):
         profile = _rc029_by_id(
             d[COMPILATION_PROFILES_PATH]["profiles"], "l9.compilation/product-build@1"
@@ -14695,6 +14772,44 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
             "binding may invent content",
             lambda d: binding(d)["rules"].remove(
                 "every_route_page_claim_and_asset_comes_from_product_declared_input_and_none_is_invented"
+            ),
+        ),
+        (
+            "the realizing binding is no successor",
+            lambda d: realizing(d).pop("successor_of"),
+        ),
+        (
+            "the realizing binding targets another technology",
+            lambda d: realizing(d)["target"].update(technology="python"),
+        ),
+        (
+            "the realizing binding reads a stale input",
+            lambda d: realizing(d)["rules"].remove(
+                "every_semantic_input_template_and_asset_is_read_only_at_its_declared_digest_and_a_difference_makes_the_site_source_stale"
+            ),
+        ),
+        (
+            "the realizing binding owns a process",
+            lambda d: realizing(d)["rules"].remove(
+                "emits_no_composition_root_process_entrypoint_or_lifecycle_control_because_the_consumer_owns_the_process_lifecycle"
+            ),
+        ),
+        (
+            "the realizing binding gains a third output form",
+            lambda d: realizing(d)["maps"].update(site_output_from_model="generated"),
+        ),
+        (
+            "the realizing binding stops reading routes",
+            lambda d: realizing(d)["site_realization_contract"]["states"].pop("routes"),
+        ),
+        (
+            "the realizing binding claims realization",
+            lambda d: realizing(d)["realization"].update(status="provided"),
+        ),
+        (
+            "a rendering form becomes a binding",
+            lambda d: d[bind]["bindings"].append(
+                {"id": "l9.binding/templated-text@1", "class": "target"}
             ),
         ),
         (
@@ -14870,8 +14985,8 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
         report.ok(
             "RC-055",
             f"every admitted kind ({admitted}) has a catalog, source, term, architecture rule, stage input and "
-            f"invalidation edge, admitted models and one guarantee; {RC055_BINDING} is the one target binding of a "
-            "website and claims no realization; a service states its boundary, entry mode and authentication "
+            f"invalidation edge, admitted models and one guarantee; {RC055_BINDING} and its successor @2 are "
+            "the target bindings of a website and neither claims that a site was realized; a service states its boundary, entry mode and authentication "
             "contract and has no target binding; "
             f"{rejected} negative cases rejected",
         )
@@ -28320,11 +28435,12 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
         if RC054_EXPLICIT_RULE in _list(_mapping(b).get("rules"))
     ]
     need(
-        explicit == [f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2"],
+        explicit
+        == [f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2", RC055_REALIZING_BINDING],
         RC054_BINDINGS,
         "rules",
         explicit,
-        "exactly the two @2 bindings are selected only when named",
+        "exactly the @2 bindings are selected only when named",
     )
     for family, (_, _, added_maps) in RC054_DELTA.items():
         one = _rc054_binding(docs, f"{family}@1")

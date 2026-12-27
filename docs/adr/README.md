@@ -81,8 +81,9 @@ ProductTopology
 - ADR-058: Website is a ProductKind, realized by one static-site target binding (v3.64.0, Proposed)
 - ADR-059: Service is a ProductKind, outside the Constellation (v3.64.0, Proposed)
 - ADR-060: GAR binds four domain successors, and an owner's declaration registers a capability (v3.65.0, Proposed)
+- ADR-062: A website is realized from one product-owned contract by the successor of its target binding (Proposed)
 
-ADR-001 through ADR-060 are the global semantic decisions. They live in this
+ADR-001 through ADR-062 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions
