@@ -1,0 +1,697 @@
+canonical: true
+schema: l9.source-class-payload-schema/v1
+artifact_id: l9.schema/domain-governance-composition@2
+authority:
+  owner: Quantum-L9/.github
+schema_id: l9.composed-projection.domain.governance/v2
+document_kind: composition_payload_schema
+payload_validation:
+  protocol: l9.payload-validation/source-class-dispatch@1
+descriptor_dialect: l9.schema-dialect/candidate-v2@1
+governed_by:
+  composition_profile_ref: l9.compose/governance@2
+source_shapes:
+- source_class: authority_model
+  source_ref: l9.source/authority-model@1
+  descriptor:
+    additional_properties: true
+    fields:
+      admission_rules:
+        additional_properties: true
+        fields:
+          candidate_generation_is_not_admission:
+            type: boolean
+          changed_material_subject_requires_new_decision_unless_compatibility_preserves_it:
+            type: boolean
+          global_requirements:
+            type: string_list
+          self_admission_without_target_class_authority_forbidden:
+            type: boolean
+        type: object
+      agent_authority:
+        additional_properties: true
+        fields:
+          rules:
+            type: string_list
+        type: object
+      authority_classes:
+        additional_properties: true
+        fields:
+          candidate:
+            additional_properties: true
+            fields:
+              authoritative:
+                type: boolean
+              meaning:
+                type: string
+            type: object
+          canonical:
+            additional_properties: true
+            fields:
+              implicit_derivation_allowed:
+                type: boolean
+              meaning:
+                type: string
+            type: object
+          derived:
+            additional_properties: true
+            fields:
+              may_self_promote:
+                type: boolean
+              meaning:
+                type: string
+            type: object
+          evidence:
+            additional_properties: true
+            fields:
+              grants_authority:
+                type: boolean
+              meaning:
+                type: string
+            type: object
+          global_governance:
+            additional_properties: true
+            fields:
+              does_not_own:
+                type: string_list
+              owner:
+                type: string
+              roles:
+                type: string_list
+            type: object
+        type: object
+      escalation_rules:
+        additional_properties: true
+        fields:
+          authority_missing:
+            type: string
+          changed_candidate_after_decision:
+            type: string
+          semantic_conflict:
+            type: string
+          unknown:
+            type: string
+        type: object
+      global_admission_rules:
+        additional_properties: true
+        fields:
+          candidate_generation_is_not_admission:
+            type: boolean
+          requirements:
+            type: string_list
+          requires_global_authority:
+            type: boolean
+        type: object
+      global_promotion:
+        additional_properties: true
+        fields:
+          automatic_promotion_forbidden:
+            type: boolean
+          candidate:
+            type: string
+          requires:
+            type: string_list
+        type: object
+      human_authority:
+        additional_properties: true
+        fields:
+          rules:
+            type: string_list
+        type: object
+      identity_authority:
+        additional_properties: true
+        fields:
+          actor_identity_source:
+            type: string
+          global_semantics_owner:
+            type: string
+          governance_profile_owner:
+            type: string
+          product_identity_owner:
+            type: string
+          rules:
+            type: string_list
+          runtime_and_surface_resolution_owner:
+            type: string
+        type: object
+      product_admission_authority:
+        additional_properties: true
+        fields:
+          candidate_generation_is_not_admission:
+            type: boolean
+          decision_authority:
+            type: string
+          global_semantics_owner:
+            type: string
+          id:
+            type: string
+          implies:
+            additional_properties: true
+            fields:
+              capability_invocation_authorization:
+                type: boolean
+              consumer_compatibility:
+                type: boolean
+              implementation_conformance:
+                type: boolean
+              publication:
+                type: boolean
+              runtime_admission:
+                type: boolean
+              runtime_availability:
+                type: boolean
+            type: object
+          inherits_global_requirements:
+            type: string_list
+          inherits_rules:
+            type: string_list
+          meaning:
+            type: string
+          operation:
+            type: string
+          rules:
+            type: string_list
+          self_admission_without_target_class_authority_forbidden:
+            type: boolean
+          subjects:
+            type: string_list
+        type: object
+      product_manifest_authority:
+        additional_properties: true
+        fields:
+          artifact_class:
+            type: string
+          implementation_gate:
+            type: string
+          product_authority:
+            type: boolean
+          rule:
+            type: string
+          semantic_owner:
+            type: string
+        type: object
+      product_topology_authority:
+        additional_properties: true
+        fields:
+          compiler_may:
+            type: string_list
+          compiler_may_not:
+            type: string_list
+          global_schema_owner:
+            type: string
+          rule:
+            type: string
+          semantic_owner:
+            type: string
+          status:
+            type: string
+        type: object
+      project_contract_admission:
+        additional_properties: true
+        fields:
+          downstream_use_requires_admission:
+            type: boolean
+          requires:
+            type: string_list
+        type: object
+      promotion_rules:
+        additional_properties: true
+        fields:
+          authorized_global_state_change_required:
+            type: boolean
+          globalization_candidate_is_not_global_authority:
+            type: boolean
+          sequence:
+            type: string_list
+        type: object
+    type: object
+- source_class: lifecycle
+  source_ref: l9.source/lifecycle@1
+  descriptor:
+    additional_properties: true
+    fields:
+      global_rules:
+        additional_properties: true
+        fields:
+          admission_binds_exact_subject_revision_or_digest:
+            type: boolean
+          admitted_revision_content_is_immutable:
+            type: boolean
+          capability_state_dimensions_are_not_lifecycle_states:
+            type: boolean
+          derived_currentness_is_not_authority:
+            type: boolean
+          lifecycle_state_does_not_create_authority:
+            type: boolean
+          lifecycle_transition_does_not_imply_capability_authorization:
+            type: boolean
+          lifecycles_are_typed_not_universal:
+            type: boolean
+          material_semantic_change_creates_successor_or_supersession:
+            type: boolean
+          prior_revisions_remain_addressable:
+            type: boolean
+          published_is_stronger_than_file_presence:
+            type: boolean
+          receipt_emission_does_not_imply_subject_admission_or_authorization:
+            type: boolean
+          transition_authority_must_be_explicit_when_transition_requires_authority:
+            type: boolean
+          unknown_or_unresolved_state_remains_explicit:
+            type: boolean
+        type: object
+      lifecycle_relations:
+        additional_properties: true
+        fields:
+          current_for:
+            additional_properties: true
+            fields:
+              semantics:
+                type: string
+            type: object
+          successor_of:
+            additional_properties: true
+            fields:
+              semantics:
+                type: string
+            type: object
+          supersedes:
+            additional_properties: true
+            fields:
+              semantics:
+                type: string
+            type: object
+        type: object
+      lifecycles:
+        additional_properties: true
+        fields:
+          architecture_pattern:
+            additional_properties: true
+            fields:
+              branches:
+                additional_properties: true
+                fields:
+                  admitted_global_pattern:
+                    type: string
+                  domain_pattern:
+                    type: string
+                  rejected:
+                    type: string
+                  unresolved:
+                    type: string
+                type: object
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          conformance_receipt:
+            additional_properties: true
+            fields:
+              artifact_state:
+                type: string
+              derived_statuses:
+                type: string_list
+              emitted_state:
+                type: string
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+            type: object
+          distribution:
+            additional_properties: true
+            fields:
+              branches:
+                additional_properties: true
+                fields:
+                  non_current:
+                    type: string
+                  unresolved:
+                    type: string
+                type: object
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          fixture:
+            additional_properties: true
+            fields:
+              branches:
+                additional_properties: true
+                fields:
+                  globalization_candidate:
+                    type: string
+                  rejected:
+                    type: string
+                  unresolved:
+                    type: string
+                type: object
+              publication_gate:
+                additional_properties: true
+                fields:
+                  all_of:
+                    type: string_list
+                type: object
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          fixture_profile:
+            additional_properties: true
+            fields:
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          globalization_candidate:
+            additional_properties: true
+            fields:
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+              terminal_resolutions:
+                type: string_list
+            type: object
+          harvest_packet:
+            additional_properties: true
+            fields:
+              artifact_state:
+                type: string
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          identity_assertion:
+            additional_properties: true
+            fields:
+              branches:
+                additional_properties: true
+                fields:
+                  ambiguous:
+                    type: string
+                  invalid:
+                    type: string
+                  unknown:
+                    type: string
+                type: object
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          product_manifest:
+            additional_properties: true
+            fields:
+              branches:
+                additional_properties: true
+                fields:
+                  blocked:
+                    type: string
+                  unresolved:
+                    type: string
+                type: object
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          product_topology:
+            additional_properties: true
+            fields:
+              branches:
+                additional_properties: true
+                fields:
+                  rejected:
+                    type: string
+                  unresolved:
+                    type: string
+                type: object
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          profile:
+            additional_properties: true
+            fields:
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+          published_artifact:
+            additional_properties: true
+            fields:
+              publication_gate:
+                additional_properties: true
+                fields:
+                  all_of:
+                    type: string_list
+                  when_applicable:
+                    type: string_list
+                type: object
+              purpose:
+                type: string
+              rules:
+                type: string_list
+              semantic_owner:
+                type: string
+              stages:
+                type: string_list
+            type: object
+        type: object
+      state_semantics:
+        additional_properties: true
+        fields:
+          admission_evaluated:
+            type: string
+          admitted:
+            type: string
+          awaiting_authority:
+            type: string
+          candidate:
+            type: string
+          current:
+            type: string
+          executed:
+            type: string
+          non_current:
+            type: string
+          published:
+            type: string
+          receipted:
+            type: string
+          rejected:
+            type: string
+          resolvable:
+            type: string
+          retired:
+            type: string
+          superseded:
+            type: string
+          unresolved:
+            type: string
+        type: object
+    type: object
+- source_class: invariants
+  source_ref: l9.source/invariants@1
+  descriptor:
+    additional_properties: true
+    fields:
+      invariants:
+        items:
+          additional_properties: true
+          fields:
+            id:
+              type: string
+            owner:
+              type: string
+            scope:
+              type: string
+            severity:
+              type: string
+            statement:
+              type: string
+          type: object
+        type: array
+    type: object
+- source_class: contracts
+  source_ref: l9.source/contracts@1
+  descriptor:
+    additional_properties: true
+    fields:
+      contracts:
+        items:
+          additional_properties: true
+          fields:
+            applicability:
+              additional_properties: true
+              fields:
+                does_not_apply_to:
+                  type: string_list
+                method_conditional:
+                  type: string
+                qv:
+                  type: string
+                sv_dependency:
+                  type: string
+                trigger:
+                  type: string
+                unavailable_claim:
+                  type: string
+                unknown_resolution:
+                  type: string
+              type: object
+            applies_to:
+              type: string_list
+            forbidden:
+              type: string_list
+            guarantees:
+              type: string_list
+            id:
+              type: string
+            outcomes:
+              additional_properties: true
+              fields:
+                accepted:
+                  type: string
+                admissible:
+                  type: string
+                admitted:
+                  type: string
+                ambiguous:
+                  type: string
+                attested:
+                  type: string
+                blocked:
+                  type: string
+                compatible:
+                  type: string
+                current:
+                  type: string
+                inadmissible:
+                  type: string
+                incompatible:
+                  type: string
+                invalid:
+                  type: string
+                invalid_binding:
+                  type: string
+                invalid_projection:
+                  type: string
+                invocable:
+                  type: string
+                new_candidate_required:
+                  type: string
+                new_decision_required:
+                  type: string
+                non_current:
+                  type: string
+                not_invocable:
+                  type: string
+                preserved:
+                  type: string
+                refused:
+                  type: string
+                rejected:
+                  type: string
+                resolved:
+                  type: string
+                satisfied:
+                  type: string
+                successor_required:
+                  type: string
+                supported:
+                  type: string
+                unknown:
+                  type: string
+                unresolved:
+                  type: string
+                unsat:
+                  type: string
+                unsupported:
+                  type: string
+                unverified:
+                  type: string
+                valid:
+                  type: string
+                valid_projection:
+                  type: string
+                violated:
+                  type: string
+              type: object
+            owner:
+              type: string
+            purpose:
+              type: string
+            requires:
+              type: string_list
+            scope:
+              type: string
+            source_invariants:
+              type: string_list
+          type: object
+        type: array
+      outcome_semantics:
+        additional_properties: true
+        fields:
+          global_error_taxonomy_defined_here:
+            type: boolean
+          rule:
+            type: string
+          scope:
+            type: string
+        type: object
+    type: object
+derivation:
+  method: l9.schema-candidate-synthesis
+  candidate_digest: sha256:0f1a35fad9da320776c6afbfde4ceacabef6d814b9038366302b89a5b5c52906
+admission: not_granted
