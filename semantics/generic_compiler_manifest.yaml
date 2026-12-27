@@ -156,6 +156,14 @@ requires:
   - domain_identity_attribution_projection.schema.yaml
   - domain_identity_attribution_composition.schema.yaml
   - stage_provider_bindings_projection_v2.schema.yaml
+  - domain_architecture_projection_v2.schema.yaml
+  - domain_architecture_composition_v2.schema.yaml
+  - domain_governance_projection_v2.schema.yaml
+  - domain_governance_composition_v2.schema.yaml
+  - domain_evidence_provenance_projection_v2.schema.yaml
+  - domain_evidence_provenance_composition_v2.schema.yaml
+  - domain_capabilities_dependencies_projection_v2.schema.yaml
+  - domain_capabilities_dependencies_composition_v2.schema.yaml
 capabilities:
 - canonical_source_resolution
 - profile_resolution
