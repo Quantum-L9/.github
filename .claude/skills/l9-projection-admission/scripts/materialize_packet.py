@@ -16,8 +16,13 @@ the admission commit of the admitted predecessor, the same trust base the runtim
 with, and the packet is checked with the runtime's own ``packet_problems`` and
 ``authority_problems`` before anything is written. Re-running is idempotent: identical
 bytes are UNCHANGED, and different bytes already in place are REFUSED, never overwritten.
+The one exception is a packet on main that never took effect: it is REPLACED, once
+(``admission_runtime.replacement_problems``).
 
-Statuses (stdout JSON): MATERIALIZED, UNCHANGED, PLANNED (no --write), REFUSED (exit 1),
+The record must be on the pull request that will add the packet, while that is open. One
+written on a pull request that had already merged can never take effect: REFUSED.
+
+Statuses (stdout JSON): MATERIALIZED, REPLACED, UNCHANGED, PLANNED (no --write), REFUSED (exit 1),
 UNRESOLVED (exit 3, evidence that could not be read). The runtime, not this tool, decides
 admission: the packet is effective only once its pull request merges (T9).
 """
@@ -38,7 +43,7 @@ _LINE = re.compile(
     r"^ADMIT-SUBJECT (?P<version>v\d+\.\d+\.\d+) (?P<tree>[0-9a-f]{40}) "
     r"(?P<digest>sha256:[0-9a-f]{64}) verify=PASS$"
 )
-PACKET_NAME = "admission-decision.json"
+PACKET_NAME = rt.PACKET_NAME
 
 
 def packet_bytes(packet: dict[str, Any]) -> bytes:
@@ -78,7 +83,20 @@ def materialize(
             return refused(
                 f"comment {comment_id} does not exist", rt.OWNER_APPROVAL_ABSENT
             )
-        _, record = found
+        number, record = found
+        late = [
+            p
+            for p in rt.decision_order_problems(
+                {"authority_ref": {"id": comment_id}}, number, github
+            )
+            if "recorded after its merge" in p
+        ]
+        if late:
+            return refused(
+                f"{late[0]}. The owner records the decision on the open pull request that "
+                "adds the packet, before it merges",
+                rt.INEFFECTIVE_DECISION,
+            )
         distinct = {
             (match["tree"], match["digest"])
             for line in str(record.get("body") or "").splitlines()
@@ -162,13 +180,34 @@ def materialize(
     if target.exists():
         if target.read_bytes() == data:
             return _result("UNCHANGED", version, path=shown, packet=packet)
-        return refused(
-            f"{shown} already holds a different packet; it is never overwritten"
-        )
+        held = (shown, target.read_text(encoding="utf-8"))
+        try:
+            kept = (
+                [f"{shown} is not the packet main carries"]
+                if rt._packet_texts(checkout, version, main_ref) != [held]
+                else rt.replacement_problems(
+                    checkout,
+                    version,
+                    rt.landed_packet_commits(checkout, version, main_ref),
+                    github,
+                )
+            )
+        except rt.EvidenceUnavailable as exc:
+            return _result(
+                rt.UNRESOLVED, version, failure=exc.failure, reasons=[str(exc)]
+            )
+        if kept:
+            return refused(
+                f"{shown} already holds a different packet; it is never overwritten: "
+                f"{kept[0]}"
+            )
+        status = "REPLACED"
+    else:
+        status = "MATERIALIZED"
     if not write:
         return _result("PLANNED", version, path=shown, packet=packet)
     target.write_bytes(data)
-    return _result("MATERIALIZED", version, path=shown, packet=packet)
+    return _result(status, version, path=shown, packet=packet)
 
 
 @cac.reuse_invocation
