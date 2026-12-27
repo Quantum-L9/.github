@@ -244,8 +244,10 @@ class AdmissionRunCapture(_Capture):
             pass_line="repository verification: PASS (required; v2; setup + check)",
             extra=[
                 "TEST-NIGHTLY: no test phase on pull_request; the nightly full suite runs it",
-                "make validate does not run on pull_request: the nightly full suite runs it "
-                "(docs/test-phase-nightly.md)",
+                (
+                    "make validate does not run on pull_request: the nightly full suite "
+                    "runs it (docs/test-phase-nightly.md)"
+                ),
             ],
         )
         table = super()._table()
