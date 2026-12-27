@@ -4,7 +4,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). Admission needs the rep
 
 ## What this release adds
 
-Decision record: ADR-062 (Proposed). One entry, `l9.binding/astro-static-website@2`, successor of version 1, which stays as it is.
+Decision record: ADR-062 (Proposed). Stacked on the v3.66.0 candidate (#478). One entry, `l9.binding/astro-static-website@2`, successor of version 1, which stays as it is.
 
 - It says how a website's routes, pages, content and files reach the target binding: from one document the product owns, named by a contract of a provided capability and bound by digest.
 - It says that a static site has no process of its own, so no composition root is owed.

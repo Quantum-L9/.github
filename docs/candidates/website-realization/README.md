@@ -6,7 +6,9 @@ One new entry, `l9.binding/astro-static-website@2`. No schema, IR, kind, archety
 
 ## Proof with the real compiler
 
-Compiler: `Quantum-L9/l9-semantic-compiler-engine@16083ad8` (`main`, ADR-0024). Admitted authority: v3.64.0 (`bd9cf664`). Binding catalog: read from this candidate through the compiler's pending-admission gate `l9.semantic-compiler.gate/implementation-ir-v2-pending-foundation-admission@1`. The `semantics/` tree is the one this release records.
+Compiler: `Quantum-L9/l9-semantic-compiler-engine@16083ad8` (`main`, ADR-0024). Admitted authority: v3.64.0 (`bd9cf664`). Binding catalog: read from this candidate through the compiler's pending-admission gate `l9.semantic-compiler.gate/implementation-ir-v2-pending-foundation-admission@1`. The proof ran at candidate commit `36d2c760`, before this branch took in v3.66.0. The entry is the same at both.
+
+At the stacked revision the gate refuses to run: v3.66.0 adds a technology, and the compiler reads a technology catalog only at its admitted revision (`REVISION_MISMATCH`, "the technology catalog differs at the candidate revision"). After v3.66.0 is admitted and the compiler's authority pin moves, the proof can run at this revision.
 
 ```bash
 l9-semantic-compiler product-lock --topology product-topology.yaml --repository-spec repository-spec.yaml \

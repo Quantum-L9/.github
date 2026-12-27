@@ -4,16 +4,16 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge befor
 
 ## Subject
 
-- Candidate subject commit: `36d2c7605abbff234730d7cd4df91f7b94bdce4a`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
-- `semantics/` tree: `9a51e34527440f5c8026c72f74834df24b156919`.
+- Candidate subject commit: `fdf611dbe6bb985e11d7023ca453ce50f42df8f5`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
+- `semantics/` tree: `32a0b0dace1bbcaf320f735a3b5af53849dc2613`.
 - This candidate changes one canonical source, `semantics/binding_catalog.yaml`, by one new entry.
-- Subject digest with v3.64.0 as the admitted predecessor: `sha256:b8c82b0dfd1b08d8b51e2d2ecc00aa4c607e1660aaf910a391b0fbea09e15db1`, by `admission_runtime.derive_subject`, measured on `main` `c5899802a670359742b71132445a5bec635e25eb`.
+- Subject digest with v3.64.0 as the admitted predecessor: `sha256:e0fd44316c2113f4a8493fea387cd1ea99cf25c6f595da46bd4753f64a3cb68d`, by `admission_runtime.derive_subject`, measured on `main` `c5899802a670359742b71132445a5bec635e25eb`.
 
-## The subject also holds v3.65.0
+## The subject also holds v3.65.0 and v3.66.0
 
-v3.65.0 is on `main` without an admission, so a subject measured from v3.64.0 holds its 18 items too. Admitting this release as measured would admit both. To decide them apart, decide v3.65.0 first. The digest here is then measured again, and holds the binding catalog change alone.
+This candidate is stacked on the v3.66.0 candidate (#478), and v3.65.0 is on `main` without an admission. A subject measured from v3.64.0 therefore holds the items of all three, and admitting this release as measured would admit all three. To decide them apart, decide v3.65.0 and v3.66.0 first. The digest here is then measured again, and holds the binding catalog change alone.
 
-The same is true of v3.66.0 if FND-COMPOSITIONAL-REALIZATION-01 lands it first: `main` is merged in (never rebased), and the digest and `HASHES.sha256` are measured again. The two candidates share no canonical entry.
+If a release below this one changes, it is merged in (never rebased), and the digest and `HASHES.sha256` are measured again. This candidate shares no canonical entry with either.
 
 ## Closure
 
