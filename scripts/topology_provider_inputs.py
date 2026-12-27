@@ -272,7 +272,18 @@ class Checker:
 
     def check_prohibited(self) -> None:
         """No adapter or entry, descriptive or not, may name a prohibited provider."""
-        prohibited = self.named_providers("prohibited")
+        same = [
+            {_fold(ref), _fold(technology)}
+            for ref, binding in self.bindings.items()
+            if _text(
+                technology := _map(_map(binding).get("provider")).get("technology")
+            )
+        ]
+
+        def known_as(names: set[Any]) -> set[Any]:
+            return names.union(*(pair for pair in same if pair & names))
+
+        prohibited = known_as(self.named_providers("prohibited"))
         holders = [
             (e, ("provider", "provider_ref"))
             for e in _entries(self.topology.get("adapters"), ADAPTER_GROUPS)
@@ -282,12 +293,7 @@ class Checker:
         ]
         for holder, keys in holders:
             names = {_fold(holder.get(k)) for k in keys if _text(holder.get(k))}
-            bound = holder.get("provider_binding_ref")
-            binding = self.bindings.get(bound) if isinstance(bound, str) else None
-            technology = _map(_map(binding).get("provider")).get("technology")
-            if technology is not None:
-                names.add(_fold(technology))
-            if names & prohibited:
+            if known_as(names) & prohibited:
                 at = holder.get("adapter_ref") or holder.get("id")
                 self.refuse("provider_prohibited", at)
                 self.prohibited.add(at)

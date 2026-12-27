@@ -404,6 +404,9 @@ validation_result_semantics:
     A not_applicable receipt without that evidence is unknown.
   advancement: A stage formula that names PASS as its condition is also met by NOT_APPLICABLE, because the stage had
     nothing to decide. Nothing else meets it. The result stays not_applicable, and nothing reports or counts it as pass.
+  relation: A validation determines whether a candidate satisfies the constraints that apply, so its own results stay the
+    five of validation in vocabulary.yaml and of l9.pattern/stage-specific-mechanical-validation@1. not_applicable is the
+    result of a stage in which no validation took place.
   receipt: A receipt schema that does not list not_applicable, l9.compiler-receipt/v1 included, is not changed. Its
     receipt over such a stage states unknown as its result and names not_applicable with its evidence in
     verification_basis. It never states pass.

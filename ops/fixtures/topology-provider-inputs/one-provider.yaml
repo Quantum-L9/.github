@@ -253,6 +253,14 @@ negative:
   others_stay_compatible: true
   falsifies: [provider_prohibited]
   expect: {refusals: [provider_prohibited]}
+- id: a_prohibited_technology_an_adapter_names_only_by_binding_is_refused
+  set: {providers.prohibited: [fixture-alpha], adapters.provider.1.provider: 'l9.binding/provider/fixture-alpha@1'}
+  falsifies: [provider_prohibited]
+  expect: {refusals: [provider_prohibited, provider_prohibited]}
+- id: a_prohibited_binding_an_adapter_names_only_by_technology_is_refused
+  set: {providers.prohibited: ['l9.binding/provider/fixture-alpha@1'], adapters.provider.1.provider: fixture-alpha}
+  falsifies: [provider_prohibited]
+  expect: {refusals: [provider_prohibited, provider_prohibited]}
 - id: an_undefined_deployment_profile_is_refused
   set: {bindings.provider_bindings.0.deployment_profile: serverless}
   falsifies: [deployment_profile_undefined]

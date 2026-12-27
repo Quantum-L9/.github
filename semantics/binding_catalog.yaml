@@ -763,10 +763,14 @@ bindings:
       process from starting.
     authentication_boundary:
       closed_by_default: Every surface route is closed. It is generated only when the first port call of its behavior is
-        a read of an outbound port whose contract_refs name one of interfaces.authentication_contract_refs, and every
-        path to an effect or to an outcome of class success or replay passes the outcome of that read that is mapped to
-        continue.
-      credential: An input the behavior names and passes to that read. The binding reads, forwards and checks none.
+        a read of an outbound port whose contract_refs name one of interfaces.authentication_contract_refs, and a guard
+        on the verdict of that read stands before every other port call, every effect and every outcome of class success
+        or replay.
+      credential: At least one argument of that read is an input of the request. The binding reads, forwards and checks
+        none.
+      verdict: The guard requires one boolean field of that read, alone or as one member of an and. That a true value means
+        an authenticated caller is stated by the authentication contract. The binding cannot judge it, and conformance
+        with that contract stays an obligation of the port.
       open_paths: The health and the readiness path only. The product's authentication contract names both as public,
         and until it does they are an unresolved obligation.
   rules:

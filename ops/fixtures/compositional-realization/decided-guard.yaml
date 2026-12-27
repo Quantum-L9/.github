@@ -97,13 +97,15 @@ positive:
   event:
     state: open
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: priced, outcome_class: success}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: priced, outcome_class: success}
   to: sent
 - id: one_outcome_out_of_two_states_stays_apart
   event:
     state: sent
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: sent, guard: the order is sent, outcome: priced, outcome_class: success}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: sent, guard: the order is sent, outcome: priced, outcome_class: success}
   to: done
 - id: a_behavior_a_consumed_package_attests
   set:
@@ -111,7 +113,8 @@ positive:
     packages:
     - product_ref: example/pricing
       manifest:
-        surfaces: {}
+        emission:
+          generated_behavior: []
       documents:
         example.behavior/quote@1:
           schema: l9.behavior-contract/v1
@@ -200,40 +203,57 @@ negative:
   event:
     state: open
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: nothing_to_price, outcome_class: refusal}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: nothing_to_price,
+      outcome_class: refusal}
   to: open
 - id: unknown_does_not_advance
   event:
     state: open
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: undecided, outcome_class: unknown}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: undecided,
+      outcome_class: unknown}
   to: open
 - id: a_replayed_answer_does_not_advance
   event:
     state: open
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: priced, outcome_class: replay}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: priced, outcome_class: replay}
   to: open
 - id: a_success_no_transition_names_does_not_advance
   event:
     state: open
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: discounted, outcome_class: success}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: discounted,
+      outcome_class: success}
   to: open
 - id: no_answer_does_not_advance
-  event: {state: open, guard: the order is sent, evaluation: null}
+  event: {state: open, guard: the order is sent, entry: 1, evaluation: null}
   to: open
 - id: an_evaluation_from_an_earlier_state_does_not_advance
   event:
     state: sent
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: priced, outcome_class: success}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: priced, outcome_class: success}
   to: sent
+- id: an_evaluation_from_an_earlier_stay_in_the_same_state_does_not_advance
+  event:
+    state: open
+    guard: the order is sent
+    entry: 1
+    evaluation: {entry: 0, behavior: example.behavior/quote@1, state: open, guard: the order is sent, outcome: priced, outcome_class: success}
+  to: open
 - id: an_evaluation_of_another_event_does_not_advance
   event:
     state: open
     guard: the order is sent
-    evaluation: {behavior: example.behavior/quote@1, state: open, guard: the order is cancelled, outcome: priced, outcome_class: success}
+    entry: 1
+    evaluation: {entry: 1, behavior: example.behavior/quote@1, state: open, guard: the order is cancelled, outcome: priced,
+      outcome_class: success}
   to: open
 - id: no_outcome_named
   set:
@@ -269,7 +289,8 @@ negative:
     packages:
     - product_ref: example/a
       manifest:
-        surfaces: {}
+        emission:
+          generated_behavior: []
       documents:
         example.behavior/quote@1:
           schema: l9.behavior-contract/v1
@@ -352,7 +373,8 @@ negative:
           unresolved: []
     - product_ref: example/b
       manifest:
-        surfaces: {}
+        emission:
+          generated_behavior: []
       documents:
         example.behavior/quote@1:
           schema: l9.behavior-contract/v1

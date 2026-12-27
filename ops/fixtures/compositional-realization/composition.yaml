@@ -3,7 +3,8 @@ suite: composition
 base:
   group: outbound
   outbound_ports: [example.port/access, example.port/pricing]
-  products: [example/pricing]
+  products:
+  - {product_ref: example/pricing, relation: compose}
   pins: {example/pricing: 1.2.0}
   adapter:
     adapter_ref: example.adapter/pricing
@@ -36,8 +37,6 @@ base:
             accepted: {const: false}
             reason:
               member: [reason]
-            minor:
-              member: [minor]
   consumers:
   - schema: l9.behavior-contract/v1
     contract:
@@ -175,8 +174,9 @@ base:
     version: 1.2.0
     manifest:
       product_ref: example/pricing
-      surfaces:
-        quote: {behavior_contract_ref: example.behavior/quote@1}
+      emission:
+        generated_behavior:
+        - {surface: quote, behavior_contract_ref: example.behavior/quote@1}
     documents:
       example.behavior/quote@1:
         schema: l9.behavior-contract/v1
@@ -280,6 +280,12 @@ positive:
   set:
     packages|0|documents|example.behavior/quote@1|enums|0|values: [north, south, east, west]
     adapter|composition|operations|0|outcomes|0|fields|region: '@delete'
+- id: a_member_one_outcome_lacks_into_an_optional_field
+  set:
+    adapter|composition|operations|0|outcomes|0|provider_outcomes: [priced, malformed]
+    adapter|composition|operations|0|outcomes|1|provider_outcomes: [nothing_to_price]
+    adapter|composition|operations|0|outcomes|0|fields|reason:
+      member: [reason]
 - id: a_literal_request_member
   set:
     adapter|composition|operations|0|request|record|note: {const: as asked}
@@ -445,7 +451,11 @@ negative:
 - id: undeclared_product
   codes: [composition_product_undeclared]
   set:
-    products: [example/other]
+    products:
+    - {product_ref: example/other, relation: compose}
+- id: a_product_that_is_invoked_remotely
+  codes: [composition_product_undeclared]
+  set: {products|0|relation: invoke}
 - id: no_package
   codes: [composition_package_unresolved]
   set:
@@ -463,7 +473,7 @@ negative:
     pins: {}
 - id: manifest_changed_after_its_digest
   codes: [composition_package_mismatch]
-  tamper: {packages|0|manifest|surfaces|quote|exported_as: other}
+  tamper: {packages|0|manifest|emission|generated_behavior|0|exported_as: other}
 - id: behavior_document_changed_after_its_digest
   codes: [composition_package_mismatch]
   tamper: {packages|0|documents|example.behavior/quote@1|contract|statement: Another statement.}
@@ -782,6 +792,34 @@ negative:
   codes: [composition_request_incompatible]
   set:
     adapter|composition|operations|0|request|record|colour: {const: red}
+- id: a_misspelled_member_inside_a_record
+  codes: [composition_request_incompatible]
+  set:
+    packages|0|documents|example.behavior/quote@1|inputs|2|path: [extra, note]
+    adapter|composition|operations|0|request|record|extra:
+      record:
+        nota: {const: as asked}
+- id: an_empty_record_no_input_reads
+  codes: [composition_request_incompatible]
+  set:
+    adapter|composition|operations|0|request|record|extra:
+      record: {}
+- id: a_member_that_does_not_fit_inside_an_opaque_record
+  codes: [composition_request_incompatible]
+  set:
+    packages|0|documents|example.behavior/quote@1|inputs|2: '@duplicate'
+    packages|0|documents|example.behavior/quote@1|inputs|2|sort: opaque
+    packages|0|documents|example.behavior/quote@1|inputs|2|path: [extra]
+    packages|0|documents|example.behavior/quote@1|inputs|3:
+      name: size
+      from: request
+      path: [extra, size]
+      sort: int
+      optional: true
+      nullable: false
+    adapter|composition|operations|0|request|record|extra:
+      record:
+        size: {const: large}
 - id: parameters_exchanged
   codes: [composition_request_incompatible]
   set:
@@ -841,8 +879,15 @@ negative:
   set:
     adapter|composition|operations|0|outcomes|0|fields|code:
       member: [detail]
+- id: a_member_no_outcome_of_the_entry_has
+  codes: [composition_field_incompatible]
+  set:
+    adapter|composition|operations|0|outcomes|1|fields|minor:
+      member: [minr]
 - id: a_member_one_outcome_lacks_into_a_required_field
   codes: [composition_field_incompatible]
   set:
-    adapter|composition|operations|0|outcomes|1|fields|accepted:
-      member: [minor]
+    adapter|composition|operations|0|outcomes|0|provider_outcomes: [priced, malformed]
+    adapter|composition|operations|0|outcomes|1|provider_outcomes: [nothing_to_price]
+    adapter|composition|operations|0|outcomes|0|fields|accepted:
+      member: [region]

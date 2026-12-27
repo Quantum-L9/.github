@@ -81,7 +81,6 @@ def core_package(product: Path, compiled: Path) -> dict[str, Any]:
         "manifest": manifest,
         # What the compiler recorded when it compiled the service against this package.
         "manifest_digest": record["manifest_digest"],
-        "attests": {g["surface"]: g for g in emission["generated_behavior"]},
         "documents": documents(product / "spec/product/behavior"),
     }
 
@@ -102,7 +101,7 @@ def compose_input(product: Path, compiled: Path) -> dict[str, Any]:
         "adapter": adapter,
         "group": "outbound",
         "outbound_ports": [p["port_ref"] for p in topology["ports"]["outbound"]],
-        "products": [p["product_ref"] for p in topology["relationships"]["products"]],
+        "products": topology["relationships"]["products"],
         "pins": pins,
         "consumers": list(documents(product / "spec/service/behavior").values()),
         "packages": [package],
@@ -454,9 +453,9 @@ def service_checks(product: Path, folder: Path) -> dict[str, Any]:
             )[0],
         }
 
-    text = Path(http.__file__).read_text(encoding="utf-8") + (
-        folder / "advertising_bot_service/generated_adapter.py"
-    ).read_text(encoding="utf-8")
+    # The witness application and every module of both packages, the generated adapter with them.
+    modules = [Path(http.__file__), *sorted(folder.rglob("*.py"))]
+    text = "\n".join(path.read_text(encoding="utf-8") for path in modules)
     return {
         "binding": SERVICE_BINDING,
         "target": binding["target"],
@@ -466,6 +465,7 @@ def service_checks(product: Path, folder: Path) -> dict[str, Any]:
         "surfaces_with_a_closed_boundary_once_the_identity_contract_is_named": sum(
             not p for p in with_contract.values()
         ),
+        "modules_searched_for_gate_or_sdk_imports": len(modules),
         "gate_or_sdk_imports": len(
             re.findall(r"^\s*(?:import|from)\s+\S*(?:gate|constellation)", text, re.M)
         ),
@@ -485,7 +485,7 @@ def workflow_checks(product: Path, compiled: Path) -> dict[str, Any]:
     package = core_package(product, compiled)
     attested = {
         g["behavior_contract_ref"]: package["documents"][g["behavior_contract_ref"]]
-        for g in package["attests"].values()
+        for g in cr.attested_surfaces(package["manifest"]).values()
         if bc.document_digest(package["documents"][g["behavior_contract_ref"]])
         == g["behavior_contract_digest"]
     }
@@ -535,6 +535,8 @@ def workflow_checks(product: Path, compiled: Path) -> dict[str, Any]:
         "discharged": len(result["discharged"]),
         "residual": len(result["residual"]),
         "codes": sorted({r["code"] for r in result["refusals"] + result["unresolved"]}),
+        # decided_by does not say how the request states the state and the event: this harness does.
+        "request_of_the_decision_built_by": "the product's own fixture cases",
         "transitions_taken_by_the_generated_decision": len(taken),
         "events_that_kept_the_state": kept,
         "state_differs_from_the_decision": wrong[:3],
@@ -565,6 +567,20 @@ def with_postgresql(topology: dict, **entry: Any) -> dict:
     return topology
 
 
+def searched(topology: dict) -> bool:
+    """Whether every place that can state a provider obligation was given in a form the check reads."""
+    adapters, ports = topology.get("adapters"), topology.get("ports")
+    bindings = topology.get("bindings", {})
+    return (
+        isinstance(adapters, dict)
+        and isinstance(ports, dict)
+        and isinstance(bindings, dict)
+        and all(isinstance(group, list) for group in adapters.values())
+        and all(isinstance(group, list) for group in ports.values())
+        and isinstance(bindings.get("provider_bindings", []), list)
+    )
+
+
 def provider_stage(topology: dict) -> dict[str, Any]:
     """The provider compatibility stage of one topology, as validation_result_semantics states it."""
     got = tpi.check(topology, ledgers())
@@ -587,7 +603,7 @@ def provider_stage(topology: dict) -> dict[str, Any]:
         "result": cr.stage_result(
             {
                 "refused": bool(got["refusals"]),
-                "search_complete": True,
+                "search_complete": searched(topology),
                 "obligations": obligations,
             }
         ),
@@ -620,6 +636,9 @@ def provider_checks(product: Path) -> dict[str, Any]:
             ]
     return {
         "core_without_a_provider": provider_stage(core),
+        "core_with_its_adapters_left_out": provider_stage(
+            {k: v for k, v in core.items() if k != "adapters"}
+        ),
         "service_as_specified": provider_stage(service),
         "service_on_postgresql_16": provider_stage(chosen),
         "service_on_a_prohibited_provider": provider_stage(prohibited),
@@ -678,9 +697,37 @@ def negative_checks(given: dict[str, Any]) -> dict[str, list[str]]:
         "provider outcome the package does not have": codes(
             lambda c: mapping(c)[3]["outcomes"][0]["provider_outcomes"].append("won")
         ),
+        "request member the package does not read": codes(
+            lambda c: mapping(c)[3].update(request={"record": {"typo": {"const": 1}}})
+        ),
+        "a product that is invoked remotely": codes(
+            lambda c: c["products"][0].update(relation="invoke")
+        ),
         "handwritten code beside the composition": codes(
             lambda c: c["adapter"].update(implementation_ref="src/x.py::X")
         ),
+    }
+
+
+def boundary_negatives(product: Path) -> dict[str, list[str]]:
+    """The first behavior of the service with its verdict or its credential taken out."""
+    contract = "the identity contract"
+    claim = documents(product / "spec/service/behavior")[
+        "l9.advertising-bot-service.behavior/claim@1"
+    ]
+    unchecked, constant = copy.deepcopy(claim), copy.deepcopy(claim)
+    first = next(i for i, step in enumerate(claim["steps"]) if "read" in step)
+    del unchecked["steps"][first + 1]
+    arguments = constant["steps"][first]["read"]["arguments"]
+    for name in arguments:
+        arguments[name] = {"const": "anyone"}
+    return {
+        name: cr.boundary_problems(document, {IDENTITY: [contract]}, refs)
+        for name, document, refs in (
+            ("missing authentication contract", claim, []),
+            ("authentication verdict never checked", unchecked, [contract]),
+            ("credential not taken from the request", constant, [contract]),
+        )
     }
 
 
@@ -749,7 +796,7 @@ def main(argv: list[str]) -> int:
         for document in given["consumers"]
         for name, operation in cr.port_operations(document, DECISIONS).items()
     }
-    attests = given["packages"][0]["attests"]
+    attests = cr.attested_surfaces(given["packages"][0]["manifest"])
     text = render_adapter(result["composition"], operations, attests)
     with tempfile.TemporaryDirectory() as scratch:
         folder, by_hand = Path(scratch, "generated"), Path(scratch, "handwritten")
@@ -804,9 +851,8 @@ def main(argv: list[str]) -> int:
             "negative_witnesses": {
                 **negative_checks(given),
                 **guard_negatives(product),
-                "missing required validation evidence": cr.stage_result(
-                    {"obligations": [], "search_complete": None}
-                ),
+                **boundary_negatives(product),
+                "missing required validation evidence": cr.stage_result({}),
             },
         }
     out = yaml.safe_dump(evidence, sort_keys=False, width=110)

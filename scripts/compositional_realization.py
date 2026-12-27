@@ -295,17 +295,23 @@ def _request_problem(
     inputs = {tuple(i["path"]): _slot(i, enums) for i in document["inputs"]}
     given: set[tuple] = set()
 
-    def leaves(value: dict, path: tuple) -> str | None:
+    def leaves(value: dict, path: tuple, read: bool = False) -> str | None:
+        """*read*: an input reads a record that holds this member."""
         ((kind, body),) = value.items()
-        if kind == "record" and path not in inputs:
+        read = read or path in inputs
+        if kind == "record":
             for name, item in body.items():
-                problem = leaves(item, (*path, name))
+                problem = leaves(item, (*path, name), read)
                 if problem:
                     return problem
-            return None
         if path not in inputs:
+            if read or not path or (kind == "record" and body):
+                return None
             return f"no input reads {'.'.join(path)}"
         given.add(path)
+        if kind == "parameter" and parameters[body].sort == OPAQUE:
+            # the provider checks the members of an opaque value when it is called
+            given.update(p for p in inputs if p[: len(path)] == path)
         got = (
             Value("record")
             if kind == "record"
@@ -324,22 +330,27 @@ def _request_problem(
     return f"no value for {missing}" if missing else None
 
 
+def attested_surfaces(manifest: Mapping[str, Any]) -> dict[str, dict]:
+    """What a compiled package's manifest attests of each surface with generated behavior."""
+    entries = _seq(_map(manifest.get("emission")).get("generated_behavior"))
+    return {e["surface"]: e for e in map(_map, entries) if _text(e.get("surface"))}
+
+
 def compose(
     adapter: Mapping[str, Any],
     *,
     group: str,
     outbound_ports: Iterable[str],
-    products: Iterable[str],
+    products: Iterable[Mapping[str, Any]],
     pins: Mapping[str, str],
     consumers: Iterable[Mapping[str, Any]],
     packages: Iterable[Mapping[str, Any]],
 ) -> dict[str, Any]:
     """The codes of one adapter's composition and, without any, what an ImplementationIR v4 records.
 
-    *pins* is the distribution version the consumer pins for a product. A package is
-    {product_ref, version, manifest, manifest_digest, attests, documents}: manifest_digest is the digest
-    recorded for the manifest, attests is what the manifest states of each surface, the ref and digest of its
-    behavior document, and documents holds the behavior documents by ref.
+    *products* are the entries of relationships.products and *pins* is the distribution version the consumer
+    pins for a product. A package is {product_ref, version, manifest, manifest_digest, documents}:
+    manifest_digest is the digest recorded for the manifest and documents holds the behavior documents by ref.
     """
     refusals: list[dict] = []
     unresolved: list[dict] = []
@@ -366,7 +377,10 @@ def compose(
     if "implementation_ref" in adapter:
         refuse("composition_implementation_conflict", adapter["implementation_ref"])
     product = declared["product_ref"]
-    if product not in set(products):
+    if not any(
+        p.get("product_ref") == product and p.get("relation") != "invoke"
+        for p in map(_map, products)
+    ):
         refuse("composition_product_undeclared", product)
 
     # what the consumer's behaviors call
@@ -402,7 +416,7 @@ def compose(
 
     operations = []
     for op in declared["operations"]:
-        surface = _map(_map(package["attests"]).get(op["surface"]))
+        surface = attested_surfaces(manifest).get(op["surface"], {})
         document = _map(package["documents"]).get(surface.get("behavior_contract_ref"))
         if document is None:
             unresolved.append(
@@ -460,6 +474,7 @@ def _operation(op: dict, port: dict, document: Mapping[str, Any], refuse: Any) -
             continue
         kind, slots = port["outcomes"][entry["outcome"]]
         fields = entry.get("fields", {})
+        found: set[str] = set()
         for extra in sorted(set(fields) - set(slots)):
             refuse("composition_field_incompatible", f"{name}: {extra} is not a field")
         for provided in entry["provider_outcomes"]:
@@ -478,11 +493,19 @@ def _operation(op: dict, port: dict, document: Mapping[str, Any], refuse: Any) -
                         got = _literal(value["const"])
                     else:
                         got = _member(checker, outcome["result"], value["member"], site)
+                        if got != "absent":
+                            found.add(field)
                     if (not slot.optional) if got == "absent" else not _fits(got, slot):
                         refuse(
                             "composition_field_incompatible",
                             f"{name}: {provided} -> {field}",
                         )
+        for field, value in fields.items():
+            if "member" in value and field in slots and field not in found:
+                refuse(
+                    "composition_field_incompatible",
+                    f"{name}: no outcome of the entry has {'.'.join(value['member'])}",
+                )
 
 
 # --- workflow_calculus decided_guard ---------------------------------------------------
@@ -549,20 +572,26 @@ def advance(
     state: str,
     guard: str,
     evaluation: Mapping[str, Any] | None,
+    entry: Any = None,
 ) -> str:
     """The state after one event. Only a current success the workflow names moves it.
 
-    *evaluation* is {behavior, state, guard, outcome, outcome_class}, or None when the call returned nothing.
+    *evaluation* is {behavior, state, guard, entry, outcome, outcome_class}, or None when the call returned
+    nothing. *entry* tells this stay in the state from an earlier one.
     """
     if evaluation is None or evaluation["outcome_class"] != "success":
         return state
-    if (evaluation["state"], evaluation["guard"]) != (state, guard):
+    if (evaluation["state"], evaluation["guard"], evaluation.get("entry")) != (
+        state,
+        guard,
+        entry,
+    ):
         return state  # obtained for another event or before this state was entered
-    for entry in transitions.values():
-        if (entry["from"], entry["guard"]) == (state, guard) and entry.get(
+    for move in transitions.values():
+        if (move["from"], move["guard"]) == (state, guard) and move.get(
             "decided_by"
         ) == {"behavior": evaluation["behavior"], "outcome": evaluation["outcome"]}:
-            return str(entry["to"])
+            return str(move["to"])
     return state
 
 
@@ -572,11 +601,16 @@ def stage_result(evidence: Mapping[str, Any]) -> str:
 
     Each obligation is {applicability, outcome}; outcome is read only when it applies.
     """
-    obligations = _seq(evidence.get("obligations"))
+    listed = evidence.get("obligations")
+    obligations = [_map(o) for o in _seq(listed)]
     applicable = [o for o in obligations if o.get("applicability") == "applicable"]
-    undecided = evidence.get("search_complete") is not True or any(
-        o.get("applicability") not in ("applicable", "not_applicable")
-        for o in obligations
+    undecided = (
+        evidence.get("search_complete") is not True
+        or not isinstance(listed, list)
+        or any(
+            o.get("applicability") not in ("applicable", "not_applicable")
+            for o in obligations
+        )
     )
     if evidence.get("refused"):
         return "invalid"
@@ -594,8 +628,24 @@ BOUNDARY_CODES = {
     "authentication_contract_missing",
     "authentication_read_missing",
     "authentication_bypassed",
+    "authentication_credential_missing",
+    "authentication_verdict_unchecked",
     "context_input_unsupported",
 }
+
+
+def _requires_field(require: Any, read: str) -> bool:
+    """*require* is one field of *read*, or an and that has it as a member."""
+    require = _map(require)
+    if set(require) == {"var"}:
+        return str(require["var"]).startswith(f"{read}.")
+    return require.get("op") == "and" and any(
+        _requires_field(a, read) for a in _seq(require.get("args"))
+    )
+
+
+def _from_request(value: Any) -> bool:
+    return set(_map(value)) == {"var"} and str(value["var"]).startswith("input.")
 
 
 def boundary_problems(
@@ -618,21 +668,31 @@ def boundary_problems(
         )
 
     before: list[Any] = [{"outcome": document["invalid_input"]}]
+    read: Mapping[str, Any] | None = None
+    checked = False
     for step in document["steps"]:
         ((kind, body),) = step.items()
         if kind == "guard":
             before.append(body["otherwise"])
+            if read is not None and _requires_field(body["require"], read["name"]):
+                checked = True
+                break
         elif kind == "derive":
             before.append(body.get("undigestible"))
-        else:
-            before += [t for t in body["outcome_map"].values() if t != "continue"]
-            if not set(port_contracts.get(body["port_ref"], [])) & set(
-                authentication_refs
-            ):
-                found.add("authentication_read_missing")
+        elif read is not None:
             break
-    else:
+        else:
+            read = body
+            before += [t for t in body["outcome_map"].values() if t != "continue"]
+    if read is None or not set(port_contracts.get(read["port_ref"], [])) & set(
+        authentication_refs
+    ):
         found.add("authentication_read_missing")
+    else:
+        if not any(map(_from_request, read["arguments"].values())):
+            found.add("authentication_credential_missing")
+        if not checked:
+            found.add("authentication_verdict_unchecked")
     if any(map(lets_in, before)):
         found.add("authentication_bypassed")
     return sorted(found)
@@ -660,12 +720,11 @@ def _set(document: Any, path: str, value: Any) -> None:
 def _sealed(package: dict) -> dict:
     """*package* with the digests its manifest would attest, computed from its documents."""
     manifest = package["manifest"]
-    for surface in manifest["surfaces"].values():
+    for surface in manifest["emission"]["generated_behavior"]:
         surface["behavior_contract_digest"] = bc.document_digest(
             package["documents"][surface["behavior_contract_ref"]]
         )
     package["manifest_digest"] = semantic_digest(manifest)
-    package["attests"] = manifest["surfaces"]
     return package
 
 

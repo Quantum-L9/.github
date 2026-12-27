@@ -25,6 +25,16 @@ negative:
   set:
     obligations: []
     search_complete: false
+- id: obligations_not_stated
+  result: unknown
+  set: {obligations: '@delete'}
+- id: obligations_null
+  result: unknown
+  set: {obligations: null}
+- id: obligations_no_list
+  result: unknown
+  set:
+    obligations: {count: 0}
 - id: search_state_not_stated
   result: unknown
   set: {search_complete: '@delete'}

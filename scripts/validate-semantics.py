@@ -20703,7 +20703,7 @@ TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
     },
     {
         "release": "v3.66.0 (ADR-061)",
-        "digest": "315073ce8afbbfcdade2ccba33504a9c1e6dc8cfb4a02ea77b0f0fc0a36c10af",
+        "digest": "678f8fe00527d6485beecffc95a14cfe2cb0c3103766091e874bc803f46964f7",
         "reworded": {
             "provider_input_resolution.unresolved.provider_not_permitted": (
                 "providers.allowed does not name the bound provider, or providers.prohibited names it."
@@ -27193,7 +27193,7 @@ WORKFLOW_WITNESSES = {
 WORKFLOW_ADDITIONS = {
     WORKFLOW_CALCULUS: (
         "decided_guard",
-        "6ad31b71b5466234231a34054788901228a8c5ffce8c16b8490d982d69300d48",
+        "93a2d99c642f94c1abbbc462724bf23a6caa679af83044dd43e4fcaf63075121",
     ),
     WORKFLOW_SPEC: (
         "transition_entries",
@@ -28911,8 +28911,8 @@ RC056_TRANSITIONS = (
 # blocks and the topology). A deliberate change of the text restates the digest here.
 RC056_CONTENT_PINS = {
     RC056_IR4: "352559e370f8b49985f045bfa3f3cdbd54eac68921bfec1f9061911bc6241e5c",
-    RC055_SERVICE_BINDING: "2141c725dab7f790af5d1035ba6d67b53e8b3afaf0b77f1e7682f255e3643ba4",
-    "validation_result_semantics": "416859d7343f202d5fccf4fc456b729dfe6ed131d2ce599c1d134619c52e2ddd",
+    RC055_SERVICE_BINDING: "8ffa3900556b87a04d5e9b44282d82cb1d588138eef0c2df58b10aec8dc9d664",
+    "validation_result_semantics": "f8df9220908ccbe4b361168844d4a9b3a26ead803f155134b144af15c72cb094",
 }
 
 

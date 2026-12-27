@@ -725,7 +725,8 @@ provider_input_resolution:
     provider_binding_class_invalid: provider_binding_ref names a catalog binding whose class is not provider.
     provider_name_contradicted: A provider name equals another registered technology id or provider binding id.
     provider_prohibited: An adapter or an entry names a provider that providers.prohibited names, by a provider name, by
-      provider_binding_ref or by the technology of the named provider binding. Every adapter and every entry is read,
+      provider_binding_ref or by the technology of the named provider binding. The name of a catalog provider binding and its technology
+      stand for each other on both sides. Every adapter and every entry is read,
       descriptive or not.
     deployment_profile_undefined: deployment_profile is neither unknown nor a capability_definitions deployment profile.
     server_version_invalid: server_version is not a string of the server_version_line form.
@@ -741,28 +742,30 @@ adapter_composition_resolution:
     product code between them.
   applies_to:
   - entry_shapes.adapter_composition
-  package: product_ref names one entry of relationships.products. Exactly one compiled package of that product is given to
+  package: product_ref names one entry of relationships.products whose relation is not invoke, which is a remote call. Exactly one compiled package of that product is given to
     the compiler. The consumer's pinned distribution version, the digest of the package's manifest and the digest of
     each behavior document that manifest attests identify it. A package is never resolved by name or version alone.
   port_operations: The operations of the port are those the l9.behavior-contract/v1 documents of the consumer's generated
     interfaces declare under port_ref. Each one declares an operation alike.
   provider_behavior: The l9.behavior-contract/v1 document the package attests for the surface, by ref and digest.
   request: The value the provider's surface receives. A parameter that is the whole request is checked by the provider when
-    it is called. In a record every input of the provider that is not optional is given, and every given value fits its
-    input.
+    it is called, and so are the members of an opaque parameter. In a record every input of the provider that is not
+    optional is given, every given value fits its input, and every member is read by an input.
   outcomes: Every outcome of the provider's document is named by exactly one entry. An entry states the port outcome the
-    adapter answers with and the value of each of its fields. The port outcome, not the provider's, is what the consumer's
+    adapter answers with and the value of its fields. A field the entry does not state is left out, which only an optional
+    field allows. The port outcome, not the provider's, is what the consumer's
     behavior sees.
   fit: A value fits a slot when their sorts are equal, when an enum, a digest or a literal string enters a string, when
     every value of an enum is a value of the slot's enum, when a literal string is a value of the slot's enum, or when any
     value enters an opaque. An optional or nullable value fits only a slot that allows it. A record or list enters only
     an opaque. A member of an opaque value has no known sort and does not fit.
-  absence: A member the provider's outcome does not have leaves an optional field out and does not fit a required one.
+  absence: A member the provider's outcome does not have leaves an optional field out and does not fit a required one. A
+    member that no provider outcome of the entry has is refused.
   refusals:
     composition_shape_invalid: The declaration does not have the shape of entry_shapes.adapter_composition.
     composition_not_outbound: The adapter is not in adapters.outbound or realizes no outbound port.
     composition_implementation_conflict: The adapter also carries implementation_ref.
-    composition_product_undeclared: relationships.products does not name product_ref.
+    composition_product_undeclared: relationships.products does not name product_ref, or names it with the relation invoke.
     composition_package_mismatch: The package given is of another product or version than the consumer pins, or its
       manifest or a behavior document does not have the digest recorded for it.
     composition_operation_ambiguous: An operation is mapped twice, or two behaviors of the consumer declare it differently.
@@ -778,8 +781,8 @@ adapter_composition_resolution:
     composition_outcome_unknown: An entry names an outcome that the provider or the port operation does not declare.
     composition_outcome_promoted: An outcome of class unavailable or unknown is mapped to a port outcome of another class
       than unavailable.
-    composition_field_incompatible: A required field has no value, a field is not declared for the port outcome, or a value
-      does not fit its field.
+    composition_field_incompatible: A required field has no value, a field is not declared for the port outcome, a value
+      does not fit its field, or no provider outcome of the entry has the member.
   unresolved:
     composition_package_unresolved: No compiled package, or more than one, of product_ref is given.
     composition_surface_unresolved: The package attests no such surface or no generated behavior for it, or does not carry

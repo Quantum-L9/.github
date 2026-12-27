@@ -81,7 +81,13 @@ decided_guard:
     The behavior is called once for one event, after the workflow entered from.
     Its result decides that event in that state only. A result obtained for
     another event, or before the workflow entered from, is stale and discharges
-    nothing.
+    nothing. An evaluation therefore records the behavior, the outcome, the
+    state, the event and which entry into that state it belongs to.
+  call: >
+    decided_by names the decision and not the call. Who calls the behavior, and
+    how its request states from and the event, is declared by neither the
+    workflow nor this rule. It stays an unresolved obligation of any artifact
+    that generates the call, and is never derived from equal names.
   identity: >
     from, guard and outcome are three facts. guard keeps naming the event and is
     recorded with the transition taken. The event is never read from the outcome,
@@ -99,7 +105,8 @@ decided_guard:
   unresolved:
     decided_behavior_unresolved: No declared or consumed document has the ref, or more than one consumed package attests it.
   result: >
-    With no refusal and no unresolved code the guard has complete semantics. An
+    With no refusal and no unresolved code the predicate of the guard has
+    complete semantics. An
     unresolved behavior leaves the guard an unresolved obligation. A refusal
     makes the WorkflowSpec invalid.
   absent: A transition without decided_by keeps the guard semantics and every obligation it had before.
