@@ -1,0 +1,69 @@
+# Synthetic. The result of one stage from the obligations it owns.
+suite: stage_result
+base:
+  refused: false
+  unsatisfiable: false
+  search_complete: true
+  obligations:
+  - {applicability: applicable, outcome: satisfied}
+  - {applicability: not_applicable}
+positive:
+- {id: one_applied_and_is_satisfied, result: pass}
+negative:
+- id: no_obligation_exists
+  result: not_applicable
+  set:
+    obligations: []
+- id: none_applies
+  result: not_applicable
+  set:
+    obligations:
+    - {applicability: not_applicable}
+    - {applicability: not_applicable}
+- id: search_not_complete_and_nothing_found
+  result: unknown
+  set:
+    obligations: []
+    search_complete: false
+- id: search_state_not_stated
+  result: unknown
+  set: {search_complete: '@delete'}
+- id: applicability_unknown
+  result: unknown
+  set:
+    obligations:
+    - {applicability: unresolved}
+    - {applicability: applicable, outcome: satisfied}
+- id: only_unknown_applicability
+  result: unknown
+  set:
+    obligations:
+    - {applicability: unresolved}
+- id: applicable_and_not_evaluated
+  result: unknown
+  set:
+    obligations:
+    - {applicability: applicable}
+- id: applicable_and_violated
+  result: fail
+  set:
+    obligations:
+    - {applicability: applicable, outcome: satisfied}
+    - {applicability: applicable, outcome: violated}
+- id: violated_beside_an_unknown
+  result: fail
+  set:
+    obligations:
+    - {applicability: unresolved}
+    - {applicability: applicable, outcome: violated}
+- id: unsatisfiable_together
+  result: unsat
+  set: {unsatisfiable: true}
+- id: prohibited_provider_bound
+  result: invalid
+  set: {refused: true}
+- id: refused_although_nothing_applies
+  result: invalid
+  set:
+    refused: true
+    obligations: []
