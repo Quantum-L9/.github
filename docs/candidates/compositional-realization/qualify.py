@@ -38,10 +38,8 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "scripts"), str(HERE)]
 import behavior_contract as bc  # noqa: E402
 import compositional_realization as cr  # noqa: E402
-import datastore_capability_compatibility as dcc  # noqa: E402
 import http_service_witness as http  # noqa: E402
 import topology_provider_inputs as tpi  # noqa: E402
-from fixture_conformance_ir import semantic_digest  # noqa: E402
 
 DECISIONS = "urn:l9:advertising-bot-service:port:decisions:1.0"
 IDENTITY = "urn:l9:advertising-bot-service:port:identity:1.0"
@@ -369,9 +367,11 @@ async def _lifespan(application: Any, *messages: str) -> list[str]:
 
 
 class _Startup:
-    async def startup(self) -> None: ...
+    async def startup(self) -> None:
+        pass
 
-    async def shutdown(self) -> None: ...
+    async def shutdown(self) -> None:
+        pass
 
 
 def service_checks(product: Path, folder: Path) -> dict[str, Any]:
