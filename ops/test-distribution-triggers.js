@@ -737,6 +737,16 @@ function appTokenViolations(workflows) {
 	);
 	const found = Object.values(workflows).flatMap(appTokenSteps);
 	assert.ok(found.length > 0, "no create-github-app-token step found: the scan is broken");
+	// One App, one credential. Three jobs once named a second App that nobody had
+	// created, so none of them could ever mint a token (#475).
+	for (const step of found) {
+		for (const name of ["vars.GOVERNANCE_APP_ID", "secrets.GOVERNANCE_APP_PRIVATE_KEY"]) {
+			assert.ok(
+				stripYamlComments(step.text).includes(name),
+				`job ${step.job} mints an App token without ${name}`,
+			);
+		}
+	}
 	const violations = appTokenViolations(workflows);
 	assert.deepStrictEqual(
 		violations,
@@ -798,6 +808,22 @@ const WRITE_TOKENS = {
 		"register: pr-token": PR_HERE,
 	},
 	"profile-admission.yml": { "admit: pr-token": PR_HERE },
+	"projection-admission-tests.yml": {
+		"deliver-evidence: app": {
+			repositories: "${{ github.event.repository.name }}",
+			permissions: { contents: "write", "pull-requests": "write" },
+		},
+		"notify-consumers: app": {
+			repositories: "${{ env.CONSUMERS }}",
+			permissions: { contents: "write" },
+		},
+	},
+	"registry-admission.yml": {
+		"decide: app": {
+			repositories: "${{ github.event.repository.name }}",
+			permissions: { contents: "write" },
+		},
+	},
 };
 
 /** Every step under jobs:, as {job, name, text}; comments removed. */
