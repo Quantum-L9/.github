@@ -174,7 +174,7 @@ Checks: `scripts/validate-semantics.py` extends RC-055 with the entry's rules, c
 
 ## Lineage
 
-- Base: the v3.66.0 candidate (`Quantum-L9/.github` #478, merged as `5e4baff0`). Neither it nor v3.65.0 has an admission record. The highest admitted release is v3.64.0.
+- Base: the v3.66.0 candidate (`Quantum-L9/.github` #478, merged as `5e4baff0`). The owner admitted it and v3.65.0 on 2026-12-27; their packets are not on `main` yet.
 
 ## Replacement basis
 

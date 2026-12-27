@@ -7,13 +7,11 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge befor
 - Candidate subject commit: `809745697c2d93db2449f973d016402b972feedb`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
 - `semantics/` tree: `d443c1237fae240aac17e71d1c213134e01c1fc8`.
 - This candidate changes two canonical sources, `semantics/binding_catalog.yaml` and `semantics/projection_profiles.yaml`, by one new entry each.
-- Subject digest with v3.64.0 as the admitted predecessor: `sha256:8401419c8b3cbd27cec9da0735cf6409ffe27dc67fd3e737a329df428af99d33`, by `admission_runtime.derive_subject`, measured on `main` `bd636be8`.
+- Subject digest with v3.66.0 as the admitted predecessor: `sha256:9203dfee5433217814632d817177eaf02958fdcf39fda1a3cc3999f1b7a5c8ba`, by `admission_runtime.derive_subject` with that predecessor supplied, measured on `main` `bd636be8`. The subject holds the changed source `l9.source/binding-catalog@1` and the changed source class `conformance_profiles`, and nothing else.
 
-## The subject also holds v3.65.0 and v3.66.0
+## Predecessors
 
-This candidate is stacked on the v3.66.0 candidate (#478). Both it and v3.65.0 are on `main` without an admission. A subject measured from v3.64.0 therefore holds the items of all three, and admitting this release as measured would admit all three. To decide them apart, decide v3.65.0 and v3.66.0 first. The digest here is then measured again, and holds the two entries of this candidate alone.
-
-If a release below this one changes, it is merged in (never rebased), and the digest and `HASHES.sha256` are measured again. This candidate shares no canonical entry with either.
+The repository owner admitted v3.65.0 (comment on #474) and v3.66.0 (comment on #478) on 2026-12-27. Their packets are not on `main` yet, so the runtime still reports v3.64.0 as the highest admitted release. The digest above therefore names its predecessor explicitly. The same method reproduces the digest in the owner's v3.66.0 comment. This release's packet follows theirs.
 
 ## Closure
 
