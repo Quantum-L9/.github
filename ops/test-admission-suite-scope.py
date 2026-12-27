@@ -276,22 +276,19 @@ class OtherEventTests(Repository):
     def test_a_push_never_repeats_it(self) -> None:
         self.assertEqual("skip", self.decide({"GITHUB_EVENT_NAME": "push"}))
 
-    def test_the_workflow_covers_stacked_pull_requests_only(self) -> None:
+    def test_the_workflow_runs_it_on_every_covered_pull_request(self) -> None:
         document = yaml.safe_load((ROOT / WORKFLOW).read_text(encoding="utf-8"))
         triggers = document[True]
         self.assertEqual(["main"], triggers["push"]["branches"])
         self.assertEqual(triggers["pull_request"]["paths"], triggers["push"]["paths"])
-        # A stacked pull request that needs the suite must start the workflow.
+        # Core runs no `make validate` on a pull request: this job is the suite's only run.
         self.assertLessEqual(set(REQUIRED), set(triggers["pull_request"]["paths"]))
         job = document["jobs"]["admission-suite"]
-        self.assertEqual(
-            "github.event_name == 'pull_request' && "
-            "github.base_ref != github.event.repository.default_branch",
-            job["if"],
-        )
-        run = job["steps"][-1]["run"]
-        self.assertIn("ops/admission_suite_scope.py || echo run", run)
-        self.assertIn(f"discover -s {SUITE}", run)
+        self.assertEqual("github.event_name == 'pull_request'", job["if"])
+        runs = [step.get("run", "") for step in job["steps"]]
+        self.assertEqual(1, runs.count("python3 scripts/validate-semantics.py"))
+        (run,) = [r for r in runs if "ops/admission_suite_scope.py || echo run" in r]
+        self.assertIn("scripts/run_admission_suite.py", run)
 
 
 class DoubtTests(Repository):

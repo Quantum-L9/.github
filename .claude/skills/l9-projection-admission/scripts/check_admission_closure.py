@@ -83,6 +83,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
 import zipfile
 import zlib
 from collections.abc import Callable, Iterator
@@ -92,6 +94,7 @@ from typing import Any
 from xml.etree import ElementTree
 
 import admission_runtime as runtime
+import run_admission_suite as runner
 import yaml
 
 # The error types are shared with the frozen legacy grammar; the decision-prose grammar and
@@ -220,6 +223,34 @@ CI_DEFERRED_PHASE = "test"
 CORE_TEST_DEFERRED = re.compile(
     r"^TEST-NIGHTLY: no test phase on (?P<event>[a-z_]+); the nightly full suite runs it$"
 )
+# Since 2026-12-26 Core runs no `make validate` on those events either (l9-ci-core#801,
+# founder decision). `validate` may be absent under the same rule: Core's own log says so for
+# the run's event. The suites in CI_SUITES ran in that phase, so no Core receipt can prove
+# them then; the admission run (ADMISSION_RUN) does.
+CI_NIGHTLY_PHASES = {
+    CI_DEFERRED_PHASE: CORE_TEST_DEFERRED,
+    "validate": re.compile(
+        r"^make validate does not run on (?P<event>[a-z_]+): the nightly full suite runs it "
+        r"\(docs/test-phase-nightly\.md\)$"
+    ),
+}
+# This repository's own run of the Foundation validation and the admission suite, on a pull
+# request that changes either. It is judged by ci_verification like any run, against the
+# candidate, and its report by admission_run_verdict.
+ADMISSION_RUN: dict[str, Any] = {
+    "workflow_repository": REPOSITORY,
+    "workflow_path": ".github/workflows/projection-admission-tests.yml",
+    "job": "admission-suite",
+    "step": "Run the projection-admission suite",
+    "log_scope": "workflow-step",
+}
+ADMISSION_RUNNER = (
+    ".claude/skills/l9-projection-admission/scripts/run_admission_suite.py"
+)
+# What produces the admission run's report. A candidate that changes either would write its
+# own evidence, so they must be main's.
+ADMISSION_PRODUCERS = (ADMISSION_RUN["workflow_path"], ADMISSION_RUNNER)
+ADMISSION_REPORT_ARTIFACT = "l9-projection-admission-suite-"
 # Core's record of whether the scope base was proven passed (l9-ci-core
 # run-repository-verification `_summarise_base_proof`). It says nothing about which tests
 # ran ("record only"), so it never narrows the scope. Every other `pr-test-scope:` line
@@ -2505,6 +2536,9 @@ def load_ci_evidence(path: Path) -> dict[str, Any]:
                            (only for a workflow outside this repository)
       tested_revision      GET /repos/{o}/{r}/git/commits/{revision the run tested}
                            (only for a pull_request or merge_group run)
+      admission_run        the same records of this repository's admission run (ADMISSION_RUN),
+                           with its report artifact; only when Core's log says `make validate`
+                           was left to the nightly
     `recorded` labels data captured earlier rather than fetched for this evaluation.
     An unreadable or non-envelope file is UNRESOLVED (InputError). A readable file whose
     records are incomplete is judged by ci_verification, where it stays unresolved.
@@ -2555,7 +2589,8 @@ def _core_scope(
 ) -> tuple[dict[str, Any] | None, list[str]]:
     """The scope Core's verification step reports it ran, and why it is narrower if it is.
 
-    `test_phase: nightly` marks a run whose test phase Core left to its nightly."""
+    `test_phase: nightly` marks a run whose test phase Core left to its nightly, and
+    `validate_phase: nightly` one whose `make validate` it left there."""
     passes = [m for m in (CORE_PASS.match(ln.strip()) for ln in lines) if m]
     if len(passes) != 1:
         return None, [f"{len(passes)} Core verification PASS lines in the job log"]
@@ -2569,12 +2604,16 @@ def _core_scope(
     narrower = []
     if scope["mode"] != "required":
         narrower.append(f"verification mode is {scope['mode']}, not required")
-    missing = [p for p in CI_REQUIRED_PHASES if p not in phases]
-    deferred = [m for m in (CORE_TEST_DEFERRED.match(ln.strip()) for ln in lines) if m]
-    if missing == [CI_DEFERRED_PHASE] and {m["event"] for m in deferred} == {event}:
-        scope["test_phase"] = "nightly"
-    elif missing:
-        narrower.append("phases not run: " + ", ".join(missing))
+    unexplained = []
+    for phase in (p for p in CI_REQUIRED_PHASES if p not in phases):
+        stated = CI_NIGHTLY_PHASES.get(phase)
+        found_in = [stated.match(ln.strip()) for ln in lines] if stated else []
+        if {m["event"] for m in found_in if m} == {event}:
+            scope[f"{phase}_phase"] = "nightly"
+        else:
+            unexplained.append(phase)
+    if unexplained:
+        narrower.append("phases not run: " + ", ".join(unexplained))
     for ln in lines:
         text = ln.strip()
         if (
@@ -2591,6 +2630,18 @@ def _core_scope(
 def _test_deferred(binding: dict[str, Any] | None) -> bool:
     """Whether the bound run left its test phase to Core's nightly."""
     return _ci_field(binding, "test_scope", "test_phase") == "nightly"
+
+
+def _validate_deferred(binding: dict[str, Any] | None) -> bool:
+    """Whether the bound run left `make validate` to Core's nightly."""
+    return _ci_field(binding, "test_scope", "validate_phase") == "nightly"
+
+
+def _attested_target(binding: dict[str, Any] | None) -> str:
+    """The make target whose recipe a satisfied Core run attests."""
+    if _validate_deferred(binding):
+        return "check"
+    return "validate" if _test_deferred(binding) else CI_SUITE_TARGET
 
 
 def ci_verification(
@@ -2612,8 +2663,9 @@ def ci_verification(
                    repository; a named blob must match, and an in-repository blob is HEAD's;
       scope        exactly one required job, completed, whose required step ran and, for
                    Core's step, whose log reports PASS in required mode for setup, validate,
-                   check and test with no scoped or skipped test phase, or without test
-                   when that log says Core left it to the nightly for the run's event;
+                   check and test with no scoped or skipped test phase, or without test or
+                   validate when that log says Core left it to the nightly for the run's
+                   event;
       coordinates  every job and the log carry the run's id, attempt and head SHA.
     Outcomes: satisfied; not_satisfied (another or superseded revision, a stale base,
     another workflow, a workflow commit off main, a narrower scope); failed (the run, job or
@@ -2927,10 +2979,11 @@ def ci_verification(
             return outcome(
                 "not_satisfied", "the test scope is narrower: " + "; ".join(narrower)
             )
-        if _test_deferred(binding):
+        left = [p for p in CI_NIGHTLY_PHASES if scope.get(f"{p}_phase") == "nightly"]
+        if left:
             result["obligation"] = (
-                f"make setup validate check in CI (make {CI_SUITE_TARGET} is left to "
-                "Core's nightly)"
+                f"make {' '.join(scope['phases'])} in CI "
+                f"(left to Core's nightly: make {' and make '.join(left)})"
             )
     else:
         binding["test_scope"] = {"job": req["job"], "step": req["step"]}
@@ -2948,7 +3001,7 @@ def ci_verification(
         req,
         definition,
         in_repo,
-        "validate" if _test_deferred(binding) else CI_SUITE_TARGET,
+        _attested_target(binding),
     )
     return outcome("satisfied")
 
@@ -2997,8 +3050,8 @@ def executed_scope(
     """What the CI run executed, read from the candidate at HEAD (no test runs).
 
     Core's step runs `make test`, which the make-v1 facade sends to the candidate's
-    repo-test recipe in Repo.mk (`target` validate, so repo-validate, when Core left the test
-    phase to its nightly); an in-repository workflow runs its step's `run:` text.
+    repo-test recipe in Repo.mk (`target` names the recipe a run that left phases to the
+    nightly attests, _attested_target); an in-repository workflow runs its step's `run:` text.
     `commands` is that recipe or run text with comments stripped, `argv` the words of each
     command, and `scripts` the repository scripts a command invokes (a word, never free
     text). A source that cannot be read leaves the scope unknown (`commands` None).
@@ -4195,6 +4248,185 @@ def _combine_suite_verdicts(
     return "unresolved", reasons
 
 
+def expected_suite_ids(repo: Path, tree: str) -> set[str]:
+    """The ids of every test the suite holds at *tree*, listed from that tree's own files.
+
+    This is the test-id universe from outside the report: the tree is unpacked and its
+    runner lists the suite (``run_admission_suite.py --list``); no test runs. The caller has
+    checked that the runner is main's. Anything that prevents the listing is an InputError.
+    """
+    packed = subprocess.run(
+        ["git", "-C", str(repo), "archive", "--format=tar", tree],
+        capture_output=True,
+        check=False,
+    )
+    if packed.returncode != 0:
+        raise InputError(
+            f"tree {tree} cannot be read: {packed.stderr.decode().strip()}"
+        )
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as tar:
+                tar.extractall(tmp, filter="data")
+            done = subprocess.run(
+                [sys.executable, str(Path(tmp) / ADMISSION_RUNNER), "--list"],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=120,
+            )
+            ids = json.loads(done.stdout) if done.returncode == 0 else None
+        except (
+            tarfile.TarError,
+            OSError,
+            ValueError,
+            subprocess.TimeoutExpired,
+        ) as exc:
+            raise InputError(
+                f"the suite at {tree} cannot be listed {_exc(exc)}"
+            ) from exc
+    if not _is_str_list(ids) or not ids:
+        raise InputError(
+            f"the suite at {tree} cannot be listed: exit {done.returncode} "
+            f"{done.stderr.strip()[-300:]}"
+        )
+    return set(ids)
+
+
+def admission_run_verdict(
+    repo: Path,
+    evidence: dict[str, Any] | None,
+    path: str,
+    main_revision: str | None,
+) -> tuple[str, list[str], dict[str, Any] | None]:
+    """Judge one suite from this repository's admission run, when Core's left it out.
+
+    The run is bound to the exact candidate by ci_verification, as Core's is: the tested
+    merge of current main and HEAD, the workflow HEAD holds, the one job and step, all green.
+    What produced the report must be main's at the tested tree (ADMISSION_PRODUCERS). The
+    report must name that revision and tree, and must hold exactly the tests listed from
+    that tree (expected_suite_ids), every one passed. So a run that left tests out, or ran
+    others, never satisfies.
+    Outcomes: satisfied; not_satisfied (a failed test, or another subject); unresolved
+    (anything missing, malformed or incomplete).
+    """
+    run_evidence = _ci_field(evidence, "admission_run")
+    if not isinstance(run_evidence, dict):
+        return (
+            "unresolved",
+            [
+                (
+                    "Core left `make validate` to its nightly, and the evidence holds no "
+                    f"admission_run ({ADMISSION_RUN['workflow_path']})"
+                )
+            ],
+            None,
+        )
+    ci = ci_verification(repo, run_evidence, ADMISSION_RUN, main_revision)
+    binding = ci.get("binding") or {}
+    judged = {k: ci[k] for k in ("status", "reasons", "binding", "requirement")}
+    if ci["status"] != "satisfied":
+        status = "not_satisfied" if ci["status"] == "failed" else ci["status"]
+        return status, [f"the admission run: {r}" for r in ci["reasons"]], judged
+    tested, tree = binding["tested_revision"], binding["tested_tree"]
+    if binding.get("base_revision") is None:
+        return (
+            "unresolved",
+            ["the admission run did not test the candidate merged with main"],
+            judged,
+        )
+    for producer in ADMISSION_PRODUCERS:
+        blobs = [
+            run_git(repo, "rev-parse", "--verify", "--quiet", f"{at}:{producer}")
+            for at in (main_revision, tree)
+        ]
+        if any(b.returncode for b in blobs) or blobs[0].stdout != blobs[1].stdout:
+            return (
+                "unresolved",
+                [
+                    (
+                        f"the candidate changes {producer}, which writes this evidence; land "
+                        "that change on its own first"
+                    )
+                ],
+                judged,
+            )
+    name = f"{ADMISSION_REPORT_ARTIFACT}{binding['run_id']}-{binding['run_attempt']}"
+    records = [
+        r
+        for r in run_evidence.get("test_artifacts") or []
+        if _ci_field(r, "artifact", "name") == name
+    ]
+    if len(records) != 1:
+        return (
+            "unresolved",
+            [
+                f"{CI_NOT_EXECUTED}: the admission run has {len(records)} artifacts {name!r}"
+            ],
+            judged,
+        )
+    _, files, problem = _artifact_reports(records[0], run_evidence["run"])
+    if problem:
+        return "unresolved", [problem], judged
+    try:
+        report = json.loads(dict(files).get(runner.REPORT_FILE, ""))
+    except json.JSONDecodeError as exc:
+        return (
+            "unresolved",
+            [f"artifact {name!r} has no readable {runner.REPORT_FILE} {_exc(exc)}"],
+            judged,
+        )
+    tests = _ci_field(report, "tests")
+    if (
+        _ci_field(report, "schema") != runner.SCHEMA
+        or not isinstance(tests, dict)
+        or not all(isinstance(v, str) for v in tests.values())
+    ):
+        return "unresolved", [f"{runner.REPORT_FILE} is not a {runner.SCHEMA}"], judged
+    wrong = [
+        f"{key} {report.get(key)!r}, tested {want!r}"
+        for key, want in (("suite", path), ("revision", tested), ("tree", tree))
+        if report.get(key) != want
+    ]
+    if wrong:
+        return "not_satisfied", ["the report is for " + "; ".join(wrong)], judged
+    failed = sorted(t for t, o in tests.items() if o not in runner.GOOD)
+    if failed:
+        return (
+            "not_satisfied",
+            [f"tests failed in the admission run: {failed[:5]}"],
+            judged,
+        )
+    try:
+        expected = expected_suite_ids(repo, tree)
+    except InputError as exc:
+        return "unresolved", [str(exc)], judged
+    missing, extra = sorted(expected - set(tests)), sorted(set(tests) - expected)
+    other = sorted(t for t, o in tests.items() if o != "passed")
+    problems = [
+        f"{len(ids)} test(s) {what}: {ids[:5]}"
+        for what, ids in (
+            ("of the suite are not in the report", missing),
+            ("in the report are not in the suite", extra),
+            ("did not pass (skipped or expected to fail)", other),
+        )
+        if ids
+    ]
+    if problems:
+        return "unresolved", problems, judged
+    return (
+        "satisfied",
+        [
+            (
+                f"admission run {binding['run_id']} attempt {binding['run_attempt']} passed "
+                f"every one of the {len(expected)} tests listed under {path} at {tested}"
+            )
+        ],
+        judged,
+    )
+
+
 def ci_suite_obligations(
     repo: Path, ci: dict[str, Any], evidence: dict[str, Any] | None = None
 ) -> dict[str, dict[str, Any]]:
@@ -4203,7 +4435,9 @@ def ci_suite_obligations(
     A suite ran and completed only when a structured result artifact of the bound run
     proves it (see _artifact_reports and _suite_verdict). Log text (`log_evidence`) and
     the static `executed_scope` only describe the run or narrow the result; they never
-    satisfy it.
+    satisfy it. When Core left `make validate`, where the suite ran, to its nightly, the
+    proof is this repository's admission run (admission_run_verdict); a failure or a defect
+    in Core's run still counts.
     """
     head = ci["subject"]["commit"]
     scope = (ci.get("binding") or {}).get("executed_scope")
@@ -4217,6 +4451,7 @@ def ci_suite_obligations(
             continue
         found: dict[str, Any] | None = None
         log: dict[str, Any] | None = None
+        admission_run: dict[str, Any] | None = None
         if ci["status"] != "satisfied":
             status, reasons = "unresolved", [f"the CI obligation is {ci['status']}"]
         else:
@@ -4240,6 +4475,15 @@ def ci_suite_obligations(
                 )
             else:
                 status, reasons = _suite_verdict(path, found, log, suite_files)
+            if (
+                _validate_deferred(ci["binding"])
+                and status == "unresolved"
+                and not found["defects"]
+                and not any(r.endswith(CI_CONTRADICTORY) for r in reasons)
+            ):
+                status, reasons, admission_run = admission_run_verdict(
+                    repo, evidence, path, ci["subject"]["main_revision"]
+                )
         out[name] = {
             "suite": path,
             "status": status,
@@ -4247,6 +4491,7 @@ def ci_suite_obligations(
             "artifact_evidence": found,
             "log_evidence": log,
             "executed_scope": scope,
+            "admission_run": admission_run,
         }
     return out
 
@@ -4308,9 +4553,7 @@ def _ci_receipt(result: dict[str, Any]) -> dict[str, Any]:
         "validator_or_solver_ref": binding.get("workflow_path"),
         "validator_or_solver_version": binding.get("workflow_sha"),
         "validation_profile_or_ruleset_digest": digest(req),
-        "applicable_constraint_refs": [
-            f"make {'validate' if _test_deferred(binding) else CI_SUITE_TARGET}"
-        ],
+        "applicable_constraint_refs": [f"make {_attested_target(binding)}"],
         # error_taxonomy.result_domains.validation; evidence for another subject or workflow
         # is no evaluation of this candidate, so it stays UNKNOWN.
         "result": {"satisfied": "PASS", "failed": "FAIL"}.get(status, "UNKNOWN"),

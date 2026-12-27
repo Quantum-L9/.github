@@ -1,0 +1,116 @@
+# CANDIDATE — not admitted. A successor of l9.compiler/composition-engine@1, which stays registered
+# and unchanged. Shape copied from semantics/composition_engine_contract.yaml.
+schema: l9.composition-engine-contract/v1
+artifact_id: l9.compiler/composition-engine@2
+successor_of: l9.compiler/composition-engine@1
+canonical: true
+authority:
+  owner: Quantum-L9/.github
+  scope: l9_generic_projection_composition_engine_contract
+  authority_class: canonical
+inherits: every input, pipeline step, strategy, guarantee and prohibition of @1, unchanged
+adds:
+  # The value the receipt's `operation` field carries for this evaluation is owner decision D6.
+  operation: domain_binding_evaluation
+  inputs:
+    required:
+      - domain_consumer_binding_ref
+      - domain_consumer_binding_digest
+      - composed_projections           # one per member, each already verified under @1, with its receipts
+      - governing_revision
+    optional:
+      - requested_activations          # see member_selection
+      - revision_compatibility_declarations
+  member_selection:
+    requested_activations: >-
+      A list of pairs {profile, activation}. Each pair names one conditional domain profile of the
+      binding and the activation condition the binding declares for that profile. A condition named
+      without a profile selects nothing.
+    members: >-
+      Every profile under the binding's `requires`, plus each conditional profile whose exact
+      {profile, activation} pair is requested. In the binding's declared order.
+    not_activated: every other conditional profile of the binding, with its declared activation condition
+    composition_profile_of_a_member: >-
+      The one profile in semantics/composition_profiles.yaml whose composes.projection_profile
+      equals the member's bound projection profile, whatever its version. Not derived from the
+      domain's name and not assumed to be version 1.
+  pipeline:
+    - resolve_binding_at_the_governing_revision
+    - verify_binding_digest
+    - refuse_a_requested_activation_pair_the_binding_does_not_declare
+    - select_members_required_plus_each_conditional_profile_whose_profile_and_activation_pair_is_requested
+    - list_every_other_conditional_profile_as_not_activated
+    - resolve_each_member_composition_profile_by_composes_projection_profile
+    - verify_each_member_composed_projection_and_its_digests
+    - carry_every_unresolved_coordinate_of_the_binding_with_what_it_blocks
+    - evaluate_member_revisions_against_the_governing_revision_or_a_recorded_compatibility_declaration
+    - evaluate_shared_identity_bearing_record_equivalence      # COMPOSE-001
+    - evaluate_semantic_dependency_closure                     # COMPOSE-002
+    - carry_every_member_unresolved_input                      # COMPOSE-003
+    - evaluate_claim_class_distinctness                        # see claim_classes.candidate.yaml
+    - record_provenance_coordinates                            # COMPOSE-004; see provenance_coordinates
+    - decide_the_outcome_from_the_six_criteria_and_the_binding_coordinates
+    - compute_result_digest
+    - emit_domain_composition_result                           # COMPOSE-005
+    - emit_compiler_receipt
+  provenance_coordinates:
+    # One line per `requires` item of l9.contract/domain-composition-provenance@1
+    # (semantics/contracts.yaml:1430-1436), naming where the result or its receipt records it.
+    source_repository_and_source_commit_are_recorded: governing_revision; members[].revision
+    each_canonical_artifact_id_and_canonical_artifact_digest_is_recorded: members[].sources[]
+    each_profile_id_and_profile_digest_is_recorded: members[] profile_ref, profile_digest, composition_profile_ref, composition_profile_digest
+    the_domain_consumer_binding_id_and_binding_digest_are_recorded: binding
+    each_governing_composition_contract_id_and_its_catalog_digest_are_recorded: contracts[]
+    the_projection_and_composition_engine_identity_and_version_are_recorded: >-
+      generated_by and the receipt's producer_identity for this evaluation; members[].engines for
+      the engines that produced each member
+    digests_use_the_canonical_json_and_semantic_digest_conventions_of_l9_compiler_projection_engine_at_1: >-
+      receipt_convention.candidate.yaml binding_conventions; binding_digest_rule.candidate.yaml
+  outcome:
+    # Every evaluation that reaches decide_the_outcome emits a result. Its receipt result is in
+    # receipt_convention.candidate.yaml.
+    compatible: every criterion is satisfied and no unresolved entry blocks binding_activation
+    incompatible: at least one criterion is violated
+    unresolved: >-
+      No criterion is violated, and a criterion is unresolved or an unresolved coordinate of the
+      binding blocks binding_activation
+    binding_with_a_blocking_coordinate: >-
+      Not refused. It is evaluated, its blocking coordinates are carried into the result's
+      `unresolved` list, and the outcome is `unresolved` or `incompatible`, never `compatible`
+      (semantics/contracts.yaml:1396; semantics/domain_consumer_bindings.yaml:42,70).
+  failures_before_a_result:
+    # No result is emitted. The receipt result is the one semantics/compiler_contract.yaml
+    # failure_semantics (lines 86-95) gives the class. @2 adds no class and no result value.
+    binding_ref_does_not_resolve_at_the_governing_revision:
+      failure_semantics: unresolved_source
+      receipt_result: invalid
+    binding_digest_mismatch:
+      failure_semantics: source_digest_mismatch or profile_digest_mismatch (D6 decides which field carries the binding)
+      receipt_result: invalid
+    a_member_composition_profile_is_missing_or_not_unique:
+      failure_semantics: unresolved_profile
+      receipt_result: invalid
+    a_member_composed_projection_is_missing:
+      failure_semantics: unresolved_source
+      receipt_result: invalid
+    a_member_digest_mismatch:
+      failure_semantics: source_digest_mismatch or profile_digest_mismatch
+      receipt_result: invalid
+    a_requested_activation_pair_the_binding_does_not_declare:
+      failure_semantics: none names this class; every class it has for an unusable request is invalid
+      receipt_result: invalid          # proposed; part of owner decision D3
+  output:
+    artifact_type: domain_composition_result
+  guarantees:
+    - no_member_payload_is_merged_concatenated_reconciled_or_discarded
+    - each_member_keeps_its_own_source_identity_and_digest
+    - the_result_is_downstream_derived_and_noncanonical
+    - deterministic
+  forbidden:
+    - silent_precedence_between_members
+    - assumed_equivalence_of_different_revisions
+    - evaluating_a_conditional_domain_whose_profile_and_activation_pair_was_not_requested
+    - activating_a_conditional_domain_because_another_domain_shares_its_activation_condition
+    - reporting_compatible_while_any_criterion_is_unresolved
+    - reporting_compatible_for_a_binding_with_a_coordinate_that_blocks_binding_activation
+    - authority_expansion_through_composition
