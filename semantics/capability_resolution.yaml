@@ -28,7 +28,7 @@ resolution_order:
   - emit_capability_closure
 outputs:
   capability_closure_ir: Exact desired and transitive semantic capability closure with provenance.
-  unresolved_capability_refs: Capabilities whose meaning, owner, dependency, or governing contract 
+  unresolved_capability_refs: Capabilities whose meaning, owner, dependency, or governing contract
     cannot be resolved.
 rules:
   - capability_identity_is_provider_independent
