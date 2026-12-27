@@ -14107,6 +14107,7 @@ RC055_REALIZING_RULES = RC055_BINDING_RULES | {
     "every_semantic_input_template_and_asset_is_read_only_at_its_declared_digest_and_a_difference_makes_the_site_source_stale",
     "a_semantic_input_names_its_semantic_owner_and_its_revision_and_an_unnamed_owner_or_revision_is_refused",
     "every_route_names_exactly_one_emitted_output_and_no_two_routes_share_a_path",
+    "a_route_path_is_the_path_the_target_technology_serves_its_output_at_and_an_output_served_at_an_undeclared_path_is_refused",
     "a_template_placeholder_without_a_value_a_value_without_a_placeholder_and_a_selection_that_resolves_to_nothing_are_refused",
     "templated_and_copied_outputs_are_forms_of_this_binding_and_are_not_separately_selectable_target_bindings",
     # The exact rule implementation-ir@2 reads for a consumer_owned composition root.
