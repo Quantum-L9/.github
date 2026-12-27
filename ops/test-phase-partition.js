@@ -9,7 +9,7 @@
  * The SHA-pin audit runs once, in repo-validate.
  * repo-test runs ops/validate-starters.sh — the suite's only run, so a
  * starter-contract change is exercised exactly once across the phases Core
- * runs (setup, validate and check on a pull request, test nightly). The root Makefile facade routes validate, check
+ * runs (setup and check on a pull request, validate and test nightly). The root Makefile facade routes validate, check
  * and test to those leaves and is never edited here.
  *
  * The witness also reads .github/workflows: a workflow that invoked the
@@ -88,8 +88,7 @@ function assertPartition(mk, facade) {
 		"repo-validate keeps the semantic-foundation closure",
 	);
 	// scripts/verify-pack.sh is the only gate on the recorded canonical CI
-	// ruleset (rulesets/l9-canonical-ci-required.json). It runs once, in the
-	// phase Core runs on every pull request.
+	// ruleset (rulesets/l9-canonical-ci-required.json). It runs in one phase.
 	const packRuns = Object.values(phases).reduce(
 		(n, recipe) => n + times(recipe, "scripts/verify-pack.sh"),
 		0,
@@ -183,7 +182,7 @@ function assertAdmissionReplaysAreNightly(mk, starters, workflows) {
 	);
 	assert.ok(
 		!recipeOf(mk, "repo-validate").includes(ADMISSION_HISTORY),
-		`repo-validate runs on every pull request and must not run ${ADMISSION_HISTORY}`,
+		`repo-validate must not run ${ADMISSION_HISTORY}; the test phase does`,
 	);
 	for (const [name, text] of Object.entries(workflows)) {
 		const run = text.split("\n").filter((line) => !line.trimStart().startsWith("#"));
@@ -196,24 +195,45 @@ function assertAdmissionReplaysAreNightly(mk, starters, workflows) {
 	assert.match(admission, /\$\{SINCE:\+--since "\$SINCE"\}/, "a change replays every release");
 	assert.match(
 		admission,
-		/admission-suite:\n(?:\s+#.*\n)*\s+if: github\.event_name == 'pull_request' &&/,
+		/admission-suite:\n(?:\s+#.*\n)*\s+if: github\.event_name == 'pull_request'\n/,
 		"a push repeats the suite its pull request ran",
 	);
 }
 
 /**
- * The SHA-pin audit and the semantic validator run once per pull request,
- * inside the required Analyze check (repo-validate). A workflow that invoked
- * either directly would run it a second time beside it.
+ * The SHA-pin audit, the semantic validator and verify-pack.sh run in repo-validate, which
+ * Core runs at night (l9-ci-core docs/test-phase-nightly.md, 2026-12-26). One workflow job
+ * runs the validator on a pull request, once: admission-suite. No other workflow runs any of
+ * them.
  */
+const VALIDATOR_RUN = /python3?\s+(\.\/)?scripts\/validate-semantics\.py/;
 const SINGLE_RUN_INVOCATIONS = [
 	/bash\s+(\.\/)?ops\/audit-sha-pins\.sh/,
-	/python3?\s+(\.\/)?scripts\/validate-semantics\.py/,
+	VALIDATOR_RUN,
 	/bash\s+(\.\/)?scripts\/verify-pack\.sh/,
 ];
+const VALIDATOR_WORKFLOW = "projection-admission-tests.yml";
+function assertAdmissionJobValidates(workflows) {
+	const text = workflows[VALIDATOR_WORKFLOW];
+	const start = text.indexOf("\n  admission-suite:\n");
+	const end = text.indexOf("\n  released-successors:\n");
+	assert.ok(start !== -1 && end > start, `${VALIDATOR_WORKFLOW} has no admission-suite job`);
+	const runs = (part) => (part.match(new RegExp(VALIDATOR_RUN, "g")) || []).length;
+	assert.strictEqual(
+		runs(text.slice(start, end)),
+		1,
+		"admission-suite runs the semantic validator exactly once; nothing else does on a pull request",
+	);
+	assert.strictEqual(
+		runs(text),
+		1,
+		`${VALIDATOR_WORKFLOW} runs the semantic validator outside admission-suite`,
+	);
+}
 function assertNoWorkflowReRunsAnalyze(workflows) {
 	for (const [name, text] of Object.entries(workflows)) {
 		for (const pattern of SINGLE_RUN_INVOCATIONS) {
+			if (name === VALIDATOR_WORKFLOW && pattern === VALIDATOR_RUN) continue;
 			assert.doesNotMatch(
 				text,
 				pattern,
@@ -232,8 +252,9 @@ assertNoWorkflowRunsTheSuite(workflowTexts());
 assertRegistrationSuitesPlaced(starters, workflowTexts());
 assertAdmissionReplaysAreNightly(mk, starters, workflowTexts());
 assertNoWorkflowReRunsAnalyze(workflowTexts());
+assertAdmissionJobValidates(workflowTexts());
 console.log(
-	"ok: repo-validate keeps the SHA-pin audit, scripts/verify-pack.sh and semantic closure, repo-check re-runs neither, the starter suite runs exactly once, in repo-test, no workflow names it or re-runs the pin audit or semantic validator, and registration-e2e.yml runs the registration suites",
+	"ok: repo-validate keeps the SHA-pin audit, scripts/verify-pack.sh and semantic closure, repo-check re-runs neither, the starter suite runs exactly once, in repo-test, no workflow names it or re-runs the pin audit, the admission-suite job runs the semantic validator once, and registration-e2e.yml runs the registration suites",
 );
 
 // Negative controls: a partition that moves a phase role must fail.
@@ -345,6 +366,20 @@ for (const fixture of [
 		() => assertNoWorkflowReRunsAnalyze({ "fixture.yml": fixture }),
 		assert.AssertionError,
 		`a workflow re-running a repo-validate check is not caught: ${fixture}`,
+	);
+}
+
+const admissionYml = workflowTexts()[VALIDATOR_WORKFLOW];
+const validatorLine = "run: python3 scripts/validate-semantics.py";
+for (const [label, text] of [
+	["dropped", admissionYml.replace(validatorLine, "run: true")],
+	["run twice", `${admissionYml}\n      - ${validatorLine}\n`],
+]) {
+	assert.notStrictEqual(text, admissionYml, "negative control did not change its fixture");
+	assert.throws(
+		() => assertAdmissionJobValidates({ [VALIDATOR_WORKFLOW]: text }),
+		assert.AssertionError,
+		`the semantic validator ${label} in the admission workflow is not caught`,
 	);
 }
 

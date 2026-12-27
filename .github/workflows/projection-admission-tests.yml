@@ -3,11 +3,12 @@
 # Each thing is checked once, where the change comes in (founder decision 2026-12-26:
 # validate only the new, run it one time):
 #
-# - The projection-admission suite (.claude/skills/l9-projection-admission/tests) runs inside
-#   Core's required `Analyze (central Core)` check, through `make validate`, on a pull request
-#   that changes a path in ops/admission-suite-paths.txt. Core reuses that run for the merge
-#   queue on the same tree. The admission-suite job below covers only a stacked pull request,
-#   whose base is not the default branch and which Core does not judge. No push repeats it.
+# - The admission-suite job below runs the semantic closure (scripts/validate-semantics.py)
+#   and, on a change to a path in ops/admission-suite-paths.txt, the projection-admission suite
+#   (.claude/skills/l9-projection-admission/tests). It is their only run on a pull request:
+#   since 2026-12-26 Core runs `make validate`, which holds both, only at night
+#   (l9-ci-core#801, founder decision). Its report is what check_admission_closure.py accepts
+#   as proof of the suite before an admission merges. No push repeats it.
 # - released-successors judges the releases the change brings in or touches
 #   (verify_released.py --since) and takes a release whose packet and evidence main already
 #   carries as settled. It runs no suite and no semantic closure.
@@ -19,10 +20,8 @@
 # green. `--since` names the release such a record decided and fails when the change undoes its
 # admission.
 #
-# The semantic closure (scripts/validate-semantics.py) runs once per pull request, inside
-# Core's required check (Repo.mk repo-validate; ops/test-phase-partition.js forbids a second
-# run in any workflow). The merge queue builds the commit that lands on main, so a release
-# record is closed against the main it merges into.
+# ops/test-phase-partition.js forbids a second run of the closure in any workflow. This check
+# is not one GitHub requires: a red one does not stop a merge by itself.
 #
 # The suite and the released-successors job are observational only: they read the tree and the
 # full history and write nothing (L9-VALIDATION-001).
@@ -48,7 +47,7 @@ on:
       - "scripts/validate-semantics.py"
       - ".claude/skills/l9-projection-admission/**"
       - ".github/workflows/projection-admission-tests.yml"
-      # What decides and launches the suite in `make validate`.
+      # What decides whether the suite runs.
       - "ops/admission-suite-paths.txt"
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
@@ -62,7 +61,7 @@ on:
       - "scripts/validate-semantics.py"
       - ".claude/skills/l9-projection-admission/**"
       - ".github/workflows/projection-admission-tests.yml"
-      # What decides and launches the suite in `make validate`.
+      # What decides whether the suite runs.
       - "ops/admission-suite-paths.txt"
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
@@ -86,10 +85,12 @@ concurrency:
 
 jobs:
   admission-suite:
-    # Stacked pull requests only: Core's required check runs the suite on every other one.
-    if: github.event_name == 'pull_request' && github.base_ref != github.event.repository.default_branch
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # The merge this run tests. The log names it, and check_admission_closure.py binds it.
+      REVISION: ${{ github.sha }}
     steps:
       # Fixtures read objects of this repository's history, so the checkout is full.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -106,10 +107,24 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
 
-      - name: Run the projection-admission suite when the change calls for it
+      - name: Validate the semantic foundation
+        run: python3 scripts/validate-semantics.py
+
+      # check_admission_closure.py ADMISSION_RUN names this job, this step and the artifact.
+      - name: Run the projection-admission suite
         run: |
           if [ "$(python3 ops/admission_suite_scope.py || echo run)" = skip ]; then exit 0; fi
-          python3 -m unittest discover -s .claude/skills/l9-projection-admission/tests
+          python3 .claude/skills/l9-projection-admission/scripts/run_admission_suite.py \
+            --report "$RUNNER_TEMP/admission-suite-report.json"
+
+      - name: Upload the suite's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: l9-projection-admission-suite-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/admission-suite-report.json
+          if-no-files-found: ignore
+          retention-days: 90
 
   # M-DIR-FND-315 route (b): the packet runtime evaluates releases above the cutover with
   # the live REST reader, so CI proves the merged releases ADMITTED, not only fixtures.
