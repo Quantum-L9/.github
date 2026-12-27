@@ -64,7 +64,6 @@ properties:
     - unsat
     - invalid
     - unknown
-    - not_applicable
   verification_basis:
     type: object
   producer_identity:

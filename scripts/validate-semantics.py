@@ -28912,7 +28912,7 @@ RC056_TRANSITIONS = (
 RC056_CONTENT_PINS = {
     RC056_IR4: "352559e370f8b49985f045bfa3f3cdbd54eac68921bfec1f9061911bc6241e5c",
     RC055_SERVICE_BINDING: "2141c725dab7f790af5d1035ba6d67b53e8b3afaf0b77f1e7682f255e3643ba4",
-    "validation_result_semantics": "3c52e240bd6021e1adf2d2697aa303dbb782edbb032e9cace3b2b866132fb026",
+    "validation_result_semantics": "416859d7343f202d5fccf4fc456b729dfe6ed131d2ce599c1d134619c52e2ddd",
 }
 
 
@@ -29046,11 +29046,11 @@ def _rc056_problems(
         _mapping(_mapping(docs.get(RC056_RECEIPT)).get("properties")).get("result")
     )
     need(
-        receipt.get("enum") == domain,
+        receipt.get("enum") == [x for x in domain if x != "not_applicable"],
         RC056_RECEIPT,
         "properties.result.enum",
         receipt.get("enum"),
-        "a receipt states one of validation_results",
+        "an admitted receipt schema keeps its results (validation_result_semantics.receipt)",
     )
 
     # implementation-ir@4
@@ -29217,9 +29217,9 @@ def _rc056_negative_cases() -> dict[str, Any]:
         "a result without a meaning": lambda d: results(d)["results"].pop(
             "not_applicable"
         ),
-        "receipt cannot say not_applicable": lambda d: d[RC056_RECEIPT]["properties"][
-            "result"
-        ]["enum"].remove("not_applicable"),
+        "an admitted receipt schema edited in place": lambda d: d[RC056_RECEIPT][
+            "properties"
+        ]["result"]["enum"].append("not_applicable"),
         "ir @3 edited in place": lambda d: d[RC054_IR3]["semantic_rules"].append("x"),
         "ir @4 requires a composition": lambda d: adapter(d)["required"].append(
             "composition"

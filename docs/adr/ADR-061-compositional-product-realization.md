@@ -74,10 +74,10 @@ What this does not show:
 
 ## Choices that need the owner's eye
 
-- **`not_applicable` lets a stage advance.** A stage formula that names PASS is also met by it, because the stage had nothing to decide. The receipt keeps the word, and nothing may count it as a pass.
+- **`not_applicable` lets a stage advance.** A stage formula that names PASS is also met by it, because the stage had nothing to decide. Nothing may count it as a pass.
 - **The status mapping is fixed for every service:** refusal 422, unavailable 503, unknown 500. A product cannot choose another.
 - **The service binding is chosen only by its name.** A service whose topology names no target binding is still refused, as today.
-- **Declared revision:** `schemas:compiler_receipt.schema.yaml` gains the result `not_applicable`. No value changes.
+- **`l9.compiler-receipt/v1` cannot say `not_applicable`, and it is not changed.** A receipt over such a stage states `unknown` and names `not_applicable` in its verification basis. A receipt schema with the new result would need a successor, which the admission gate cannot register today.
 
 ## Consequences
 
