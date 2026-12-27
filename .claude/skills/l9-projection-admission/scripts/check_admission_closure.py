@@ -647,7 +647,22 @@ class _UniqueKeyLoader(yaml.SafeLoader):
     """SafeLoader that refuses a repeated mapping key instead of keeping the last one."""
 
 
-def _unique_mapping(loader: _UniqueKeyLoader, node: Any, deep: bool = False) -> Any:
+class _FastUniqueKeyLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
+    """The same on libyaml's parser, where PyYAML has it. ``_read_yaml`` decides when."""
+
+
+#: Text libyaml reads otherwise than PyYAML's own parser, which decides what is valid here.
+#: Most of it libyaml accepts and PyYAML refuses: a tab as separation space, ``?`` in a flow
+#: collection, ``#`` right after a block scalar header or a directive. The rest it reads as
+#: another value: a byte order mark inside the text, a bare ``!`` tag.
+_PURE_PARSER_ONLY = re.compile(
+    "[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff\ufeff\ufffe\uffff?]"
+    r"|^%|(?:^|[\s,\[\]{}\-:])!|[|>][-+0-9]*#",
+    re.MULTILINE,
+)
+
+
+def _unique_mapping(loader: Any, node: Any, deep: bool = False) -> Any:
     loader.flatten_mapping(node)
     seen: set[Any] = set()
     for key_node, _ in node.value:
@@ -660,9 +675,27 @@ def _unique_mapping(loader: _UniqueKeyLoader, node: Any, deep: bool = False) -> 
     return loader.construct_mapping(node, deep=deep)
 
 
-_UniqueKeyLoader.add_constructor(
-    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping
-)
+for _loader in (_UniqueKeyLoader, _FastUniqueKeyLoader):
+    _loader.add_constructor(
+        yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping
+    )
+
+
+def _read_yaml(data: bytes | str) -> Any:
+    """What ``_UniqueKeyLoader`` reads in *data*, by libyaml where the two agree.
+
+    libyaml only ever answers with a value. What it refuses is read again, so every
+    refusal and its message is the pure parser's.
+    """
+    try:
+        text = data.decode("utf-8") if isinstance(data, bytes) else data
+        if _PURE_PARSER_ONLY.search(text) is None:
+            # SafeLoader subclass: no arbitrary objects
+            return yaml.load(text, Loader=_FastUniqueKeyLoader)
+    except (yaml.YAMLError, ValueError, TypeError):
+        pass  # the pure parser below decides, and says why
+    # SafeLoader subclass: no arbitrary objects
+    return yaml.load(data, Loader=_UniqueKeyLoader)
 
 
 def load_yaml(data: bytes | str) -> Any:
@@ -674,8 +707,7 @@ def load_yaml(data: bytes | str) -> Any:
     store = current_reuse()
     parsed = store.table("yaml") if store is not None else {}
     if data not in parsed:
-        # SafeLoader subclass: no arbitrary objects
-        parsed[data] = yaml.load(data, Loader=_UniqueKeyLoader)
+        parsed[data] = _read_yaml(data)
     return copy.deepcopy(parsed[data]) if store is not None else parsed[data]
 
 
