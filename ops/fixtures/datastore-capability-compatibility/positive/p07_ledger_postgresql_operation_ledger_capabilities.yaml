@@ -1,0 +1,20 @@
+schema: l9.fixture.datastore-capability-compatibility/v1
+polarity: positive
+description: The three capabilities an operation ledger needs are cited PostgreSQL facts. No receipt exists, so this is compatibility and not conformance.
+case:
+  token_definitions: '@ledger'
+  provider_binding: '@ledger:l9.binding/provider/postgresql@1'
+  admission: admitted
+  deployment_profile: standalone
+  server_version: '16.4'
+  receipts: []
+  required_capabilities:
+  - transactions
+  - conditional_updates
+  - unique_constraints
+expect:
+  overall: semantically_compatible
+  tokens:
+    transactions: semantically_compatible
+    conditional_updates: semantically_compatible
+    unique_constraints: semantically_compatible

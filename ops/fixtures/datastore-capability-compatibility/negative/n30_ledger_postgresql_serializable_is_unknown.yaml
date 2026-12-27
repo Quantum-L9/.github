@@ -1,0 +1,20 @@
+schema: l9.fixture.datastore-capability-compatibility/v1
+polarity: negative
+description: No vendor citation was recorded for serializable isolation, so it is not claimed.
+falsifies:
+- D2-EVAL-03
+case:
+  token_definitions: '@ledger'
+  provider_binding: '@ledger:l9.binding/provider/postgresql@1'
+  admission: admitted
+  deployment_profile: standalone
+  server_version: '16.4'
+  receipts: []
+  required_capabilities:
+  - transactions
+  - serializable_isolation
+expect:
+  overall: incompatible_until_resolved
+  tokens:
+    transactions: semantically_compatible
+    serializable_isolation: incompatible_until_resolved

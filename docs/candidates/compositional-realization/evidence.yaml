@@ -1,0 +1,189 @@
+# Written by qualify.py. Do not edit.
+schema: l9.evidence/compositional-realization-qualification/v1
+claim: candidate qualification; no compiler realization, runtime receipt or admission
+semantics:
+  binding_catalog.yaml: sha256:7b67ee06aca916f4cb508e20d1932e5b851ae05e0f8cb036164b4fe742a46334
+  compilation_profiles.yaml: sha256:49476e117c8634e31592c7a359303d4d7fcd8142111a4405e82e3ba9eb7ed0c9
+  implementation_ir_v4.schema.yaml: sha256:cc566fc2feeb4e9844c59ab62d484f99c5989e45c5bdea9ca42a3f1578e21c92
+  product_topology.schema.yaml: sha256:c48d1f4220a13eeb2cb0c76ee95111bbb43709a83cd8a4442d1ac84d9fb0bc9a
+  technology_capabilities.yaml: sha256:9678dd2535d13e6fe641e01af1880b0cdea6248f47e01c3597337dee8bc4f0fb
+  workflow_calculus.yaml: sha256:87d8b04d3eec849cf553090744cc892b1567a13dbc03d864219665d8f2e9e9eb
+  workflow_spec.schema.yaml: sha256:8c0f35b045078eea4d4b8ff9758f6ed0fa468b84d5e00aa179a98526a22ca36b
+consumed_package:
+  product_ref: l9.advertising-bot
+  version: 0.2.0
+  manifest_digest: sha256:8ba8ca1422ffc810a83467b437ed47c790dd91943cad435100dd5cf11c0c8553
+B16:
+  operations_composed: 7
+  codes: []
+  generated_adapter_sha256: a30407f53630fd3773e5d5d16a79ebfca9f4bd429e4e01e2ad6c274da0c24fae
+  requests_compared: 1852
+  answers_that_differ: 0
+  witnesses_with_the_handwritten_adapter:
+    passed: 42
+    failed: 0
+    broken_requirements_noticed: 35
+    not_noticed: 0
+    exit_status: 0
+  witnesses_with_the_generated_adapter:
+    passed: 42
+    failed: 0
+    broken_requirements_noticed: 35
+    not_noticed: 0
+    exit_status: 0
+B07:
+  binding: l9.binding/python-http-service@1
+  target:
+    technology: python
+    transport_technology: asgi
+    semantic_profile: http_service
+  routed_surfaces: 17
+  declared_surfaces: 17
+  specification_as_it_stands:
+  - authentication_contract_missing
+  - authentication_read_missing
+  surfaces_with_a_closed_boundary_once_the_identity_contract_is_named: 17
+  modules_searched_for_gate_or_sdk_imports: 30
+  gate_or_sdk_imports: 0
+  app_without_a_port_refused: true
+  app_with_an_extra_port_refused: true
+  app_with_an_incomplete_port_refused: true
+  http:
+    ready_before_startup: 503
+    lifespan:
+    - startup.complete
+    ready_after_startup: 200
+    lifespan_end:
+    - shutdown.complete
+    ready_after_shutdown: 503
+    health:
+    - 200
+    - product_ref: l9.advertising-bot-service
+      runtime_identity_ref: l9.advertising-bot-service.runtime
+      version: 0.1.0
+    routes_that_answer_a_malformed_request_with_422: 17
+    unknown_path: 404
+    other_method: 405
+    other_media_type: 415
+    not_json: 400
+    too_large: 413
+  witnesses_over_http_with_the_generated_adapter:
+    passed: 42
+    failed: 0
+    broken_requirements_noticed: 35
+    not_noticed: 0
+    exit_status: 0
+B10:
+  transitions: 33
+  guard_predicate_residuals_of_the_unchanged_compiler: 33
+  discharged: 33
+  residual: 0
+  codes: []
+  request_of_the_decision_built_by: the product's own fixture cases
+  transitions_taken_by_the_generated_decision: 33
+  events_that_kept_the_state: 210
+  state_differs_from_the_decision: []
+B11_and_B17:
+  core_without_a_provider:
+    result: not_applicable
+    obligations: 0
+    codes: []
+  core_with_its_adapters_left_out:
+    result: unknown
+    obligations: 0
+    codes: []
+  service_as_specified:
+    result: unknown
+    obligations: 1
+    codes:
+    - port_capabilities_unjudged
+  service_on_postgresql_16:
+    result: pass
+    obligations: 1
+    codes: []
+    required:
+      transactions: semantically_compatible
+      conditional_updates: semantically_compatible
+      unique_constraints: semantically_compatible
+  service_on_a_prohibited_provider:
+    result: invalid
+    obligations: 1
+    codes:
+    - provider_prohibited
+    required: {}
+  service_on_postgresql_14:
+    result: unknown
+    obligations: 1
+    codes: []
+    required:
+      transactions: incompatible_until_resolved
+      conditional_updates: incompatible_until_resolved
+      unique_constraints: incompatible_until_resolved
+  service_on_an_unstated_version:
+    result: unknown
+    obligations: 1
+    codes: []
+    required:
+      transactions: incompatible_until_resolved
+      conditional_updates: incompatible_until_resolved
+      unique_constraints: incompatible_until_resolved
+  service_on_an_uncovered_deployment:
+    result: fail
+    obligations: 1
+    codes:
+    - deployment_profile_not_covered
+    required:
+      transactions: incompatible
+      conditional_updates: incompatible
+      unique_constraints: incompatible
+  service_that_asks_for_an_unclaimed_capability:
+    result: unknown
+    obligations: 1
+    codes: []
+    required:
+      transactions: semantically_compatible
+      conditional_updates: semantically_compatible
+      unique_constraints: semantically_compatible
+      serializable_isolation: incompatible_until_resolved
+regression:
+  files_compared: 32
+  differ_beyond_revision_and_digests: []
+negative_witnesses:
+  dependency mapping missing:
+  - composition_operation_unmapped
+  dependency mapping ambiguous:
+  - composition_operation_ambiguous
+  package digest mismatch:
+  - composition_package_mismatch
+  behavior document digest mismatch:
+  - composition_package_mismatch
+  another package version:
+  - composition_package_mismatch
+  no compiled package:
+  - composition_package_unresolved
+  incompatible contract:
+  - composition_field_incompatible
+  provider outcome not mapped:
+  - composition_outcome_unmapped
+  provider outcome the package does not have:
+  - composition_outcome_unknown
+  request member the package does not read:
+  - composition_request_incompatible
+  a product that is invoked remotely:
+  - composition_product_undeclared
+  handwritten code beside the composition:
+  - composition_implementation_conflict
+  unknown workflow outcome:
+  - decided_outcome_undeclared
+  refusal as the deciding outcome:
+  - decided_outcome_not_success
+  unknown behavior:
+  - decided_behavior_unresolved
+  missing authentication contract:
+  - authentication_contract_missing
+  - authentication_read_missing
+  authentication verdict never checked:
+  - authentication_verdict_unchecked
+  credential not taken from the request:
+  - authentication_credential_missing
+  missing required validation evidence: unknown

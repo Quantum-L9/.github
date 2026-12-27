@@ -353,7 +353,8 @@ NAMED_ONLY_RULE = (
     "is_selected_only_when_named_explicitly_and_is_never_the_implied_choice"
     "_of_a_product_that_names_no_target_binding"
 )
-#: Admitted kinds that deliberately have no target binding yet (ADR-059). A birth of such a
+#: Admitted kinds without an implied target binding. The one of a service (ADR-061) is chosen only
+#: by its name, and this step names none. A birth of such a
 #: kind is refused. A kind that gains its binding fails the count below until it leaves here.
 KINDS_WITHOUT_TARGET_BINDING = ("service",)
 FAKE_COMPILER = (

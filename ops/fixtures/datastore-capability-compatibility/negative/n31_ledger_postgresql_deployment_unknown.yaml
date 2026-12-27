@@ -1,0 +1,18 @@
+schema: l9.fixture.datastore-capability-compatibility/v1
+polarity: negative
+description: PostgreSQL facts require the standalone profile, and an unknown profile is never read as it.
+falsifies:
+- D2-EVAL-04
+case:
+  token_definitions: '@ledger'
+  provider_binding: '@ledger:l9.binding/provider/postgresql@1'
+  admission: admitted
+  deployment_profile: unknown
+  server_version: '16.4'
+  receipts: []
+  required_capabilities:
+  - conditional_updates
+expect:
+  overall: incompatible_until_resolved
+  tokens:
+    conditional_updates: incompatible_until_resolved
