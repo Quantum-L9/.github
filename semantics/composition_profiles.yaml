@@ -572,3 +572,71 @@ profiles:
       schema: l9.composed-projection.technical-coordination/v3
     payload_validation:
       protocol: l9.payload-validation/source-class-dispatch@1
+  - id: l9.compose/architecture@2
+    purpose: Compose the per-source projections of l9.projection/architecture@2 into one bounded, derived, non-canonical
+      domain view, preserving each projected source whole under its canonical source-class identity.
+    accepts:
+    - projection_artifact
+    composes:
+      projection_profile: l9.projection/architecture@2
+    merge_strategy:
+      placement: source_class_namespace
+      source_coverage: exact
+      duplicate_source: conflict
+      semantic_identity_collision: require_equivalence
+    conflict_result: invalid
+    output:
+      schema: l9.composed-projection.domain.architecture/v2
+    payload_validation:
+      protocol: l9.payload-validation/source-class-dispatch@1
+  - id: l9.compose/governance@2
+    purpose: Compose the per-source projections of l9.projection/governance@2 into one bounded, derived, non-canonical
+      domain view, preserving each projected source whole under its canonical source-class identity.
+    accepts:
+    - projection_artifact
+    composes:
+      projection_profile: l9.projection/governance@2
+    merge_strategy:
+      placement: source_class_namespace
+      source_coverage: exact
+      duplicate_source: conflict
+      semantic_identity_collision: require_equivalence
+    conflict_result: invalid
+    output:
+      schema: l9.composed-projection.domain.governance/v2
+    payload_validation:
+      protocol: l9.payload-validation/source-class-dispatch@1
+  - id: l9.compose/evidence-provenance@2
+    purpose: Compose the per-source projections of l9.projection/evidence-provenance@2 into one bounded, derived,
+      non-canonical domain view, preserving each projected source whole under its canonical source-class identity.
+    accepts:
+    - projection_artifact
+    composes:
+      projection_profile: l9.projection/evidence-provenance@2
+    merge_strategy:
+      placement: source_class_namespace
+      source_coverage: exact
+      duplicate_source: conflict
+      semantic_identity_collision: require_equivalence
+    conflict_result: invalid
+    output:
+      schema: l9.composed-projection.domain.evidence-provenance/v2
+    payload_validation:
+      protocol: l9.payload-validation/source-class-dispatch@1
+  - id: l9.compose/capabilities-dependencies@2
+    purpose: Compose the per-source projections of l9.projection/capabilities-dependencies@2 into one bounded, derived,
+      non-canonical domain view, preserving each projected source whole under its canonical source-class identity.
+    accepts:
+    - projection_artifact
+    composes:
+      projection_profile: l9.projection/capabilities-dependencies@2
+    merge_strategy:
+      placement: source_class_namespace
+      source_coverage: exact
+      duplicate_source: conflict
+      semantic_identity_collision: require_equivalence
+    conflict_result: invalid
+    output:
+      schema: l9.composed-projection.domain.capabilities-dependencies/v2
+    payload_validation:
+      protocol: l9.payload-validation/source-class-dispatch@1

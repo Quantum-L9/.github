@@ -4040,6 +4040,244 @@ projection_profiles:
   - adapter_host_or_surface_specific_semantics
   payload_validation:
     protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/architecture@2
+  class: domain
+  consumer: semantic_domain.architecture
+  purpose: 'Expose reusable canonical architecture semantics: structures, relationships, architecture rules, product
+    kinds, archetypes, ports and composition constraints, independently of any consumer. Structural validity is
+    not capability availability, strategic desirability or governance approval. The profile names no consumer and
+    grants no admission or action authority.'
+  sources:
+    architecture_patterns:
+      selectors:
+      - $.global_rules
+      - $.pattern_classes
+      - $.patterns
+      - $.composition_rules
+      - $.architecture_synthesis
+      - $.validation_rules
+    architecture_rules:
+      selectors:
+      - $.global_rules
+      - $.rule_shape
+      - $.rules
+      - $.resolution_rule
+    product_topology:
+      selectors:
+      - $.required
+      - $.properties
+      - $.semantic_rules
+      - $.kind_resolution
+    product_kinds:
+      selectors:
+      - $.global_rules
+      - $.kinds
+      - $.kind_exceptions
+      - $.kind_exception_model
+    node_archetypes:
+      selectors:
+      - $.global_rules
+      - $.archetypes
+    dependency_archetypes:
+      selectors:
+      - $.global_rules
+      - $.archetypes
+    port_catalog:
+      selectors:
+      - $.global_rules
+      - $.port_entry_contract
+      - $.ports
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-OWNER-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-HARD-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-COMPAT-001")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+  output:
+    schema: l9.projection.domain.architecture/v2
+  forbidden:
+  - provider_implementation_details
+  - target_rendering_details
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - obligation_not_admitted_in_a_selected_source
+  successor_of: l9.projection/architecture@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/governance@2
+  class: domain
+  consumer: semantic_domain.governance
+  purpose: 'Expose canonical authority, admission, promotion, lifecycle and policy boundaries: who may decide, what
+    admission requires and which boundaries constrain action. Validation is not admission, execution success is
+    not authority, and no consumer authorizes itself; the profile grants no authority.'
+  sources:
+    authority_model:
+      selectors:
+      - $.authority_classes
+      - $.admission_rules
+      - $.promotion_rules
+      - $.agent_authority
+      - $.human_authority
+      - $.escalation_rules
+      - $.global_admission_rules
+      - $.global_promotion
+      - $.project_contract_admission
+      - $.identity_authority
+      - $.product_topology_authority
+      - $.product_manifest_authority
+      - $.product_admission_authority
+    lifecycle:
+      selectors:
+      - $.lifecycles
+      - $.global_rules
+      - $.state_semantics
+      - $.lifecycle_relations
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-AUTH-002")]
+      - $.invariants[?(@.id=="L9-OWNER-001")]
+      - $.invariants[?(@.id=="L9-SEM-001")]
+      - $.invariants[?(@.id=="L9-SCOPE-001")]
+      - $.invariants[?(@.id=="L9-MONOTONIC-001")]
+      - $.invariants[?(@.id=="L9-PROMOTION-001")]
+      - $.invariants[?(@.id=="L9-DERIVED-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-COMPAT-001")]
+      - $.invariants[?(@.id=="L9-REVISION-001")]
+      - $.invariants[?(@.id=="L9-ADMISSION-001")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+      - $.invariants[?(@.id=="L9-GLOBALIZATION-001")]
+      - $.invariants[?(@.id=="L9-INTEGRATION-001")]
+    contracts:
+      selectors:
+      - $.contracts[?(@.id=="l9.contract/authority-boundary@1")]
+      - $.contracts[?(@.id=="l9.contract/semantic-ownership@1")]
+      - $.contracts[?(@.id=="l9.contract/monotonic-subordination@1")]
+      - $.contracts[?(@.id=="l9.contract/admission-and-promotion@1")]
+      - $.outcome_semantics
+  output:
+    schema: l9.projection.domain.governance/v2
+  forbidden:
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - obligation_not_admitted_in_a_selected_source
+  successor_of: l9.projection/governance@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/evidence-provenance@2
+  class: domain
+  consumer: semantic_domain.evidence_provenance
+  purpose: 'Expose evidence, receipts, provenance, assurance and revision-bound currentness: what supports a claim,
+    how it was produced and whether it is current against its governing coordinates. Evidence is not semantic authority,
+    a stale receipt is not current assurance, and provenance is not proof of correctness.'
+  sources:
+    receipt_catalog:
+      selectors:
+      - $.global_rules
+      - $.receipt_kernel
+      - $.receipts
+      - $.receipt_relations
+    artifact_model:
+      selectors:
+      - $.artifacts
+      - $.derivation_rules
+      - $.authority_classes
+    semantic_dependency_model:
+      selectors:
+      - $.dependency_rules
+      - $.invalidation_rules
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-DERIVED-001")]
+      - $.invariants[?(@.id=="L9-EVIDENCE-001")]
+      - $.invariants[?(@.id=="L9-ASSURANCE-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-COORD-001")]
+      - $.invariants[?(@.id=="L9-COMPAT-001")]
+      - $.invariants[?(@.id=="L9-REVISION-001")]
+      - $.invariants[?(@.id=="L9-ADMISSION-001")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+      - $.invariants[?(@.id=="L9-CORRECTNESS-001")]
+      - $.invariants[?(@.id=="L9-IDENTITY-006")]
+    contracts:
+      selectors:
+      - $.contracts[?(@.id=="l9.contract/evidence-and-receipt@1")]
+      - $.contracts[?(@.id=="l9.contract/assurance-and-verification@1")]
+      - $.contracts[?(@.id=="l9.contract/provenance-and-coordinate@1")]
+      - $.contracts[?(@.id=="l9.contract/revision-and-supersession@1")]
+      - $.contracts[?(@.id=="l9.contract/domain-composition-provenance@1")]
+  output:
+    schema: l9.projection.domain.evidence-provenance/v2
+  forbidden:
+  - repository_local_policy_as_global_law
+  - execution_publication_or_merge_authority_grant
+  - obligation_not_admitted_in_a_selected_source
+  successor_of: l9.projection/evidence-provenance@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
+- id: l9.projection/capabilities-dependencies@2
+  class: domain
+  consumer: semantic_domain.capabilities_dependencies
+  purpose: 'Expose capability declarations, state dimensions, invocability, capability resolution and semantic dependency
+    closure: which capabilities exist, which states are established and which dependencies govern their use. A capability
+    is not authority, declared is not invocable, and no semantics substitute for another without a declared contract.'
+  sources:
+    capabilities:
+      selectors:
+      - $.global_rules
+      - $.capability_entry_contract
+      - $.capability_state_dimensions
+      - $.invocability_contract
+      - $.capability_relations
+      - $.capabilities
+      - $.catalog_authority_boundaries
+      - $.effect_class_model
+      - $.state_dimension_rules
+    capability_resolution:
+      selectors:
+      - $.inputs
+      - $.resolution_order
+      - $.outputs
+      - $.rules
+    semantic_dependency_model:
+      selectors:
+      - $.dependency_rules
+      - $.invalidation_rules
+    dependency_archetypes:
+      selectors:
+      - $.global_rules
+      - $.archetypes
+    invariants:
+      selectors:
+      - $.invariants[?(@.id=="L9-AUTH-001")]
+      - $.invariants[?(@.id=="L9-PROMOTION-001")]
+      - $.invariants[?(@.id=="L9-UNKNOWN-001")]
+      - $.invariants[?(@.id=="L9-DEGRADE-001")]
+      - $.invariants[?(@.id=="L9-PROV-001")]
+      - $.invariants[?(@.id=="L9-COMPAT-001")]
+      - $.invariants[?(@.id=="L9-PROJECTION-001")]
+      - $.invariants[?(@.id=="L9-CAPABILITY-001")]
+    contracts:
+      selectors:
+      - $.contracts[?(@.id=="l9.contract/capability-state@1")]
+      - $.contracts[?(@.id=="l9.contract/unknown-and-degradation@1")]
+  output:
+    schema: l9.projection.domain.capabilities-dependencies/v2
+  forbidden:
+  - provider_implementation_details
+  - target_rendering_details
+  - execution_publication_or_merge_authority_grant
+  - obligation_not_admitted_in_a_selected_source
+  successor_of: l9.projection/capabilities-dependencies@1
+  payload_validation:
+    protocol: l9.payload-validation/source-class-dispatch@1
 projection_engine_contract_ref:
   artifact: projection_engine_contract.yaml
   artifact_id: l9.compiler/projection-engine@1
