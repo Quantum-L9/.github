@@ -1028,8 +1028,9 @@ bindings:
     - standalone
   deployment_scope: >
     One primary server that accepts the writes. The pages cited describe that
-    server. No fact is stated for a standby, a replicated deployment or a
-    sharded extension.
+    server, so every provided fact requires that profile. No fact is stated for
+    a standby, a replicated deployment or a sharded extension, and this binding
+    answers for none of them.
   rules:
     - provider_does_not_become_semantic_owner
     - every_fact_names_a_defined_token_or_alias
@@ -1041,7 +1042,7 @@ bindings:
     transactions:
       status: provided
       fact_basis: vendor_statement
-      requires_deployment: []
+      requires_deployment: [standalone]
       preconditions:
         - the statements of the unit run between BEGIN and COMMIT on one connection; without BEGIN each statement is its own transaction
       caveats:
@@ -1066,7 +1067,7 @@ bindings:
         writer of the row and evaluates the clause again on the updated row, so
         only one of the writers that expect one value applies its change, and
         the row count tells the caller which one did.
-      requires_deployment: []
+      requires_deployment: [standalone]
       provider_signal:
         not_applied: command tag UPDATE 0
         applied: command tag UPDATE 1
@@ -1090,7 +1091,7 @@ bindings:
     unique_key:
       status: provided
       fact_basis: vendor_statement
-      requires_deployment: []
+      requires_deployment: [standalone]
       provider_signal:
         duplicate_key: SQLSTATE 23505 unique_violation
       preconditions:

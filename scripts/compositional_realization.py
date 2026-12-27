@@ -433,9 +433,7 @@ def compose(
     )
 
 
-def _operation(
-    op: dict, port: dict, document: Mapping[str, Any], refuse: Any
-) -> None:
+def _operation(op: dict, port: dict, document: Mapping[str, Any], refuse: Any) -> None:
     name = op["operation"]
     if port["class"] != "read":
         refuse("composition_operation_not_read", name)
@@ -614,9 +612,10 @@ def boundary_problems(
     classes = {o["id"]: o["class"] for o in document["outcomes"]}
 
     def lets_in(target: Any) -> bool:
-        return "effect" in _map(target) or classes.get(
-            _map(target).get("outcome")
-        ) in ("success", "replay")
+        return "effect" in _map(target) or classes.get(_map(target).get("outcome")) in (
+            "success",
+            "replay",
+        )
 
     before: list[Any] = [{"outcome": document["invalid_input"]}]
     for step in document["steps"]:
@@ -640,7 +639,9 @@ def boundary_problems(
 
 
 # --- fixture suite -----------------------------------------------------------------------
-CODES = COMPOSITION_REFUSALS | COMPOSITION_UNRESOLVED | GUARD_REFUSALS | GUARD_UNRESOLVED
+CODES = (
+    COMPOSITION_REFUSALS | COMPOSITION_UNRESOLVED | GUARD_REFUSALS | GUARD_UNRESOLVED
+)
 
 
 def _set(document: Any, path: str, value: Any) -> None:

@@ -14075,8 +14075,8 @@ def check_rc029(root: Path, docs: dict[str, dict], report: Report) -> None:
 # RC-055 (ADR-058, ADR-059): the website and service ProductKinds. An admitted
 # kind is closed only when every ledger that decides by kind knows it, so the
 # closure half runs over every admitted kind. The rest pins what each of the two
-# kinds means, that exactly one target binding applies to a website, and that
-# none applies to a service.
+# kinds means and that exactly one target binding applies to each (ADR-061 admits
+# the one of a service; RC-056 checks what it says).
 RC055_KIND = "website"
 RC055_CATALOG = "website_archetypes.yaml"
 RC055_ARCHETYPE = "l9.website-archetype/static-client-site@1"
@@ -14131,6 +14131,17 @@ RC055_SERVICE_FORBIDDEN = {
     "direct_invocation_of_a_node_capability",
     "gate_admitted_capability_offered_at_a_direct_endpoint",
     "provider_identity_as_product_identity",
+}
+RC055_SERVICE_BINDING = "l9.binding/python-http-service@1"
+RC055_SERVICE_BINDING_RULES = {
+    "applies_only_to_a_resolved_manifest_of_product_kind_service_and_every_other_kind_is_refused",
+    "a_public_programmatic_surface_without_generable_behavior_is_an_unresolved_realization_and_is_never_routed",
+    "an_implementation_ir_without_authentication_contract_refs_or_runtime_identity_ref_is_refused",
+    "a_surface_whose_behavior_does_not_meet_the_authentication_boundary_is_refused",
+    "binding_states_no_authentication_scheme_credential_format_role_permission_or_authorization_policy",
+    "emits_no_schedule_worker_or_trigger",
+    "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity",
+    "selection_is_not_realization_and_no_operational_realization_is_claimed_before_independent_conformance",
 }
 # The topology lists that declare a contract by its ref.
 RC055_CONTRACT_LISTS = ("public", "consumed", "produced", "required")
@@ -14413,7 +14424,7 @@ def _rc055_website(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
 
 
 def _rc055_service(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
-    """What the service kind and its archetype must state, and that nothing realizes it yet."""
+    """What the service kind, its archetype and its one target binding must state."""
     kind = _mapping(
         _mapping(_mapping(docs.get(PRODUCT_KINDS_PATH)).get("kinds")).get(RC055_SERVICE)
     )
@@ -14427,7 +14438,7 @@ def _rc055_service(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
     terms = _mapping(_mapping(docs.get(VOCABULARY_PATH)).get("terms"))
     model = _mapping(terms.get(RC055_SERVICE_MODELS["consumption_model"]))
     bound = [
-        b.get("id")
+        b
         for b in map(
             _mapping,
             _list(_mapping(docs.get("semantics/binding_catalog.yaml")).get("bindings")),
@@ -14435,7 +14446,8 @@ def _rc055_service(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
         if b.get("class") == "target"
         and _mapping(b.get("applies_to")).get("product_kind") == RC055_SERVICE
     ]
-    kinds = PRODUCT_KINDS_PATH
+    binding = bound[0] if len(bound) == 1 else {}
+    kinds, catalog = PRODUCT_KINDS_PATH, "semantics/binding_catalog.yaml"
     checks = (
         (
             {k: kind.get(k) for k in RC055_SERVICE_MODELS} == RC055_SERVICE_MODELS,
@@ -14482,10 +14494,27 @@ def _rc055_service(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
             "a standalone service never registers with Gate",
         ),
         (
-            not bound,
-            "semantics/binding_catalog.yaml",
+            [b.get("id") for b in bound] == [RC055_SERVICE_BINDING],
+            catalog,
             "bindings",
-            f"no target binding of a service is admitted: {bound}",
+            "exactly one target binding applies to a service",
+        ),
+        (
+            binding.get("target")
+            == {
+                "technology": "python",
+                "transport_technology": "asgi",
+                "semantic_profile": "http_service",
+            },
+            catalog,
+            f"{RC055_SERVICE_BINDING}.target",
+            "a service is served over ASGI and never through Gate transport",
+        ),
+        (
+            RC055_SERVICE_BINDING_RULES <= set(_list(binding.get("rules"))),
+            catalog,
+            f"{RC055_SERVICE_BINDING}.rules",
+            "binding rule removed",
         ),
     )
     return [
@@ -14590,6 +14619,11 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
 
     def binding(d):
         return next(b for b in d[bind]["bindings"] if b.get("id") == RC055_BINDING)
+
+    def service_binding(d):
+        return next(
+            b for b in d[bind]["bindings"] if b.get("id") == RC055_SERVICE_BINDING
+        )
 
     def stage(d, name):
         profile = _rc029_by_id(
@@ -14749,6 +14783,28 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
                 if b.get("id") == "l9.binding/python-gate-node@1"
             ).update(applies_to={"product_kind": RC055_SERVICE}),
         ),
+        (
+            "service binding gains Gate transport",
+            lambda d: service_binding(d)["target"].update(
+                transport_technology="gate-sdk-transport"
+            ),
+        ),
+        (
+            "service binding dropped",
+            lambda d: d[bind]["bindings"].remove(service_binding(d)),
+        ),
+        (
+            "service binding may register with Gate",
+            lambda d: service_binding(d)["rules"].remove(
+                "emits_no_gate_sdk_transport_gate_registration_or_constellation_runtime_identity"
+            ),
+        ),
+        (
+            "service binding routes a surface without its authentication read",
+            lambda d: service_binding(d)["rules"].remove(
+                "a_surface_whose_behavior_does_not_meet_the_authentication_boundary_is_refused"
+            ),
+        ),
     ]
     # (label, section, field, value); a value of None removes the field.
     service_witnesses = [
@@ -14872,7 +14928,7 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
             f"every admitted kind ({admitted}) has a catalog, source, term, architecture rule, stage input and "
             f"invalidation edge, admitted models and one guarantee; {RC055_BINDING} is the one target binding of a "
             "website and claims no realization; a service states its boundary, entry mode and authentication "
-            "contract and has no target binding; "
+            f"contract and {RC055_SERVICE_BINDING} is its one target binding, without Gate; "
             f"{rejected} negative cases rejected",
         )
 
@@ -20426,7 +20482,10 @@ RC053_SHAPES = {
             "capability_ref_contract_refs_and_provider_coordinates_when_present_resolve_through_their_owners",
             "declared_transport_stays_unresolved_until_a_transport_binding_authority_is_admitted",
         ],
-        {"pattern_role_refs": "pattern_obligation_coordinate_list"},
+        {
+            "pattern_role_refs": "pattern_obligation_coordinate_list",
+            "composition": "adapter_composition",
+        },
     ),
 }
 RC053_PROVIDER_FIELDS = {
@@ -20525,6 +20584,34 @@ TOPOLOGY_REVISIONS: tuple[dict[str, Any], ...] = (
                 "a_product_of_kind_service_names_every_l9_product_it_invokes_in_relationships_products_with_relation_invoke_and_its_contract",
                 "service_topology_rules_change_no_obligation_of_any_other_product_kind",
             ],
+        },
+    },
+    {
+        "release": "v3.66.0 (ADR-061)",
+        "digest": "315073ce8afbbfcdade2ccba33504a9c1e6dc8cfb4a02ea77b0f0fc0a36c10af",
+        "reworded": {
+            "provider_input_resolution.unresolved.provider_not_permitted": (
+                "providers.allowed does not name the bound provider, or providers.prohibited names it."
+            )
+        },
+        "added": {
+            "": ["adapter_composition_resolution"],
+            "semantic_rules": [
+                "an_adapter_composition_names_one_consumed_product_and_maps_every_called_operation_and_every_provider_outcome_explicitly",
+                "an_adapter_composition_states_no_operator_condition_default_or_retry_and_is_never_inferred_from_names_or_shapes",
+                "absent_adapter_composition_changes_no_existing_topology_obligation_digest_or_outcome",
+            ],
+            "entry_shapes": [
+                "adapter_composition",
+                "composed_operation_list",
+                "composed_outcome_list",
+                "composition_value",
+            ],
+            "entry_shapes.adapter_requirement_list.fields": ["composition"],
+            "entry_shapes.adapter_requirement_list.resolution": [
+                "composition_when_present_follows_adapter_composition_resolution"
+            ],
+            "provider_input_resolution.refusals": ["provider_prohibited"],
         },
     },
 )
@@ -26965,9 +27052,10 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
 # assumed_admitted_bundle (Quantum-L9/l9-semantic-compiler-engine@289ef236,
 # authority/admitted/semantic-compiler-foundation/semantics/, assumption_basis
 # explicit_user_instruction). Those bytes are a witness only, vendored
-# byte-identical under ops/fixtures/workflow-spec/witnesses/. The candidate
-# canonical sources adopt them verbatim, so the lock's assumed digests equal the
-# candidate's and nothing the compiler consumes changes. RC-046 pins the witness,
+# byte-identical under ops/fixtures/workflow-spec/witnesses/. Each canonical source
+# is those bytes followed by one appended block (ADR-061: the optional decided_by of a
+# transition and what it means), so everything the witness states still stands as
+# written. RC-056 checks what the blocks say. RC-046 pins the witness, the blocks,
 # the adoption, the identities and registration, keeps the phase guards (a
 # workflow definition, success or receipt is never execution authority or
 # admission), and requires every stated rule to carry a recorded disposition:
@@ -26984,6 +27072,17 @@ WORKFLOW_WITNESSES = {
     WORKFLOW_SPEC: (
         "workflow_spec.schema.yaml",
         "547e6e3bc1438c46da6dc57848c8c6d111989148b83721f16fb9aa22f941b644",
+    ),
+}
+# The one top-level block each source appends to its witness, and the sha256 of its raw bytes.
+WORKFLOW_ADDITIONS = {
+    WORKFLOW_CALCULUS: (
+        "decided_guard",
+        "6ad31b71b5466234231a34054788901228a8c5ffce8c16b8490d982d69300d48",
+    ),
+    WORKFLOW_SPEC: (
+        "transition_entries",
+        "c0c2859fff80183158c0675021b92124c9300787c0ab4e4b2ab492898dc268d4",
     ),
 }
 WORKFLOW_IDENTITY = {
@@ -27096,9 +27195,19 @@ def _evaluate_rc046(
                 f"witness bytes differ from the engine's at 289ef236 ({digest})",
                 actual,
             )
-        if raw.get(path) != witness:
-            fail(path, "bytes", "candidate source is not byte-identical to its witness")
+        source = raw.get(path) or b""
+        added_key, added_digest = WORKFLOW_ADDITIONS[path]
+        if not source.startswith(witness):
+            fail(path, "bytes", "the source does not begin with its witness")
+        elif hashlib.sha256(source[len(witness) :]).hexdigest() != added_digest:
+            fail(
+                path,
+                "bytes",
+                f"the source is not its witness and the {added_key} block",
+            )
         doc = _mapping(docs.get(path))
+        if list(doc) != [*_mapping(yaml.safe_load(witness)), added_key]:
+            fail(path, "keys", f"must be the witness's and {added_key}", list(doc))
         source_id, schema, artifact_id = WORKFLOW_IDENTITY[path]
         if doc.get("schema") != schema:
             fail(path, "schema", f"expected {schema}", doc.get("schema"))
@@ -27252,13 +27361,31 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
             lambda d, r: r.pop("witness:workflow_spec.schema.yaml"),
         ),
         (
-            "candidate calculus diverges from witness",
+            "calculus rule reworded in the witnessed part",
+            lambda d, r: r.__setitem__(
+                WORKFLOW_CALCULUS,
+                r[WORKFLOW_CALCULUS].replace(b"does_not_grant", b"grants", 1),
+            ),
+        ),
+        (
+            "a refused decision advances",
+            lambda d, r: r.__setitem__(
+                WORKFLOW_CALCULUS,
+                r[WORKFLOW_CALCULUS].replace(b"and its class is success", b"", 1),
+            ),
+        ),
+        (
+            "a second block appended",
+            lambda d, r: c(d).update(guard_language={}),
+        ),
+        (
+            "bytes after the calculus block",
             lambda d, r: r.__setitem__(
                 WORKFLOW_CALCULUS, r[WORKFLOW_CALCULUS] + b"# x\n"
             ),
         ),
         (
-            "candidate schema diverges from witness",
+            "bytes after the schema block",
             lambda d, r: r.__setitem__(WORKFLOW_SPEC, r[WORKFLOW_SPEC] + b"# x\n"),
         ),
         (
@@ -27378,8 +27505,9 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
     if len(report.failures) == before:
         report.ok(
             "RC-046",
-            "workflow-spec@1 (payload l9.workflow-spec/v1) and workflow-calculus/global@1 are byte-identical "
-            "to the compiler's byte-pinned assumed_admitted_bundle witness (engine 289ef236); the engine's own WorkflowSpec "
+            "workflow-spec@1 (payload l9.workflow-spec/v1) and workflow-calculus/global@1 are the bytes of "
+            "the compiler's byte-pinned assumed_admitted_bundle witness (engine 289ef236), each followed by one "
+            "digest-pinned block (transition_entries, decided_guard); the engine's own WorkflowSpec "
             "(byte-pinned instance witness) passes the schema and its calculus_ref resolves; registered once "
             "as canonical non-derivable sources owned by Quantum-L9/.github and listed in the compiler manifest; "
             "the phase guards stand (a definition, success or receipt is never execution authority or "
@@ -27389,7 +27517,7 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
 
 
 # RC-047 (scu-2026-12, RG-09; lifecycle phase 1/2 input contract, document-
-# decidable). implementation_ir@1, @2 and @3 carry unresolved[].result as an enum
+# decidable). implementation_ir@1, @2, @3 and @4 carry unresolved[].result as an enum
 # copied from resolution_model.yaml#result_domain minus `resolved` (semantic rule
 # each_unresolved_entry_result_is_the_resolution_model_result_...). The compiler
 # keeps a private copy of the same set (UNRESOLVED_RESULTS, implementation.py:47
@@ -27407,6 +27535,7 @@ RC047_SCHEMAS = (
     "semantics/implementation_ir_v2.schema.yaml",
 )
 RC047_SCHEMA_V3 = "semantics/implementation_ir_v3.schema.yaml"
+RC047_SCHEMA_V4 = "semantics/implementation_ir_v4.schema.yaml"
 RC047_WITNESS_DIR = "ops/fixtures/result-domain/witnesses"
 RC047_WITNESS = "l9-semantic-compiler-engine.implementation.py-L42-50.txt"
 # sha256 of implementation.py:42-50 at engine 081c9739 (file sha256 f978e565…,
@@ -27453,7 +27582,7 @@ def _evaluate_rc047(docs: dict[str, dict], raw: bytes | None, report: Report) ->
         )
         return
     expected = [r for r in domain if r != RC047_RESOLVED]
-    for path in (*RC047_SCHEMAS, RC047_SCHEMA_V3):
+    for path in (*RC047_SCHEMAS, RC047_SCHEMA_V3, RC047_SCHEMA_V4):
         entry = _mapping(
             _mapping(
                 _mapping(
@@ -27524,6 +27653,10 @@ def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
         (
             "v3 enum loses a result",
             lambda d, r: (enum_of(d, RC047_SCHEMA_V3).remove("unsat"), r)[1],
+        ),
+        (
+            "v4 enum loses a result",
+            lambda d, r: (enum_of(d, RC047_SCHEMA_V4).remove("unsat"), r)[1],
         ),
         (
             "v1 enum gains an undeclared result",
@@ -28205,11 +28338,11 @@ def _rc054_problems(docs: dict[str, dict], checker: Any) -> list[tuple]:
         if RC054_EXPLICIT_RULE in _list(_mapping(b).get("rules"))
     ]
     need(
-        explicit == [f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2"],
+        explicit == [f"{RC054_NODE}@2", f"{RC054_DEPENDENCY}@2", RC055_SERVICE_BINDING],
         RC054_BINDINGS,
         "rules",
         explicit,
-        "exactly the two @2 bindings are selected only when named",
+        "exactly the two @2 bindings and the service binding are selected only when named",
     )
     for family, (_, _, added_maps) in RC054_DELTA.items():
         one = _rc054_binding(docs, f"{family}@1")
@@ -28630,6 +28763,475 @@ def check_rc054(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# RC-056 (ADR-061): compositional realization. Holds five additions to their reference
+# check, scripts/compositional_realization.py: the composition of an outbound adapter with
+# a consumed compiled package, implementation-ir@4 that carries it, a transition guard a
+# named behavior outcome discharges, the result of a stage that had nothing to decide, and
+# the target binding of a service. It proves that each declared code is one the check
+# reports and one a fixture falsifies, that implementation-ir@4 is @3 plus the stated
+# delta, and pins the new text by digest. It generates nothing and claims no realization.
+RC056_IR4 = "semantics/implementation_ir_v4.schema.yaml"
+RC056_TOPOLOGY = "semantics/product_topology.schema.yaml"
+RC056_RECEIPT = "semantics/compiler_receipt.schema.yaml"
+RC056_TECHNOLOGIES = "semantics/technology_capabilities.yaml"
+RC056_IR3_DIGEST = "1800b8eb35c5f30edc4dc0e589aff7eaccdbd8f7bd9f411396f75f84521a573b"
+RC056_IR_RULES = (
+    "an_extension_port_and_its_adapters_are_never_generable",
+    "an_outbound_adapter_is_generable_exactly_when_the_manifest_gives_it_a_composition_and_no_implementation_ref_and_adapter_composition_resolution_reports_no_code_for_it_and_the_selected_target_binding_maps_generated_outbound_adapter",
+    "an_outbound_port_is_generable_exactly_when_it_has_an_adapter_and_every_adapter_that_realizes_it_is_generable_and_the_manifest_gives_it_no_implementation_ref",
+    "an_outbound_adapter_whose_composition_has_an_unresolved_code_is_listed_in_unresolved_and_one_with_a_refusal_is_never_lowered",
+    "adapter_composition_is_the_manifest_declaration_preserved_exactly_plus_the_package_manifest_digest_and_each_surface_behavior_contract_ref_and_digest_the_package_attests",
+    "a_changed_package_manifest_digest_or_behavior_contract_digest_makes_the_implementation_ir_and_its_target_artifacts_stale",
+    "a_behavior_contract_of_a_consumed_package_stands_in_the_adapter_composition_only_and_never_in_provenance_behavior_contracts",
+    "authentication_contract_refs_equal_the_manifest_security_authentication_contract_refs_and_are_present_exactly_when_the_manifest_declares_them",
+    "runtime_identity_ref_equals_the_manifest_identity_dimensions_runtime_identity_ref_and_is_present_exactly_when_the_manifest_declares_it",
+)
+RC056_IR_REPLACED = "an_outbound_or_extension_port_and_its_adapters_are_never_generable"
+RC056_TRANSITIONS = (
+    ("l9.provider-binding-ir/v1", "l9.implementation-ir/v4", ["l9.port-ir/v1"]),
+    ("l9.product-manifest-ir/v1", "l9.implementation-ir/v4", None),
+    ("l9.implementation-ir/v4", "l9.target-ir/v1", None),
+)
+# The text of the additions no other check pins (RC-046 and RC-053 pin the workflow
+# blocks and the topology). A deliberate change of the text restates the digest here.
+RC056_CONTENT_PINS = {
+    RC056_IR4: "352559e370f8b49985f045bfa3f3cdbd54eac68921bfec1f9061911bc6241e5c",
+    RC055_SERVICE_BINDING: "2141c725dab7f790af5d1035ba6d67b53e8b3afaf0b77f1e7682f255e3643ba4",
+    "validation_result_semantics": "3c52e240bd6021e1adf2d2697aa303dbb782edbb032e9cace3b2b866132fb026",
+}
+
+
+def _rc056_service_binding(docs: dict[str, dict]) -> dict:
+    return _rc054_binding(docs, RC055_SERVICE_BINDING)
+
+
+def _rc056_content(docs: dict[str, dict]) -> dict[str, tuple[str, object]]:
+    profiles = _mapping(docs.get(COMPILATION_PROFILES_PATH))
+    return {
+        RC056_IR4: (RC056_IR4, docs.get(RC056_IR4)),
+        RC055_SERVICE_BINDING: (RC054_BINDINGS, _rc056_service_binding(docs)),
+        "validation_result_semantics": (
+            COMPILATION_PROFILES_PATH,
+            profiles.get("validation_result_semantics"),
+        ),
+    }
+
+
+def _rc056_expected_ir4(v3: dict) -> dict:
+    ref, digest, text = (
+        {"type": "semantic_ref"},
+        {"type": "semantic_digest"},
+        {"type": "string"},
+    )
+
+    def array(items: dict) -> dict:
+        return {"type": "array", "min_items": 1, "items": items}
+
+    def record(required: list[str], **properties: dict) -> dict:
+        return {"type": "object", "required": required, "properties": properties}
+
+    outcome = record(
+        ["provider_outcomes", "outcome"],
+        provider_outcomes=array(text),
+        outcome=text,
+        fields={"type": "object"},
+    )
+    operation = {
+        "operation": text,
+        "surface": text,
+        "behavior_contract_ref": ref,
+        "behavior_contract_digest": digest,
+        "request": {"type": "object"},
+        "outcomes": array(outcome),
+    }
+    exp = copy.deepcopy(v3)
+    exp["artifact_id"] = "l9.schema/implementation-ir@4"
+    exp["successor_of"] = "l9.schema/implementation-ir@3"
+    exp["canonical_source"]["artifact"] = "implementation_ir_v4.schema.yaml"
+    properties = exp["properties"]
+    properties["schema"]["const"] = "l9.implementation-ir/v4"
+    properties["subject"]["properties"]["runtime_identity_ref"] = ref
+    properties["interfaces"]["properties"]["authentication_contract_refs"] = array(ref)
+    properties["adapters"]["items"]["properties"]["composition"] = record(
+        ["product_ref", "package_manifest_digest", "operations"],
+        product_ref=ref,
+        package_manifest_digest=digest,
+        operations=array(record(list(operation), **operation)),
+    )
+    rules = exp["semantic_rules"]
+    at = rules.index(RC056_IR_REPLACED)
+    exp["semantic_rules"] = [*rules[:at], *RC056_IR_RULES, *rules[at + 1 :]]
+    for key in ("purpose", "witness"):
+        exp.pop(key, None)
+    return exp
+
+
+def _rc056_problems(
+    docs: dict[str, dict], checker: Any
+) -> list[tuple[str, str, object, str]]:
+    out: list[tuple[str, str, object, str]] = []
+
+    def need(ok: bool, path: str, field: str, value: object, why: str) -> None:
+        if not ok:
+            out.append((path, field, value, why))
+
+    # every declared code is one the reference check reports, and no other
+    composition = _mapping(
+        _mapping(docs.get(RC056_TOPOLOGY)).get("adapter_composition_resolution")
+    )
+    guard = _mapping(_mapping(docs.get(WORKFLOW_CALCULUS)).get("decided_guard"))
+    for path, block, name, codes in (
+        (RC056_TOPOLOGY, composition, "refusals", checker.COMPOSITION_REFUSALS),
+        (RC056_TOPOLOGY, composition, "unresolved", checker.COMPOSITION_UNRESOLVED),
+        (WORKFLOW_CALCULUS, guard, "refusals", checker.GUARD_REFUSALS),
+        (WORKFLOW_CALCULUS, guard, "unresolved", checker.GUARD_UNRESOLVED),
+    ):
+        declared = set(_mapping(block.get(name)))
+        need(
+            declared == codes,
+            path,
+            name,
+            sorted(declared ^ codes),
+            "must be exactly the codes scripts/compositional_realization.py reports",
+        )
+    decided = _mapping(
+        _mapping(
+            _mapping(_mapping(docs.get(WORKFLOW_SPEC)).get("transition_entries")).get(
+                "fields"
+            )
+        ).get("decided_by")
+    )
+    need(
+        decided.get("closed") is True
+        and decided.get("required")
+        == ["behavior", "outcome"]
+        == list(_mapping(decided.get("properties")))
+        and set(_mapping(guard.get("fields"))) == {"behavior", "outcome"},
+        WORKFLOW_SPEC,
+        "transition_entries.fields.decided_by",
+        sorted(decided),
+        "must be exactly behavior and outcome, as decided_guard reads them",
+    )
+
+    # one stage result domain, decided in the order the reference check uses
+    profiles = _mapping(docs.get(COMPILATION_PROFILES_PATH))
+    meaning = _mapping(profiles.get("validation_result_semantics"))
+    domain = _list(profiles.get("validation_results"))
+    need(
+        _list(meaning.get("first_that_holds")) == list(checker.RESULTS)
+        and sorted(_mapping(meaning.get("results")))
+        == sorted(map(str, domain))
+        == sorted(checker.RESULTS),
+        COMPILATION_PROFILES_PATH,
+        "validation_result_semantics",
+        domain,
+        "every validation result must have one meaning and one place in the order",
+    )
+    receipt = _mapping(
+        _mapping(_mapping(docs.get(RC056_RECEIPT)).get("properties")).get("result")
+    )
+    need(
+        receipt.get("enum") == domain,
+        RC056_RECEIPT,
+        "properties.result.enum",
+        receipt.get("enum"),
+        "a receipt states one of validation_results",
+    )
+
+    # implementation-ir@4
+    v3, v4 = _mapping(docs.get(RC054_IR3)), copy.deepcopy(_mapping(docs.get(RC056_IR4)))
+    witness = _mapping(v4.pop("witness", None))
+    need(
+        bool(str(v4.pop("purpose", None) or "").strip())
+        and all(
+            str(witness.get(k) or "").strip()
+            for k in ("representation_loss", "source", "item_shape")
+        ),
+        RC056_IR4,
+        "witness",
+        sorted(witness),
+        "representation-loss witness incomplete",
+    )
+    if _rc034_digest(v3) != RC056_IR3_DIGEST:
+        need(False, RC054_IR3, "digest", _rc034_digest(v3)[:16], "changed in place")
+    else:
+        want = _rc056_expected_ir4(v3)
+        need(
+            v4 == want,
+            RC056_IR4,
+            "contract",
+            sorted(k for k in set(v4) | set(want) if v4.get(k) != want.get(k)),
+            "must be @3 plus the stated delta",
+        )
+    catalog = _mapping(docs.get("semantics/ir_catalog.yaml"))
+    entries = [
+        e
+        for e in map(_mapping, _list(catalog.get("irs")))
+        if e.get("id") == "l9.implementation-ir/v4"
+    ]
+    transitions = [
+        (e.get("from"), e.get("to"), e.get("requires_additional_inputs"))
+        for e in map(_mapping, _list(catalog.get("allowed_transitions")))
+        if "l9.implementation-ir/v4" in (e.get("from"), e.get("to"))
+    ]
+    need(
+        len(entries) == 1
+        and entries[0].get("semantic_class") == "implementation_ir"
+        and sorted(transitions, key=str) == sorted(RC056_TRANSITIONS, key=str),
+        "semantics/ir_catalog.yaml",
+        "l9.implementation-ir/v4",
+        transitions,
+        "must be registered once with exactly the transitions of its predecessor",
+    )
+    schemas = _list(
+        _mapping(
+            _mapping(docs.get("semantics/generic_compiler_manifest.yaml")).get(
+                "requires"
+            )
+        ).get("artifact_schemas")
+    )
+    need(
+        schemas.count("implementation_ir_v4.schema.yaml") == 1,
+        "semantics/generic_compiler_manifest.yaml",
+        "requires.artifact_schemas",
+        None,
+        "implementation_ir_v4.schema.yaml must be listed once",
+    )
+
+    # the service binding
+    binding = _rc056_service_binding(docs)
+    maps = _mapping(binding.get("maps"))
+    http = _mapping(maps.get("http"))
+    classes = _list(
+        _mapping(
+            _mapping(
+                _mapping(
+                    _mapping(
+                        _mapping(
+                            _mapping(docs.get(RC054_SCHEMA)).get("properties")
+                        ).get("outcomes")
+                    ).get("items")
+                ).get("properties")
+            ).get("class")
+        ).get("enum")
+    )
+    status = _mapping(http.get("status_of_outcome_class"))
+    need(
+        bool(classes)
+        and set(status) == set(classes)
+        and {c for c, code in status.items() if code == 200} == {"success", "replay"},
+        RC054_BINDINGS,
+        f"{RC055_SERVICE_BINDING}.maps.http.status_of_outcome_class",
+        status,
+        "every outcome class has one status and only success and replay answer 200",
+    )
+    need(
+        maps.get("generated_behavior") == RC054_BEHAVIOR
+        and maps.get("installable_artifact")
+        == "l9.binding/repository-operations-pyproject@1",
+        RC054_BINDINGS,
+        f"{RC055_SERVICE_BINDING}.maps",
+        maps.get("generated_behavior"),
+        "behavior and packaging reuse the admitted bindings",
+    )
+    paths = [_mapping(maps.get(k)).get("path") for k in ("health", "readiness")]
+    need(
+        paths == ["/health", "/ready"],
+        RC054_BINDINGS,
+        f"{RC055_SERVICE_BINDING}.maps.health",
+        paths,
+        "the two open paths are the ones the surface id rule reserves",
+    )
+    technologies = [
+        e.get("class")
+        for e in map(
+            _mapping, _list(_mapping(docs.get(RC056_TECHNOLOGIES)).get("technologies"))
+        )
+        if e.get("id") == _mapping(binding.get("target")).get("transport_technology")
+    ]
+    need(
+        technologies == ["transport"],
+        RC056_TECHNOLOGIES,
+        "technologies",
+        technologies,
+        "the transport of the service binding must be registered once",
+    )
+    return out
+
+
+def _rc056_pin_problems(docs: dict[str, dict]) -> list[tuple[str, str, object, str]]:
+    return [
+        (path, name, digest, "the pinned text changed")
+        for name, (path, value) in _rc056_content(docs).items()
+        if (digest := _rc034_digest(value)) != RC056_CONTENT_PINS[name]
+    ]
+
+
+def _rc056_negative_cases() -> dict[str, Any]:
+    def block(d: dict) -> dict:
+        return d[RC056_TOPOLOGY]["adapter_composition_resolution"]
+
+    def results(d: dict) -> dict:
+        return d[COMPILATION_PROFILES_PATH]["validation_result_semantics"]
+
+    def adapter(d: dict) -> dict:
+        return d[RC056_IR4]["properties"]["adapters"]["items"]
+
+    return {
+        "composition refusal dropped": lambda d: block(d)["refusals"].pop(
+            "composition_outcome_promoted"
+        ),
+        "composition refusal without a check": lambda d: block(d)["refusals"].update(
+            composition_slow="x"
+        ),
+        "an unresolved package becomes acceptable": lambda d: block(d)[
+            "unresolved"
+        ].pop("composition_package_unresolved"),
+        "guard refusal dropped": lambda d: d[WORKFLOW_CALCULUS]["decided_guard"][
+            "refusals"
+        ].pop("decided_outcome_not_success"),
+        "decided_by gains a predicate": lambda d: d[WORKFLOW_SPEC][
+            "transition_entries"
+        ]["fields"]["decided_by"]["properties"].update(when={"type": "string"}),
+        "decided_by open": lambda d: d[WORKFLOW_SPEC]["transition_entries"]["fields"][
+            "decided_by"
+        ].update(closed=False),
+        "nothing to decide counts as pass": lambda d: results(d)[
+            "first_that_holds"
+        ].reverse(),
+        "a result without a meaning": lambda d: results(d)["results"].pop(
+            "not_applicable"
+        ),
+        "receipt cannot say not_applicable": lambda d: d[RC056_RECEIPT]["properties"][
+            "result"
+        ]["enum"].remove("not_applicable"),
+        "ir @3 edited in place": lambda d: d[RC054_IR3]["semantic_rules"].append("x"),
+        "ir @4 requires a composition": lambda d: adapter(d)["required"].append(
+            "composition"
+        ),
+        "ir @4 records no package digest": lambda d: adapter(d)["properties"][
+            "composition"
+        ]["required"].remove("package_manifest_digest"),
+        "ir @4 lets an extension port be generable": lambda d: d[RC056_IR4][
+            "semantic_rules"
+        ].remove("an_extension_port_and_its_adapters_are_never_generable"),
+        "ir @4 witness missing": lambda d: d[RC056_IR4].pop("witness"),
+        "ir @4 unlisted": lambda d: d["semantics/generic_compiler_manifest.yaml"][
+            "requires"
+        ]["artifact_schemas"].remove("implementation_ir_v4.schema.yaml"),
+        "ir @4 transition missing": lambda d: d["semantics/ir_catalog.yaml"][
+            "allowed_transitions"
+        ].remove(
+            next(
+                e
+                for e in d["semantics/ir_catalog.yaml"]["allowed_transitions"]
+                if e["from"] == "l9.implementation-ir/v4"
+            )
+        ),
+        "a refusal answers 200": lambda d: _rc056_service_binding(d)["maps"]["http"][
+            "status_of_outcome_class"
+        ].update(refusal=200),
+        "unknown has no status": lambda d: _rc056_service_binding(d)["maps"]["http"][
+            "status_of_outcome_class"
+        ].pop("unknown"),
+        "service behavior lowered another way": lambda d: _rc056_service_binding(d)[
+            "maps"
+        ].update(generated_behavior="handler_module"),
+        "health moved": lambda d: _rc056_service_binding(d)["maps"]["health"].update(
+            path="/status"
+        ),
+        "transport unregistered": lambda d: d[RC056_TECHNOLOGIES].update(
+            technologies=[
+                e for e in d[RC056_TECHNOLOGIES]["technologies"] if e["id"] != "asgi"
+            ]
+        ),
+    }
+
+
+def _rc056_pinned_cases() -> dict[str, Any]:
+    def boundary(d: dict) -> dict:
+        return _rc056_service_binding(d)["maps"]["authentication_boundary"]
+
+    return {
+        "routes are open by default": lambda d: boundary(d).update(
+            closed_by_default="Every surface route is open."
+        ),
+        "the binding checks a credential itself": lambda d: boundary(d).update(
+            credential="The bearer token of the request."
+        ),
+        "an applicable obligation may be left out of pass": lambda d: d[
+            COMPILATION_PROFILES_PATH
+        ]["validation_result_semantics"]["results"].update(
+            **{"pass": "Nothing failed."}
+        ),
+        "ir @4 purpose changed": lambda d: d[RC056_IR4].update(purpose="x"),
+    }
+
+
+def check_rc056(root: Path, docs: dict[str, dict], report: Report) -> None:
+    before = len(report.failures)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import compositional_realization as checker
+    finally:
+        sys.path.pop(0)
+    for path, field, value, why in _rc056_problems(docs, checker) + _rc056_pin_problems(
+        docs
+    ):
+        report.fail("RC-056", path, field, value, why)
+    if len(report.failures) != before:
+        return
+    rejected = 0
+    pinned = _rc056_pinned_cases()
+    for label, mutate in (_rc056_negative_cases() | pinned).items():
+        d = copy.deepcopy(docs)
+        mutate(d)
+        if _rc056_pin_problems(d) if label in pinned else _rc056_problems(d, checker):
+            rejected += 1
+        else:
+            report.fail(
+                "RC-056",
+                VALIDATOR_PATH,
+                "negative case",
+                label,
+                "mutation was accepted",
+            )
+    try:
+        passed, failed, falsified = checker.run_suite(
+            root / checker.FIXTURES, _mapping(docs.get(RC054_SCHEMA))
+        )
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        report.fail(
+            "RC-056",
+            checker.FIXTURES,
+            "suite",
+            type(exc).__name__,
+            f"could not run: {exc}",
+        )
+        return
+    for line in failed:
+        report.fail("RC-056", checker.FIXTURES, "suite", line[:80], line)
+    expected = checker.CODES | checker.BOUNDARY_CODES | set(checker.RESULTS) - {"pass"}
+    if missing := sorted(expected - falsified):
+        report.fail(
+            "RC-056",
+            checker.FIXTURES,
+            "coverage",
+            missing,
+            "no negative case reports these",
+        )
+    if len(report.failures) == before:
+        report.ok(
+            "RC-056",
+            "implementation-ir@4 is @3 plus the stated delta; every code of adapter_composition_resolution and "
+            "decided_guard is reported by scripts/compositional_realization.py and falsified by a fixture; the six "
+            "validation results have one meaning, one order and one receipt domain; "
+            f"{RC055_SERVICE_BINDING} reuses {RC054_BEHAVIOR}, gives each outcome class one status and is served over a "
+            f"registered transport; {rejected} negative cases rejected; suite {len(passed)} passed, 0 failed; nothing "
+            "is generated and no realization is claimed",
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -28718,6 +29320,7 @@ def main(argv: list[str]) -> int:
     check_rc046(root, docs, report)
     check_rc047(root, docs, report)
     check_rc054(root, docs, report)
+    check_rc056(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
     check_sc009(observed, root, report)
     for line in report.passes:
