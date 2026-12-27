@@ -2,21 +2,21 @@
 schema: l9.evidence/compositional-realization-qualification/v1
 claim: candidate qualification; no compiler realization, runtime receipt or admission
 semantics:
-  binding_catalog.yaml: sha256:41f8bbb049346d7ab830de205a98224fe2dceea7cbeec3e6a5fe1cdb1fe23d5e
-  compilation_profiles.yaml: sha256:f7637632d6cab314bd14f732c3508b5fa0434c69f82f5d7a8102b8b30a6fc4a9
+  binding_catalog.yaml: sha256:7b67ee06aca916f4cb508e20d1932e5b851ae05e0f8cb036164b4fe742a46334
+  compilation_profiles.yaml: sha256:49476e117c8634e31592c7a359303d4d7fcd8142111a4405e82e3ba9eb7ed0c9
   implementation_ir_v4.schema.yaml: sha256:cc566fc2feeb4e9844c59ab62d484f99c5989e45c5bdea9ca42a3f1578e21c92
-  product_topology.schema.yaml: sha256:351a93e8b7290d6524e08fb85d0f5935887db80b8f991be62cd7b7848047a6b5
+  product_topology.schema.yaml: sha256:c48d1f4220a13eeb2cb0c76ee95111bbb43709a83cd8a4442d1ac84d9fb0bc9a
   technology_capabilities.yaml: sha256:9678dd2535d13e6fe641e01af1880b0cdea6248f47e01c3597337dee8bc4f0fb
-  workflow_calculus.yaml: sha256:6d33f4565671b35c9914ce7e660ef4da3a1bf820b365b85a23f6f0a3449d7c87
+  workflow_calculus.yaml: sha256:87d8b04d3eec849cf553090744cc892b1567a13dbc03d864219665d8f2e9e9eb
   workflow_spec.schema.yaml: sha256:8c0f35b045078eea4d4b8ff9758f6ed0fa468b84d5e00aa179a98526a22ca36b
 consumed_package:
   product_ref: l9.advertising-bot
   version: 0.2.0
-  manifest_digest: sha256:65c3786e102241f2a576327a4ab2385b36a54d9314e3b7567353140ad0c5b057
+  manifest_digest: sha256:8ba8ca1422ffc810a83467b437ed47c790dd91943cad435100dd5cf11c0c8553
 B16:
   operations_composed: 7
   codes: []
-  generated_adapter_sha256: 5c1a1edb9a2fa1d16e92b259be81cff4e5f918e3814e5537561a75779708297a
+  generated_adapter_sha256: a30407f53630fd3773e5d5d16a79ebfca9f4bd429e4e01e2ad6c274da0c24fae
   requests_compared: 1852
   answers_that_differ: 0
   witnesses_with_the_handwritten_adapter:
@@ -43,6 +43,7 @@ B07:
   - authentication_contract_missing
   - authentication_read_missing
   surfaces_with_a_closed_boundary_once_the_identity_contract_is_named: 17
+  modules_searched_for_gate_or_sdk_imports: 30
   gate_or_sdk_imports: 0
   app_without_a_port_refused: true
   app_with_an_extra_port_refused: true
@@ -78,12 +79,17 @@ B10:
   discharged: 33
   residual: 0
   codes: []
+  request_of_the_decision_built_by: the product's own fixture cases
   transitions_taken_by_the_generated_decision: 33
   events_that_kept_the_state: 210
   state_differs_from_the_decision: []
 B11_and_B17:
   core_without_a_provider:
     result: not_applicable
+    obligations: 0
+    codes: []
+  core_with_its_adapters_left_out:
+    result: unknown
     obligations: 0
     codes: []
   service_as_specified:
@@ -161,6 +167,10 @@ negative_witnesses:
   - composition_outcome_unmapped
   provider outcome the package does not have:
   - composition_outcome_unknown
+  request member the package does not read:
+  - composition_request_incompatible
+  a product that is invoked remotely:
+  - composition_product_undeclared
   handwritten code beside the composition:
   - composition_implementation_conflict
   unknown workflow outcome:
@@ -169,4 +179,11 @@ negative_witnesses:
   - decided_outcome_not_success
   unknown behavior:
   - decided_behavior_unresolved
+  missing authentication contract:
+  - authentication_contract_missing
+  - authentication_read_missing
+  authentication verdict never checked:
+  - authentication_verdict_unchecked
+  credential not taken from the request:
+  - authentication_credential_missing
   missing required validation evidence: unknown

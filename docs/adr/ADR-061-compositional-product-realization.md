@@ -40,9 +40,10 @@ No new kind, archetype, invariant, contract, vocabulary term, source, projection
 
 ## What fails closed
 
-- **Composition.** The package is the only one consumed for that product, at the pinned version. Its manifest and each behavior document have the recorded digests. Every operation and every provider outcome is mapped exactly once, and every value must be admitted by the type of its slot. An outcome of class `unavailable` or `unknown` never becomes a port outcome that continues. 16 refusals and 2 unresolved codes name each breach.
-- **A decision that is not known** takes no transition: another behavior, another outcome, another state or event, a refusal, or no answer.
-- **A service without an authentication contract** is refused. Every surface route is closed, and it is generated only when the behavior's first port call reads that contract's port and only its success continues. The binding states no scheme, role, permission or policy.
+- **Composition.** The package is the only one consumed for that product, at the pinned version. Its manifest and each behavior document have the recorded digests. Every operation and every provider outcome is mapped exactly once, and every value must be admitted by the type of its slot. A request member the package does not read, and a result member no outcome has, are refused. A product the consumer invokes remotely is not composed. An outcome of class `unavailable` or `unknown` never becomes a port outcome that continues. 16 refusals and 2 unresolved codes name each breach.
+- **A decision that is not known** takes no transition: another behavior, another outcome, another state or event, an earlier stay in the same state, a refusal, or no answer.
+- **A service without an authentication contract** is refused. Every surface route is closed. It is generated only when the behavior's first port call reads that contract's port with an input of the request, and a guard on a field of that answer stands before every other call, effect and success. That a true field means an authenticated caller is the contract's own statement, which nothing here can judge. The binding states no scheme, role, permission or policy.
+- **A stage** whose obligations were not stated, or whose search is not shown to be complete, is `unknown`. Only a complete search that found nothing applicable is `not_applicable`. A prohibited provider is found by its technology or its binding id, on an adapter or an entry.
 - **PostgreSQL facts** answer for one primary server. Another profile is incompatible, an unknown version or profile stays unresolved, and three tokens without a vendor citation are `unknown`.
 - **History.** A receipt keeps the result domain of the authority revision it binds. No earlier receipt is relabelled.
 
@@ -53,9 +54,9 @@ No new kind, archetype, invariant, contract, vocabulary term, source, projection
 | Blocker | Observed |
 |---|---|
 | B16 | The adapter rendered from the declaration replaces the handwritten one: 42 of 42 witnesses pass, and all 35 requirements broken on purpose are noticed. On 1,852 fixture requests both adapters give the same answer |
-| B10 | 33 of 33 guards discharged, no residual. Driven by the compiled decision, all 33 transitions are taken, and 210 events that keep the state take none. The behaviors and the workflow are unchanged |
-| B07 | The 17 surfaces answer through one ASGI application, and the same 42 witnesses pass across it. No Gate or SDK import. As the product is specified today it is refused, because it names no authentication contract. With its identity contract named in scratch, all 17 boundaries are closed |
-| B11 | The core, which declares no provider, gives `not_applicable`. A prohibited PostgreSQL gives `invalid`. Missing search evidence gives `unknown` |
+| B10 | 33 of 33 guards discharged, no residual. Driven by the compiled decision, all 33 transitions are taken, and 210 events that keep the state take none. The behaviors and the workflow are unchanged. The request of each decision came from the product's fixture cases: nothing yet declares how a call states its state and event |
+| B07 | The 17 surfaces answer through one ASGI application, and the same 42 witnesses pass across it. No Gate or SDK import in any of the 30 modules. As the product is specified today it is refused, because it names no authentication contract. With its identity contract named in scratch, all 17 boundaries are closed |
+| B11 | The core, which declares no provider, gives `not_applicable`. A prohibited PostgreSQL gives `invalid`. The core with its adapters left out of the topology gives `unknown` |
 | B17 | `transactions`, `conditional_updates` and `unique_constraints` are each `semantically_compatible` on 16.4 standalone. Version 14.12 and an unstated version stay unresolved, and an uncovered deployment is `incompatible` |
 
 What this does not show:
@@ -67,6 +68,7 @@ What this does not show:
 ## Not covered
 
 - A composition with a product that is not consumed as a local package, a composition over Gate, and a value computed from two results.
+- The call of a deciding behavior: who makes it, and how its request states the state and the event. `decided_guard` leaves it an unresolved obligation of whatever generates the call.
 - Schedules, workers and triggers of a service.
 - A service behavior that reads a verified identity from its context. It names the credential as an input instead.
 - The hard-requirement closure when no hard requirement applies. It stays `UNKNOWN` (`requirement_model_v2.yaml`, rule_ref 4).
@@ -74,7 +76,7 @@ What this does not show:
 
 ## Choices that need the owner's eye
 
-- **`not_applicable` lets a stage advance.** A stage formula that names PASS is also met by it, because the stage had nothing to decide. Nothing may count it as a pass.
+- **Two admitted meanings change.** The first: a stage formula that names PASS is also met by `not_applicable`, because the stage had nothing to decide. Nothing may count it as a pass. The five results of a validation in `vocabulary.yaml` and in the pattern for mechanical validation stay as they are: `not_applicable` says that none took place. The second: binding a prohibited provider left the entry unresolved (`provider_not_permitted`). It is now a refusal. No product that compiles today is affected, because an unresolved entry did not resolve either.
 - **The status mapping is fixed for every service:** refusal 422, unavailable 503, unknown 500. A product cannot choose another.
 - **The service binding is chosen only by its name.** A service whose topology names no target binding is still refused, as today.
 - **`l9.compiler-receipt/v1` cannot say `not_applicable`, and it is not changed.** A receipt over such a stage states `unknown` and names `not_applicable` in its verification basis. A receipt schema with the new result would need a successor, which the admission gate cannot register today.
