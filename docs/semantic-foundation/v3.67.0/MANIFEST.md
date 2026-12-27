@@ -168,12 +168,13 @@ The release contains **62** accepted ADRs plus the ADR index under `docs/adr/`. 
 ## Semantic changes
 
 - `semantics/binding_catalog.yaml`: new entry `l9.binding/astro-static-website@2`, `successor_of` version 1. No other entry changes.
+- `semantics/projection_profiles.yaml`: `source_classes.conformance_profiles.admitted_profiles` adds `l9.fixture-profile/core@3`, class `core`, `Quantum-L9/l9-conformance@bffaffca48e53336b4b1b7de6663f520e511039b` `l9_conformance/catalog/fixture-profile-core-3.yaml`, `sha256:e19dbb8f855edcadc4969b15d075f821b569462f196bd46ac462f174345e4ca9`. No other entry changes.
 
 Checks: `scripts/validate-semantics.py` extends RC-055 with the entry's rules, contract parts and eight negative cases, and adds the entry to RC-054's list of bindings selected only by name.
 
 ## Lineage
 
-- Base: the v3.66.0 candidate (`Quantum-L9/.github` #478, head `307f2ecf`). Neither it nor v3.65.0 has an admission record. The highest admitted release is v3.64.0.
+- Base: the v3.66.0 candidate (`Quantum-L9/.github` #478, merged as `5e4baff0`). Neither it nor v3.65.0 has an admission record. The highest admitted release is v3.64.0.
 
 ## Replacement basis
 

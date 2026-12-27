@@ -2,7 +2,7 @@
 
 Not admitted. Decision record: `docs/adr/ADR-062-website-realization-binding.md`. Release record: `docs/semantic-foundation/v3.67.0/`.
 
-One new entry, `l9.binding/astro-static-website@2`. No schema, IR, kind, archetype, vocabulary or profile changes.
+Two new entries: `l9.binding/astro-static-website@2`, described here, and the conformance profile `l9.fixture-profile/core@3`, described in the release record. No schema, IR, kind, archetype, vocabulary or projection profile changes.
 
 ## Proof with the real compiler
 
@@ -33,7 +33,7 @@ Two client sites, both in `Quantum-L9/Website-Bot` under `semantic/foundation-al
 
 Before this candidate, `package-build` refused both sites, because `@1` declares pages and routes unrepresented and does not say who owns the process.
 
-Not proven here: independent conformance of a site, and any deployment.
+Not proven here: any deployment. Independent conformance of both sites is recorded in `Quantum-L9/l9-conformance` `docs/campaigns/WB-SCE-CANONICAL-REALIZATION-01/README.md`.
 
 ## Impact
 
