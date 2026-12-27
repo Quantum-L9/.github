@@ -2,8 +2,8 @@
 """Turn one factory birth into one reviewable repository-registry candidate.
 
 `semantics/repository_registry.yaml` is explicit membership: a repository is a
-member because an entry names it, and the merge of that entry is the admission
-decision (ADR-039). Typing the entry by hand for every newborn is the manual
+member because an entry names it, and the owner admits that entry with an
+ADMIT-SUBJECT record before it merges (ops/registry-admission.py). Typing the entry by hand for every newborn is the manual
 step this removes. The entry is derived only from what the factory attested —
 the newborn's committed `.l9/birth-receipt.json`, its root commit, and the
 factory's own integrity verifier — never from operator-typed input.
@@ -450,7 +450,9 @@ def cut_release(root: Path, entry: dict[str, Any]) -> tuple[str, list[str]]:
 
     SC-008 hashes the registry in the highest release record, and a released
     record is immutable (L9-REVISION-001), so a registry change is a new
-    release. Its subject is exactly one entry; its admission is the merge.
+    release. Its subject is exactly one entry. The merge does not admit it: the
+    owner's ADMIT-SUBJECT record on the open pull request does
+    (ops/registry-admission.py).
     Returns (version, written paths).
     """
     versions = release_versions(root)
@@ -522,7 +524,7 @@ def cut_release(root: Path, entry: dict[str, Any]) -> tuple[str, list[str]]:
             (
                 "`Quantum-L9/.github` owns this ledger. The birth receipt is evidence of what the "
                 "factory produced and confers no authority (L9-EVIDENCE-001). This record admits "
-                "nothing itself: admission is the repository owner's merge of this exact subject."
+                "nothing itself: admission is the owner's ADMIT-SUBJECT record, made before the merge."
             ),
             "",
         ]
@@ -533,7 +535,7 @@ def cut_release(root: Path, entry: dict[str, Any]) -> tuple[str, list[str]]:
             "",
             (
                 f"Release status: **{status.lower()}**. Admission requires the repository owner's "
-                "explicit decision (the merge) for this exact subject; no admission is claimed."
+                "ADMIT-SUBJECT record for this exact subject; no admission is claimed."
             ),
             "",
             "## Closure",

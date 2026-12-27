@@ -43,7 +43,7 @@ Check:
 
 - Nothing in `policies/` should install a consumer CI workflow.
 - `policies/mandatory-files.yml` still requires `.github/workflows/governance.yml` from `templates/governance-caller.yml`. That caller is not canonical CI.
-- This repository was excluded from ruleset `21895545` because `org-ci.yml` rejects the repository name `.github` in `build-artifact-manifest`. Decide whether `.github` is a governed CI target or stays outside that ruleset on purpose.
+- Decided 2026-12-22: `.github` is a governed CI target. `rulesets/l9-canonical-ci-required.json` records ruleset `21895545` with no excluded repository, and `org-ci.yml` no longer rejects the repository name. What live enforces is in `rulesets/README.md`.
 - Workflows in this repo that lint or validate (`actionlint.yml`) are either organization-plane checks or work that belongs in `l9-ci-core`. Name which is which. (`validate-starters.yml` and `sha-pin-audit.yml` were removed: the semantic validator and the SHA-pin audit run once, inside the required Analyze check, via `make validate`.)
 
 ## Admit Operator Alignment v2
@@ -53,3 +53,11 @@ The candidate is `docs/candidates/L9_Operator_Alignment_v2_Admission_v2.0.0/`.
 - Finalize the Cursor-Governance host revision once the `/meta-planner` mode PR merges, then re-seal. Until then the subject is not decidable.
 - Owner: decide the exact re-sealed `subject_digest` and record the decision in the candidate README.
 - On approval, copy the overlay's files into `strategy/` in its own PR. This adds `strategy/operator_source_contract_v2.yaml` (`@2`) beside the admitted `strategy/operator_source_contract.yaml` (`@1`), which stays byte-for-byte unchanged; `@2` never replaces the `@1` path. Activation stays separate: producer, consumer, grants and opt-in.
+
+## Tighten the law-IR law-level PASS rule (F-418-13)
+
+The finding and its three reproducers are `docs/verifier-ledger/F-418-13.md`.
+
+- `l9.schema/law-ir@1` (v3.62.0) lets a law reach PASS with only an initial proof, only a step proof, or a step proof that assumes an unproven invariant.
+- No false PASS can be issued today: `l9.binding/validation/local-sat-law-ir@1` is `incompatible_until_resolved`.
+- Owner: decide that a successor is cut, its identity, and its admission. Do this before the LocalSATBinding capabilities are qualified.

@@ -7,9 +7,9 @@
  * and forked ones included, must be registered. This module compares the live
  * organization listing with the registry and says whether that holds. It is
  * observational (L9-VALIDATION-001): it never writes the registry, never opens
- * a pull request and never admits anything. Admission stays the owner's merge
- * of an explicit entry (auto-seed-new-repo.yml `admit` job,
- * ops/register-org-repository.py).
+ * a pull request and never admits anything. Admission stays the
+ * owner's ADMIT-SUBJECT record on the pull request that proposes an entry
+ * (auto-seed-new-repo.yml `admit` job, ops/registry-admission.py).
  *
  * Verdicts:
  *   COMPLETE    every hosted repository is registered under its exact,
@@ -193,7 +193,7 @@ function renderCompletenessReport(result, org) {
 			"",
 			"Each needs an explicit admission. Propose it with",
 			"`gh workflow run auto-seed-new-repo.yml -f target_repo=<name> -f dry_run=false`,",
-			"which opens a registry-admission PR (ADR-040); the owner's merge admits it.",
+			"which opens a registry-admission PR (ADR-040). The owner's ADMIT-SUBJECT record on it, made before the merge, admits it.",
 		);
 	}
 	if (result.caseDrift.length) {

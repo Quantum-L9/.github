@@ -23,6 +23,7 @@ const {
 	assertPassesPrGates,
 	loadScriptModule,
 	makeRegistryPrRunner,
+	assertDecisionPacketRules,
 	makeScopedRequire,
 	notFound,
 	scriptIndexAfter,
@@ -128,6 +129,15 @@ const runPr = makeRegistryPrRunner({
 });
 
 (async () => {
+	// The owner's decision packet is dropped from a stale branch, kept on a current one.
+	{
+		await assertDecisionPacketRules({
+			run: runPr,
+			subject: SUBJECT,
+			baseSha: BASE_SHA,
+		});
+		console.log("ok: decision packet dropped when stale, kept when current");
+	}
 	// Observe: an ordinary repository is admitted with its GitHub id.
 	{
 		const r = await runObserve();

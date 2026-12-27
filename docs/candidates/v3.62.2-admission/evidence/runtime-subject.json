@@ -1,0 +1,21 @@
+{
+  "version": "v3.62.2",
+  "candidate_commit": "5d5f78c99e06dbf3521c5a0e4ba58a36b42be4ab",
+  "approved_semantics_tree": "4b6f49cd9d17aa97f654a611a2021631454f2681",
+  "admitted_predecessor": "v3.62.0",
+  "held_by": [["v3.62.1", "missing_packet"]],
+  "subject_digest": "sha256:5bbfc830636d0633efd7bb3f272b3b4bfcba083721eb1bc860e9e76e72aa33e6",
+  "subject_digest_with_v3.62.1_assumed_admitted": "sha256:5bbfc830636d0633efd7bb3f272b3b4bfcba083721eb1bc860e9e76e72aa33e6",
+  "refusal": null,
+  "main_at_measurement": "5d5f78c99e06dbf3521c5a0e4ba58a36b42be4ab",
+  "main_semantics_tree": "4b6f49cd9d17aa97f654a611a2021631454f2681",
+  "owner_line": "ADMIT-SUBJECT v3.62.2 4b6f49cd9d17aa97f654a611a2021631454f2681 sha256:5bbfc830636d0633efd7bb3f272b3b4bfcba083721eb1bc860e9e76e72aa33e6 verify=PASS",
+  "binding_against_main": [],
+  "evaluate_release_on_main": {
+    "status": "NOT_ADMITTED",
+    "failure": "missing_packet"
+  },
+  "merge_evidence_problems": {
+    "442": ["no merge_group run of this pull request built the merge commit"]
+  }
+}

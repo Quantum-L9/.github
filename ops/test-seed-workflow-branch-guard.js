@@ -24,7 +24,9 @@ const {
 
 const root = path.resolve(__dirname, "..");
 
-const SEEDER_LOGIN = "seeder-bot";
+const APP_SLUG = "l9-governance-seeder";
+const SEEDER_LOGIN = `${APP_SLUG}[bot]`;
+const { FORMER_SEEDER_LOGINS } = require("./seed-branch-safety.js");
 const SOURCE_SHA = "f".repeat(40);
 
 // Both seeders share the rebuild-then-move-ref shape, so both get the same proof.
@@ -34,6 +36,7 @@ const WORKFLOWS = [
 		branch: "chore/auto-seed-governance",
 		seedSubject: "chore(governance): auto-seed 28 org template file(s)",
 		env: (dry) => ({
+			APP_SLUG,
 			DRY_RUN: dry ? "true" : "false",
 			TARGET_REPO: "",
 			GITHUB_SHA: SOURCE_SHA,
@@ -45,15 +48,14 @@ const WORKFLOWS = [
 		branch: "chore/seed-governance",
 		seedSubject: "chore(governance): seed 28 org template file(s)",
 		env: (dry) => ({
+			APP_SLUG,
 			SEED_MODE: dry ? "dry-run" : "seed",
 			SEED_REPO_FILTER: "",
 			SEED_CATEGORIES: "all",
-			// The org fixtures below are the subject; extra_targets get their own scenario.
-			SEED_EXTRA_TARGETS: "false",
 			GITHUB_SHA: SOURCE_SHA,
 		}),
 		explicitCategoriesEnv: (list) => ({ SEED_CATEGORIES: list }),
-		extraTargetsEnv: { SEED_EXTRA_TARGETS: "true" },
+		reportsExtraTargets: true,
 	},
 ];
 
@@ -88,8 +90,9 @@ const rootEntries = (files) => {
 
 /**
  * @param {string} BRANCH               seed branch the workflow under test uses
- * @param {null|{sha,aheadBy,commits}} branch  stubbed remote branch state;
- *   commits are `{message, committer, verified}` fixtures, oldest first
+ * @param {null|{sha,aheadBy,commits,files}} branch  stubbed remote branch
+ *   state; commits are `{message, committer, author, verified}` fixtures, oldest
+ *   first; `files` are the compare's changed files
  * @param {number[]} openPRs            open PR numbers with head BRANCH
  * @param {{name: string, marker?: string, files?: object, errors?: object}[]} repos
  *   org repos the sweep sees; a repo with `marker` serves it at MARKER_PATH,
@@ -106,17 +109,11 @@ function makeGithub(
 		otherPRs = [],
 		listError,
 		repos = [{ name: "consumer-repo" }],
-		// Readable repositories outside the org (`extra_targets`): served by
-		// repos.get, and by every per-repo stub like an org fixture.
-		extraRepos = [],
 	},
 ) {
 	const calls = [];
 	const state = { sha: branch ? branch.sha : null };
-	const repoFor = (repo) =>
-		repos.find((r) => r.name === repo) ||
-		extraRepos.find((r) => r.name === repo) ||
-		{};
+	const repoFor = (repo) => repos.find((r) => r.name === repo) || {};
 	// The branch state is one shared `sha`, which is exactly what the
 	// single-repo guard scenarios observe. A multi-repo sweep must not let the
 	// first repo's createRef make every later repo look like it already has a
@@ -167,7 +164,9 @@ function makeGithub(
 							verification: { verified: c.verified === true },
 						},
 						committer: c.committer ? { login: c.committer } : null,
+						author: c.author ? { login: c.author } : null,
 					})),
+					...(branch.files ? { files: branch.files } : {}),
 				},
 			};
 		},
@@ -187,9 +186,14 @@ function makeGithub(
 		},
 		rest: {
 			users: {
+				// An App installation token cannot call GET /user.
 				getAuthenticated: async () => {
 					calls.push({ name: "users.getAuthenticated", args: {} });
-					return { data: { login: SEEDER_LOGIN } };
+					throw errorWith(
+						new Error("Resource not accessible by integration"),
+						"status",
+						403,
+					);
 				},
 			},
 			repos: {
@@ -257,19 +261,7 @@ function makeGithub(
 				},
 				get: async (args) => {
 					calls.push({ name: "repos.get", args });
-					const extra = extraRepos.find(
-						(r) => r.owner === args.owner && r.name === args.repo,
-					);
-					if (!extra) throw notFound("Not Found");
-					return {
-						data: {
-							name: extra.name,
-							owner: { login: extra.owner },
-							default_branch: "main",
-							archived: false,
-							fork: false,
-						},
-					};
+					throw notFound("Not Found");
 				},
 			},
 			pulls: shared.pulls,
@@ -1187,9 +1179,12 @@ async function managedRestoreScenarios(run, label) {
 	for (const wf of WORKFLOWS) {
 		const run = makeRunner(wf);
 		const SEED = wf.seedSubject;
+		// As GitHub returns an App installation's API commit: signed by GitHub, so
+		// web-flow commits it and the App's bot is the author.
 		const seedCommit = {
 			message: SEED,
-			committer: SEEDER_LOGIN,
+			committer: "web-flow",
+			author: SEEDER_LOGIN,
 			verified: true,
 		};
 		const label = path.basename(wf.file);
@@ -1283,6 +1278,8 @@ async function managedRestoreScenarios(run, label) {
 		for (const tampered of [
 			{ message: SEED, committer: "mallory", verified: true },
 			{ message: SEED, committer: SEEDER_LOGIN, verified: false },
+			{ ...seedCommit, author: "human-dev" },
+			{ ...seedCommit, verified: false },
 		]) {
 			r = await run({
 				branch: { sha: "branch-sha", aheadBy: 1, commits: [tampered] },
@@ -1295,6 +1292,38 @@ async function managedRestoreScenarios(run, label) {
 		}
 		console.log(
 			`ok: ${label} — seed-subject commit with foreign provenance is left alone`,
+		);
+
+		// 4c. A seed branch left behind by the account the seeders used before the
+		// App: unsigned, so it is rebuilt only while it touches seed paths alone.
+		for (const [files, rebuilt] of [
+			[[{ filename: "SECURITY.md", status: "added" }], true],
+			[[{ filename: "src/app.py", status: "modified" }], false],
+		]) {
+			r = await run({
+				branch: {
+					sha: "branch-sha",
+					aheadBy: 1,
+					commits: [
+						{
+							message: SEED,
+							committer: FORMER_SEEDER_LOGINS[0],
+							author: FORMER_SEEDER_LOGINS[0],
+							verified: false,
+						},
+					],
+					files,
+				},
+			});
+			assert.strictEqual(
+				r.names.includes("graphql.updateRefs"),
+				rebuilt,
+				`${label}: former-identity branch touching ${files[0].filename}`,
+			);
+			assert.strictEqual(r.mutated, rebuilt);
+		}
+		console.log(
+			`ok: ${label} — a branch left by the former seeder identity is rebuilt only when it holds seed paths alone`,
 		);
 
 		// 5. Compare-and-swap: the branch moves between the verdict and the ref write.
@@ -1577,88 +1606,50 @@ async function managedRestoreScenarios(run, label) {
 		await dependabotSeedScenarios(run, label);
 		await managedRestoreScenarios(run, label);
 
-		// extra_targets (repositories outside the org): one GH_TOKEN cannot read
-		// is a named failure row, never silently dropped, and the org still seeds.
-		if (wf.extraTargetsEnv) {
-			const r = await run({ branch: null, envExtra: wf.extraTargetsEnv });
-			const extraRow = r.rows.find((row) => row[0] === "cryptoxdog/IB-Odoo_19");
-			assert.ok(
-				extraRow,
-				`${label}: extra target cryptoxdog/IB-Odoo_19 not reported`,
-			);
-			assert.match(
-				extraRow[2],
-				/failed: extra target unreadable with GH_TOKEN \(404\)/,
-				`${label}: unreadable extra target is a failure row`,
-			);
-			assert.ok(
-				r.calls.some(
-					(c) => c.name === "repos.get" || c.name === "git.createTree",
-				),
-				`${label}: the run still proceeds`,
-			);
-			console.log(
-				`ok: ${label} — an unreadable extra target is a named failure row`,
-			);
-
-			// Audit F-411-1: a readable extra target outside the org. An org team
-			// can never hold access there, so the team listing answers [] or 404;
-			// either way the platform team is omitted as the declared outside-org
-			// disposition and the run is not failed on that repository's account.
-			for (const [tag, teamFixture] of [
-				["empty-listing", { teams: [] }],
-				["listing-404", { teamsError: 404 }],
-			]) {
-				const ext = await run({
-					branch: null,
-					repos: [],
-					envExtra: wf.extraTargetsEnv,
-					extraRepos: [
-						{
-							owner: "cryptoxdog",
-							name: "IB-Odoo_19",
-							marker: "profile: non_constellation_python\n",
-							files: withRenderedDependabot({ "SECURITY.md": "local\n" }),
-							...teamFixture,
-						},
-					],
-				});
-				const extRows = ext.rows.filter((row) => row[0] === "IB-Odoo_19");
-				assert.ok(extRows.length, `${label} ${tag}: extra target not seeded`);
+		// extra_targets (repositories outside the org): the App's installation
+		// token cannot reach them. Each is reported NOT_SEEDED in the summary and
+		// as a warning, no call is made for it, the org still seeds, and the run
+		// does not fail on its account. (What such a repository gets from a local
+		// checkout, audit F-411-1, is ops/test-build-seed-payload.js.)
+		if (wf.reportsExtraTargets) {
+			const EXTRA = "cryptoxdog/IB-Odoo_19";
+			const extraRow = (res) => res.rows.find((row) => row[0] === EXTRA);
+			for (const dry of [false, true]) {
+				const r = await run({ branch: null, dry });
+				assert.match(
+					extraRow(r)?.[2] || "",
+					/^NOT_SEEDED: outside Quantum-L9.*ops\/sync-org-files\.sh/,
+					`${label}: ${EXTRA} must be reported (dry=${dry})`,
+				);
 				assert.ok(
-					!extRows.some((row) =>
-						/UNRESOLVED_OWNER|TEAM_LOOKUP_FAILED|failed/.test(row[2]),
+					r.warnings.some(
+						(w) =>
+							/outside Quantum-L9 were NOT seeded/.test(w) && w.includes(EXTRA),
 					),
-					`${label} ${tag}: outside-org target failed: ${JSON.stringify(extRows)}`,
-				);
-				assert.deepStrictEqual(
-					ext.failures,
-					[],
-					`${label} ${tag}: the run failed on the outside-org target`,
+					`${label}: ${EXTRA} must be a warning (dry=${dry})`,
 				);
 				assert.ok(
-					!ext.names.includes("repos.listTeams"),
-					`${label} ${tag}: the team listing is not consulted outside the org`,
+					!r.calls.some((c) => c.args?.owner && c.args.owner !== "Quantum-L9"),
+					`${label}: a call was made outside the org (dry=${dry})`,
 				);
-				const blob = ext.calls
-					.filter((c) => c.name === "git.createBlob")
-					.map((c) => Buffer.from(c.args.content, "base64").toString("utf8"))
-					.find((t) => t.includes("# Managed by Quantum-L9/.github"));
-				assert.ok(blob, `${label} ${tag}: managed CODEOWNERS not written`);
-				const rules = blob
-					.split("\n")
-					.filter((l) => l.trim() && !l.trim().startsWith("#"));
-				assert.ok(
-					!rules.some((l) => /@Quantum-L9\/platform(\s|$)/i.test(l)),
-					`${label} ${tag}: the org team was seeded outside the org`,
-				);
-				assert.ok(
-					rules.length && rules.every((l) => l.includes("@cryptoxdog")),
-					`${label} ${tag}: an org row lost its remaining owner`,
+				assert.deepStrictEqual(r.failures, []);
+				assert.strictEqual(
+					r.names.includes("pulls.create"),
+					!dry,
+					`${label}: the org sweep still runs`,
 				);
 			}
+			const filtered = await run({
+				branch: null,
+				envExtra: { SEED_REPO_FILTER: "some-other-repo" },
+			});
+			assert.strictEqual(
+				extraRow(filtered),
+				undefined,
+				`${label}: repo_filter applies to extra targets too`,
+			);
 			console.log(
-				`ok: ${label} — an outside-org extra target seeds CODEOWNERS without the org team and does not fail the run`,
+				`ok: ${label} — a repository outside the org is reported NOT_SEEDED, never called, never a failure`,
 			);
 		}
 	}

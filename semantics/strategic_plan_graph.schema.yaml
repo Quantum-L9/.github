@@ -13,6 +13,7 @@ governed_by:
   strategic_cognition_ref: strategic_cognition_model.yaml
   authority_ref: authority_model.yaml#strategic_authority
   lifecycle_ref: lifecycle.yaml
+  digest_ref: projection_engine_contract.yaml#binding_conventions.semantic_digest
 purpose: >
   Define the minimum machine-readable node-and-relation representation of one
   immutable revision of the Strategy recorded by a Strategic Plan while
@@ -128,6 +129,16 @@ revision_rules:
   prior_revisions_remain_addressable: true
   historical_revision_content_is_immutable: true
   graph_digest_binds_exact_revision_content: true
+  revision_without_predecessor_revision_ref_is_initial_revision_of_its_plan_lineage: true
+  plan_lineage_admits_at_most_one_initial_revision: true
+  absent_revision_may_not_appear_as_revision_ref_or_predecessor_revision_ref: true
+  absent_revision:
+    meaning: no_revision_of_the_plan_lineage_has_been_admitted
+    revision_ref: l9.strategic-plan-revision/absent@1
+    graph_digest: sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b
+    graph_digest_basis: semantic_digest_of_the_json_value_null
+    is_strategic_plan_revision: false
+    may_be_serialized_or_admitted_as_strategic_plan_graph: false
 semantic_rules:
 - strategy_is_the_integrated_meaning_of_the_graph_not_a_local_node_kind
 - exactly_four_plan_owned_node_kinds_are_admitted
@@ -141,3 +152,4 @@ semantic_rules:
 - confidence_probability_budget_priority_schedule_and_execution_state_are_not_admitted_plan_graph_fields
 - graph_storage_index_or_query_provider_never_becomes_semantic_owner
 - strategic_authority_ref_must_resolve_before_authoritative_plan_revision_mutation
+- graph_digest_is_semantic_digest_of_this_document_without_its_graph_digest_field

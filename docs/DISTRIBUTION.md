@@ -32,8 +32,8 @@ from the managed version, and opens one PR per target; it never merges one.
 | --- | --- | --- | --- |
 | **Inheritance** | The passive community-health surfaces: `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SUPPORT.md`, `.github/FUNDING.yml`, `.github/VULNERABILITY_REPORT.yml`. For `self_governed` repositories, `SECURITY.md` and the templates as well. | None | Live from `main`. These are never in the seed payload. One local copy blocks inheritance for that file. There is no merge. |
 | **Reference** | `governance-pr.yml` and `governance-issue.yml`, called from the consumer's `.github/workflows/governance.yml` | None for the callee | The caller pins a full commit SHA (`policies/governance-caller.yml`). Moving a tag does not retarget a caller that already pins a SHA. Missing-only seed does not overwrite an existing caller. |
-| **Physical copy** | `.github/CODEOWNERS`, `.github/dependabot.yml`, `.coderabbit.yaml`, the governance caller where the class allows it, `SECURITY.md`, `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/release.md`. Default categories: `codeowners`, `dependabot`, `coderabbit`, `governance`, `community-health`, `issue-templates`, `pr-templates`. `labels` is opt-in. | Org secret `GH_TOKEN` | Missing-only pull request, except the managed files (`MANAGED_SEED_PATHS`: `.github/CODEOWNERS` and the rendered `.github/dependabot.yml`), which every seed replaces with the managed version when they differ: CODEOWNERS is the org rows with the repository's own lines kept ahead of them, and is not written (the repository fails) when the platform-team lookup fails ([ADR 0019](adr/0019-dependabot-managed-rendered.md), revision 2026-12-16); dependabot.yml is the render for the repository root. `.coderabbit.yaml` is rendered but missing-only ([ADR 0020](adr/0020-coderabbit-central-config-seeded.md)). |
-| **Remote apply** | Labels and repository settings | Org secret / governance App | API state, not a file. `sync-labels-all.yml`, `enforce-policies.yml`, `repo-birth-bootstrap.yml`. |
+| **Physical copy** | `.github/CODEOWNERS`, `.github/dependabot.yml`, `.coderabbit.yaml`, the governance caller where the class allows it, `SECURITY.md`, `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/release.md`. Default categories: `codeowners`, `dependabot`, `coderabbit`, `governance`, `community-health`, `issue-templates`, `pr-templates`. `labels` is opt-in. | Governance App token | Missing-only pull request, except the managed files (`MANAGED_SEED_PATHS`: `.github/CODEOWNERS` and the rendered `.github/dependabot.yml`), which every seed replaces with the managed version when they differ: CODEOWNERS is the org rows with the repository's own lines kept ahead of them, and is not written (the repository fails) when the platform-team lookup fails ([ADR 0019](adr/0019-dependabot-managed-rendered.md), revision 2026-12-16); dependabot.yml is the render for the repository root. `.coderabbit.yaml` is rendered but missing-only ([ADR 0020](adr/0020-coderabbit-central-config-seeded.md)). |
+| **Remote apply** | Labels and repository settings | Governance App token | API state, not a file. `sync-labels-all.yml`, `enforce-policies.yml`, `repo-birth-bootstrap.yml`. |
 
 Seed sources that are also this repository's own files are read from those
 files. Consumer-only files live in `policies/`:
@@ -72,11 +72,13 @@ platform-team lookup fails — ADR 0019, revision 2026-12-16) and `.github/depen
 root, ADR `docs/adr/0019-dependabot-managed-rendered.md`). `.l9/no-sync` keeps
 them missing-only.
 
-Targets are every active Quantum-L9 repository, plus `extra_targets` in
-`policies/repo-classes.yml` for repositories outside the org
-(`cryptoxdog/IB-Odoo_19`). `seed-governance.yml` seeds them with the same
-`GH_TOKEN` (input `extra_targets`, default on); one it cannot read is a named
-failure row.
+Targets are every active Quantum-L9 repository. `extra_targets` in
+`policies/repo-classes.yml` names repositories outside the org
+(`cryptoxdog/IB-Odoo_19`). The workflows cannot reach those: an installation
+token works only in the organization the App is installed on. Every
+`seed-governance.yml` run reports each one as `NOT_SEEDED` in the summary and as
+a warning, and does not fail for it. Seed one from a local checkout with
+`ops/sync-org-files.sh`.
 
 Every source a requested category names is required: a missing one fails the
 build before any consumer is touched, so the payload never shrinks silently.
@@ -98,10 +100,12 @@ is treated that way.
 **Seed branch.** A leftover seed branch (`chore/auto-seed-governance` for the
 sweep, `chore/seed-governance` for the dispatch seeder) is rebuilt only
 when its single commit ahead of the default branch is the seeder's own: the
-seeder subject, the seeder's committer login, and either a verified signature
-or (for the personal-token seeder, whose API commits GitHub never signs) a diff
-that only adds or modifies seed paths. Anything else on the branch is left
-alone. Each seed commit carries a `Seed-Payload: sha256:…` trailer over the
+seeder subject, the seeder's identity, and a verified signature. GitHub signs
+an App's API commits itself, so that identity reads as committer `web-flow` with
+the App's bot as author. Branches the seeders left behind under the account they
+used before the App (`FORMER_SEEDER_LOGINS`) carry no signature; one is rebuilt
+only when its diff adds or modifies seed paths and nothing else. Anything else on
+the branch is left alone. Each seed commit carries a `Seed-Payload: sha256:…` trailer over the
 exact paths and bytes it writes; when the latest seed PR was closed without
 merging and carries the payload the run would propose again, the repository is
 reported `DECLINED` and skipped until the payload changes.
@@ -119,8 +123,6 @@ gets nothing. It runs only when dispatched: nothing
 schedules it and no push starts it. `dry_run=true` (Preview, the default)
 reports drift and writes nothing; `dry_run=false` (Apply) opens one reviewable
 PR per drifted repository. Any value other than an explicit `false` previews.
-That workflow uses the governance GitHub App (`GOVERNANCE_APP_ID`), not
-`GH_TOKEN`.
 
 `.github/dependabot.yml` is MANAGED-RENDERED
 ([ADR 0019](adr/0019-dependabot-managed-rendered.md)). `ops/render-dependabot.js`
@@ -167,26 +169,40 @@ and cross-repo `workflow_call` needs the callee to be readable.
 
 ## Credentials
 
-`seed-governance.yml` and `auto-seed-new-repo.yml` read the org secret
-`GH_TOKEN`. A token that can write `.github/workflows/*` is required for the
-governance caller. The governance App can request that permission, but an org
-install only gains it after a browser approval, so seed does not depend on
-that click.
-
-`continuous-sync.yml` mints a governance App installation token from
+The workflows that seed, register, sync or enforce write with a short-lived
+installation token of the governance App (`l9-governance-seeder`), minted from
 `GOVERNANCE_APP_ID` (variable) and `GOVERNANCE_APP_PRIVATE_KEY` (secret). Both
 are defined on the `governance-distribution` environment, not the repository
 or organization, so the job must run in that environment. Before it did, every
 run failed at token minting with `Input required and not supplied: app-id`.
 Branch provenance is checked against the App's own `<app-slug>[bot]` identity.
-The App's workflows permission takes effect only after an org-owner browser
-approval. Without it, an Apply cannot move a sync branch whose commit re-pins
-`.github/workflows/governance.yml`: that repository is not updated and the run
-summary reports it blocked (`BLOCKED_PERMISSION` for a new branch,
+
+The birth, seed and admission workflows ask for exactly these permissions
+(pinned by `ops/test-distribution-triggers.js`):
+
+| Token | Repositories | Permissions |
+| --- | --- | --- |
+| `auto-seed-new-repo.yml` and `seed-governance.yml`, `seed` job | the target, or the whole installation for a sweep | Contents, Pull requests and Workflows: write; Administration: read (the platform-team lookup) |
+| `repo-birth-bootstrap.yml`, `token` | the newborn | Contents and Pull requests: write (labels; GitHub shows merge settings only to a token that can write contents) |
+| `repo-birth-bootstrap.yml`, `settings-token` | the newborn | Administration: write (repository settings) |
+| `repo-birth-bootstrap.yml`, `dispatch-token` | `.github` | Contents: write (`repo_created`) |
+| `pr-token` in the `register` and both `admit` jobs | `.github` | Contents and Pull requests: write |
+
+A permission the installation lacks fails the token step with `The permissions
+requested are not granted to this installation`. An organization owner grants it
+in the App's settings and then accepts it on the installation; no API accepts
+it. `settings-token` is the one step a birth survives without: the other checks
+still run and the `repo_settings` check fails, naming the permission. Without
+Workflows: write, a Manual Update Apply cannot move a sync branch whose commit
+re-pins `.github/workflows/governance.yml`: that repository is not updated and
+the run summary reports it blocked (`BLOCKED_PERMISSION` for a new branch,
 `BLOCKED_POLICY` for a rebuilt one).
 
-Those workflows, and `repo-birth-bootstrap.yml`, run in the
-`governance-distribution` environment.
+The org secret `GH_TOKEN` is a read-only token for every Quantum-L9 repository.
+Only steps that read use it: the clones in `repo-birth-bootstrap.yml`
+(`register`) and `profile-admission.yml`, the Observe step of
+`auto-seed-new-repo.yml` (`admit`), and the listing in
+`registry-completeness.yml`. The personal token it used to hold is retired.
 
 ## Steady state
 

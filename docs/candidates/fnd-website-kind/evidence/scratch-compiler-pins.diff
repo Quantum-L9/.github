@@ -1,0 +1,88 @@
+--- src/l9_semantic_compiler/engine/solver_profile.py
++++ src/l9_semantic_compiler/engine/solver_profile.py
+@@ -46,16 +46,16 @@
+ # Both blobs are byte-identical at the prior pin 88f6f96c (v3.55.0), so a lock coherent at that
+ # revision still loads them as a historical replay. Same shape as PATTERN_DERIVATION_CATALOG_PINS:
+ # artifact id, git blob sha, semantic digest, sha256 of the raw bytes.
+-SOLVER_PROFILE_AUTHORITY_REVISION = "218057b03a76f7af51cf51f5cc647831b1de772e"
++SOLVER_PROFILE_AUTHORITY_REVISION = "733e1fd21b25afe347b948f8c1733c68cb378020"
+ SOLVER_PROFILE_REPLAY_REVISIONS = frozenset(
+     {"88f6f96c2c1d7b61d7be3ede05df603f2174110b"}
+ )
+ SOLVER_PROFILE_CATALOG_PINS: dict[str, tuple[str, str, str, str]] = {
+     COMPILATION_PROFILES: (
+         "l9.compilation-profiles/global@1",
+-        "248b2bc78ff669025f4cb9d9c519b8f28288cc83",
+-        "sha256:c90270f3e288ff2c1e9a1d529abe7a2edaf2c7db891caae07c6bab9863462658",
+-        "1330eb48074544be8b55d66b9e262ffcb7f831789b3f08862a1d462887ca04bc",
++        "b0e59025fbd4e87b411fcaad6246bdfd23831399",
++        "sha256:e75ba8aba88b82b92fdba064a50b0de253ed8b436e6a28532f326ac987c3f7be",
++        "7274628ca87d98e3e54e32ce3fb34dbd429f8e886841b5c12307f52527ea627b",
+     ),
+     SOLVER_CATALOG: (
+         "l9.solver-catalog/global@1",
+--- src/l9_semantic_compiler/product/compiler.py
++++ src/l9_semantic_compiler/product/compiler.py
+@@ -209,7 +209,7 @@
+ # pinned for the first time at this revision; no prior revision's lock resolves it. Selecting this
+ # revision is the owner's decision (operator ruling, campaign COG-SEMANTIC-REBIRTH-01, 2026-12-22;
+ # docs/adr/0012-authority-pin-v3.62.0-and-admitted-implementation-ir-v2.md).
+-_CANONICAL_AUTHORITY_REVISION = "218057b03a76f7af51cf51f5cc647831b1de772e"
++_CANONICAL_AUTHORITY_REVISION = "733e1fd21b25afe347b948f8c1733c68cb378020"
+ 
+ # Exact admitted Quantum-L9/.github catalog coordinates at _CANONICAL_AUTHORITY_REVISION: lock key ->
+ # (artifact_id, git blob sha, semantic digest). Semantics are read from the pinned files only, and
+@@ -229,8 +229,8 @@
+ _CANONICAL_CATALOG_PINS = {
+     _PRODUCT_KIND_CATALOG: (
+         "l9.product-kinds/global@1",
+-        "7f68d961e5f4744cc1ceadd2390fd0fa417e8c48",
+-        "sha256:cd0adc27357214ed8b7967fdf64683ca5b4df1dbcd6730df6c1d19a976d7d797",
++        "e8eb23cd10574a1d36df8d8b00e986082ea71cae",
++        "sha256:c0c2ed240d5088fb45b996d1b87ed616b7a5721e874d2d084781f63d21a5e3d4",
+     ),
+     "node_archetypes.yaml": (
+         "l9.node-archetypes/global@1",
+@@ -242,6 +242,11 @@
+         "88fb55a52086a69d11ae0193a7ac17576baec6c1",
+         "sha256:934ccbcd322ae4244061cacf81e965234405542a773e4d7ee2fa5c964bceeb0b",
+     ),
++    "website_archetypes.yaml": (
++        "l9.website-archetypes/global@1",
++        "a054b8652b90cf873d6dedcf108d4d3c4f4f1e26",
++        "sha256:145bf2f779dc7d1ecede1c0fc0952ad5346c454d3a1fcad1bfc648fa145544af",
++    ),
+     _AUTHORITY_MODEL_CATALOG: (
+         "l9.authority-model/global@1",
+         "b0337e8912470d76ae64a7cbd0bd95752384f7b2",
+@@ -254,15 +259,15 @@
+     ),
+     _REPOSITORY_REGISTRY_CATALOG: (
+         "l9.repository-registry/global@1",
+-        "5f00e5211dc8b10ef2e497733ad44fdc9d8003a9",
+-        "sha256:5b6d6ba951420d887e5f5eb422f84c0719808480e74e5ca044e6b1536428e4aa",
++        "6be7f907348676736866b741a656e60fee95567b",
++        "sha256:6cc5835aa6e2faaa073e00af2bed28f423149b76acf2f160d1d0d037e74bc0e8",
+     ),
+     # Stage 14 (implementation) authority: the target-binding catalog, the ImplementationIR
+     # structural contract, and the technology registry the binding's technologies must resolve in.
+     _BINDING_CATALOG: (
+         "l9.binding-catalog/global@1",
+-        "3db89eda94e5a693c1fb44e3de7fa3744cafdcb7",
+-        "sha256:fd6c9ce76c15d60a050d00fa9338f921d1ae810472cb3419befe43d7f4a863ef",
++        "8abe72310df87a25b7a9452223dadf3e931e939d",
++        "sha256:262550debb0e421080e46e14b37cc2629c88aef78f97cd96fc5b67ec131aefe7",
+     ),
+     _IMPLEMENTATION_IR_SCHEMA_CATALOG: (
+         "l9.schema/implementation-ir@1",
+@@ -280,8 +285,8 @@
+     ),
+     _TECHNOLOGY_CAPABILITIES_CATALOG: (
+         "l9.technology-capabilities/global@1",
+-        "00b60a1c9978f4d907f5b20d225f2a767d8cded0",
+-        "sha256:aed7e8a3fd8ebef33edf488571b6b132454c3636248c6f1cb3bb8cc5e8b428c0",
++        "1b75f966912fdfcb4987fd5792ad140c0dff8399",
++        "sha256:20a5bd970e67083dde3ab10c97d13cf7ecb786072624b3852a0ec246bb57108e",
+     ),
+     # Stage-profile authority (docs/adr/0015): compilation_profiles.yaml and solver_catalog.yaml.
+     # Their one pin table is engine/solver_profile.py; the coordinates are read from it, never

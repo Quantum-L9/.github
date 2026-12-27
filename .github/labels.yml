@@ -37,3 +37,7 @@
 - { name: "area:ci-self", color: "1d76db", description: ".github/workflows/ self-CI" }
 - { name: "security:possible-leak", color: "b60205", description: "May contain a credential — rotate" }
 - { name: "good first issue", color: "7057ff", description: "Scoped, documented, low context" }
+- { name: "origin:user", color: "1d76db", description: "User Request" }
+- { name: "type:improvement", color: "0e8a16", description: "Improvement to existing functionality" }
+- { name: "area:ui", color: "1d76db", description: "User interface" }
+- { name: "change:upgrade", color: "5319e7", description: "Explicit upgrade, not a primary type" }

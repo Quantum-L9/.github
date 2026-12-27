@@ -16,6 +16,7 @@ const errorWith = (err, key, value) => {
 	return err;
 };
 const {
+	FORMER_SEEDER_LOGINS,
 	SEED_COMMIT_SUBJECT,
 	isSeedCommitMessage,
 	classifySeedBranch,
@@ -242,6 +243,81 @@ assert.strictEqual(
 	false,
 	"file proof never overrides a foreign committer",
 );
+
+// The shape GitHub returns for an App installation's API commit (read back from
+// the governance App's own branches, 2026-12-23): committer `web-flow`, author
+// the App's bot, verified. All three are needed.
+const appCommit = (over = {}) =>
+	seedCommit(autoSeedSubject, {
+		committerLogin: "web-flow",
+		authorLogin: SEEDER,
+		...over,
+	});
+const onlyApp = (over, extra = {}) =>
+	classifySeedBranch({
+		aheadBy: 1,
+		commits: [appCommit(over)],
+		seederLogin: SEEDER,
+		...extra,
+	});
+assert.strictEqual(
+	onlyApp({}).safeToReplace,
+	true,
+	"the App's own signed commit must be rebuildable",
+);
+for (const [what, over] of [
+	["a person's web edit", { authorLogin: "human-dev" }],
+	["no author login", { authorLogin: null }],
+	["no signature", { verified: false }],
+]) {
+	assert.strictEqual(
+		onlyApp(over, {
+			files: [{ filename: "SECURITY.md", status: "added" }],
+			allowedPaths: SEED_PATHS,
+		}).safeToReplace,
+		false,
+		`web-flow with ${what} is not the seeder`,
+	);
+}
+
+// Branches the seeders left under the account they used before the App.
+{
+	const [FORMER] = FORMER_SEEDER_LOGINS;
+	const old = (files, over = {}, formerSeederLogins = FORMER_SEEDER_LOGINS) =>
+		classifySeedBranch({
+			aheadBy: 1,
+			commits: [
+				seedCommit(autoSeedSubject, {
+					committerLogin: FORMER,
+					verified: false,
+					...over,
+				}),
+			],
+			seederLogin: SEEDER,
+			formerSeederLogins,
+			files,
+			allowedPaths: SEED_PATHS,
+		});
+	const seedOnly = [{ filename: "SECURITY.md", status: "added" }];
+	const alsoCode = [...seedOnly, { filename: "src/a.py", status: "modified" }];
+	assert.strictEqual(old(seedOnly).safeToReplace, true);
+	assert.strictEqual(
+		old(alsoCode).safeToReplace,
+		false,
+		"a former identity still needs the path proof",
+	);
+	assert.strictEqual(
+		old(alsoCode, { verified: true }).safeToReplace,
+		false,
+		"a signature never replaces the path proof for a former identity",
+	);
+	assert.strictEqual(
+		old(seedOnly, {}, []).safeToReplace,
+		false,
+		"a caller that names no former identity trusts none",
+	);
+}
+
 v = classifySeedBranch({
 	aheadBy: 2,
 	commits: [
@@ -384,6 +460,7 @@ function stub({
 							verification: { verified: c.verified === true },
 						},
 						committer: c.committerLogin ? { login: c.committerLogin } : null,
+						author: c.authorLogin ? { login: c.authorLogin } : null,
 					})),
 					...(files ? { files } : {}),
 				},
@@ -475,6 +552,44 @@ const where = {
 	g = await assessSeedBranch({ github: s.github, ...where });
 	assert.strictEqual(g.action, "rebuild");
 	assert.strictEqual(g.sha, "abc123");
+
+	// The App's own branch as GitHub returns it → rebuild. An installation token
+	// cannot call /user, so the caller names the login and it is never looked up.
+	s = stub({ branchSha: "abc123", commits: [appCommit()] });
+	s.github.rest.users.getAuthenticated = async () => {
+		throw new Error("an installation token cannot call /user");
+	};
+	g = await assessSeedBranch({
+		github: s.github,
+		...where,
+		seederLogin: SEEDER,
+	});
+	assert.strictEqual(g.action, "rebuild");
+
+	// A branch left by the former identity → rebuild only when it is named.
+	const left = {
+		branchSha: "abc123",
+		commits: [
+			seedCommit(autoSeedSubject, {
+				committerLogin: FORMER_SEEDER_LOGINS[0],
+				verified: false,
+			}),
+		],
+		files: [{ filename: "SECURITY.md", status: "added" }],
+	};
+	for (const [formerSeederLogins, action] of [
+		[FORMER_SEEDER_LOGINS, "rebuild"],
+		[undefined, "skip"],
+	]) {
+		g = await assessSeedBranch({
+			github: stub(left).github,
+			...where,
+			seederLogin: SEEDER,
+			formerSeederLogins,
+			allowedPaths: SEED_PATHS,
+		});
+		assert.strictEqual(g.action, action);
+	}
 
 	// Branch with foreign work → skip.
 	s = stub({
@@ -706,6 +821,9 @@ const where = {
 	);
 	console.log(
 		"ok: unsigned seeder commits are proven by touching only seed paths (added/modified)",
+	);
+	console.log(
+		"ok: an App commit (web-flow committer, bot author, verified) is the seeder's; a former identity's branch needs the path proof",
 	);
 	console.log(
 		"ok: a seed PR declined for the same payload is not re-proposed; a changed payload is",

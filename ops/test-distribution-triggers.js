@@ -195,11 +195,14 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 		/selectSeedWrites\(payload, existingByPath, \{ managed \}\)/,
 		`${label}: replacement goes through the shared planner`,
 	);
+	// The App's token cannot reach a repository outside the org: reported, and no
+	// dispatch input promises to seed it (ops/test-seed-workflow-branch-guard.js).
 	assert.match(
 		text,
-		/classes\.extra_targets/,
-		`${label}: extra_targets outside the org are seeded`,
+		/for \(const full of classes\.extra_targets \|\| \[\]\)[\s\S]{0,700}NOT_SEEDED/,
+		`${label}: extra_targets outside the org are reported`,
 	);
+	assert.ok(!block.some((l) => /^ {6}extra_targets:/.test(l)));
 	console.log(
 		`ok: ${label} — dispatch only; dry-run (default) and seed modes; managed replacement; governance-distribution`,
 	);
@@ -742,6 +745,220 @@ function appTokenViolations(workflows) {
 	);
 	console.log(
 		`ok: ${found.length} create-github-app-token steps run in ${APP_TOKEN_ENV} and use client-id`,
+	);
+}
+
+// ── Org secret GH_TOKEN is read-only; every write mints an App token ────────
+// GH_TOKEN reads any Quantum-L9 repository and writes nothing. Each use is
+// listed here by job and step, so a new one is classified before it merges, and
+// a listed step may not write. Whatever writes takes a token of the governance
+// App that names its repositories and holds exactly the permissions listed.
+const READS_WITH_GH_TOKEN = [
+	"auto-seed-new-repo.yml admit: Observe the repository",
+	"profile-admission.yml admit: Clone the newborn, the factory, and its pinned compiler and catalog",
+	"registry-completeness.yml check: actions/github-script",
+	"repo-birth-bootstrap.yml register: Clone the newborn and the factory (full history)",
+];
+const TARGET = "inputs.target_repo || github.event.client_payload.repository";
+const SEED_PERMISSIONS = {
+	contents: "write",
+	"pull-requests": "write",
+	workflows: "write",
+	administration: "read",
+};
+const PR_HERE = {
+	repositories: ".github",
+	permissions: { contents: "write", "pull-requests": "write" },
+};
+const WRITE_TOKENS = {
+	"auto-seed-new-repo.yml": {
+		"seed: token": {
+			repositories: `\${{ ${TARGET} || '' }}`,
+			permissions: SEED_PERMISSIONS,
+		},
+		"admit: pr-token": PR_HERE,
+	},
+	// No repositories: the dispatch seeder sweeps the whole installation.
+	"seed-governance.yml": {
+		"seed: token": { repositories: null, permissions: SEED_PERMISSIONS },
+	},
+	"repo-birth-bootstrap.yml": {
+		"bootstrap: token": {
+			repositories: `\${{ ${TARGET} }}`,
+			permissions: { contents: "write", "pull-requests": "write" },
+		},
+		"bootstrap: settings-token": {
+			repositories: `\${{ ${TARGET} }}`,
+			permissions: { administration: "write" },
+		},
+		"bootstrap: dispatch-token": {
+			repositories: ".github",
+			permissions: { contents: "write" },
+		},
+		"register: pr-token": PR_HERE,
+	},
+	"profile-admission.yml": { "admit: pr-token": PR_HERE },
+};
+
+/** Every step under jobs:, as {job, name, text}; comments removed. */
+function workflowSteps(text) {
+	const lines = stripYamlComments(text).split("\n");
+	const steps = [];
+	let job = null;
+	for (const line of lines.slice(
+		lines.findIndex((l) => /^jobs:\s*$/.test(l)) + 1,
+	)) {
+		const header = jobHeader(line);
+		if (header) job = header;
+		else if (/^ {6}- /.test(line)) steps.push({ job, lines: [line] });
+		else if (steps.length && steps.at(-1).job === job)
+			steps.at(-1).lines.push(line);
+	}
+	return steps.map((step) => {
+		const body = step.lines.join("\n");
+		const key = (k) => {
+			const at = step.lines.find(
+				(l) => l.startsWith(`      - ${k}: `) || l.startsWith(`        ${k}: `),
+			);
+			return at ? yamlScalar(at.slice(at.indexOf(":") + 1)) : "";
+		};
+		return {
+			job: step.job,
+			id: key("id"),
+			name: key("name") || key("uses").split("@")[0],
+			text: body,
+		};
+	});
+}
+
+const GH_TOKEN_USE = /secrets(?:\.|\[\s*["'])GH_TOKEN\b/g;
+const uses = (text) => (text.match(GH_TOKEN_USE) || []).length;
+
+/** `file job: step` for every step that reads the org secret GH_TOKEN. */
+const ghTokenReads = (file, text) =>
+	workflowSteps(text)
+		.filter((step) => uses(step.text) > 0)
+		.map((step) => ({
+			at: `${file} ${step.job}: ${step.name}`,
+			text: step.text,
+		}));
+
+/** {`job: id`: {repositories, permissions}} for every App token step. */
+const mintedTokens = (text) =>
+	Object.fromEntries(
+		workflowSteps(text)
+			.filter((step) => step.text.includes("actions/create-github-app-token@"))
+			.map((step) => {
+				const inputs = [...step.text.matchAll(/^ {10}([a-z-]+): (.*)$/gm)].map(
+					(m) => [m[1], yamlScalar(m[2])],
+				);
+				return [
+					`${step.job}: ${step.id}`,
+					{
+						repositories: (inputs.find(([k]) => k === "repositories") || [
+							null,
+							null,
+						])[1],
+						permissions: Object.fromEntries(
+							inputs
+								.filter(([k]) => k.startsWith("permission-"))
+								.map(([k, v]) => [k.slice("permission-".length), v]),
+						),
+					},
+				];
+			}),
+	);
+
+{
+	const dir = path.join(root, ".github/workflows");
+	const files = fs
+		.readdirSync(dir)
+		.filter((name) => /\.ya?ml$/.test(name))
+		.sort();
+	const reads = files.flatMap((name) =>
+		ghTokenReads(name, read(`.github/workflows/${name}`)),
+	);
+	assert.deepStrictEqual(
+		reads.map((r) => r.at),
+		READS_WITH_GH_TOKEN,
+		"GH_TOKEN is read-only: classify a new use here, or mint an App token for a write",
+	);
+	// None sits outside a step, where the list above would not see it.
+	for (const name of files) {
+		const text = read(`.github/workflows/${name}`);
+		assert.strictEqual(
+			uses(stripYamlComments(text)),
+			ghTokenReads(name, text).reduce((n, r) => n + uses(r.text), 0),
+			`${name}: GH_TOKEN is read outside a step`,
+		);
+	}
+	const WRITES =
+		/\.(?:create|update|delete|merge|remove|replace|add|set)[A-Z]?\w*\(\{|\bgit\b[^\n]*\bpush\b/;
+	for (const r of reads)
+		assert.doesNotMatch(
+			r.text,
+			WRITES,
+			`${r.at} writes with the read-only GH_TOKEN`,
+		);
+	for (const [name, expected] of Object.entries(WRITE_TOKENS)) {
+		const text = read(`.github/workflows/${name}`);
+		assert.deepStrictEqual(
+			mintedTokens(text),
+			expected,
+			`${name}: App token scope`,
+		);
+		// Every script that is not a listed read runs on a token minted in its own job.
+		for (const step of workflowSteps(text)) {
+			const used = /^ {10}github-token: (.*)$/m.exec(step.text);
+			if (!used || used[1].includes("secrets.GH_TOKEN")) continue;
+			const id = (/^\$\{\{ steps\.([a-z-]+)\.outputs\.token \}\}$/.exec(
+				used[1],
+			) || [])[1];
+			assert.ok(
+				`${step.job}: ${id}` in expected,
+				`${name} ${step.job}: ${step.name} runs on ${used[1]}`,
+			);
+		}
+	}
+	for (const name of files) {
+		assert.doesNotMatch(
+			read(`.github/workflows/${name}`),
+			/openclaw-igorbot/,
+			`${name} names a retired credential source`,
+		);
+	}
+
+	// Controls: an unlisted use, a write on the read-only token and a widened
+	// permission are each seen.
+	const seed = read(".github/workflows/seed-governance.yml");
+	const back = seed.replace(
+		"github-token: ${{ steps.token.outputs.token }}",
+		"github-token: ${{ secrets.GH_TOKEN }}",
+	);
+	assert.notStrictEqual(back, seed, "control did not change its fixture");
+	const seen = ghTokenReads("seed-governance.yml", back);
+	assert.deepStrictEqual(
+		seen.map((r) => r.at),
+		["seed-governance.yml seed: actions/github-script"],
+	);
+	assert.match(seen[0].text, WRITES);
+	const wider = seed.replace(
+		"permission-administration: read",
+		"permission-administration: write",
+	);
+	assert.notDeepStrictEqual(
+		mintedTokens(wider),
+		WRITE_TOKENS["seed-governance.yml"],
+	);
+	assert.deepStrictEqual(
+		ghTokenReads(
+			"x.yml",
+			back.replace("secrets.GH_TOKEN", "secrets['GH_TOKEN']"),
+		).length,
+		1,
+	);
+	console.log(
+		`ok: GH_TOKEN is read by ${reads.length} read-only steps; every birth, seed and admission write mints a scoped App token`,
 	);
 }
 

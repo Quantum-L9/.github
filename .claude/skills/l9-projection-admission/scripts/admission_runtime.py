@@ -156,7 +156,14 @@ GH_TIMEOUT_S = float(os.environ.get("L9_ADMISSION_GH_TIMEOUT_S", "60"))
 LEGACY_TIMEOUT_S = float(os.environ.get("L9_ADMISSION_LEGACY_TIMEOUT_S", "900"))
 SLOW_S = 5.0
 _STARTED = time.monotonic()
-STATS: dict[str, int] = {"evaluations": 0, "reused": 0, "git": 0, "gh": 0, "legacy": 0}
+STATS: dict[str, int] = {
+    "evaluations": 0,
+    "reused": 0,
+    "settled": 0,
+    "git": 0,
+    "gh": 0,
+    "legacy": 0,
+}
 
 
 def progress(message: str) -> None:
@@ -1409,20 +1416,36 @@ def _memoized_release(
 
     The memo lives on the reader, so it is scoped to one invocation and to one set of
     GitHub records: the same release at the same resolved ``main_ref`` and ``ref`` commits is
-    not re-evaluated by a second entry point or a second recursive predecessor walk. A
-    working-copy read (``ref`` None) is never reused.
+    not re-evaluated by a second entry point or a second recursive predecessor walk. With no
+    reader (no token) the evidence is what those commits hold, so the memo lives in the open
+    invocation's reuse scope; without it every release re-evaluated all of its predecessors
+    and the work grew with the square of the release count. A working-copy read (``ref``
+    None) is never reused.
     """
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+
+    store = cac.current_reuse()
+    settled = store.table("settled") if store is not None else {}
+    if settled and ref is not None:
+        at = [_commit_of(Path(checkout), r) for r in (main_ref or MAIN_REF, ref)]
+        taken = settled.get((str(Path(checkout).resolve()), version, *at))
+        if taken is not None:
+            STATS["settled"] += 1
+            return _public_verdict(taken)
     STATS["evaluations"] += 1
     # F06: a replay or recording reader serves one release; the memo and every other release
     # go through the reader the entry point gave.
     github = getattr(github, "_l9_live", github)
     memo: dict[tuple[Any, ...], Verdict] | None = None
     key: tuple[Any, ...] | None = None
-    if github is not None and ref is not None:
-        try:
-            memo = github.__dict__.setdefault("_l9_verdicts", {})
-        except AttributeError:
-            memo = None
+    if ref is not None:
+        if github is None:
+            memo = store.table("offline_verdicts") if store is not None else None
+        else:
+            try:
+                memo = github.__dict__.setdefault("_l9_verdicts", {})
+            except AttributeError:
+                memo = None
         if memo is not None:
             try:
                 key = (
@@ -1431,7 +1454,7 @@ def _memoized_release(
                     _commit_of(Path(checkout), main_ref or MAIN_REF),
                     _commit_of(Path(checkout), ref),
                     MAIN_REF,
-                    _evidence_fingerprint(github),
+                    _evidence_fingerprint(github) if github is not None else (),
                 )
             except EvidenceUnavailable:
                 key = None
@@ -1463,6 +1486,42 @@ def _memoized_release(
     ):
         memo[key] = verdict
     return _public_verdict(verdict)
+
+
+def settle(checkout: Path, version: str, ref: str) -> None:
+    """Take *version* as ADMITTED at *ref* for the open invocation, without replaying it.
+
+    For a caller that has proven the release's packet and evidence are bytes main already
+    carried (``verify_released.settled``). The verdict binds what those bytes state: the
+    approved subject and the admission merge. Every other caller evaluates.
+    """
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+
+    store, commit = cac.current_reuse(), _commit_of(checkout, ref)
+    envelope = evidence_envelope(checkout, version, ref)
+    packets = _packet_texts(checkout, version, ref)
+    if store is None or commit is None or envelope is None or len(packets) != 1:
+        raise RuntimeInputError(f"{version} at {ref} cannot be taken as settled")
+    packet = json.loads(packets[0][1])
+    subject = packet["candidate_ref"]["commit"]
+    tree = semantics_tree(checkout, subject)
+    if tree is None:
+        raise RuntimeInputError(
+            f"{version}: its approved subject is not in the checkout"
+        )
+    key = (str(Path(checkout).resolve()), version, commit, commit)
+    store.table("settled")[key] = Verdict(
+        ADMITTED,
+        [],
+        False,
+        None,
+        packet=packets[0][0],
+        subject_commit=subject,
+        approved_tree=tree,
+        authority_ref=packet["authority_ref"],
+        merge_commit=envelope["merge_commit_sha"],
+        subject_digest=packet["candidate_digest"],
+    )
 
 
 def release_reader(

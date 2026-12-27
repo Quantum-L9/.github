@@ -11,7 +11,8 @@
 #                                 git here, never in the test phase; skipped
 #                                 when Core provides SEED_COMPOSER_ROOT)
 #   make validate  repo-validate  SHA pins and semantic-foundation closure (no
-#                                 starter suite)
+#                                 starter suite); in CI, also the
+#                                 projection-admission suite when it applies
 #   make check     repo-check     static subset: none (the SHA-pin audit runs
 #                                 once, in validate; tracked bytecode is a
 #                                 Core org check)
@@ -21,8 +22,13 @@
 #                                 it needs `make setup` first
 #
 # `make validate` no longer runs the starter suite; `make test` runs it once.
-# Core runs all four phases in order, so each check runs in exactly one
-# phase. Tracked Python bytecode is a Core org check, so repo-check does not
+# Core runs setup and check, in order, on a pull request and in the merge queue,
+# and validate and test nightly (l9-ci-core docs/test-phase-nightly.md), so each
+# check runs in exactly one phase. On a pull request that changes the Foundation or
+# the admission code, .github/workflows/projection-admission-tests.yml runs the
+# semantic closure and the admission suite. repo-validate also runs scripts/verify-pack.sh
+# (offline): it is the only gate on the recorded canonical CI ruleset. Tracked
+# Python bytecode is a Core org check, so repo-check does not
 # grow a local guard. The registration tool suites (register-birth, register-org-repository,
 # admit-profiles; ~170s, each re-runs the semantic validator over a copy of the
 # tree) run in .github/workflows/registration-e2e.yml when their inputs change,
@@ -74,10 +80,15 @@ preflight: ## Run preflight health check (read-only)
 	@bash scripts/preflight.sh
 
 # Local validate is the SHA-pin audit and semantic-foundation closure.
-# The projection-admission suite runs here only when GITHUB_ACTIONS is true.
+# The projection-admission suite runs here only in CI, and only when
+# ops/admission_suite_scope.py says so: every night. On a pull request Core does not
+# run this phase; the admission-suite job of projection-admission-tests.yml runs the
+# suite there. The tests that replay past releases are not in it: they run nightly in
+# repo-test (ops/test-admission-history.py).
 repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (no starter suite)
 	@set -euo pipefail; $(USE_VENV) \
 	bash ops/audit-sha-pins.sh; \
+	bash scripts/verify-pack.sh; \
 	if python3 -c 'import yaml' >/dev/null 2>&1; then \
 	  PY=python3; \
 	else \
@@ -86,9 +97,10 @@ repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (
 	  PY=.venv/bin/python; \
 	fi; \
 	"$$PY" scripts/validate-semantics.py; \
-	if [ "$${GITHUB_ACTIONS:-}" = true ]; then \
+	if [ "$${GITHUB_ACTIONS:-}" = true ] \
+	   && [ "$$("$$PY" ops/admission_suite_scope.py || echo run)" != skip ]; then \
 	  if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
-	    echo "repo-validate: shallow checkout; fetching full history for the release-history tests"; \
+	    echo "repo-validate: shallow checkout; fetching full history for the admission tests"; \
 	    git fetch --quiet --unshallow origin; \
 	  fi; \
 	  "$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests; \

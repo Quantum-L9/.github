@@ -1,10 +1,15 @@
 # Auto-labels PRs by changed path using .github/labeler.yml.
-# Read-only trigger (pull_request_target) with minimal permissions — never
-# executes PR branch code, only reads the diff and applies labels.
+# Trigger: pull_request, not pull_request_target. Since 2026-12-02 GitHub blocks
+# pull_request_target by default in public repositories unless an Actions event
+# policy allows it, and every run of this workflow under that trigger ended in
+# startup_failure with zero jobs (first 2026-12-03, run 47164472044).
+# The job runs only for same-repository pull requests: a fork's pull_request run
+# gets a read-only token and could not apply labels. No step checks out or runs
+# pull-request code; the action reads the changed-file list and applies labels.
 name: PR Labeler
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -18,6 +23,7 @@ concurrency:
 jobs:
   label:
     name: Apply path-based labels
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

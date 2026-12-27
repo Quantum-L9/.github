@@ -1,0 +1,94 @@
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [
+      "conformance_profiles"
+    ],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "495158144092566708b1c926078984bad6242b0b",
+    "admitted_semantics_tree": "4b6f49cd9d17aa97f654a611a2021631454f2681",
+    "adr": null,
+    "release": "v3.62.2",
+    "subject_commit": "495158144092566708b1c926078984bad6242b0b",
+    "tried": []
+  },
+  "base": "495158144092566708b1c926078984bad6242b0b",
+  "base_semantics": "495158144092566708b1c926078984bad6242b0b",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 50
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 9
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 33
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 32
+    },
+    "invariants": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 45
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 64
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 80
+    },
+    "source_classes": {
+      "changed": [
+        "conformance_profiles"
+      ],
+      "new": [],
+      "removed": [],
+      "unchanged": 42
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 183
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [
+    "source_classes:conformance_profiles"
+  ],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}

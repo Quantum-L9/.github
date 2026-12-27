@@ -1,0 +1,101 @@
+{
+  "admission_subjects": {
+    "canonical_sources": [],
+    "compiler_artifacts": [],
+    "composition_profiles": [],
+    "contracts": [],
+    "invariants": [],
+    "projection_profiles": [],
+    "schemas": [],
+    "source_classes": [
+      "conformance_profiles"
+    ],
+    "vocabulary_terms": []
+  },
+  "admitted_base": {
+    "admission_commit": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+    "admitted_semantics_tree": "2b26f847ee8bf613bb1b8cc54bbef710c1aa9a01",
+    "adr": null,
+    "release": "v3.60.0",
+    "subject_commit": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+    "tried": []
+  },
+  "base": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+  "base_semantics": "a30491ef6619ab0b2d629d494e86c475b3e0ff59",
+  "candidate": "WORKTREE",
+  "changed_derived_coordinates": [],
+  "gaps": [],
+  "identities": {
+    "canonical_sources": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 50
+    },
+    "compiler_artifacts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 9
+    },
+    "composition_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 33
+    },
+    "contracts": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 32
+    },
+    "invariants": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 45
+    },
+    "projection_profiles": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 64
+    },
+    "schemas": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 79
+    },
+    "source_classes": {
+      "changed": [
+        "conformance_profiles"
+      ],
+      "new": [],
+      "removed": [],
+      "unchanged": 42
+    },
+    "vocabulary_terms": {
+      "changed": [],
+      "new": [],
+      "removed": [],
+      "unchanged": 183
+    }
+  },
+  "required_dependencies": [],
+  "revisions": [
+    "source_classes:conformance_profiles"
+  ],
+  "schema": "l9.projection-admission-subject-closure/v1",
+  "scope": {
+    "declared_already_admitted": [],
+    "gaps": [],
+    "omitted": [],
+    "status": "pass",
+    "undeclared_revisions": []
+  },
+  "status": "pass",
+  "superseded": [],
+  "unclassified_changes": []
+}

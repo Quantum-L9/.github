@@ -25,7 +25,9 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
 OUT = Path(sys.argv[2]).resolve()
-START = sys.argv[3] if len(sys.argv) > 3 else ".claude/skills/l9-projection-admission/tests"
+START = (
+    sys.argv[3] if len(sys.argv) > 3 else ".claude/skills/l9-projection-admission/tests"
+)
 
 COUNTS: collections.Counter[str] = collections.Counter()
 TIMES: collections.Counter[str] = collections.Counter()
@@ -196,7 +198,9 @@ def main() -> int:
         "evaluate_release_calls": len(EVAL_TIMES),
         "evaluate_release_unique_keys": len(EVAL_KEYS),
         "evaluate_release_repeated_keys": sum(1 for n in EVAL_KEYS.values() if n > 1),
-        "evaluate_release_repeat_extra_calls": sum(n - 1 for n in EVAL_KEYS.values() if n > 1),
+        "evaluate_release_repeat_extra_calls": sum(
+            n - 1 for n in EVAL_KEYS.values() if n > 1
+        ),
         "evaluate_release_top_repeats": EVAL_KEYS.most_common(20),
         "func_totals": {
             name: {
@@ -205,7 +209,9 @@ def main() -> int:
             }
             for name, vals in FUNC_TIMES.items()
         },
-        "top_tests": sorted(TEST_TIMES, key=lambda r: float(r["seconds"]), reverse=True)[:20],
+        "top_tests": sorted(
+            TEST_TIMES, key=lambda r: float(r["seconds"]), reverse=True
+        )[:20],
         "top_classes": sorted(
             ({"class": k, "seconds": round(v, 3)} for k, v in by_class.items()),
             key=lambda r: r["seconds"],
@@ -215,7 +221,21 @@ def main() -> int:
         "error_ids": [t.id() for t, _ in result.errors],
     }
     OUT.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({k: payload[k] for k in ("wall_seconds", "tests_run", "failures", "errors", "was_successful")}, indent=2))
+    print(
+        json.dumps(
+            {
+                k: payload[k]
+                for k in (
+                    "wall_seconds",
+                    "tests_run",
+                    "failures",
+                    "errors",
+                    "was_successful",
+                )
+            },
+            indent=2,
+        )
+    )
     return 0 if result.wasSuccessful() else 1
 
 

@@ -77,6 +77,7 @@ else
     ops/test-continuous-sync-branch-guard.js \
     ops/test-distribution-triggers.js \
     ops/test-governance-pr-body.js \
+    ops/test-birth-bootstrap-workflow.js \
     ops/test-birth-registry-workflow.js \
     ops/test-org-admission-workflow.js \
     ops/test-registry-completeness.js \
@@ -111,6 +112,26 @@ if python3 ops/validate-settings.py && python3 ops/test-validate-settings.py; th
   PASS=$((PASS+1))
 else
   echo "❌ ops/validate-settings.py + ops/test-validate-settings.py"
+  FAIL=$((FAIL+1))
+fi
+
+# When `make validate` runs the projection-admission suite (needs PyYAML).
+if python3 ops/test-admission-suite-scope.py; then
+  echo "✅ ops/test-admission-suite-scope.py"
+  PASS=$((PASS+1))
+else
+  echo "❌ ops/test-admission-suite-scope.py"
+  FAIL=$((FAIL+1))
+fi
+
+# The projection-admission tests that replay this repository's own releases, each release
+# once. Core runs `make test` only at night, never on a pull request. They read the full
+# history, which the nightly's `make validate` has already fetched, and fail without it.
+if python3 ops/test-admission-history.py; then
+  echo "✅ ops/test-admission-history.py"
+  PASS=$((PASS+1))
+else
+  echo "❌ ops/test-admission-history.py"
   FAIL=$((FAIL+1))
 fi
 

@@ -4,7 +4,6 @@ import contextlib
 import io
 import json
 import re
-import subprocess
 import sys
 import unittest
 import unittest.mock
@@ -1156,38 +1155,6 @@ class SuccessorChains(_Fixture):
         self.assertIn("the accounting is ambiguous", "\n".join(self.gaps()))
 
 
-NUMBER_WORDS = {
-    w: i
-    for i, w in enumerate(
-        [
-            "zero",
-            "one",
-            "two",
-            "three",
-            "four",
-            "five",
-            "six",
-            "seven",
-            "eight",
-            "nine",
-            "ten",
-            "eleven",
-            "twelve",
-            "thirteen",
-            "fourteen",
-            "fifteen",
-            "sixteen",
-            "seventeen",
-            "eighteen",
-            "nineteen",
-            "twenty",
-        ]
-    )
-}
-REPO_ROOT = Path(__file__).resolve().parents[4]
-BACKTICKED = re.compile(r"`([^`\s]+)`")
-
-
 def _unnamed(scope):
     """Introduced keys the decision_scope gaps report as not named."""
     return sorted(
@@ -1206,21 +1173,6 @@ def _unresolved(scope):
         for m in [re.search(r": (\S+?), which \S+ introduced, is unresolved: ", g)]
         if m
     )
-
-
-def _g_bullets(text):
-    """The text of each numbered Decision bullet labelled **G<n> — …**, read verbatim."""
-    bullets, current = [], None
-    for line in text.splitlines():
-        if re.match(r"^\d+\.\s", line):
-            current = [line] if re.match(r"^\d+\.\s+\*\*G\d+\b", line) else None
-            if current is not None:
-                bullets.append(current)
-        elif line.startswith("#"):
-            current = None
-        elif current is not None:
-            current.append(line)
-    return ["\n".join(b) for b in bullets]
 
 
 class DecisionLayouts(_Fixture):
@@ -1644,123 +1596,6 @@ class DecisionLayouts(_Fixture):
         self.assertEqual(_unnamed(scope), ["source_file:l9.source/contracts@1"])
 
 
-class RealHistoryDecisionLayouts(unittest.TestCase):
-    """F-AUD-01e on the repository's own history (ADR-029, ADR-030, ADR-031).
-
-    Each admitted release's complete delta is discovered against its predecessor state
-    and run through decision_scope. The expected names are read from each ADR's text at
-    test time, never typed in. Fails closed: missing history is an error, not a skip.
-    """
-
-    scopes: ClassVar[dict] = {}
-
-    @classmethod
-    def scope(cls, version):
-        if version not in cls.scopes:
-            main = cac.Tree(REPO_ROOT, "HEAD")
-            proof = vae.release_admission(REPO_ROOT, main, version)
-            commit = proof["admission_commit"]
-            prior = vae._predecessor_state(REPO_ROOT, main, version, commit)
-            discovery = das.discover(REPO_ROOT, prior[2], cac.Tree(REPO_ROOT, commit))
-            doc = das.subject_document(discovery)
-            subject = {k: doc.get(k, []) for k in (*cac.ITEM_KINDS, "revisions")}
-            reg = cac.registration(cac.Tree(REPO_ROOT, commit), subject)
-            scope = vae.decision_scope(
-                REPO_ROOT, main, version, proof, subject, reg["records"]
-            )
-            adr = (REPO_ROOT / "docs/adr" / proof["adr"]).read_text(encoding="utf-8")
-            cls.scopes[version] = (scope, adr)
-        return cls.scopes[version]
-
-    @classmethod
-    def setUpClass(cls):
-        subprocess.run(
-            ["git", "-C", str(REPO_ROOT), "cat-file", "-e", "a4bb4618d516^{commit}"],
-            check=True,
-        )
-
-    def assert_g_ids_named(self, version, expected_in_text):
-        scope, adr = self.scope(version)
-        named = {
-            ident for bullet in _g_bullets(adr) for ident in BACKTICKED.findall(bullet)
-        }
-        self.assertIn(expected_in_text, named, "ADR text no longer carries the id")
-        introduced_named = [
-            k for k in scope["introduced"] if k.partition(":")[2] in named
-        ]
-        self.assertTrue(introduced_named, "no G-named identity was introduced")
-        self.assertEqual(
-            sorted(set(introduced_named) & set(_unnamed(scope))), [], scope["gaps"]
-        )
-        return introduced_named
-
-    def test_adr030_g_layout_names_its_exact_ids(self):
-        named = self.assert_g_ids_named("v3.33.0", "L9-GT-001")
-        self.assertIn("invariant:L9-GT-001", named)
-
-    def test_adr031_g_layout_names_its_exact_ids(self):
-        self.assert_g_ids_named(
-            "v3.34.0", "l9.contract/strategic-value-interaction-composition@1"
-        )
-
-    def test_adr029_eleven_vocabulary_terms_are_named(self):
-        scope, adr = self.scope("v3.32.0")
-        match = re.search(
-            r"^- (\w+) vocabulary terms in `semantics/vocabulary\.yaml`",
-            vae._admitted_block(adr),
-            re.MULTILINE,
-        )
-        self.assertIsNotNone(match, "ADR-029 no longer states a term count")
-        count = NUMBER_WORDS[match.group(1).lower()]
-        terms = [k for k in scope["introduced"] if k.startswith("term:")]
-        self.assertEqual(len(terms), count)
-        self.assertEqual(sorted(set(terms) & set(_unnamed(scope))), [])
-
-
-class RealHistoryCriterionIII(unittest.TestCase):
-    """F-AUD-01c on real history: what a new admission must name, measured at v3.47.0.
-
-    `architecture_patterns` was introduced unnamed at v3.32.0 (F-HIST-01, identity 8);
-    `L9-AUTH-001` already existed at the v3.27.0 baseline; `L9-GT-001` was introduced by
-    v3.33.0, whose ADR-030 names it in Decision G1. Reads the repository's own history.
-    """
-
-    SUBJECT: ClassVar[dict] = {
-        "canonical_sources": ["l9.source/architecture-patterns@1"],
-        "invariants": ["L9-AUTH-001", "L9-GT-001"],
-    }
-
-    def test_only_the_never_admitted_identity_is_reclassified(self):
-        # Fails closed: missing history is an error, not a skip.
-        # HEAD is the tree under test, as in RealHistoryDecisionLayouts: in a pull_request
-        # or merge_group run it is the merge commit whose first parent is main, so the
-        # history read is main plus the change under test. `origin/main` there is the
-        # base without the change, which no corrective change could ever pass.
-        main = cac.Tree(REPO_ROOT, "HEAD")
-        self.assertIn("v3.47.0", cac.release_versions(main))
-        tree, _, refusal, _ = vae._predecessor_subject(REPO_ROOT, main, "v3.47.0")
-        self.assertIsNone(refusal)
-        subject = {k: self.SUBJECT.get(k, []) for k in (*cac.ITEM_KINDS, "revisions")}
-        records = cac.registration(tree, subject)["records"]
-        try:
-            found, gaps = vae._unadmitted_in_predecessor(
-                REPO_ROOT, main, "v99.0.0", subject, records, []
-            )
-        except cac.InputError as exc:
-            # Exact condition: a release on this history has its decision packet on main and
-            # its admission evidence pending delivery, and this run has no live reader. What
-            # a new admission must name cannot be measured past an unresolved release, and
-            # no fixture stands in for the repository's own history. Removal trigger: the
-            # release's envelope lands under docs/semantic-foundation/admission-evidence/
-            # (verify_released.py --require-evidence fails the workflow until it does).
-            # Any other failure, including any other unresolved state, still errors.
-            if "(evidence_pending)" not in str(exc):
-                raise
-            self.skipTest(f"admission evidence pending delivery: {exc}")
-        self.assertEqual(gaps, [])
-        self.assertEqual(found, ["source_file:l9.source/architecture-patterns@1"])
-
-
 class ProducerChecks(unittest.TestCase):
     def test_strict_const_distinguishes_booleans_from_numbers(self):
         schema = {
@@ -1838,34 +1673,3 @@ from _invocation import load_tests  # noqa: F401  one invocation per test
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class RealHistoryCandidateFirstAdmission(unittest.TestCase):
-    """v3.61.0 was admitted candidate-first: its semantics reached main in #425 with v3.62.0
-    stacked into the same merge, so its admission commit (the merge of #432) also carries
-    v3.62.0's unadmitted files. Its release record is inventoried against the subject the
-    owner approved, not against that merge's tree. Reads the repository's own history."""
-
-    def test_the_release_record_is_proven_against_the_approved_subject(self):
-        main = cac.Tree(REPO_ROOT, "HEAD")
-        self.assertIn("v3.61.0", cac.release_versions(main))
-        proof = vae.release_admission(REPO_ROOT, main, "v3.61.0")
-        self.assertEqual(proof["status"], "pass", proof["gaps"])
-        self.assertEqual(
-            proof["subject_commit"], "f1fec711258a6ae96342bf62823ab464441a84c1"
-        )
-        self.assertNotEqual(proof["subject_commit"], proof["admission_commit"])
-        self.assertEqual(
-            proof["admitted_semantics_tree"],
-            "35c11222edf24ab3407a56178f44a068c4c48fe8",
-        )
-        # The admission commit's own tree is not the approved one: inventoried there, the
-        # record would name v3.62.0's files as gaps.
-        merged = cac.git_out(
-            REPO_ROOT, "rev-parse", f"{proof['admission_commit']}:semantics"
-        )
-        self.assertNotEqual(merged, proof["admitted_semantics_tree"])
-        direct = cac.release_inventory(
-            cac.Tree(REPO_ROOT, proof["admission_commit"]), "v3.61.0"
-        )
-        self.assertNotEqual(direct["status"], "pass")

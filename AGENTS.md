@@ -13,11 +13,15 @@ realization of one topology (`semantics/product_manifest.schema.yaml`). A
 manifest records what was resolved. Schemas check shape. The compiler carries
 out decisions recorded in these ledgers (`semantics/compiler_contract.yaml`).
 
-v3.5.0 admits two ProductKinds in `semantics/product_kinds.yaml`. A Node is
+`semantics/product_kinds.yaml` admits four ProductKinds. A Node is
 remote invocation with an independent runtime. A Dependency is installed and
 composed inside a consumer. SDK is not an admitted kind. Kind follows
 consumption and deployment. Archetypes specialize a kind:
 `semantics/node_archetypes.yaml` and `semantics/dependency_archetypes.yaml`.
+A Website is retrieved from the public web and published as a site artifact
+with no L9 runtime (ADR-058, `semantics/website_archetypes.yaml`). A Service
+is an independent runtime used directly at an endpoint it operates, outside
+the Constellation (ADR-059, `semantics/service_archetypes.yaml`).
 The only departure is `product_kinds.yaml#kind_exceptions`, which v3.21.0
 admits for the hosted Memory Dependency alone (ADR-011, amendment of
 2026-10-14). It binds by exact product and repository, and RC-029 pins it.
@@ -65,6 +69,8 @@ distribution plane. That plane does not own product meaning. Its map is
 | `semantics/product_kinds.yaml` | Admitted kinds and how kind is determined |
 | `semantics/node_archetypes.yaml` | Architecture obligations for a Node |
 | `semantics/dependency_archetypes.yaml` | Architecture obligations for a Dependency |
+| `semantics/website_archetypes.yaml` | Architecture obligations for a Website |
+| `semantics/service_archetypes.yaml` | Architecture obligations for a Service |
 | `semantics/identity_model.yaml` | Identity dimensions and resolution |
 | `semantics/identity_assertion.schema.yaml` | Shape of a resolved identity assertion |
 | `semantics/actor_registry.yaml` | Canonical ActorIdentity IDs and typed historical aliases |
@@ -171,3 +177,20 @@ Its gate, `scripts/check_admission_closure.py` inside the skill, reports the
 highest rung reached: `INCOMPLETE`, `REGISTERED`, `RELEASED_CANDIDATE`,
 `ADMITTED` or `DOWNSTREAM_USABLE`. The gate is evidence. It never admits
 anything itself.
+
+> **2026-12-24 correction (additive; this file is append-only).**
+> "Repository execution" above says "Core runs all four phases in order" and that
+> `make validate` is the SHA-pin audit and semantic-foundation closure gate. Both
+> are superseded.
+>
+> - On a pull request and in the merge queue Core runs `make setup`,
+>   `make validate` and `make check`, in order. It runs `make test` nightly, not
+>   on a pull request (`l9-ci-core` `docs/test-phase-nightly.md`;
+>   `rulesets/README.md` "What it blocks").
+> - `make validate` also runs `scripts/verify-pack.sh`. That script is the only
+>   gate on the recorded canonical CI ruleset
+>   (`rulesets/l9-canonical-ci-required.json`): its targets, required workflow,
+>   required check, pull-request rule and bypass actors. It reads the recorded
+>   file only, never the live ruleset.
+> - `make check` runs no audit of its own; the SHA-pin audit runs once, in
+>   `make validate` (`Repo.mk`, pinned by `ops/test-phase-partition.js`).

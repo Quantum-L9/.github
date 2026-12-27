@@ -61,9 +61,12 @@ const SOURCE_SHA = "f".repeat(40);
 const SYNC_LOGIN = `${APP_SLUG}[bot]`;
 const SYNC_COMMIT_SUBJECT_RE =
 	require("./seed-branch-safety.js").SYNC_COMMIT_SUBJECT;
+// As GitHub returns an App installation's API commit: signed by GitHub, so
+// web-flow commits it and the App's bot is the author.
 const SYNC_COMMIT = {
 	message: "chore(governance): sync 2 org-managed file(s)",
-	committer: SYNC_LOGIN,
+	committer: "web-flow",
+	author: SYNC_LOGIN,
 	verified: true,
 };
 
@@ -74,7 +77,7 @@ const SYNC_COMMIT = {
  *
  * @param {object} o
  * @param {null|{sha:string, commits?:object[]}} [o.branch]  sync-branch state;
- *   commits are `{message, committer, verified}`, oldest first
+ *   commits are `{message, committer, author, verified}`, oldest first
  * @param {number[]} [o.openPRs]  open PR numbers with head BRANCH
  * @param {string} [o.movesTo]    the branch moves here after the compare (race)
  * @param {object} [o.files]      consumer files; anything else 404s
@@ -162,6 +165,7 @@ function makeGithub({
 							verification: { verified: c.verified === true },
 						},
 						committer: c.committer ? { login: c.committer } : null,
+						author: c.author ? { login: c.author } : null,
 					})),
 				},
 			};
@@ -1530,6 +1534,10 @@ async function codeownersTeamScenarios() {
 		[
 			"the sync subject from another committer",
 			[{ ...SYNC_COMMIT, committer: "maintainer" }],
+		],
+		[
+			"the sync subject from a person's web edit",
+			[{ ...SYNC_COMMIT, author: "maintainer" }],
 		],
 		["two commits", [SYNC_COMMIT, SYNC_COMMIT]],
 	]) {

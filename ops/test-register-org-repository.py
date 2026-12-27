@@ -272,7 +272,13 @@ class RegisterOrgRepositoryTest(unittest.TestCase):
             ro.write_hashes = real
         self.assertEqual(self.birth.release_versions(checkout), before)
         self.assertEqual((checkout / ro.REGISTRY_PATH).read_bytes(), registry_before)
-        self.assertFalse((checkout / ro.RELEASES_PATH / f"v{before[-1][0]}.{before[-1][1]}.{before[-1][2] + 1}").exists())
+        self.assertFalse(
+            (
+                checkout
+                / ro.RELEASES_PATH
+                / f"v{before[-1][0]}.{before[-1][1]}.{before[-1][2] + 1}"
+            ).exists()
+        )
 
     def test_ambiguous_class_is_refused(self) -> None:
         checkout = copy_dotgithub(self.case)

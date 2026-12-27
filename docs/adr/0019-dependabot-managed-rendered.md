@@ -264,7 +264,9 @@ versions through the existing single builder.
     `outside_org`, the `@Quantum-L9/platform` token is omitted exactly as for
     a genuine negative, the other owners stay, and the repository is neither
     `UNRESOLVED_OWNER` nor `TEAM_LOOKUP_FAILED`. A failed or unreadable lookup
-    for an org repository still fails closed as above.
+    for an org repository still fails closed as above. Since 2026-12-23 only
+    `ops/sync-org-files.sh` seeds such a repository: the Actions seeders run on
+    an installation token that cannot reach it, and report it `NOT_SEEDED`.
 - **Self-config:** `.github` runs its own render.
   `ops/test-render-dependabot.js` asserts `.github/dependabot.yml` equals the
   render for this repository's root.

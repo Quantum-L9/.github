@@ -6,15 +6,15 @@
 # exact name, or when an archived repository is registered current. It is
 # observational: it never writes the registry and never opens a PR. Admission
 # stays an explicit decision — auto-seed-new-repo.yml's `admit` job proposes
-# the entry, and the owner's merge admits it.
+# the entry, and the owner's ADMIT-SUBJECT record, made before the merge, admits it.
 #
 # An unreadable listing is UNKNOWN and fails the job too: it is never
 # reported as complete.
 #
-# Auth: the org secret GH_TOKEN from the governance-distribution environment,
-# the same one auto-seed-new-repo.yml lists the organization with. The default
-# GITHUB_TOKEN of this repository cannot see the organization's private
-# repositories, so it would under-report. The deterministic logic is proven on
+# Auth: the org secret GH_TOKEN, a read-only token for every Quantum-L9
+# repository; this job only lists them. The default GITHUB_TOKEN of this
+# repository cannot see the organization's private repositories, so it would
+# under-report. The deterministic logic is proven on
 # every PR by ops/test-registry-completeness.js (the `make test` suite), so
 # this networked job runs only where that secret is available.
 name: Registry completeness
