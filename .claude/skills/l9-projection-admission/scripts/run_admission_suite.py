@@ -33,7 +33,6 @@ from typing import Any
 SCHEMA = "l9.projection-admission-suite-report/v1"
 SUITE = ".claude/skills/l9-projection-admission/tests"
 REPORT_FILE = "admission-suite-report.json"
-ROOT = Path(__file__).resolve().parents[4]
 #: The only outcomes that leave the exit code 0, as unittest judges a run.
 GOOD = ("passed", "skipped", "expected_failure")
 
@@ -146,12 +145,14 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--report", type=Path, help="run the suite and write this file")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     args = parser.parse_args(argv)
+    # Here, not at import: consumers load these scripts from a copy outside a checkout.
+    root = Path(__file__).resolve().parents[4]
     try:
         if args.list:
-            print(json.dumps(sorted(test.id() for test in load(ROOT))))
+            print(json.dumps(sorted(test.id() for test in load(root))))
             return 0
-        revision, tree = (_git(ROOT, "rev-parse", r) for r in ("HEAD", "HEAD^{tree}"))
-        outcomes, details = run(ROOT, args.jobs)
+        revision, tree = (_git(root, "rev-parse", r) for r in ("HEAD", "HEAD^{tree}"))
+        outcomes, details = run(root, args.jobs)
     except SuiteUnreadable as exc:
         print(f"run_admission_suite: UNRESOLVED: {exc}", file=sys.stderr)
         return 2
