@@ -337,9 +337,9 @@ def compose(
     """The codes of one adapter's composition and, without any, what an ImplementationIR v4 records.
 
     *pins* is the distribution version the consumer pins for a product. A package is
-    {product_ref, version, manifest, manifest_digest, documents}: the manifest names each surface with the
-    ref and digest of its behavior document, manifest_digest is the digest recorded for it, and documents
-    holds the behavior documents by ref.
+    {product_ref, version, manifest, manifest_digest, attests, documents}: manifest_digest is the digest
+    recorded for the manifest, attests is what the manifest states of each surface, the ref and digest of its
+    behavior document, and documents holds the behavior documents by ref.
     """
     refusals: list[dict] = []
     unresolved: list[dict] = []
@@ -402,7 +402,7 @@ def compose(
 
     operations = []
     for op in declared["operations"]:
-        surface = _map(_map(manifest.get("surfaces")).get(op["surface"]))
+        surface = _map(_map(package["attests"]).get(op["surface"]))
         document = _map(package["documents"]).get(surface.get("behavior_contract_ref"))
         if document is None:
             unresolved.append(
@@ -665,6 +665,7 @@ def _sealed(package: dict) -> dict:
             package["documents"][surface["behavior_contract_ref"]]
         )
     package["manifest_digest"] = semantic_digest(manifest)
+    package["attests"] = manifest["surfaces"]
     return package
 
 
