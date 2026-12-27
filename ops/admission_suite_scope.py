@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Whether `make validate` runs the projection-admission suite in this CI run.
+"""Whether this CI run runs the projection-admission suite.
 
 The suite is .claude/skills/l9-projection-admission/tests. It runs:
 
 - every night, whole: Core's nightly calls `make validate` as a `schedule` event;
-- on a pull request or merge group that changes the admission code or a release record;
+- on a pull request that changes the admission code or a release record, in the
+  admission-suite job of .github/workflows/projection-admission-tests.yml;
 - on any other event, or when the answer cannot be established.
 
 It does not run on a pull request or merge group that changes none of those files,
@@ -15,9 +16,9 @@ ops/test-admission-history.py, in `make test`, every night.
 The files are ops/admission-suite-paths.txt, read as the change has it and as its base
 has it. A path either names counts, so a change cannot shorten the list it is judged by.
 
-The suite stays in the validate phase, not in `make test`: an admission is proven
-only by Core's receipt for its own pull request (check_admission_closure.py
-`core_receipt_verdict`), and Core runs no test phase on a pull request.
+Core runs neither `make validate` nor `make test` on a pull request, so the job's report
+is what proves the suite before an admission merges (check_admission_closure.py
+`admission_run_verdict`).
 
 Prints `run` or `skip` on stdout and the reason on stderr. Observational.
 """

@@ -11,7 +11,10 @@ writes that file for one candidate head, so the envelope is never assembled by h
    (``admission_runtime.RestGitHub.core_evidence``): the run attempt, its jobs, the job
    log, Core's workflow definition and its ancestry, the tested merge commit, and Core's
    receipt artifact with its archive;
-3. it writes the envelope, marked ``recorded: true``, to the path the caller names.
+3. when Core's log says it left ``make validate`` to its nightly, it adds the same records of
+   this repository's admission run on the head (``cac.ADMISSION_RUN``) with its report, as
+   ``admission_run``: that run is then what proves the admission suite;
+4. it writes the envelope, marked ``recorded: true``, to the path the caller names.
 
 It is observational: every request is ``gh api --method GET`` (the token is ``gh``'s own,
 from the environment; this tool never reads or prints it). It judges nothing. Whether the
@@ -27,8 +30,8 @@ whole and names the candidate head:
   request for another revision;
 - exit 2: a record could not be read or is incomplete: a failed or malformed read, a
   truncated listing, an empty job log, no single ``CORE_SHA`` or ``REVISION`` in the log,
-  no receipt artifact of the attempt, an expired artifact, an archive that does not hash
-  to its digest, or an output path that cannot be written or already exists.
+  no receipt artifact of the attempt (or report of the admission run), an expired
+  artifact, an archive that does not hash to its digest, or an output path that cannot be written or already exists.
 
   python3 capture_ci_evidence.py --head-sha <40-hex candidate head> --out ci.json [--pr N]
 """
@@ -60,13 +63,14 @@ class Unreadable(Exception):
     """A record the checker reads is missing, incomplete or could not be read."""
 
 
-def required_check(reader: rt.RestGitHub, head: str) -> dict[str, Any]:
-    """The latest run of the required check on *head*, completed and successful.
+def required_check(
+    reader: rt.RestGitHub, head: str, name: str = cac.CI_DEFAULT_REQUIREMENT["job"]
+) -> dict[str, Any]:
+    """The latest run of the check *name* on *head*, completed and successful.
 
     The same selection as ``RestGitHub.required_checks_passed``: the latest run (highest
     id) of the required job from GitHub Actions supersedes every earlier one.
     """
-    name = cac.CI_DEFAULT_REQUIREMENT["job"]
     runs = reader._paged(f"commits/{head}/check-runs", "check_runs")
     named = [
         run
@@ -137,14 +141,22 @@ def _complete(evidence: dict[str, Any], head: str, job_id: int) -> None:
             f"no tested_revision: the log of job {job_id} does not name exactly one "
             f"REVISION for a {run.get('event')} run"
         )
-    prefix = f"{cac.CORE_RECEIPT_ARTIFACT}{run.get('id')}-{run.get('run_attempt')}-"
+    _whole_artifacts(
+        evidence,
+        f"{cac.CORE_RECEIPT_ARTIFACT}{run.get('id')}-{run.get('run_attempt')}-",
+        "Core receipt",
+    )
+
+
+def _whole_artifacts(evidence: dict[str, Any], prefix: str, what: str) -> None:
+    """Refuse a run with no artifact named *prefix*, or one that is not whole."""
     receipts = [
         record
         for record in evidence["test_artifacts"]
         if str(record["artifact"].get("name") or "").startswith(prefix)
     ]
     if not receipts:
-        raise Unreadable(f"no Core receipt artifact named {prefix}* on the run")
+        raise Unreadable(f"no {what} artifact named {prefix}* on the run")
     for record in receipts:
         meta = record["artifact"]
         if meta.get("expired") is not False:
@@ -158,6 +170,58 @@ def _complete(evidence: dict[str, Any], head: str, job_id: int) -> None:
                 f"the archive of artifact {meta.get('id')} hashes to {actual}, "
                 f"the artifact names {meta.get('digest')}"
             )
+
+
+def admission_run(reader: rt.RestGitHub, head: str) -> dict[str, Any]:
+    """The admission run's records on *head*, in the shape ``ci_verification`` reads."""
+    path = cac.ADMISSION_RUN["workflow_path"]
+    check = required_check(reader, head, cac.ADMISSION_RUN["job"])
+    job = reader._get(f"actions/jobs/{check['id']}")
+    run_id, attempt = job.get("run_id"), job.get("run_attempt")
+    base = f"actions/runs/{run_id}/attempts/{attempt}"
+    run = reader._get(base)
+    text = reader._get_raw(f"actions/jobs/{check['id']}/logs").decode(
+        "utf-8", "replace"
+    )
+    if run.get("head_sha") != head:
+        raise NotQualified(f"run {run_id} is for {run.get('head_sha')}, not {head}")
+    if run.get("status") != "completed" or run.get("conclusion") != "success":
+        raise NotQualified(
+            f"the admission run {run_id} attempt {attempt} is {run.get('status')}/"
+            f"{run.get('conclusion')}, not completed/success"
+        )
+    revisions = sorted(set(cac._log_entries(cac._log_lines(text), "REVISION")))
+    if len(revisions) != 1:
+        raise Unreadable(
+            f"the log of job {check['id']} names {len(revisions)} REVISION, not exactly one"
+        )
+    jobs = reader._paged(f"{base}/jobs", "jobs")
+    report = f"{cac.ADMISSION_REPORT_ARTIFACT}{run_id}-{attempt}"
+    evidence: dict[str, Any] = {
+        "run": run,
+        "jobs": {"total_count": len(jobs), "jobs": jobs},
+        "job_log": {"job_id": check["id"], "text": text},
+        "workflow_definition": {
+            "repository": reader.repository,
+            "ref": head,
+            "content": reader._get(f"contents/{path}?ref={head}"),
+        },
+        "tested_revision": reader._get(f"git/commits/{revisions[0]}"),
+        "test_artifacts": [
+            {
+                "artifact": artifact,
+                "archive_base64": base64.b64encode(
+                    reader._get_raw(f"actions/artifacts/{artifact.get('id')}/zip")
+                ).decode(),
+            }
+            for artifact in reader._paged(
+                f"actions/runs/{run_id}/artifacts", "artifacts"
+            )
+            if artifact.get("name") == report
+        ],
+    }
+    _whole_artifacts(evidence, report, "admission suite report")
+    return evidence
 
 
 def capture(
@@ -178,6 +242,10 @@ def capture(
     check = required_check(reader, head)
     evidence = reader.core_evidence(check)
     _complete(evidence, head, check["id"])
+    lines = cac._log_lines(evidence["job_log"]["text"])
+    scope, _ = cac._core_scope(lines, evidence["run"].get("event"))
+    if cac._validate_deferred({"test_scope": scope}):
+        evidence["admission_run"] = admission_run(reader, head)
     evidence["recorded"] = True
     return evidence
 

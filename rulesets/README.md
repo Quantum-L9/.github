@@ -70,9 +70,9 @@ record can cover a standing entry. `agent_may_bypass` is `false`.
 `scripts/verify-pack.sh` admits a recorded bypass actor only when
 `bypass_policy.standing_entries` in that policy lists it for this file. Policy
 4.1.0 has no such list, so under it the only record that passes is `[]`. The
-script runs in `make validate`, which Core runs on every pull request. An entry
-is therefore added here only in a pull request that also amends org law, and
-that amendment needs the owner's authorization (`L9-ORG-007`).
+script runs in `make validate`, which Core runs every night, not on a pull
+request, so an entry org law does not list turns that night's run red. An entry
+is added here only in a pull request that also amends org law, and that amendment needs the owner's authorization (`L9-ORG-007`).
 
 **Live differs under policy 4.1.0.** Live carries `OrganizationAdmin` with
 `bypass_mode: always`, so an organization administrator can merge without the
