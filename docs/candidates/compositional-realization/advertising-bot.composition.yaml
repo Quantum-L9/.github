@@ -1,0 +1,154 @@
+# Qualification input, not product authority. It is what Advertising-Bot could declare on its adapter
+# urn:l9:advertising-bot-service:adapter:CoreDecisions:1.0 in place of implementation_ref. The product owner decides it.
+product_ref: l9.advertising-bot
+operations:
+- operation: change_settings
+  surface: change_settings
+  request: {parameter: request}
+  outcomes:
+  - provider_outcomes: [accepted]
+    outcome: judged
+    fields:
+      accepted: {const: true}
+      settings:
+        member: [settings]
+      grant:
+        member: [grant]
+  - provider_outcomes: [request_malformed, tenant_mismatch, changed_by_not_allowed, revision_not_next, account_change_not_allowed,
+      mode_not_allowed, above_service_ceiling]
+    outcome: judged
+    fields:
+      accepted: {const: false}
+      reason:
+        member: [reason]
+- operation: draft_campaign
+  surface: draft_campaign
+  request: {parameter: request}
+  outcomes:
+  - provider_outcomes: [drafted]
+    outcome: judged
+    fields:
+      accepted: {const: true}
+      plan:
+        member: [plan]
+      draft_hash:
+        member: [draft_hash]
+      reserve_minor:
+        member: [reserve_minor]
+      reserve_day_minor:
+        member: [reserve_day_minor]
+  - provider_outcomes: [request_malformed, tenant_mismatch, plan_already_started, landing_not_verified, creative_not_cleared,
+      evidence_expired, plan_not_holdable, exposure_not_bounded]
+    outcome: judged
+    fields:
+      accepted: {const: false}
+      reason:
+        member: [reason]
+- operation: authorize_launch
+  surface: authorize_launch
+  request: {parameter: request}
+  outcomes:
+  - provider_outcomes: [authorized]
+    outcome: judged
+    fields:
+      accepted: {const: true}
+      grant_revision:
+        member: [grant_revision]
+      reserve_minor:
+        member: [reserve_minor]
+      reserve_day_minor:
+        member: [reserve_day_minor]
+  - provider_outcomes: [request_malformed, stop_active, mode_not_live, tenant_mismatch, plan_already_started, grant_for_another_account,
+      grant_not_current, runs_past_grant, landing_not_verified, creative_not_cleared, plan_not_holdable, exposure_not_bounded,
+      approver_not_allowed, approval_different, approval_not_current, charges_too_old, cap_exceeded]
+    outcome: judged
+    fields:
+      accepted: {const: false}
+      reason:
+        member: [reason]
+- operation: advance_effect
+  surface: advance_effect
+  request: {parameter: request}
+  outcomes:
+  - provider_outcomes: [to_submitting_submit_once_keep, to_not_applied_none_release, to_submitted_read_back_keep, to_effect_unknown_read_back_keep,
+      to_stopping_unproven_pause_on_platform_keep, to_verified_ask_to_switch_on_keep, to_stopping_pause_on_platform_keep,
+      to_effect_unknown_tell_a_person_keep, to_submitted_tell_a_person_keep, to_applied_switch_on_once_keep, to_verified_tell_a_person_keep,
+      to_applied_watch_keep, to_applied_tell_a_person_keep, to_stopped_remove_and_await_bill_keep, to_settled_none_bill,
+      to_stopping_pause_on_platform_restore, to_settled_read_back_keep, to_closed_none_keep, to_not_applied_read_back_keep,
+      to_closed_without_effect_none_keep]
+    outcome: judged
+    fields:
+      accepted: {const: true}
+      state:
+        member: [state]
+      next_step:
+        member: [next_step]
+      reserved_minor:
+        member: [reserved_minor]
+  - provider_outcomes: [request_malformed, event_not_legal_in_state]
+    outcome: judged
+    fields:
+      accepted: {const: false}
+      reason:
+        member: [reason]
+- operation: judge_reading
+  surface: judge_reading
+  request: {parameter: request}
+  outcomes:
+  - provider_outcomes: [read]
+    outcome: judged
+    fields:
+      accepted: {const: true}
+      event:
+        member: [event]
+      billed_minor:
+        member: [billed_minor]
+  - provider_outcomes: [request_malformed]
+    outcome: judged
+    fields:
+      accepted: {const: false}
+      reason:
+        member: [reason]
+- operation: judge_limits
+  surface: judge_limits
+  request: {parameter: request}
+  outcomes:
+  - provider_outcomes: [stop_active, mode_not_live, approval_revoked, grant_not_current, landing_not_verified, campaign_over,
+      bill_above_reservation, total_cap_reached, daily_limit_passed, committed_above_cap]
+    outcome: judged
+    fields:
+      must_stop: {const: true}
+      because:
+        member: [because]
+      tell_a_person:
+        member: [tell_a_person]
+  - provider_outcomes: [may_go_on, nothing_to_stop]
+    outcome: judged
+    fields:
+      must_stop: {const: false}
+  - provider_outcomes: [request_malformed, tenant_mismatch]
+    outcome: unavailable
+- operation: derive_signals
+  surface: derive_signals
+  request: {parameter: request}
+  outcomes:
+  - provider_outcomes: [derived]
+    outcome: judged
+    fields:
+      progress: {const: derived}
+      signal:
+        member: [signal]
+      signal_id:
+        member: [signal, signal_id]
+  - provider_outcomes: [carried]
+    outcome: judged
+    fields:
+      progress: {const: carried}
+      carried:
+        member: [carried]
+  - provider_outcomes: [request_malformed, tenant_mismatch, not_attributed, conversions_not_verified]
+    outcome: judged
+    fields:
+      progress: {const: refused}
+      reason:
+        member: [reason]

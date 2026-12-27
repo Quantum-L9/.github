@@ -149,6 +149,7 @@ class Checker:
         ]
         self.refusals: list[dict] = []
         self.invalid_ports: set[str] = set()
+        self.prohibited: set[Any] = set()
         self.entries: list[dict] = []
         self.not_applicable: list[dict] = []
         self.unjudged: list[str] = []
@@ -261,6 +262,42 @@ class Checker:
                 judged.append((entry, matches[0]))
         return judged
 
+    def named_providers(self, key: str) -> set[Any]:
+        """The names of providers.allowed or providers.prohibited, compared without case."""
+        return {
+            _fold(name)
+            for e in _seq(_map(self.topology.get("providers")).get(key))
+            if _text(name := e.get("provider") if isinstance(e, dict) else e)
+        }
+
+    def check_prohibited(self) -> None:
+        """No adapter or entry, descriptive or not, may name a prohibited provider."""
+        same = [
+            {_fold(ref), _fold(technology)}
+            for ref, binding in self.bindings.items()
+            if _text(
+                technology := _map(_map(binding).get("provider")).get("technology")
+            )
+        ]
+
+        def known_as(names: set[Any]) -> set[Any]:
+            return names.union(*(pair for pair in same if pair & names))
+
+        prohibited = known_as(self.named_providers("prohibited"))
+        holders = [
+            (e, ("provider", "provider_ref"))
+            for e in _entries(self.topology.get("adapters"), ADAPTER_GROUPS)
+        ] + [
+            (e, ("technology_ref", "provider_binding_ref"))
+            for e in _entries(self.topology.get("bindings"), ("provider_bindings",))
+        ]
+        for holder, keys in holders:
+            names = {_fold(holder.get(k)) for k in keys if _text(holder.get(k))}
+            if known_as(names) & prohibited:
+                at = holder.get("adapter_ref") or holder.get("id")
+                self.refuse("provider_prohibited", at)
+                self.prohibited.add(at)
+
     def resolve_binding(
         self, entry: dict, adapter: dict
     ) -> tuple[dict | None, list[str], list[str]]:
@@ -304,16 +341,7 @@ class Checker:
                 refuse("provider_name_contradicted", adapter["adapter_ref"])
             else:
                 codes.append("provider_name_unconfirmed")
-        providers = _map(self.topology.get("providers"))
-        allowed, prohibited = (
-            {
-                _fold(name)
-                for e in _seq(providers.get(k))
-                if _text(name := e.get("provider") if isinstance(e, dict) else e)
-            }
-            for k in ("allowed", "prohibited")
-        )
-        if not identity & allowed or identity & prohibited:
+        if not identity & self.named_providers("allowed"):
             codes.append("provider_not_permitted")
         if profile in self.profiles and profile not in _seq(
             binding.get("deployment_profiles")
@@ -326,6 +354,8 @@ class Checker:
     ) -> None:
         """One entry of the answer; with an invalid input it has no result to report."""
         codes = set(invalid)
+        if where["adapter_ref"] in self.prohibited:
+            codes.add("provider_prohibited")
         if where["port_ref"] in self.invalid_ports:
             codes.add("capability_list_invalid")
         if codes:
@@ -370,6 +400,7 @@ class Checker:
 
     def check_providers(self) -> None:
         self.check_capability_lists()
+        self.check_prohibited()
         judged = self.judged_entries()
         for entry, adapter in judged:
             self.judge(entry, adapter)
@@ -510,6 +541,7 @@ CODES = {
         "provider_binding_ambiguous",
         "provider_binding_class_invalid",
         "provider_name_contradicted",
+        "provider_prohibited",
         "deployment_profile_undefined",
         "server_version_invalid",
     },

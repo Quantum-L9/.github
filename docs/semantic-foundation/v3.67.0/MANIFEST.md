@@ -4,7 +4,7 @@ Release status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted)
 
 ## Install surface
 
-The release contains **154** canonical semantic YAML files:
+The release contains **155** canonical semantic YAML files:
 - `semantics/actor_registry.yaml`
 - `semantics/affected_strategic_closure.schema.yaml`
 - `semantics/architecture_break_test_composition.schema.yaml`
@@ -91,6 +91,7 @@ The release contains **154** canonical semantic YAML files:
 - `semantics/implementation_ir.schema.yaml`
 - `semantics/implementation_ir_v2.schema.yaml`
 - `semantics/implementation_ir_v3.schema.yaml`
+- `semantics/implementation_ir_v4.schema.yaml`
 - `semantics/invariants.yaml`
 - `semantics/ir_catalog.yaml`
 - `semantics/law_ir.schema.yaml`
@@ -162,7 +163,7 @@ The release contains **154** canonical semantic YAML files:
 
 ## Decision records
 
-The release contains **61** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-060 and ADR-062, which are Proposed. ADR-062 is the one this release adds. ADR-061 belongs to a parallel candidate.
+The release contains **62** accepted ADRs plus the ADR index under `docs/adr/`. SC-008 counts every `ADR-*.md`; the count includes ADR-062, which this release adds and which is Proposed.
 
 ## Semantic changes
 
@@ -172,9 +173,8 @@ Checks: `scripts/validate-semantics.py` extends RC-055 with the entry's rules, c
 
 ## Lineage
 
-- Base: v3.65.0, on `main` `c5899802a670359742b71132445a5bec635e25eb`. Its record says not admitted; the highest admitted release is v3.64.0.
-- v3.66.0 is left for the parallel candidate of FND-COMPOSITIONAL-REALIZATION-01.
+- Base: the v3.66.0 candidate (`Quantum-L9/.github` #478, head `1b1933b7c`). Neither it nor v3.65.0 has an admission record. The highest admitted release is v3.64.0.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.65.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.66.0/`, preserved unchanged.
