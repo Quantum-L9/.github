@@ -37,7 +37,7 @@ jobs:
       contains(fromJSON('["OWNER", "MEMBER"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: admission-evidence
+    environment: governance-distribution
     concurrency:
       group: registry-admission-${{ github.event.issue.number }}
       cancel-in-progress: false
@@ -69,17 +69,17 @@ jobs:
       # The steps below run only for a new decision. A comment on another pull request, such
       # as a release's own decision pull request, has nothing to do here and ends green.
       #
-      # The credential that delivers admission evidence (projection-admission-tests.yml).
+      # The governance App, as in projection-admission-tests.yml (docs/DISTRIBUTION.md).
       # The default token cannot do this: a commit it pushes starts no checks, and the
       # required check must run on the commit that carries the packet.
       - name: Require the write credential
         if: steps.judge.outputs.planned == 'true'
         env:
-          APP_ID: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
-          HAS_KEY: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY != '' }}
+          APP_ID: ${{ vars.GOVERNANCE_APP_ID }}
+          HAS_KEY: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY != '' }}
         run: |
           if [ -z "$APP_ID" ] || [ "$HAS_KEY" != "true" ]; then
-            echo "::error::The decision is valid but cannot be recorded: environment 'admission-evidence' needs variable ADMISSION_EVIDENCE_APP_ID and secret ADMISSION_EVIDENCE_APP_PRIVATE_KEY. Record it by hand with the skill's materialize_packet.py, or add the credential and re-run this job."
+            echo "::error::The decision is valid but cannot be recorded: environment 'governance-distribution' needs variable GOVERNANCE_APP_ID and secret GOVERNANCE_APP_PRIVATE_KEY. Record it by hand with the skill's materialize_packet.py, or add the credential and re-run this job."
             exit 1
           fi
 
@@ -88,8 +88,8 @@ jobs:
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
-          client-id: ${{ vars.ADMISSION_EVIDENCE_APP_ID }}
-          private-key: ${{ secrets.ADMISSION_EVIDENCE_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.GOVERNANCE_APP_ID }}
+          private-key: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
