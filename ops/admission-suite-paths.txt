@@ -1,0 +1,18 @@
+# What the projection-admission suite is run for, read by ops/admission_suite_scope.py.
+# One entry per line: `dir/**` or one exact file; a leading `!` takes paths back out.
+# The base revision's copy counts too, so a change cannot shorten the list it is judged by.
+
+# The admission code, its tests, and what decides or launches the suite.
+.claude/skills/l9-projection-admission/**
+.github/workflows/projection-admission-tests.yml
+ops/admission-suite-paths.txt
+ops/admission_suite_scope.py
+Repo.mk
+
+# An admission needs this suite's report from its own pull request before it merges: a pull request that adds or changes a release record, or holds only the candidate
+# record until the owner decides.
+docs/semantic-foundation/**
+docs/candidates/**
+
+# Evidence alone changes no code and no record; verify_released.py --corroborate judges it.
+!docs/semantic-foundation/admission-evidence/**

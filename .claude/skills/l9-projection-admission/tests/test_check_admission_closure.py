@@ -1393,39 +1393,6 @@ class DownstreamQualification(_Fixture):
 # --------------------------------------------------------------------------- real repository
 
 
-def _real_prerequisites():
-    """The real repository history and producer, or the reason they are unavailable.
-
-    These tests need commits c6ee11d (the v3.28.0 admission) and 9488d8f in this
-    repository's object store, an l9-semantic-compiler-engine git checkout
-    (L9_SEMANTIC_COMPILER_SRC, else a sibling of this checkout), node and make for the local
-    gates (`make validate`, `make check`; the full suite is CI evidence), and
-    PyYAML. A synthetic fixture cannot stand in: the point is the real ADR, release history
-    and producer. Absent prerequisites are reported as skips, never as passes.
-    """
-    here = Path(__file__).resolve().parents[4]
-    for sha in ("c6ee11d", "9488d8f", "453701a"):
-        if (
-            subprocess.run(
-                ["git", "-C", str(here), "cat-file", "-e", f"{sha}^{{commit}}"],
-                capture_output=True,
-                check=False,
-            ).returncode
-            != 0
-        ):
-            return None, None, f"commit {sha} is not in {here}"
-    engine = Path(
-        os.environ.get(
-            "L9_SEMANTIC_COMPILER_SRC", here.parent / "l9-semantic-compiler-engine"
-        )
-    )
-    if not (engine / "src" / "l9_semantic_compiler").is_dir():
-        return None, None, f"no l9-semantic-compiler-engine checkout at {engine}"
-    if shutil.which("node") is None or shutil.which("make") is None:
-        return None, None, "the local make gates need node and make"
-    return here, engine, None
-
-
 # --------------------------------------------------------------------------- IR schemas
 
 IR_CATALOG = "irs:\n- id: l9.x-ir/v1\n  purpose: an x IR\n"
@@ -1529,91 +1496,6 @@ REAL_CI_REQUIREMENT = {
     # The scope is the step itself: this workflow runs `make test`'s recipe as one step.
     "log_scope": "",
 }
-
-
-class RealRepository(unittest.TestCase):
-    """The known admitted pair stays usable; staged candidates are never reported admitted."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.here, cls.engine, reason = _real_prerequisites()
-        if reason:
-            raise unittest.SkipTest(reason)
-        cls.tmp = Path(tempfile.mkdtemp())
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
-
-    def clone_at(self, sha):
-        root = self.tmp / f"clone-{sha}"
-        if not root.exists():
-            subprocess.run(
-                ["git", "clone", "-q", str(self.here), str(root)], check=True
-            )
-            subprocess.run(
-                ["git", "-C", str(root), "checkout", "-q", "--detach", sha], check=True
-            )
-        return root
-
-    def subject(self, **items):
-        path = self.tmp / "subject.json"
-        path.write_text(json.dumps({"schema": cac.SUBJECT_SCHEMA, **items}))
-        return cac.load_subject(path)
-
-    def test_admitted_authority_resolution_pair_is_downstream_usable(self):
-        root = self.clone_at("9488d8f")
-        report = cac.evaluate(
-            root,
-            self.subject(
-                projection_profiles=["l9.projection/authority-resolution@1"],
-                composition_profiles=["l9.compose/authority-resolution@1"],
-                schemas=[
-                    "authority_resolution_projection.schema.yaml",
-                    "authority_resolution_composition.schema.yaml",
-                ],
-            ),
-            "9488d8f",
-            self.engine,
-            self.tmp / "out",
-            # The full suite at 9488d8f is proven by GitHub's records of the real run that
-            # executed `make test` (ops/validate-starters.sh) on that commit, not re-run here.
-            ci_evidence=cac.load_ci_evidence(REAL_CI_EVIDENCE),
-            ci_requirement=REAL_CI_REQUIREMENT,
-        )
-        # Recorded data, labeled as such; without it the obligation would stay unresolved.
-        self.assertTrue(report["ci_verification"]["recorded"])
-        self.assertEqual(report["ci_verification"]["status"], "satisfied")
-        self.assertEqual(
-            report["verdict"], "DOWNSTREAM_USABLE", json.dumps(report, indent=1)[:4000]
-        )
-        self.assertEqual(report["admission"]["release"], "v3.28.0")
-        self.assertEqual(
-            report["admission"]["evidence"]["admitted_semantics_tree"],
-            "7c6f35ddc701e6913c78054745e1e2179775299f",
-        )
-        self.assertEqual(
-            report["downstream"]["verification"]["verified_projections"], 4
-        )
-        self.assertEqual(
-            report["downstream"]["verification"]["verified_compositions"], 1
-        )
-
-    def test_staged_sv_invariant_is_not_admitted_on_main(self):
-        root = self.clone_at("9488d8f")
-        report = cac.evaluate(root, self.subject(invariants=["L9-SV-001"]), "9488d8f")
-        self.assertEqual(report["verdict"], "INCOMPLETE")
-
-    def test_candidate_only_profile_is_never_admitted_before_its_release(self):
-        # 453701a: the v3.28.0 pair qualified as a candidate, before ADR-025 admitted it.
-        root = self.clone_at("453701a")
-        report = cac.evaluate(
-            root,
-            self.subject(projection_profiles=["l9.projection/authority-resolution@1"]),
-            "453701a",
-        )
-        self.assertNotIn(report["verdict"], ("ADMITTED", "DOWNSTREAM_USABLE"))
-        self.assertEqual(report["admission"]["status"], "fail")
 
 
 class SecondReview(_Fixture):

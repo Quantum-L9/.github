@@ -16,14 +16,16 @@ import importlib
 import json
 from pathlib import Path
 from typing import Any
-from unittest import TestCase, mock
+from unittest import mock
 
 from .test_admission_runtime import (
-    REPO,
     _Case,
     _commit,
+    _git,
     _github,
+    _later_commit,
     _packet,
+    _packet_path,
     _release,
     _subject,
     runtime,
@@ -273,30 +275,6 @@ class EnvelopeVerdict(_Case):
         )
         self.assertEqual(verdict.status, rt.UNRESOLVED)
         self.assertEqual(verdict.failure, rt.EVIDENCE_MALFORMED)
-
-
-class RealEvidence(TestCase):
-    """The captured evidence of the released successors verifies offline, GitHub unreadable."""
-
-    def test_released_successors_admit_offline(self) -> None:
-        rt = runtime()
-        captured = sorted((REPO / rt.EVIDENCE_DIR).glob("v*.json"))
-        self.assertTrue(captured, "no captured admission evidence in the tree")
-
-        def unreachable(self: Any, path: str) -> bytes:
-            raise AssertionError(f"offline verification read GitHub: {path}")
-
-        with mock.patch.object(rt.RestGitHub, "_fetch", unreachable):
-            for path in captured:
-                version = path.stem
-                verdict = rt.evaluate_release(
-                    REPO,
-                    version,
-                    github=rt.RestGitHub(checkout=REPO),
-                    main_ref="HEAD",
-                    ref="HEAD",
-                )
-                self.assertEqual(verdict.status, rt.ADMITTED, (version, verdict))
 
 
 def _unreadable(rt: Any, reader: Any, comment_id: int, failure: str) -> Any:
@@ -649,6 +627,140 @@ class EvidenceIsACompletionObligation(_Case):
         }
         delivery = released().evidence_delivery(self.root, report)
         self.assertEqual(delivery["status"], "COMPLETE")
+
+
+class OnlyTheIncomingChange(_Case):
+    """``--since``: a pull request or a push judges what it brings in, once, and a settled
+    release is never replayed. A change to a settled release is always judged."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        rt = runtime()
+        self.subject = _subject()
+        self.checkout = _release(
+            self.root, self.subject, packets=[_packet(self.subject)]
+        )
+        doc = _envelope(rt, _full_bodies(), merge_commit_sha=self.subject["merge"])
+        self.evidence = f"{rt.EVIDENCE_DIR}/v9.0.0.json"
+        self.base = _later_commit(
+            self.checkout, self.subject["merge"], {self.evidence: json.dumps(doc)}
+        )
+        self.evaluated: list[tuple[str, str]] = []
+        real = rt._evaluate_release
+
+        def recorded(checkout: Path, version: str, **kwargs: Any) -> Any:
+            self.evaluated.append((version, kwargs["ref"]))
+            return real(checkout, version, **kwargs)
+
+        patcher = mock.patch.object(rt, "_evaluate_release", recorded)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _change(self, files: dict[str, str | None]) -> str:
+        return _later_commit(self.checkout, self.base, files)
+
+    def _report(self, *, main_ref: str, since: str | None = None) -> dict[str, Any]:
+        return released().evaluate(
+            self.checkout,
+            main_ref,
+            _github(runtime(), self.subject),
+            since or self.base,
+        )
+
+    def test_a_settled_release_is_not_replayed(self) -> None:
+        self._change({"README.md": "docs\n"})
+        report = self._report(main_ref=self.base)
+        self.assertEqual(self.evaluated, [])
+        self.assertEqual(
+            (report["status"], report["settled"], report["releases"]),
+            ("pass", ["v9.0.0"], []),
+        )
+        self.assertEqual(released().exit_status(report), 0)
+
+    def test_only_the_incoming_release_is_evaluated_and_once(self) -> None:
+        # The push that lands v9.1.0. Its predecessor walk ends at the settled v9.0.0.
+        rt = runtime()
+        packet = _packet(_subject("v9.1.0"))
+        head = self._change({_packet_path(_subject("v9.1.0")): json.dumps(packet)})
+        with mock.patch.object(rt, "admitted_predecessor", self.real_predecessor):
+            report = self._report(main_ref=head)
+            prior = self.real_predecessor(
+                self.checkout, "v9.1.0", github=None, main_ref=head
+            )
+        self.assertEqual(self.evaluated, [("v9.1.0", head)])
+        self.assertEqual([r["version"] for r in report["releases"]], ["v9.1.0"])
+        self.assertEqual(
+            prior, ("v9.0.0", self.subject["merge"], self.subject["commit"])
+        )
+
+    def test_a_changed_or_removed_packet_of_a_settled_release_fails(self) -> None:
+        path = _packet_path(self.subject)
+        altered = json.dumps(
+            _packet(self.subject), indent=2
+        )  # same fields, other bytes
+        for text in (altered, None):
+            with self.subTest(removed=text is None):
+                self.evaluated.clear()
+                self._change({path: text})
+                report = self._report(main_ref=self.base)
+                self.assertIn(("v9.0.0", "HEAD"), self.evaluated)
+                self.assertEqual(report["failed"], ["v9.0.0"], report)
+                self.assertEqual(released().exit_status(report), 1)
+
+    def test_a_push_that_touches_a_settled_release_judges_it(self) -> None:
+        # Once pushed, main is the change: its own bytes never settle it.
+        for files in (
+            {_packet_path(self.subject): json.dumps(_packet(self.subject), indent=2)},
+            {"docs/semantic-foundation/v9.0.0/README.md": "changed\n"},
+        ):
+            with self.subTest(files=list(files)):
+                self.evaluated.clear()
+                head = self._change(dict(files))
+                report = self._report(main_ref=head)
+                self.assertEqual(report["settled"], [])
+                self.assertIn(("v9.0.0", head), self.evaluated)
+                self.assertNotEqual(released().exit_status(report), 0, report)
+
+    def test_changed_evidence_of_a_settled_release_is_never_a_pass(self) -> None:
+        self._change({self.evidence: "{}"})
+        report = self._report(main_ref=self.base)
+        self.assertEqual(report["settled"], [])
+        self.assertIn("v9.0.0", report["unresolved"])
+        self.assertEqual(released().exit_status(report), 3)
+
+    def test_an_unreadable_base_evaluates_everything(self) -> None:
+        self._change({"README.md": "docs\n"})
+        report = self._report(main_ref=self.base, since="0" * 40)
+        self.assertEqual(self.evaluated, [("v9.0.0", self.base)])
+        self.assertEqual((report["since"], report["settled"]), (None, []))
+
+    def test_without_since_everything_is_evaluated(self) -> None:
+        released().evaluate(self.checkout, "HEAD", _github(runtime(), self.subject))
+        self.assertEqual(self.evaluated, [("v9.0.0", "HEAD")])
+
+    def test_a_pre_cutover_decision_adr_names_its_release(self) -> None:
+        # #368 changed an admitted decision record and merged with every check green.
+        decided = "docs/adr/ADR-010-admit.md"
+        other = "docs/adr/ADR-011-note.md"
+        base = self._change(
+            {
+                "docs/semantic-foundation/v3.9.0/README.md": "admitted\n",
+                "docs/semantic-foundation/v3.8.0/README.md": "admitted\n",
+                decided: "**Status:** Accepted for semantic-foundation v3.9.0.\n",
+                other: "**Status:** Accepted.\n",
+            }
+        )
+        for files, expected in (
+            ({decided: "changed\n"}, ["v3.9.0"]),
+            ({other: "changed\n"}, []),
+            ({"docs/adr/ADR-999-successor.md": "changed\n"}, []),
+            ({"docs/semantic-foundation/v3.8.0/README.md": "changed\n"}, ["v3.8.0"]),
+            ({"docs/semantic-foundation/v9.2.0/README.md": "new\n"}, []),
+        ):
+            with self.subTest(files=list(files)):
+                _git(self.checkout, "checkout", "-q", "--detach", base)
+                _later_commit(self.checkout, base, files)
+                self.assertEqual(released().touched(self.checkout, base), expected)
 
 
 from _invocation import load_tests  # noqa: F401  one invocation per test

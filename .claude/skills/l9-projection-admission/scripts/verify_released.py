@@ -31,6 +31,14 @@ from, and a release whose envelope is in the tree is otherwise verified from it 
 release is captured again live and the two must agree: ADMITTED both ways, the same owner
 record and merge, the same set of records, and the same owner comment and pull request
 facts. A disagreement is exit 1; a live read that cannot complete is exit 3.
+
+``--since BASE`` judges only what the change brings in. A release is *settled* when its packet
+and its evidence are the bytes BASE already carries: it was verified and corroborated when
+they landed, and is taken as ADMITTED without a replay. Evaluated are the releases without
+settled evidence, and every admitted release whose record, packet, evidence or pre-cutover
+decision ADR the change touches: that release must still be ADMITTED at HEAD (``touched``),
+else exit 1. When BASE cannot be read, everything is evaluated. Without ``--since`` every
+released successor is replayed, once each; the scheduled run does that.
 """
 
 from __future__ import annotations
@@ -38,6 +46,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import re
 import sys
 import time
 from datetime import UTC, datetime
@@ -48,8 +57,141 @@ import admission_runtime as rt
 import check_admission_closure as cac
 
 
-def evaluate(checkout: Path, main_ref: str, github: rt.GitHub | None) -> dict[str, Any]:
+def _bytes_at(checkout: Path, version: str, ref: str) -> tuple[Any, bytes | None]:
+    """The packets and the evidence envelope of *version* at *ref*."""
+    path = f"{rt.EVIDENCE_DIR}/{version}.json"
+    return (
+        rt._packet_texts(checkout, version, ref),
+        rt._envelope_raw(checkout, path, ref),
+    )
+
+
+def settled(checkout: Path, base: str) -> list[str]:
+    """The successors whose one packet and valid evidence *base* carries."""
+    found = []
+    for version in rt._versions_at(checkout, base):
+        if not rt.is_successor(version):
+            continue
+        try:
+            packets, raw = _bytes_at(checkout, version, base)
+            if raw is None or len(packets) != 1:
+                continue
+            rt.checked_envelope(raw, version, f"{rt.EVIDENCE_DIR}/{version}.json")
+        except rt.RuntimeInputError:
+            continue  # unreadable or malformed: evaluated, never settled
+        found.append(version)
+    return found
+
+
+def _unchanged(checkout: Path, version: str, base: str, ref: str) -> bool:
+    try:
+        return _bytes_at(checkout, version, ref) == _bytes_at(checkout, version, base)
+    except rt.RuntimeInputError:
+        return False
+
+
+_RECORD = re.compile(
+    rf"^{re.escape(rt.RELEASES)}/(?:admission-evidence/)?(v\d+\.\d+\.\d+)(?:/|\.json$)"
+)
+_ADR = re.compile(r"^docs/adr/ADR-[^/]+\.md$")
+_NAMED = re.compile(r"semantic[- ]foundation\s+\**(v\d+\.\d+\.\d+)", re.IGNORECASE)
+
+
+def touched(checkout: Path, base: str) -> list[str]:
+    """The releases *base* records whose admission the change since *base* could undo.
+
+    A release's own record and evidence, and the ADR a pre-cutover release was decided in
+    (above the cutover the packet decides and an ADR is documentation).
+    """
+    released = set(rt._versions_at(checkout, base))
+    changed = cac.git_out(
+        checkout,
+        *("diff", "--name-only", "--no-renames", base, "HEAD", "--"),
+        *(rt.RELEASES, "docs/adr"),
+    ).splitlines()
+    hit: set[str] = set()
+    for path in changed:
+        record = _RECORD.match(path)
+        if record:
+            hit.add(record.group(1))
+        elif _ADR.match(path):
+            before = cac.Tree(checkout, base).read(path)
+            named = _NAMED.findall((before or b"").decode("utf-8", "replace"))
+            hit.update(v for v in named if not rt.is_successor(v))
+    return sorted(hit & released, key=cac.version_key)
+
+
+def undone(
+    checkout: Path, base: str, versions: list[str], github: rt.GitHub | None
+) -> list[dict[str, Any]]:
+    """Each of *versions* ADMITTED at *base*, with its status at HEAD."""
+    rows = []
+    for version in versions:
+        if (
+            rt.evaluate_release(
+                checkout, version, github=github, main_ref=base, ref=base
+            ).status
+            != rt.ADMITTED
+        ):
+            continue
+        after = rt.evaluate_release(
+            checkout, version, github=github, main_ref="HEAD", ref="HEAD"
+        )
+        rows.append(
+            {
+                "version": version,
+                "status": after.status,
+                "failure": after.failure,
+                "reasons": after.reasons,
+            }
+        )
+    return rows
+
+
+def narrow(checkout: Path, since: str, main_ref: str) -> tuple[str, list[str]] | None:
+    """``(base, releases not to replay)``; None when *since* cannot be read, so nothing is
+    taken and everything is evaluated.
+
+    Each settled release is taken as admitted, in the open invocation, at every revision
+    that carries the same packet and evidence. At HEAD a touched release is always judged.
+    """
+    merge_base = cac.run_git(checkout, "merge-base", since, "HEAD")
+    base = merge_base.stdout.strip()
+    if merge_base.returncode != 0 or rt._commit_of(checkout, base) is None:
+        rt.progress(f"--since {since} is unreadable: evaluating every release")
+        return None
+    changed = set(touched(checkout, base))
+    landed = rt._commit_of(checkout, main_ref) == rt._commit_of(checkout, "HEAD")
+    taken = []
+    for version in settled(checkout, base):
+        rt.settle(checkout, version, base)
+        if version not in changed and _unchanged(checkout, version, base, "HEAD"):
+            rt.settle(checkout, version, "HEAD")
+        if landed and version in changed:
+            continue
+        if not _unchanged(checkout, version, base, main_ref):
+            continue
+        rt.settle(checkout, version, main_ref)
+        # The envelope this checkout holds is what --corroborate judges.
+        held = checkout / rt.EVIDENCE_DIR / f"{version}.json"
+        if (
+            held.is_file()
+            and held.read_bytes() == _bytes_at(checkout, version, base)[1]
+        ):
+            taken.append(version)
+    return base, taken
+
+
+def evaluate(
+    checkout: Path,
+    main_ref: str,
+    github: rt.GitHub | None,
+    since: str | None = None,
+) -> dict[str, Any]:
     versions = [v for v in rt._versions_at(checkout, main_ref) if rt.is_successor(v)]
+    scope = narrow(checkout, since, main_ref) if since is not None else None
+    taken = scope[1] if scope is not None else []
+    versions = [v for v in versions if v not in taken]
     rows: list[dict[str, Any]] = []
     started = time.monotonic()
     for version in versions:
@@ -67,13 +209,20 @@ def evaluate(checkout: Path, main_ref: str, github: rt.GitHub | None) -> dict[st
                 "reasons": verdict.reasons,
             }
         )
+    changes = (
+        undone(checkout, scope[0], touched(checkout, scope[0]), github)
+        if scope is not None
+        else []
+    )
     failed = [
         r["version"]
         for r in rows
         if r["status"] == rt.REFUSED
         or (r["status"] == rt.NOT_ADMITTED and r["failure"] != rt.MISSING_PACKET)
     ]
-    unresolved = [r["version"] for r in rows if r["status"] == rt.UNRESOLVED]
+    lost = [r for r in changes if r["status"] != rt.ADMITTED]
+    failed += [r["version"] for r in lost if r["status"] != rt.UNRESOLVED]
+    unresolved = [r["version"] for r in rows + lost if r["status"] == rt.UNRESOLVED]
     status = "fail" if failed else ("unresolved" if unresolved else "pass")
     return {
         "schema": "l9.projection-admission-released/v1",
@@ -83,6 +232,9 @@ def evaluate(checkout: Path, main_ref: str, github: rt.GitHub | None) -> dict[st
         "failed": failed,
         "unresolved": unresolved,
         "releases": rows,
+        "since": scope[0] if scope is not None else None,
+        "settled": taken,
+        "touched": changes,
         "elapsed_s": round(time.monotonic() - started, 1),
         "stats": dict(rt.STATS),
     }
@@ -328,12 +480,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     parser.add_argument("--main-ref", default=rt.MAIN_REF)
+    parser.add_argument("--since", default=None, metavar="BASE")
     parser.add_argument("--capture-missing", type=Path, default=None, metavar="DIR")
     parser.add_argument("--require-evidence", action="store_true")
     parser.add_argument("--corroborate", action="store_true")
     args = parser.parse_args(argv)
     checkout = args.checkout.resolve()
-    report = evaluate(checkout, args.main_ref, rt.default_github(checkout=checkout))
+    report = evaluate(
+        checkout, args.main_ref, rt.default_github(checkout=checkout), args.since
+    )
     if args.capture_missing is not None:
         report["captures"] = capture_missing(
             checkout, args.main_ref, report, args.capture_missing

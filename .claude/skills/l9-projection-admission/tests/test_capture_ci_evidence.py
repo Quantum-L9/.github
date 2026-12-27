@@ -34,7 +34,7 @@ if _SCRIPTS not in sys.path:
 
 import admission_runtime as rt
 import check_admission_closure as cac
-from test_check_admission_closure import build, ci_evidence
+from test_check_admission_closure import build, ci_evidence, ci_log
 from test_ci_evidence_obligation import MATRIX, receipt_files, with_artifact
 
 capture_ci_evidence = importlib.import_module("capture_ci_evidence")
@@ -228,6 +228,105 @@ class CapturedEnvelope(_Capture):
 
 
 PULL = f"{REPO}/pulls/416"
+
+
+class AdmissionRunCapture(_Capture):
+    """Core's log says it left `make validate` to its nightly: the admission run is read."""
+
+    RUN = 52000
+    JOB_ID = 52001
+
+    def _table(self) -> dict[str, bytes]:
+        core = self.evidence
+        tested = core["tested_revision"]
+        core["job_log"]["text"] = ci_log(
+            revision=tested["sha"],
+            pass_line="repository verification: PASS (required; v2; setup + check)",
+            extra=[
+                "TEST-NIGHTLY: no test phase on pull_request; the nightly full suite runs it",
+                (
+                    "make validate does not run on pull_request: the nightly full suite "
+                    "runs it (docs/test-phase-nightly.md)"
+                ),
+            ],
+        )
+        table = super()._table()
+        path = cac.ADMISSION_RUN["workflow_path"]
+        admission = ci_evidence(
+            self.repo.root, merge_of=self.main, id=self.RUN, path=path
+        )
+        job = admission["jobs"]["jobs"][0]
+        job.update(id=self.JOB_ID, name=cac.ADMISSION_RUN["job"])
+        with_artifact(
+            admission,
+            {"admission-suite-report.json": "{}"},
+            id=777,
+            name=f"{cac.ADMISSION_REPORT_ARTIFACT}{self.RUN}-1",
+        )
+        report = admission["test_artifacts"][0]
+        attempt = f"{REPO}/actions/runs/{self.RUN}/attempts/1"
+        checks = f"{REPO}/commits/{self.head}/check-runs?per_page=100&page=1"
+        runs = json.loads(table[checks])["check_runs"]
+        runs.append(dict(runs[0], id=self.JOB_ID, name=cac.ADMISSION_RUN["job"]))
+        other = {"id": 778, "name": "admission-evidence"}
+        bodies: dict[str, Any] = {
+            checks: {"total_count": 2, "check_runs": runs},
+            f"{REPO}/actions/jobs/{self.JOB_ID}": {
+                "id": self.JOB_ID,
+                "run_id": self.RUN,
+                "run_attempt": 1,
+            },
+            attempt: admission["run"],
+            f"{attempt}/jobs?per_page=100&page=1": admission["jobs"],
+            f"{REPO}/contents/{path}?ref={self.head}": {"path": path, "sha": "1" * 40},
+            f"{REPO}/actions/runs/{self.RUN}/artifacts?per_page=100&page=1": {
+                "total_count": 2,
+                "artifacts": [other, report["artifact"]],
+            },
+        }
+        table |= {key: json.dumps(body).encode() for key, body in bodies.items()}
+        table[f"{REPO}/actions/jobs/{self.JOB_ID}/logs"] = (
+            f"  REVISION: {tested['sha']}\n".encode()
+        )
+        table[f"{REPO}/actions/artifacts/777/zip"] = base64.b64decode(
+            report["archive_base64"]
+        )
+        return table
+
+    def test_the_admission_run_is_captured_with_its_report_only(self) -> None:
+        code, _, err = self.run_tool()
+        self.assertEqual(code, 0, err)
+        run = cac.load_ci_evidence(self.out)["admission_run"]
+        self.assertEqual(run["run"]["id"], self.RUN)
+        self.assertEqual([a["artifact"]["id"] for a in run["test_artifacts"]], [777])
+        self.assertEqual(run["workflow_definition"]["ref"], self.head)
+        ci = cac.ci_verification(self.repo.root, {"recorded": True, **run})
+        self.assertIsNotNone(ci["binding"], ci["reasons"])
+
+    def test_no_admission_run_on_the_head(self) -> None:
+        body = self.body("check-runs?per_page=100&page=1")
+        body["check_runs"].pop()
+        self.put("check-runs?per_page=100&page=1", dict(body, total_count=1))
+        self.refused(1, "no 'admission-suite' check run")
+
+    def test_an_admission_run_that_did_not_succeed(self) -> None:
+        run = self.body(f"runs/{self.RUN}/attempts/1")
+        self.put(f"runs/{self.RUN}/attempts/1", dict(run, conclusion="failure"))
+        self.refused(1, "the admission run 52000 attempt 1 is completed/failure")
+
+    def test_an_admission_run_for_another_revision(self) -> None:
+        run = self.body(f"runs/{self.RUN}/attempts/1")
+        self.put(f"runs/{self.RUN}/attempts/1", dict(run, head_sha="9" * 40))
+        self.refused(1, f"is for {'9' * 40}, not {self.head}")
+
+    def test_an_admission_run_with_no_report(self) -> None:
+        listing = f"runs/{self.RUN}/artifacts?per_page=100&page=1"
+        self.put(listing, {"total_count": 0, "artifacts": []})
+        self.refused(2, "no admission suite report artifact")
+
+    def test_an_admission_log_without_one_revision(self) -> None:
+        self.put(f"jobs/{self.JOB_ID}/logs", b"ran\n")
+        self.refused(2, "names 0 REVISION")
 
 
 class FailClosed(_Capture):

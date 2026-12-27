@@ -57,9 +57,14 @@ dependency_rules:
     - authority_model
     - capability_semantics
     - product_kinds
+    - website_archetypes
+    - service_archetypes
     - node_archetypes
     - dependency_archetypes
     - technology_profile_semantics
+    - technology_capabilities
+    - binding_catalog
+    - architecture_patterns
     change_effect: product_kind_archetype_requirement_and_resolution_closure_stale
   requirement_closure:
     depends_on:
@@ -88,6 +93,8 @@ dependency_rules:
     - product_archetype_resolution
     - architecture_rules
     - architecture_patterns
+    - website_archetypes
+    - service_archetypes
     - node_archetypes
     - dependency_archetypes
     change_effect: ports_and_product_manifest_stale
@@ -148,6 +155,8 @@ dependency_rules:
     depends_on:
     - product_topology
     - product_kind_resolution
+    - website_archetypes
+    - service_archetypes
     - node_archetypes
     - dependency_archetypes
     change_effect: architecture_ports_and_manifest_stale
