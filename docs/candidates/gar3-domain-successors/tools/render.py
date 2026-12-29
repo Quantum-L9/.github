@@ -106,6 +106,13 @@ class Rehearsal:
             registered_schema_documents,
         )
 
+        # A first render: the manifest may already list a schema this run is to write.
+        manifest = self.repo / "semantics/generic_compiler_manifest.yaml"
+        rows = manifest.read_text("utf-8")
+        for path in (schema_path(n, k) for n in VERSIONS for k in KINDS):
+            if not (self.repo / path).is_file():
+                rows = rows.replace(f"  - {Path(path).name}\n", "")
+        manifest.write_text(rows, encoding="utf-8")
         base = self.commit("semantics")
         packs = [
             f"docs/candidates/schema-grammar-domain-{n}-v{v}" for n, v in VERSIONS.items()
