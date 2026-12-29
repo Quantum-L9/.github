@@ -30,6 +30,12 @@ from test_ci_evidence_obligation import _CI, SUITE, with_artifact
 ROOT = Path(__file__).resolve().parents[4]
 WORKFLOW = cac.ADMISSION_RUN["workflow_path"]
 PASS_LINE = "repository verification: PASS (required; v2; setup + check)"
+#: Core's line since 2026-12-29, verbatim (Quantum-L9/.github#498, Analyze (central Core)).
+STOPPED_LINE = (
+    "repository verification: PASS (required; v2; setup + validate + check; make validate "
+    "stopped at its 60 s ceiling; the nightly full suite runs it (not a failure, and not a "
+    "pass))"
+)
 DEFERRED = {
     "test": "TEST-NIGHTLY: no test phase on {}; the nightly full suite runs it",
     "validate": (
@@ -217,6 +223,50 @@ class CoreMustSayWhatItLeftOut(AdmissionRun):
         ran = "repository verification: PASS (required; v2; setup + validate + check)"
         evidence = self.evidence(pass_line=ran, extra=lines("pull_request", "test"))
         self.assert_suite(evidence, "unresolved", cac.CI_NOT_EXECUTED)
+
+
+class CoreStoppedValidate(AdmissionRun):
+    """Core started `make validate` and stopped it at its ceiling: never a pass."""
+
+    def stopped(self, line=STOPPED_LINE):
+        return {"pass_line": line, "extra": lines("pull_request", "test")}
+
+    def test_it_reads_as_left_to_the_nightly(self):
+        result = self.ci(self.core(**self.stopped()))
+        self.assertEqual(result["status"], "satisfied", result["reasons"])
+        self.assertEqual(
+            result["obligation"],
+            "make setup check in CI (left to Core's nightly: make test and make validate)",
+        )
+        scope = result["binding"]["test_scope"]
+        self.assertEqual(scope["phases"], ["setup", "check"])
+        self.assertEqual(scope["validate_phase"], "nightly")
+
+    def test_only_the_admission_run_proves_the_suite(self):
+        self.assert_suite(
+            self.core(**self.stopped()), "unresolved", "holds no admission_run"
+        )
+        self.assert_suite(self.evidence(**self.stopped()), "satisfied")
+        failed = self.changed(tests=dict.fromkeys(IDS, "failed"))
+        self.assert_suite(self.evidence(failed, **self.stopped()), "not_satisfied")
+
+    def test_a_note_that_is_not_that_sentence_is_unresolved(self):
+        for name, line in {
+            "another phase": STOPPED_LINE.replace("make validate", "make check"),
+            "another reason": STOPPED_LINE.replace("its 60 s ceiling", "an error"),
+            "claimed as a pass": STOPPED_LINE.replace(", and not a pass", ""),
+            "one more note": STOPPED_LINE[:-1] + "; tests stopped at 120 s)",
+        }.items():
+            with self.subTest(name):
+                result = self.ci(self.core(**self.stopped(line)))
+                self.assertEqual(result["status"], "unresolved", result["reasons"])
+                self.assertIn("not understood", " ".join(result["reasons"]))
+
+    def test_a_validate_that_finished_is_still_a_pass(self):
+        ran = "repository verification: PASS (required; v2; setup + validate + check)"
+        result = self.ci(self.core(**self.stopped(ran)))
+        self.assertEqual(result["status"], "satisfied", result["reasons"])
+        self.assertNotIn("validate_phase", result["binding"]["test_scope"])
 
 
 class Refused(AdmissionRun):
