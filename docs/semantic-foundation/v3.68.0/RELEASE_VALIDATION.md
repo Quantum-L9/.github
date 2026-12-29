@@ -4,14 +4,14 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge befor
 
 ## Subject
 
-- Candidate subject commit: `b3ad7719e2ef90e18e29aaeab6ab8d29e7cca782`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
-- `semantics/` tree: `b298f0540bd296e42a0590e78591b05b699f7e3b`.
-- Subject digest with v3.67.0 as the admitted predecessor: `sha256:77bea9b7040a55a41096ab0b877dcd4d43e9bb4869a25bf7c4d1dd9ef656a8c7`, by `admission_runtime.derive_subject`. The runtime resolved that predecessor itself on `main` `4926bd02f15716e07e472630a59b0eded081c198`: v3.65.0, v3.66.0 and v3.67.0 each read ADMITTED.
+- Candidate subject commit: `99e5c95391195d2b33035706a12457d3c8584e9f`, the merge of `main` after v3.67.1 and the last commit of this candidate that changes `semantics/`. No later commit changes it.
+- `semantics/` tree: `0dfc185c7d070f8ce370b11a00b236ca47a8f223`.
+- Subject digest with v3.67.1 as the admitted predecessor: `sha256:77bea9b7040a55a41096ab0b877dcd4d43e9bb4869a25bf7c4d1dd9ef656a8c7`, by `admission_runtime.derive_subject`. The runtime resolved that predecessor itself on `main` `d00784301547a2e3fd97ff2fbb36b22093d7deff`: v3.65.0, v3.66.0, v3.67.0 and v3.67.1 each read ADMITTED.
 - Items (5): the changed canonical source `l9.source/domain-consumer-bindings@1`, one new projection profile, one new composition profile and two new payload schemas.
 
 ## When the coordinates change
 
-The values hold while v3.67.0 is the highest admitted release. If `semantics/` below this release changes first, `main` is merged in (never rebased) and the values above and `HASHES.sha256` are measured again before the owner is asked.
+The values hold while v3.67.1 is the highest admitted release. If `semantics/` below this release changes first, `main` is merged in (never rebased) and the values above and `HASHES.sha256` are measured again before the owner is asked.
 
 ## Closure
 

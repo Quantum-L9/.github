@@ -180,8 +180,8 @@ Checks: `scripts/validate-semantics.py` declares the successor, its additions an
 
 ## Lineage
 
-- Base: v3.67.0, admitted by `Quantum-L9/.github` #479, merged as `4926bd02`. It is the highest admitted release.
+- Base: v3.67.1, admitted by `Quantum-L9/.github` #498, merged as `d0078430`. It is the highest admitted release.
 
 ## Replacement basis
 
-Immediate predecessor: `docs/semantic-foundation/v3.67.0/`, preserved unchanged.
+Immediate predecessor: `docs/semantic-foundation/v3.67.1/`, preserved unchanged.
