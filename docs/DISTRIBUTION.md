@@ -375,6 +375,20 @@ Semantic change, Reviewer focus) from the measured range, saying so where a
 fact cannot be measured rather than leaving a field for an author. No PR needs a repository-wide manifest or per-file metadata header:
 the body's regions are the inventory.
 
+**One job, superseded runs cancelled (2026-12-29).** `governance-pr.yml` runs
+one job, `body`; a consumer sees one check, `pr / body`. The gates are its last
+step, `Governance gates`, with the script the former `gates` job ran. The step
+runs whatever the refresh concluded, skips a draft, and is off when the caller
+passes `gates: false`. The job's concurrency group is the pull request, with
+`cancel-in-progress`: a newer event cancels the run of an older one, and
+nothing cancels the newest, so the body each event carries is judged by the run
+that event starts. Before, every event started two jobs, and the gates job of a
+superseded run still ran to the end. `pr / gates` is no longer reported at a
+pin from this change on; it was never a required context
+(`rulesets/`, `docs/ADVISORY.md`) and must not become one. This repository's
+own `pr-gates.yml` has the same group, per pull request. A consumer gets the
+change only when its caller is re-pinned, below.
+
 **Shipping a body or gate change to consumers.** Merge the
 `governance-pr.yml` change, set the merged commit as the pin in
 `policies/governance-caller.yml`, and merge that. Then dispatch

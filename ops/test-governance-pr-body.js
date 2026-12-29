@@ -23,7 +23,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const childProcess = require("node:child_process");
-const { loadScriptModule } = require("./workflow-script-harness.js");
+const {
+	extractScript,
+	loadScriptModule,
+	scriptIndexAfter,
+} = require("./workflow-script-harness.js");
 
 // Sets one named property on an Error. Explicit assignment, not Object.assign:
 // Core's Semgrep gate (prototype-pollution) flags every two-argument call.
@@ -38,8 +42,12 @@ const setEnv = (vars) => {
 
 const root = path.resolve(__dirname, "..");
 const WORKFLOW = path.join(root, ".github/workflows/governance-pr.yml");
-// Block 0 is the `gates` job, block 1 the `body` job.
-const bodyJob = loadScriptModule(WORKFLOW, "governance-pr-body-", 1);
+// One job, two scripts, each found by its step name.
+const bodyJob = loadScriptModule(
+	WORKFLOW,
+	"governance-pr-body-",
+	scriptIndexAfter(WORKFLOW, "name: Refresh PR body"),
+);
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
 
@@ -442,6 +450,117 @@ scenario(
 			pins[1],
 			"the env pin and the checkout ref name the same commit",
 		);
+	},
+);
+
+// One event is one runner job. The gates were a second job with no concurrency
+// group until 2026-12-29: a superseded run still ran them to the end.
+scenario(
+	"governance-pr.yml is one job that a newer event for the same PR supersedes",
+	async () => {
+		const gov = fs.readFileSync(WORKFLOW, "utf8");
+		const jobs = gov.slice(gov.search(/^jobs:$/m));
+		assert.deepStrictEqual(
+			[...jobs.matchAll(/^ {2}([A-Za-z0-9_-]+):\s*$/gm)].map((m) => m[1]),
+			["body"],
+			"body is the only job, so the only check name consumers see",
+		);
+		assert.match(
+			jobs,
+			/\n {4}concurrency:\n {6}group: pr-body-\$\{\{ github\.repository \}\}-\$\{\{ github\.event\.pull_request\.number \}\}\n {6}cancel-in-progress: true\n/,
+			"the group is the pull request, never the head: the newest event wins",
+		);
+		assert.strictEqual(
+			[...jobs.matchAll(/^ {4}permissions:\n((?: {6}.*\n)+)/gm)]
+				.map((m) => m[1])
+				.join("|"),
+			"      contents: read\n      pull-requests: write\n",
+			"the one job holds exactly what the body job held before",
+		);
+		assert.strictEqual(
+			[...gov.matchAll(/^\s*script:\s*\|\s*$/gm)].length,
+			2,
+			"two scripts: the refresh and the gates",
+		);
+	},
+);
+
+scenario(
+	"the gates step runs after any refresh outcome and never on a cancelled run",
+	async () => {
+		const lines = fs.readFileSync(WORKFLOW, "utf8").split("\n");
+		const at = lines.findIndex((l) => l.trim() === "- name: Governance gates");
+		assert.ok(at !== -1, "the gates step is named");
+		assert.strictEqual(
+			lines[at + 1].trim(),
+			"if: ${{ !cancelled() && inputs.gates && github.event.pull_request.draft == false }}",
+			"same conditions the gates job had; dependabot is excluded by the job",
+		);
+		assert.ok(
+			lines.some(
+				(l) =>
+					l.trim() ===
+					"if: github.event.pull_request.user.login != 'dependabot[bot]'",
+			),
+			"the job still skips dependabot",
+		);
+		assert.strictEqual(
+			scriptIndexAfter(WORKFLOW, "name: Governance gates"),
+			1,
+			"the gates are the last script, after the refresh",
+		);
+	},
+);
+
+scenario(
+	"pr-gates.yml lets a newer event for the same PR supersede its run",
+	async () => {
+		const text = fs.readFileSync(
+			path.join(root, ".github/workflows/pr-gates.yml"),
+			"utf8",
+		);
+		assert.match(
+			text,
+			/\n {4}concurrency:\n {6}group: pr-gates-\$\{\{ github\.repository \}\}-\$\{\{ github\.event\.pull_request\.number \}\}\n {6}cancel-in-progress: true\n/,
+		);
+		assert.match(
+			text,
+			/types: \[opened, edited, synchronize, reopened, ready_for_review\]/,
+		);
+		assert.match(text, /^permissions:\n {2}pull-requests: read\n/m);
+	},
+);
+
+// The gates step now sits in a job whose token can edit pull requests. Its
+// script must stay a pure function of the event payload: no API client, no
+// module loading, no process access beyond the STRICT flag.
+scenario(
+	"the gates script reads the event payload only and never uses the token",
+	async () => {
+		const script = extractScript(
+			WORKFLOW,
+			scriptIndexAfter(WORKFLOW, "name: Governance gates"),
+		);
+		for (const banned of [
+			/\bgithub\b/,
+			/\bgetOctokit\b/,
+			/\brequire\b/,
+			/\bfetch\b/,
+			/\bexec\b/,
+			/\bglob\b/,
+			/\bio\b/,
+			/\bimport\b/,
+			/\bFunction\b/,
+			/\beval\b/,
+		]) {
+			assert.doesNotMatch(script, banned, `gates script uses ${banned}`);
+		}
+		assert.deepStrictEqual(
+			[...script.matchAll(/process\.[A-Za-z_.]+/g)].map((m) => m[0]),
+			["process.env.STRICT"],
+			"the only process access is the STRICT flag",
+		);
+		assert.match(script, /context\.payload\.pull_request\.body/);
 	},
 );
 
