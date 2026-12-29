@@ -356,7 +356,15 @@ PYTEST_SUMMARY = re.compile(
 # A GitHub job log line is "<RFC 3339 timestamp>Z <text>".
 LOG_LINE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?(?P<text>.*)$")
 CORE_PASS = re.compile(
-    r"^repository verification: PASS \((?P<mode>[a-z]+); (?P<contract>v\d+); (?P<phases>[^)]*)\)$"
+    r"^repository verification: PASS \((?P<mode>[a-z]+); (?P<contract>v\d+); "
+    r"(?P<phases>[^();]*)(?P<notes>(?:; .*)?)\)$"
+)
+# Since 2026-12-29 Core starts `make validate` on a judged event and stops it at its ceiling
+# (l9-ci-core run.py `ceiling_sentence`). Its PASS line then lists the phase and says so here.
+# The phase did not pass: it is read as left to the nightly. Any other note is not understood.
+CORE_STOPPED = (
+    r"; make {} stopped at its(?: \d+ s)? ceiling; the nightly full suite runs it "
+    r"\(not a failure, and not a pass\)"
 )
 SHA1 = re.compile(r"^[0-9a-f]{40}$")
 # The ADR acceptance grammar (NOT_ACCEPTED, QUOTED) is legacy/status_grammar.
@@ -2621,12 +2629,23 @@ def _core_scope(
     """The scope Core's verification step reports it ran, and why it is narrower if it is.
 
     `test_phase: nightly` marks a run whose test phase Core left to its nightly, and
-    `validate_phase: nightly` one whose `make validate` it left there."""
+    `validate_phase: nightly` one whose `make validate` it left there, unstarted or stopped
+    at Core's ceiling."""
     passes = [m for m in (CORE_PASS.match(ln.strip()) for ln in lines) if m]
     if len(passes) != 1:
         return None, [f"{len(passes)} Core verification PASS lines in the job log"]
     found = passes[0]
     phases = [p.strip() for p in found.group("phases").split("+") if p.strip()]
+    notes, stopped = found.group("notes"), []
+    for phase in CI_NIGHTLY_PHASES:
+        notes, count = re.subn(CORE_STOPPED.format(phase), "", notes)
+        if count:
+            stopped.append(phase)
+    if notes:
+        return None, [
+            f"the Core PASS line holds a note that is not understood: {notes}"
+        ]
+    phases = [p for p in phases if p not in stopped]
     scope = {
         "mode": found.group("mode"),
         "contract": found.group("contract"),
@@ -2639,7 +2658,7 @@ def _core_scope(
     for phase in (p for p in CI_REQUIRED_PHASES if p not in phases):
         stated = CI_NIGHTLY_PHASES.get(phase)
         found_in = [stated.match(ln.strip()) for ln in lines] if stated else []
-        if {m["event"] for m in found_in if m} == {event}:
+        if phase in stopped or {m["event"] for m in found_in if m} == {event}:
             scope[f"{phase}_phase"] = "nightly"
         else:
             unexplained.append(phase)
