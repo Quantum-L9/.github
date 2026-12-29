@@ -155,9 +155,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Empty on the schedule: everything. An unreadable revision is everything too.
           SINCE: ${{ github.event_name == 'pull_request' && 'origin/main' || github.event.before }}
+          # On a pull request: the decision packets it brings in are judged before it merges.
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
           python3 .claude/skills/l9-projection-admission/scripts/verify_released.py \
             --checkout "$GITHUB_WORKSPACE" --main-ref origin/main ${SINCE:+--since "$SINCE"} \
+            ${PULL_REQUEST:+--pull-request "$PULL_REQUEST"} \
             --capture-missing "$RUNNER_TEMP/admission-evidence" \
             --require-evidence --corroborate
 

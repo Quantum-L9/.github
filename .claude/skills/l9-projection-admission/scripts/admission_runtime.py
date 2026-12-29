@@ -100,7 +100,10 @@ DECISIONS = ("admit", "reject")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 _VERSION = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-_PACKET = re.compile(r"^admission-decision(-\d+)?\.json$")
+# Every name read as a decision packet, and the one name a packet may have. The others are
+# read so that a second or renamed packet is refused, never overlooked.
+_PACKET = re.compile(r"^admission-decision.*\.json$")
+PACKET_NAME = "admission-decision.json"
 _BOTS = frozenset({"github-actions", "dependabot", "copilot"})
 # The app a required check must come from when main's rule names none: GitHub Actions,
 # which runs the one required check (`Analyze (central Core)`) in this repository.
@@ -125,6 +128,9 @@ GIT_OBJECTS_UNREADABLE = "git_objects_unreadable"
 EVIDENCE_MALFORMED = "evidence_malformed"
 OWNER_APPROVAL_ABSENT = "owner_approval_absent"
 UNMERGED = "unmerged_pull_request"
+# The packet on main names an owner record written on a pull request that had already merged:
+# it never took effect and decides nothing. Pending until it is replaced, once.
+INEFFECTIVE_DECISION = "ineffective_decision"
 ADMISSION_REFUSED = "refused_admission"
 DEPENDENCY_HOLD = "dependency_hold"
 EVIDENCE_UNAVAILABLE = "evidence_unavailable"
@@ -242,6 +248,9 @@ class Closure:
 class GitHub(Protocol):
     def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None: ...
     def pull(self, number: int) -> dict[str, Any] | None: ...
+    def decision_records(
+        self, comment_id: int
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None: ...
     def permission(self, login: str) -> str | None: ...
     def on_main(self, sha: str) -> bool: ...
     def merged_via_queue(self, number: int) -> bool: ...
@@ -284,6 +293,12 @@ class RecordedGitHub:
             for k in ("merged", "merge_commit_sha", "merged_at")
             if k in record
         }
+
+    def decision_records(
+        self, comment_id: int
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        found = self.comment(comment_id)
+        return None if found is None else (found[1], self.pull(found[0]) or {})
 
     def permission(self, login: str) -> str | None:
         return self.permissions.get(login)
@@ -388,6 +403,19 @@ class RestGitHub:
             "merged_at": record.get("merged_at"),
             "head_sha": (record.get("head") or {}).get("sha"),
         }
+
+    def decision_records(
+        self, comment_id: int
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """An owner record and the pull request it is on, whichever decision they belong to.
+
+        For a packet that was replaced: an envelope binds ``comment`` and ``pull`` to the
+        decision in effect, and this reads the recorded bodies of the one before it.
+        """
+        found = RestGitHub.comment(self, comment_id)
+        if found is None:
+            return None
+        return found[1], RestGitHub.pull(self, found[0]) or {}
 
     def permission(self, login: str) -> str | None:
         return self._get(f"collaborators/{login}/permission").get("permission")
@@ -1146,7 +1174,12 @@ def binding_problems(
 
 
 def packet_merge_problems(
-    checkout: Path, version: str, packet: tuple[str, str], merge_sha: str
+    checkout: Path,
+    version: str,
+    packet: tuple[str, str],
+    merge_sha: str,
+    *,
+    replaces: bool = False,
 ) -> tuple[list[str], list[str]]:
     """The packet must be exactly the bytes the decision's own merge introduced.
 
@@ -1155,6 +1188,8 @@ def packet_merge_problems(
     with: that is tampered history, a refusal, so it is never passed over as a predecessor
     and stops every later release. A packet already on main before that merge was
     introduced by another pull request: the decision's pull request is unrelated to it.
+    With *replaces*, main carried another packet before it, which ``replacement_problems``
+    accepted: only these same bytes would make the pull request unrelated.
     """
     path, text = packet
     parent = _run(
@@ -1182,7 +1217,7 @@ def packet_merge_problems(
                 "packet added or changed after the merge cannot admit the release"
             )
         ], []
-    if any(name == path for name, _ in before):
+    if any(name == path and (not replaces or old == text) for name, old in before):
         return [], [
             (
                 f"merge commit {merge_sha} did not introduce the packet: {path} was on "
@@ -1227,17 +1262,15 @@ def _is_ancestor(checkout: Path, commit: str, rev: str) -> bool:
     )
 
 
-def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[str]:
-    """An admitted packet is immutable once it is on the line it is read from.
+def landed_packet_commits(checkout: Path, version: str, ref: str | None) -> list[str]:
+    """The commits that put, changed or removed a decision packet of *version*, newest first.
 
-    Decided from the git history of the packet's own path, never from the packet's content
-    (its ``authority_ref`` can be rewritten too): more than one commit on *ref*'s
-    first-parent line that changes *path*, counting only commits already on main
-    (``MAIN_REF``), means the packet was edited after it landed. That is tampered history,
-    REFUSED, so it stops every later release. A packet amended on an unmerged branch
-    before its merge has not landed: those commits are not on main and are not counted.
-    Where ``MAIN_REF`` does not resolve, every commit on *ref*'s line counts (fail closed).
-    With *ref* None the packet is read from the working copy and its history is HEAD's.
+    Read from the git history of the release's packet paths on *ref*'s first-parent line,
+    under every name a packet may be given, never from a packet's content (its
+    ``authority_ref`` can be rewritten too). Only commits already on main (``MAIN_REF``)
+    count once there is more than one: a packet amended on an unmerged branch before its
+    merge has not landed. Where ``MAIN_REF`` does not resolve, every commit counts (fail
+    closed). With *ref* None the packet is the working copy's and its history is HEAD's.
     """
     rev = ref or "HEAD"
     done = _run(
@@ -1250,7 +1283,7 @@ def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[
             "--format=%H",
             rev,
             "--",
-            path,
+            f":(glob){RELEASES}/{version}/admission-decision*.json",
         ],
         capture_output=True,
         text=True,
@@ -1259,17 +1292,72 @@ def packet_history_refusals(checkout: Path, path: str, ref: str | None) -> list[
     if done.returncode != 0:
         if ref is None:
             return []  # not a git checkout: the working copy has no history to judge
-        raise RuntimeInputError(f"history of {path} at {rev} unreadable")
+        raise RuntimeInputError(f"history of {version}'s packet at {rev} unreadable")
     commits = done.stdout.split()
     if len(commits) > 1 and _resolves(checkout, MAIN_REF):
         commits = [c for c in commits if _is_ancestor(checkout, c, MAIN_REF)]
-    if len(commits) > 1:
+    return commits
+
+
+def never_took_effect(
+    checkout: Path, version: str, packet: tuple[str, str], github: GitHub
+) -> bool:
+    """Whether *packet* is proven never to have been a decision in effect.
+
+    Exactly one case: the owner's record it names was written on a pull request that had
+    already merged, and that merge does not carry the packet. A record is written once and
+    a merge happens once, so no later event can make such a packet effective. A packet that
+    ever admitted a release cannot meet this: its record precedes the merge that carries it.
+    Anything else, a missing record or time included, is not this case.
+    """
+    try:
+        comment_id = json.loads(packet[1])["authority_ref"]["id"]
+    except (ValueError, KeyError, TypeError):
+        return False
+    if isinstance(comment_id, bool) or not isinstance(comment_id, int):
+        return False
+    found = github.decision_records(comment_id)
+    if found is None:
+        return False
+    record, pull = found
+    created, merged_at = record.get("created_at"), pull.get("merged_at")
+    sha = pull.get("merge_commit_sha")
+    if (
+        pull.get("merged") is not True
+        or not isinstance(created, str)
+        or not isinstance(merged_at, str)
+        or not isinstance(sha, str)
+        or _instant(created) <= _instant(merged_at)
+    ):
+        return False
+    return packet not in _packet_texts(checkout, version, sha)
+
+
+def replacement_problems(
+    checkout: Path, version: str, commits: list[str], github: GitHub
+) -> list[str]:
+    """Why the packet *commits* landed may not be replaced; empty when it may, once.
+
+    *commits* are those of ``landed_packet_commits`` before the replacement. A landed packet
+    is immutable. The one exception is a packet that never took effect
+    (``never_took_effect``): it decided nothing, and without a correction its release, and
+    every later one, could never be decided. It is corrected in place, under the one packet
+    name, by a decision that passes every check an ordinary one does.
+    """
+    landed = f"{version}'s decision packet was changed after it landed"
+    if len(commits) != 1:
         return [
-            (
-                f"{path} was changed after it landed: {len(commits)} commits on {rev}'s "
-                f"first-parent line change it ({', '.join(c[:12] for c in commits)}); an "
-                "admitted packet is immutable"
-            )
+            f"{landed}: {len(commits)} commits on main's first-parent line change it "
+            f"({', '.join(c[:12] for c in commits)}); a packet that never took effect is "
+            "replaced once"
+        ]
+    packets = _packet_texts(checkout, version, commits[0])
+    if len(packets) != 1 or not never_took_effect(
+        checkout, version, packets[0], github
+    ):
+        return [
+            f"{landed} in {commits[0][:12]}, and it is not a packet that never took "
+            "effect; an admitted packet is immutable"
         ]
     return []
 
@@ -1359,7 +1447,13 @@ def _evidence_fingerprint(github: GitHub) -> tuple[Any, ...]:
 # Releases whose evaluation is pending, not decided: a successor measured past one of them
 # waits for it (F09) instead of being judged against an older predecessor.
 PENDING_FAILURES = frozenset(
-    {MISSING_PACKET, UNMERGED, OWNER_APPROVAL_ABSENT, DEPENDENCY_HOLD}
+    {
+        MISSING_PACKET,
+        UNMERGED,
+        OWNER_APPROVAL_ABSENT,
+        DEPENDENCY_HOLD,
+        INEFFECTIVE_DECISION,
+    }
 )
 
 
@@ -1617,12 +1711,36 @@ def _evaluate_release(
             [f"{version} carries {len(packets)} decision packets"],
             ADMISSION_REFUSED,
         )
+    if not packets[0][0].endswith(f"/{PACKET_NAME}"):
+        return verdict(
+            REFUSED,
+            [f"{packets[0][0]} is not named {PACKET_NAME}: a packet has one name"],
+            ADMISSION_REFUSED,
+        )
+    # Whether the packet replaces one that never took effect is read from GitHub. While that
+    # cannot be read the release is unresolved: never admitted, and never passed over.
+    unread: Verdict | None = None
     try:
-        tampered = packet_history_refusals(checkout, packets[0][0], ref)
+        landed = landed_packet_commits(checkout, version, ref)
     except RuntimeInputError as exc:
         return unreadable("packet unreadable", exc)
-    if tampered:
-        return verdict(REFUSED, tampered, ADMISSION_REFUSED)
+    replaces = len(landed) > 1
+    if replaces and github is None:
+        unread = verdict(
+            UNRESOLVED,
+            ["no GitHub reader: the packet this one replaced cannot be judged"],
+            EVIDENCE_UNAVAILABLE,
+        )
+    elif replaces:
+        try:
+            tampered = replacement_problems(checkout, version, landed[1:], github)
+        except EvidenceUnavailable as exc:
+            unread = unreadable("the replaced packet cannot be judged", exc)
+        except (RuntimeInputError, ValueError) as exc:
+            return unreadable("the replaced packet cannot be judged", exc)
+        else:
+            if tampered:
+                return verdict(REFUSED, tampered, ADMISSION_REFUSED)
     progress(f"{version}: resolving the admitted predecessor")
     try:
         predecessor = admitted_predecessor(
@@ -1689,7 +1807,7 @@ def _evaluate_release(
             return verdict(
                 UNRESOLVED, [reason + " (shallow checkout)"], GIT_OBJECTS_UNREADABLE
             )
-        return verdict(NOT_ADMITTED, [reason], SUBJECT_MISMATCH)
+        return unread or verdict(NOT_ADMITTED, [reason], SUBJECT_MISMATCH)
     bound.update(
         packet=packets[0][0],
         subject_commit=commit,
@@ -1741,6 +1859,8 @@ def _evaluate_release(
             EVIDENCE_PENDING,
         )
 
+    if unread is not None:
+        return unmerged_or(replace(unread, **bound))
     if github is None:
         return unmerged_or(
             verdict(
@@ -1753,6 +1873,7 @@ def _evaluate_release(
     # one typed boundary: evidence that cannot be read is UNRESOLVED, evidence that is read
     # and malformed is REFUSED, never an exception (F07).
     refusals: list[str] = []
+    ineffective = False
     failure: str | None = None
     progress(f"{version}: reading the owner record and the admission merge")
     try:
@@ -1779,15 +1900,31 @@ def _evaluate_release(
                 # own merge introduced, not what the requested revision holds. A packet
                 # re-written after that merge is tampered history: REFUSED, never skipped.
                 refusals, unrelated = packet_merge_problems(
-                    checkout, version, packets[0], merge_sha
+                    checkout, version, packets[0], merge_sha, replaces=replaces
+                )
+                ineffective = (
+                    bool(refusals)
+                    and not replaces
+                    and never_took_effect(checkout, version, packets[0], github)
                 )
                 problems += unrelated
                 if unrelated and failure is None:
                     failure = SUBJECT_MISMATCH
                 bound["merge_commit"] = merge_sha
     except RuntimeInputError as exc:
-        unread = unreadable("admission evidence unreadable", exc)
-        return unmerged_or(unread) if unread.status == UNRESOLVED else unread
+        failed = unreadable("admission evidence unreadable", exc)
+        return unmerged_or(failed) if failed.status == UNRESOLVED else failed
+    if ineffective:
+        return verdict(
+            NOT_ADMITTED,
+            [
+                f"{version}'s packet never took effect: its owner record was written on "
+                "a pull request that had already merged. It may be replaced once",
+                *refusals,
+                *problems,
+            ],
+            INEFFECTIVE_DECISION,
+        )
     if refusals:
         return verdict(REFUSED, refusals + problems, ADMISSION_REFUSED)
     if problems:
