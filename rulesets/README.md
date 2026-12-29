@@ -244,4 +244,3 @@ After each batch, check one repository with
 pull request there shows `Analyze (central Core)`. Roll back by removing the
 repository from the ruleset. What Core's check runs on a pull request is
 `setup` and `check`, the scanners and CodeQL; tests stay nightly.
-
