@@ -194,3 +194,18 @@ anything itself.
 >   file only, never the live ruleset.
 > - `make check` runs no audit of its own; the SHA-pin audit runs once, in
 >   `make validate` (`Repo.mk`, pinned by `ops/test-phase-partition.js`).
+
+> **2026-12-29 correction (additive; this file is append-only).**
+> The owner decided on 2026-12-29 that `make validate` leaves the projection-admission
+> suite to its own job on a pull request and in the merge queue.
+>
+> - There `make validate` runs the SHA-pin audit, `scripts/verify-pack.sh` and
+>   `scripts/validate-semantics.py`, and prints one line that names the job when the
+>   change touches `ops/admission-suite-paths.txt`. Core stops this phase at a time
+>   ceiling; with the suite in it the phase never finished and proved nothing.
+> - On a pull request the job `admission-suite` of
+>   `.github/workflows/projection-admission-tests.yml` runs the suite. No job runs it in
+>   the merge queue.
+> - The nightly and a manual Core run still run it inside `make validate`. A local
+>   `make validate` does not run it, as before; use
+>   `.claude/skills/l9-projection-admission/scripts/run_admission_suite.py`.

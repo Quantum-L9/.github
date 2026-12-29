@@ -16,9 +16,11 @@ ops/test-admission-history.py, in `make test`, every night.
 The files are ops/admission-suite-paths.txt, read as the change has it and as its base
 has it. A path either names counts, so a change cannot shorten the list it is judged by.
 
-Core runs neither `make validate` nor `make test` on a pull request, so the job's report
-is what proves the suite before an admission merges (check_admission_closure.py
-`admission_run_verdict`).
+`make validate` runs the suite on neither a pull request nor a merge group, whatever this
+prints (Repo.mk repo-validate, 2026-12-29): Core stops that phase at a time ceiling, and
+with the suite in it the phase never finished. `run` there means the job runs it, on the
+pull request; no job runs it in the merge queue. The job's report is what proves the suite
+before an admission merges (check_admission_closure.py `admission_run_verdict`).
 
 Prints `run` or `skip` on stdout and the reason on stderr. Observational.
 """

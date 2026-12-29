@@ -281,8 +281,14 @@ class OtherEventTests(Repository):
         triggers = document[True]
         self.assertEqual(["main"], triggers["push"]["branches"])
         self.assertEqual(triggers["pull_request"]["paths"], triggers["push"]["paths"])
-        # Core runs no `make validate` on a pull request: this job is the suite's only run.
+        # `make validate` leaves the suite to this job on a pull request: its only run there.
         self.assertLessEqual(set(REQUIRED), set(triggers["pull_request"]["paths"]))
+        # So every path the list names must start the job, and nothing may take one out.
+        named = {p for p in scope.covered_paths(ROOT) if not p.startswith("!")}
+        self.assertLessEqual(named, set(triggers["pull_request"]["paths"]))
+        self.assertFalse(
+            [p for p in triggers["pull_request"]["paths"] if p.startswith("!")]
+        )
         job = document["jobs"]["admission-suite"]
         self.assertEqual("github.event_name == 'pull_request'", job["if"])
         runs = [step.get("run", "") for step in job["steps"]]
@@ -344,6 +350,11 @@ class RecipeTests(Repository):
         shutil.copy(SCOPE, self.root / "ops" / SCOPE.name)
         self.base = self.commit("recipe")
 
+    LEFT = (
+        "projection-admission suite not run on {}: the admission-suite job of "
+        + WORKFLOW
+    )
+
     def ran(self, **environ: str) -> bool:
         marker = self.tmp / "ran"
         marker.unlink(missing_ok=True)
@@ -359,7 +370,14 @@ class RecipeTests(Repository):
             check=False,
         )
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.output = done.stdout
         return marker.exists()
+
+    def assert_left_to_the_job(self, event: str, environ: dict[str, str]) -> None:
+        # The decision is `run`, so only the recipe's own rule can leave the suite out.
+        self.assertEqual("run", self.decide(environ))
+        self.assertFalse(self.ran(GITHUB_ACTIONS="true", **environ))
+        self.assertEqual(1, self.output.count(self.LEFT.format(event)), self.output)
 
     def test_the_recipe_follows_the_decision(self) -> None:
         self.write("README.md", "changed\n")
@@ -368,6 +386,29 @@ class RecipeTests(Repository):
         self.assertFalse(self.ran(GITHUB_ACTIONS="true", **environ))
         self.assertTrue(self.ran(GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="schedule"))
         self.assertFalse(self.ran(GITHUB_EVENT_NAME="schedule"), "ran outside CI")
+
+    def test_a_pull_request_leaves_the_suite_to_the_job(self) -> None:
+        self.write(RECORD, "changed\n")
+        head = self.commit("a record")
+        self.assert_left_to_the_job("pull_request", self.pull_request(self.base, head))
+
+    def test_a_merge_group_leaves_the_suite_too(self) -> None:
+        self.write(RECORD, "changed\n")
+        self.commit("a record")
+        payload = {"merge_group": {"base_sha": self.base}}
+        self.assert_left_to_the_job("merge_group", self.environ("merge_group", payload))
+
+    def test_the_nightly_and_a_manual_run_keep_the_suite(self) -> None:
+        for event in ("schedule", "workflow_dispatch"):
+            with self.subTest(event=event):
+                self.assertTrue(
+                    self.ran(GITHUB_ACTIONS="true", GITHUB_EVENT_NAME=event)
+                )
+                self.assertNotIn("suite not run on", self.output)
+
+    def test_a_local_run_has_no_suite_and_says_nothing_of_it(self) -> None:
+        self.assertFalse(self.ran())
+        self.assertNotIn("suite not run on", self.output)
 
     def test_a_broken_decision_runs_the_suite(self) -> None:
         self.write(f"ops/{SCOPE.name}", "raise SystemExit(1)\n")

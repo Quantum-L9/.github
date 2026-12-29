@@ -201,6 +201,38 @@ function assertAdmissionReplaysAreNightly(mk, starters, workflows) {
 }
 
 /**
+ * On a pull request and in the merge queue repo-validate leaves the projection-admission suite
+ * to the admission-suite job (owner decision 2026-12-29); on every other CI event it still runs
+ * it. ops/test-admission-suite-scope.py runs the recipe on each event; this pins its text.
+ */
+const ADMISSION_SUITE_RUN =
+	"-m unittest discover -s .claude/skills/l9-projection-admission/tests";
+function assertAdmissionSuiteLeftToItsJob(mk, workflows) {
+	const recipe = recipeOf(mk, "repo-validate");
+	assert.strictEqual(
+		times(recipe, ADMISSION_SUITE_RUN),
+		1,
+		"repo-validate runs the projection-admission suite in one place, for the nightly",
+	);
+	const left = recipe.indexOf("pull_request|merge_group)");
+	const otherwise = recipe.indexOf("\t  *)", left);
+	assert.ok(
+		left !== -1 && otherwise > left && recipe.indexOf(ADMISSION_SUITE_RUN) > otherwise,
+		"repo-validate runs the projection-admission suite on a pull request or a merge group",
+	);
+	assert.match(
+		recipe.slice(left, otherwise),
+		/echo "[^"]*admission-suite job of \.github\/workflows\/projection-admission-tests\.yml/,
+		"repo-validate does not say which job it leaves the suite to",
+	);
+	assert.match(
+		workflows["projection-admission-tests.yml"],
+		/^\s+python3 \.claude\/skills\/l9-projection-admission\/scripts\/run_admission_suite\.py /m,
+		"the admission-suite job does not run the suite repo-validate leaves to it",
+	);
+}
+
+/**
  * The SHA-pin audit, the semantic validator and verify-pack.sh run in repo-validate, which
  * Core runs at night (l9-ci-core docs/test-phase-nightly.md, 2026-12-26). One workflow job
  * runs the validator on a pull request, once: admission-suite. No other workflow runs any of
@@ -251,6 +283,7 @@ assertPartition(mk, facade);
 assertNoWorkflowRunsTheSuite(workflowTexts());
 assertRegistrationSuitesPlaced(starters, workflowTexts());
 assertAdmissionReplaysAreNightly(mk, starters, workflowTexts());
+assertAdmissionSuiteLeftToItsJob(mk, workflowTexts());
 assertNoWorkflowReRunsAnalyze(workflowTexts());
 assertAdmissionJobValidates(workflowTexts());
 console.log(
@@ -366,6 +399,19 @@ for (const fixture of [
 		() => assertNoWorkflowReRunsAnalyze({ "fixture.yml": fixture }),
 		assert.AssertionError,
 		`a workflow re-running a repo-validate check is not caught: ${fixture}`,
+	);
+}
+
+for (const [label, text] of [
+	["run on a pull request", mk.replace("pull_request|merge_group)", "merge_group)")],
+	["run in the merge queue", mk.replace("pull_request|merge_group)", "pull_request)")],
+	["dropped from the nightly", mk.replace(ADMISSION_SUITE_RUN, "-c pass")],
+]) {
+	assert.notStrictEqual(text, mk, "negative control did not change its fixture");
+	assert.throws(
+		() => assertAdmissionSuiteLeftToItsJob(text, workflowTexts()),
+		assert.AssertionError,
+		`the projection-admission suite ${label} is not caught`,
 	);
 }
 

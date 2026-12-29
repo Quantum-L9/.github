@@ -11,8 +11,8 @@
 #                                 git here, never in the test phase; skipped
 #                                 when Core provides SEED_COMPOSER_ROOT)
 #   make validate  repo-validate  SHA pins and semantic-foundation closure (no
-#                                 starter suite); in CI, also the
-#                                 projection-admission suite when it applies
+#                                 starter suite); in the nightly, also the
+#                                 projection-admission suite
 #   make check     repo-check     static subset: none (the SHA-pin audit runs
 #                                 once, in validate; tracked bytecode is a
 #                                 Core org check)
@@ -22,11 +22,12 @@
 #                                 it needs `make setup` first
 #
 # `make validate` no longer runs the starter suite; `make test` runs it once.
-# Core runs setup and check, in order, on a pull request and in the merge queue,
-# and validate and test nightly (l9-ci-core docs/test-phase-nightly.md), so each
-# check runs in exactly one phase. On a pull request that changes the Foundation or
-# the admission code, .github/workflows/projection-admission-tests.yml runs the
-# semantic closure and the admission suite. repo-validate also runs scripts/verify-pack.sh
+# Core runs setup, validate (under a time ceiling) and check, in order, on a pull request
+# and in the merge queue, and validate and test whole nightly (l9-ci-core
+# docs/test-phase-nightly.md); each check runs in exactly one phase. On a pull
+# request that changes the Foundation or the admission code,
+# .github/workflows/projection-admission-tests.yml runs the semantic closure and
+# the admission suite. repo-validate also runs scripts/verify-pack.sh
 # (offline): it is the only gate on the recorded canonical CI ruleset. Tracked
 # Python bytecode is a Core org check, so repo-check does not
 # grow a local guard. The registration tool suites (register-birth, register-org-repository,
@@ -84,10 +85,12 @@ preflight: ## Run preflight health check (read-only)
 
 # Local validate is the SHA-pin audit and semantic-foundation closure.
 # The projection-admission suite runs here only in CI, and only when
-# ops/admission_suite_scope.py says so: every night. On a pull request Core does not
-# run this phase; the admission-suite job of projection-admission-tests.yml runs the
-# suite there. The tests that replay past releases are not in it: they run nightly in
-# repo-test (ops/test-admission-history.py).
+# ops/admission_suite_scope.py says so: every night, and on a manual run. On a pull
+# request and in the merge queue it does not run here (owner decision 2026-12-29): Core
+# stops this phase at a time ceiling, and with the suite in it the phase never finished,
+# so it proved nothing. The admission-suite job of projection-admission-tests.yml runs the
+# suite on the pull request; no job runs it in the merge queue. The tests that replay past
+# releases are not in it: they run nightly in repo-test (ops/test-admission-history.py).
 repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (no starter suite)
 	@set -euo pipefail; $(USE_VENV) \
 	bash ops/audit-sha-pins.sh; \
@@ -102,11 +105,16 @@ repo-validate: repo-setup ## Validate SHA pins and semantic-foundation closure (
 	"$$PY" scripts/validate-semantics.py; \
 	if [ "$${GITHUB_ACTIONS:-}" = true ] \
 	   && [ "$$("$$PY" ops/admission_suite_scope.py || echo run)" != skip ]; then \
-	  if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
-	    echo "repo-validate: shallow checkout; fetching full history for the admission tests"; \
-	    git fetch --quiet --unshallow origin; \
-	  fi; \
-	  "$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests; \
+	  case "$${GITHUB_EVENT_NAME:-}" in \
+	  pull_request|merge_group) \
+	    echo "repo-validate: projection-admission suite not run on $$GITHUB_EVENT_NAME: the admission-suite job of .github/workflows/projection-admission-tests.yml runs it on the pull request, and the nightly make validate runs it whole" ;; \
+	  *) \
+	    if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
+	      echo "repo-validate: shallow checkout; fetching full history for the admission tests"; \
+	      git fetch --quiet --unshallow origin; \
+	    fi; \
+	    "$$PY" -m unittest discover -s .claude/skills/l9-projection-admission/tests ;; \
+	  esac; \
 	fi
 
 # ─── Fan-out Operations ──────────────────────────────────────────────────────
