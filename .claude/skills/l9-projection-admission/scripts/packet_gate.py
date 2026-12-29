@@ -100,6 +100,31 @@ def change(root: Path, environ: dict[str, str]) -> tuple[str, int] | None:
     return parent, int(group.group(1))
 
 
+def complete_history(root: Path) -> None:
+    """Give *root* the history of the revision under test, when the checkout is shallow.
+
+    Core checks out two commits. The approved subject, the admitted predecessors and the
+    commits a packet landed in are older. Core leaves ``origin`` as the public URL, without a
+    token. History that cannot be fetched is unresolved, never a missing subject.
+    """
+    shallow = cac.git_out(root, "rev-parse", "--is-shallow-repository").strip()
+    if shallow != "true":
+        return
+    revision = rt._commit_of(root, "HEAD")
+    done = rt._run(
+        ["git", "-C", str(root)]
+        + ["fetch", "--quiet", "--no-tags", "--unshallow", "origin", str(revision)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise rt.EvidenceUnavailable(
+            rt.GIT_OBJECTS_UNREADABLE,
+            f"the history of {revision} could not be fetched: {done.stderr.strip()[-300:]}",
+        )
+
+
 def judge(
     root: Path, base: str, number: int, github: rt.GitHub | None = None
 ) -> list[dict[str, Any]]:
@@ -108,6 +133,7 @@ def judge(
         root, "diff", "--name-only", "--no-renames", base, "HEAD", "--", rt.RELEASES
     ).strip():
         return []
+    complete_history(root)
     # What the change lands on is main as this change will find it, queued changes included.
     rt.MAIN_REF = base
     return vr.incoming(root, base, github or PublicGitHub(root, base), number)
