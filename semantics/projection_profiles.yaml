@@ -132,6 +132,11 @@ source_classes:
         distribution_repository: Quantum-L9/l9-conformance
         distribution_path: l9_conformance/catalog/fixture-profile-authoritative-state-adapter-1.yaml
         digest: sha256:695340a81a5c5aeb86974140b1d0e87f76fde13147e20923215c12b0629d47a1
+      - id: l9.fixture-profile/core@3
+        conformance_class: core
+        distribution_repository: Quantum-L9/l9-conformance
+        distribution_path: l9_conformance/catalog/fixture-profile-core-3.yaml
+        digest: sha256:e19dbb8f855edcadc4969b15d075f821b569462f196bd46ac462f174345e4ca9
   product_topology:
     canonical_artifact: product_topology.schema.yaml
   requirement_model:

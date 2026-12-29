@@ -11,6 +11,11 @@ jobs:
   check:
     if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    # A newer event for the same pull request supersedes this run: its payload
+    # carries the newer body, and the newest event is never cancelled.
+    concurrency:
+      group: pr-gates-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     steps:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:

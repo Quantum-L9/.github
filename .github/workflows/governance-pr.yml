@@ -10,7 +10,7 @@ on:
                          # See docs/ADVISORY.md for the promotion ladder.
       gates:
         type: boolean
-        default: true    # pr-files.yml (this repo) runs only the body job;
+        default: true    # pr-files.yml (this repo) turns the gates step off;
                          # pr-gates.yml already judges this repo's bodies.
       composer_from_cache:
         type: boolean
@@ -23,53 +23,22 @@ on:
       L9_GITHUB_READ_TOKEN:
         required: false
 
-# Read-only by default; the one job that edits the PR body asks for write
-# itself. `gates` reads the event payload and writes only the job summary.
+# Read-only by default; the one job asks for the write it needs to edit the PR
+# body. Its last step, the gates, reads the event payload and writes only the
+# job summary.
 permissions:
   contents: read
 
+# ONE job (2026-12-29). The gates used to be a second job, `gates`, with no
+# concurrency group: every event took two runner jobs, each counted as a whole
+# minute, for about fifteen seconds of work, and when a newer event superseded
+# a run its gates job still ran to the end. They are now the last step of `body`, so one event is one
+# job, and a superseded run is cancelled whole by the group below, normally
+# before it is given a runner. The newest event for a pull request is never
+# cancelled by an older one, so every body state that fires an event is judged
+# by the run that event starts. `body` is the only check name this workflow
+# reports; do not make `gates` a required context anywhere.
 jobs:
-  gates:
-    if: inputs.gates && github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          # Never interpolate an Actions expression into script:. A boolean
-          # input arrives as the string "true" or "false".
-          STRICT: ${{ inputs.strict }}
-        with:
-          script: |
-            const body = context.payload.pull_request.body || '';
-            const fail = [];
-            const sec = n => (body.match(new RegExp(`##\\s*${n}([\\s\\S]*?)(?=\\n##\\s|$)`,'i'))||[,''])[1];
-
-            const problem = sec('Problem').replace(/<!--[\s\S]*?-->/g,'').replace(/Closes #\d*/i,'').trim();
-            if (problem.length < 30) fail.push('**Problem** empty or boilerplate.');
-
-            const risk = [...sec('Risk').matchAll(/^\s*-\s*\[([ xX])\]/gm)].filter(m => m[1] !== ' ');
-            if (risk.length !== 1) fail.push(`**Risk**: check exactly one (found ${risk.length}).`);
-
-            if (!/```[\s\S]*?```/.test(sec('Evidence')) && !/actions\/runs\/\d+/.test(sec('Evidence')))
-              fail.push('**Evidence**: paste output or link a CI run.');
-
-            for (const line of sec('Gates').split('\n')) {
-              const m = line.match(/^\s*-\s*\[ \]\s*(.+)$/);
-              if (m && !/(n\/a|not applicable|—|--|:)\s*\S{4,}/i.test(m[1]))
-                fail.push(`**Gate** unchecked without reason: _${m[1].slice(0,60)}_`);
-            }
-
-            if (fail.length) {
-              core.summary.addHeading('Governance gates',2).addList(fail).write();
-              if (process.env.STRICT === "true") {
-                core.setFailed(`${fail.length} gate issue(s).`);
-              } else {
-                core.notice(`${fail.length} advisory gate finding(s) — not blocking. See job summary.`);
-              }
-            }
-
   # Machine-owned PR-body regions (Changes by intent paths, Files touched,
   # Evidence staleness) follow every push, whoever made it: make pr, another
   # client, a bot, a web edit, a base change. The renderer is the one make pr
@@ -142,7 +111,8 @@ jobs:
           token: ${{ secrets.L9_GITHUB_READ_TOKEN || github.token }}
           persist-credentials: false
 
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Refresh PR body
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           STRICT: ${{ inputs.strict }}
         with:
@@ -268,3 +238,48 @@ jobs:
               return report('INVENTORY_MISMATCH', msg);
             }
             await report(status === 'unchanged' ? 'UNCHANGED' : status.toUpperCase(), `head ${live.head.sha} base ${live.base.sha}`);
+
+      # The body checks. Same script as the former `gates` job, unchanged. It
+      # runs whatever the steps above concluded (`!cancelled()`), so a refresh
+      # failure never hides a gate finding and a gate failure never skips the
+      # refresh; the job fails if either does and the log names the failed
+      # step. Not on a draft, and not when the caller turns gates off. The
+      # script reads the event payload only: it never calls the API client, so
+      # the job's pull-requests: write is not used by it
+      # (ops/test-governance-pr-body.js pins that).
+      - name: Governance gates
+        if: ${{ !cancelled() && inputs.gates && github.event.pull_request.draft == false }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          # Never interpolate an Actions expression into script:. A boolean
+          # input arrives as the string "true" or "false".
+          STRICT: ${{ inputs.strict }}
+        with:
+          script: |
+            const body = context.payload.pull_request.body || '';
+            const fail = [];
+            const sec = n => (body.match(new RegExp(`##\\s*${n}([\\s\\S]*?)(?=\\n##\\s|$)`,'i'))||[,''])[1];
+
+            const problem = sec('Problem').replace(/<!--[\s\S]*?-->/g,'').replace(/Closes #\d*/i,'').trim();
+            if (problem.length < 30) fail.push('**Problem** empty or boilerplate.');
+
+            const risk = [...sec('Risk').matchAll(/^\s*-\s*\[([ xX])\]/gm)].filter(m => m[1] !== ' ');
+            if (risk.length !== 1) fail.push(`**Risk**: check exactly one (found ${risk.length}).`);
+
+            if (!/```[\s\S]*?```/.test(sec('Evidence')) && !/actions\/runs\/\d+/.test(sec('Evidence')))
+              fail.push('**Evidence**: paste output or link a CI run.');
+
+            for (const line of sec('Gates').split('\n')) {
+              const m = line.match(/^\s*-\s*\[ \]\s*(.+)$/);
+              if (m && !/(n\/a|not applicable|—|--|:)\s*\S{4,}/i.test(m[1]))
+                fail.push(`**Gate** unchecked without reason: _${m[1].slice(0,60)}_`);
+            }
+
+            if (fail.length) {
+              core.summary.addHeading('Governance gates',2).addList(fail).write();
+              if (process.env.STRICT === "true") {
+                core.setFailed(`${fail.length} gate issue(s).`);
+              } else {
+                core.notice(`${fail.length} advisory gate finding(s) — not blocking. See job summary.`);
+              }
+            }
