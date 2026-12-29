@@ -128,13 +128,17 @@ def pull_body(version: str, path: str, raw: bytes, envelope: dict[str, Any]) -> 
     """The pull request's text, with the sections pr-gates.yml requires."""
     return "\n".join(
         [
-            f"Adds `{path}`. Evidence, never authority. Opened and queued by "
-            "`deliver_evidence.py`.",
+            (
+                f"Adds `{path}`. Evidence, never authority. Opened and queued by "
+                "`deliver_evidence.py`."
+            ),
             "",
             "## Problem",
             "",
-            f"{version} is admitted, but until its GitHub records are on the default "
-            "branch a reader without a token reports it UNRESOLVED (evidence_pending).",
+            (
+                f"{version} is admitted, but until its GitHub records are on the default "
+                "branch a reader without a token reports it UNRESOLVED (evidence_pending)."
+            ),
             "",
             "## Risk",
             "",
@@ -144,9 +148,11 @@ def pull_body(version: str, path: str, raw: bytes, envelope: dict[str, Any]) -> 
             "",
             "## Evidence",
             "",
-            "Captured after the admission merge by `verify_released.py --capture-missing`. "
-            "This pull request's checks replay it offline and corroborate it against "
-            "GitHub (`verify_released.py --corroborate`).",
+            (
+                "Captured after the admission merge by `verify_released.py --capture-missing`. "
+                "This pull request's checks replay it offline and corroborate it against "
+                "GitHub (`verify_released.py --corroborate`)."
+            ),
             "",
             "```text",
             f"sha256           {hashlib.sha256(raw).hexdigest()}",
