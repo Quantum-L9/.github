@@ -194,8 +194,20 @@ def incoming(
     """Each decision packet pull request *number* adds, changes or removes, judged at HEAD."""
     merge_base = cac.git_out(checkout, "merge-base", main_ref, "HEAD").strip()
     rows = []
-    for version in rt._versions_at(checkout, "HEAD"):
+    versions = {
+        *rt._versions_at(checkout, "HEAD"),
+        *rt._versions_at(checkout, merge_base),
+    }
+    for version in sorted(versions, key=rt._key):
         if not rt.is_successor(version):
+            continue
+        envelope = f"{rt.EVIDENCE_DIR}/{version}.json"
+        recorded = rt._envelope_raw(checkout, envelope, merge_base)
+        if recorded is not None and recorded != rt._envelope_raw(
+            checkout, envelope, "HEAD"
+        ):
+            reason = f"{envelope} is on main and this change edits or removes it"
+            rows.append({"version": version, "status": "REFUSED", "reasons": [reason]})
             continue
         before = rt._packet_texts(checkout, version, merge_base)
         after = rt._packet_texts(checkout, version, "HEAD")
@@ -229,22 +241,62 @@ def _incoming_problems(
             f"{version} must hold exactly one packet, {path}: this change leaves "
             f"{[name for name, _ in after]}"
         ]
-    problems = []
     if before:
-        problems += rt.replacement_problems(
+        kept = rt.replacement_problems(
             checkout, version, rt.landed_packet_commits(checkout, version, base), github
         )
+        if kept:
+            return kept
     packet = json.loads(after[0][1])
-    tree = rt.semantics_tree(checkout, packet["candidate_ref"]["commit"])
+    commit = packet["candidate_ref"]["commit"]
+    tree = rt.semantics_tree(checkout, commit)
     if tree is None:
-        return [*problems, f"{version}'s approved subject has no semantics/ tree"]
-    found, on = rt.authority_problems(packet, github, tree)
-    problems += found
+        return [f"{version}'s approved subject has no semantics/ tree"]
+    problems, on = rt.authority_problems(packet, github, tree)
     if on is not None and on != number:
         problems.append(
             f"{version}'s owner record is on #{on}, and this packet comes in with "
             f"#{number}: the decision would never take effect. The owner records it on "
             f"#{number} before it merges"
+        )
+    problems += rt.binding_problems(
+        checkout,
+        tree,
+        rt._commit_of(checkout, "HEAD") or "HEAD",
+        version=version,
+        commit=commit,
+    )
+    if problems:
+        return problems
+    # The record is good. Last, and slow: that it approves the whole subject.
+    predecessor = rt.admitted_predecessor(
+        checkout, version, github=github, main_ref=base
+    )
+    held = rt.pending_between(
+        checkout, predecessor[0], version, github=github, main_ref=base
+    )
+    if held:
+        return [
+            f"{version} is decided after {', '.join(name for name, _ in held)}, which "
+            "is not decided yet"
+        ]
+    problems = rt.packet_problems(
+        packet, rt.packet_fields(checkout, predecessor[1]), version
+    )
+    subject = rt.derive_subject(
+        checkout,
+        version,
+        commit,
+        github=github,
+        main_ref=base,
+        predecessor=predecessor,
+    )
+    if subject.refusal is not None:
+        problems.append(subject.refusal)
+    elif subject.digest != packet["candidate_digest"]:
+        problems.append(
+            f"{version}'s candidate_digest is not the subject {subject.digest} derived "
+            f"from {subject.predecessor}"
         )
     return problems
 
