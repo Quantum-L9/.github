@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Render, or check, the eight v2 domain payload schemas, and rehearse their production.
+"""Render, or check, domain successor payload schemas, and rehearse their production.
 
     render.py --compiler ../l9-semantic-compiler-engine            write the schemas
     render.py --compiler ../l9-semantic-compiler-engine --check    compare, write nothing
     render.py --compiler ../l9-semantic-compiler-engine --produce  project and compose each pair twice
+
+The default members are the four v3.65.0 successors. `--member contracts-conformance@3` (repeatable)
+names others.
 
 Run it with the compiler's own interpreter. It works in a temporary clone of this checkout and
 commits only there. The compiler renders every descriptor (grammar draft, catalog, synthesis,
@@ -28,12 +31,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
 REPOSITORY = "Quantum-L9/.github"
-NAMES = (
-    "architecture",
-    "governance",
-    "evidence-provenance",
-    "capabilities-dependencies",
-)
+VERSIONS = {
+    "architecture": 2,
+    "governance": 2,
+    "evidence-provenance": 2,
+    "capabilities-dependencies": 2,
+}
 KINDS = ("projection", "composition")
 CLI = "import sys; from l9_semantic_compiler.cli import main; sys.exit(main(sys.argv[1:]))"
 
@@ -46,12 +49,12 @@ def run(*args: object) -> str:
 
 
 def schema_path(name: str, kind: str) -> str:
-    return f"semantics/domain_{name.replace('-', '_')}_{kind}_v2.schema.yaml"
+    return f"semantics/domain_{name.replace('-', '_')}_{kind}_v{VERSIONS[name]}.schema.yaml"
 
 
 def each(step: Any) -> list[Any]:
-    with ThreadPoolExecutor(len(NAMES)) as pool:
-        return list(pool.map(step, NAMES))
+    with ThreadPoolExecutor(len(VERSIONS)) as pool:
+        return list(pool.map(step, VERSIONS))
 
 
 class Rehearsal:
@@ -83,7 +86,7 @@ class Rehearsal:
         return run("git", "-C", self.repo, "rev-parse", "HEAD").strip()
 
     def grammar_tool(self, phase: str, name: str, *args: object) -> None:
-        pack = f"docs/candidates/schema-grammar-domain-{name}-v2"
+        pack = f"docs/candidates/schema-grammar-domain-{name}-v{VERSIONS[name]}"
         run(
             sys.executable,
             self.tool,
@@ -104,7 +107,9 @@ class Rehearsal:
         )
 
         base = self.commit("semantics")
-        packs = [f"docs/candidates/schema-grammar-domain-{n}-v2" for n in NAMES]
+        packs = [
+            f"docs/candidates/schema-grammar-domain-{n}-v{v}" for n, v in VERSIONS.items()
+        ]
         each(
             lambda n: self.grammar_tool(
                 "grammars",
@@ -112,9 +117,9 @@ class Rehearsal:
                 "--authority-revision",
                 base,
                 "--projection",
-                f"l9.projection/{n}@2",
+                f"l9.projection/{n}@{VERSIONS[n]}",
                 "--composition",
-                f"l9.compose/{n}@2",
+                f"l9.compose/{n}@{VERSIONS[n]}",
             )
         )
         grammars = self.commit(*packs)
@@ -140,12 +145,12 @@ class Rehearsal:
             return json.loads(self.cli("schema-synthesize", request))
 
         found: dict[str, dict[str, Any]] = {}
-        for name, pair in zip(NAMES, each(synthesize), strict=True):
+        for name, pair in zip(VERSIONS, each(synthesize), strict=True):
             rendered = registered_schema_documents(
                 pair,
                 owner=REPOSITORY,
-                projection_artifact_id=f"l9.schema/domain-{name}-projection@2",
-                composition_artifact_id=f"l9.schema/domain-{name}-composition@2",
+                projection_artifact_id=f"l9.schema/domain-{name}-projection@{VERSIONS[name]}",
+                composition_artifact_id=f"l9.schema/domain-{name}-composition@{VERSIONS[name]}",
             )
             for kind, document in zip(KINDS, rendered, strict=True):
                 found[schema_path(name, kind)] = {"canonical": True, **document}
@@ -173,7 +178,7 @@ class Rehearsal:
                     "--repository",
                     REPOSITORY,
                     "--profile",
-                    f"l9.projection/{name}@2",
+                    f"l9.projection/{name}@{VERSIONS[name]}",
                 )
             )
             request = out / "request.json"
@@ -192,7 +197,7 @@ class Rehearsal:
             self.cli("project", request)
             profile = CanonicalAuthority(
                 self.repo, revision, repository=REPOSITORY
-            ).resolve_profile(f"l9.compose/{name}@2")
+            ).resolve_profile(f"l9.compose/{name}@{VERSIONS[name]}")
             request.write_text(
                 json.dumps(
                     {
@@ -234,7 +239,7 @@ class Rehearsal:
                 and not open_criteria
             )
             return good, (
-                f"{name}@2: {len(receipts)} receipts {results}, unresolved {open_criteria}, "
+                f"{name}@{VERSIONS[name]}: {len(receipts)} receipts {results}, unresolved {open_criteria}, "
                 f"identical replay {first == second}"
             )
 
@@ -253,7 +258,13 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--produce", action="store_true")
+    parser.add_argument("--member", action="append", metavar="NAME@VERSION")
     args = parser.parse_args()
+    if args.member:
+        VERSIONS.clear()
+        for member in args.member:
+            name, _, version = member.rpartition("@")
+            VERSIONS[name] = int(version)
     compiler = args.compiler.resolve()
     if run("git", "-C", ROOT, "status", "--porcelain", "--", "semantics") and (
         args.check or args.produce

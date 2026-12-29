@@ -533,6 +533,34 @@ bindings:
       governance domain's forbidden categories exclude all five, so no bound domain may carry
       them. ADR-060 records the disposition of every other selection.
     blocks: consumer_migration
+- id: l9.domain-consumer-binding/pr-audit@2
+  successor_of: l9.domain-consumer-binding/pr-audit@1
+  consumer:
+    kind: skill
+    identity: l9-pr-audit
+    repository_ref: l9.repository-registry/global@1#cursor-governance
+    entrypoint:
+      path: skills/l9-pr-audit/SKILL.md
+      skill_name: l9-pr-audit
+      skill_version: 1.0.0
+  predecessor_profiles:
+  - l9.projection/pr-audit@1
+  requires:
+  - l9.projection/architecture@2
+  - l9.projection/contracts-conformance@3
+  - l9.projection/governance@2
+  - l9.projection/evidence-provenance@2
+  - l9.projection/capabilities-dependencies@2
+  - l9.projection/identity-attribution@1
+  conditional:
+  - profile: l9.projection/signals@1
+    activation: explicit_task_requirement
+  - profile: l9.projection/strategic-value@1
+    activation: explicit_task_requirement
+  authority:
+    binding_grants_permissions: false
+    action_authority: externally_resolved
+  unresolved: []
 validation_rules:
 - id: BINDING-001
   rule: every_required_and_conditional_domain_profile_resolves_to_exactly_one_domain_profile

@@ -165,6 +165,8 @@ requires:
   - domain_evidence_provenance_composition_v2.schema.yaml
   - domain_capabilities_dependencies_projection_v2.schema.yaml
   - domain_capabilities_dependencies_composition_v2.schema.yaml
+  - domain_contracts_conformance_projection_v3.schema.yaml
+  - domain_contracts_conformance_composition_v3.schema.yaml
 capabilities:
 - canonical_source_resolution
 - profile_resolution
