@@ -182,3 +182,65 @@ reject it there. Neither script reads `observed/`. To make this ruleset one the
 repository applies, read the full ruleset from the organization endpoint, move
 the complete file up, and extend both scripts in the same reviewed pull
 request.
+
+### `observed/l9-core-ci-required-on-selective-ci.json` (ruleset `30479387`)
+
+`observed/l9-core-ci-required-on-selective-ci.json` records **L9 Core CI
+required on the selective-CI repositories** (org ruleset id `30479387`, created
+2026-12-25T05:05:57Z, last updated 2026-12-25T05:05:57Z, `active`). Like the
+record above it describes live state and nothing here applies it.
+
+It was read on 2026-12-29 through
+`GET /repos/Quantum-L9/l9-ci-sdk/rulesets/30479387` and
+`GET /repos/Quantum-L9/<repository>/rules/branches/main`, and normalised the
+same way. What it enforces on a targeted repository's default branch:
+
+- the required workflow `Quantum-L9/l9-ci-core` (repository id `1285564308`) /
+  `refs/heads/main` / `.github/workflows/org-ci.yml`;
+- the status check `Analyze (central Core)`, with
+  `strict_required_status_checks_policy: false`;
+- the bypass actor `OrganizationAdmin`, `bypass_mode: always`.
+
+The `repository_name` condition could not be read, for the reason given above.
+Which repositories it reaches was read one repository at a time: it reaches
+`main` of `l9-ci-sdk`, `l9-semantic-compiler-engine` and `Cursor-Governance`,
+and it does not reach `l9-ci-core` or `l9-deploy`.
+
+#### Where Core's check is not required (read 2026-12-29)
+
+On every other repository read, `21895545` is the only ruleset that reaches
+`main` with a check rule, and live it lists no check. Several of those
+repositories skip their own lint, type and test jobs on a pull request into
+`main` because Core's check was required there until 2026-12-21. With the local
+job skipped and Core's check absent, such a pull request merges with no code
+check. Three repositories run their lint and type jobs again in the meantime:
+l9-deploy#243, l9-ci-debt-resolver#140, l9-ci-debt-intelligence#228.
+
+#### Readiness to be added to `30479387`
+
+Adding a repository is an owner action on the live ruleset; nothing in this
+repository does it. Evidence of readiness is Core's own nightly full suite,
+which runs each repository's `setup`, `validate`, `check` and `test` phases
+through the same action the required check uses. In run `52274056172`
+(2026-12-28) every leg passed except `l9-repo-template`, whose fix is
+l9-repo-template#174.
+
+| Batch | Repositories | Why this order |
+| --- | --- | --- |
+| 1 | l9-deploy, l9-ci-debt-resolver, l9-ci-debt-intelligence | no code check on a pull request into `main` before the three pull requests above; the deploy control plane is among them |
+| 2 | Cognitive.Engine.Graphs, Enrichment.Inference.Engine, l9-assurance | local lint, type or test jobs skip on a pull request into `main` |
+| 3 | l9-harness, l9-ci-debt-lsp, l9-constellation-topology | local tests skip or are dispatch-only on a pull request |
+| 4 | l9-conformance, l9-state, l9-meta-injector, l9-graphiti-memory | Core's scanners and CodeQL do not run on their pull requests; l9-conformance and l9-state keep lint, types or tests nightly-only |
+| 5 | l9-repo-template | after l9-repo-template#174 merges and one green nightly leg |
+
+Not in a batch: `l9-ci-core` (control-plane attestation item l9-ci-core#771
+asks for it with `strict` on, a separate decision), `l9-command-center` (not in
+Core's nightly plan, so no readiness evidence), and `l9-wip` and
+`odoo-enterprise` (no `.l9/repo-workflow.json`).
+
+After each batch, check one repository with
+`GET /repos/Quantum-L9/<repository>/rules/branches/main` (it lists
+`.github/workflows/org-ci.yml` under ruleset `30479387`) and confirm the next
+pull request there shows `Analyze (central Core)`. Roll back by removing the
+repository from the ruleset. What Core's check runs on a pull request is
+`setup` and `check`, the scanners and CodeQL; tests stay nightly.
