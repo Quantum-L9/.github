@@ -1,0 +1,45 @@
+{
+	"name": "L9 Core CI required on the selective-CI repositories",
+	"target": "branch",
+	"enforcement": "active",
+	"conditions": {
+		"ref_name": {
+			"include": ["~DEFAULT_BRANCH"],
+			"exclude": []
+		}
+	},
+	"bypass_actors": [
+		{
+			"actor_id": null,
+			"actor_type": "OrganizationAdmin",
+			"bypass_mode": "always"
+		}
+	],
+	"rules": [
+		{
+			"type": "workflows",
+			"parameters": {
+				"do_not_enforce_on_create": true,
+				"workflows": [
+					{
+						"repository_id": 1285564308,
+						"path": ".github/workflows/org-ci.yml",
+						"ref": "refs/heads/main"
+					}
+				]
+			}
+		},
+		{
+			"type": "required_status_checks",
+			"parameters": {
+				"strict_required_status_checks_policy": false,
+				"do_not_enforce_on_create": true,
+				"required_status_checks": [
+					{
+						"context": "Analyze (central Core)"
+					}
+				]
+			}
+		}
+	]
+}
