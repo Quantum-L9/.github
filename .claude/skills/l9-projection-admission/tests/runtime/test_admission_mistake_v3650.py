@@ -235,6 +235,39 @@ class TheRequiredCheck(_History):
         found = self._change("pull_request", {"pull_request": pull})
         self.assertEqual(found, (BEFORE_481, 7))
 
+    def _shallow(self, revision: str) -> Path:
+        """*revision* checked out as Core does: two commits, and origin without a token."""
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        root = Path(holder.name) / "shallow"
+        # A server that serves a commit by id, as GitHub does.
+        _git(self.root, "config", "uploadpack.allowAnySHA1InWant", "true")
+        root.mkdir()
+        _git(root, "init", "-q")
+        _git(root, "remote", "add", "origin", f"file://{self.root}")
+        _git(root, "fetch", "-q", "--depth=2", "origin", revision)
+        _git(root, "checkout", "-q", "--detach", "FETCH_HEAD")
+        return root
+
+    def test_a_two_commit_checkout_is_judged_on_the_whole_history(self) -> None:
+        merge_488 = "ffaac6b06e765be1eb6a7abc2dbde68c52a23cbf"
+        for merge, number, status in (
+            (MERGE_481, 481, "REFUSED"),
+            (merge_488, 488, "PASS"),
+        ):
+            with self.subTest(number):
+                root = self._shallow(merge)
+                base = _git(root, "rev-parse", "HEAD^1")
+                rows = gate().judge(root, base, number)
+                self.assertEqual([r["status"] for r in rows], [status], rows)
+
+    def test_history_that_cannot_be_fetched_is_unresolved(self) -> None:
+        rt = runtime()
+        root = self._shallow(MERGE_481)
+        _git(root, "remote", "set-url", "origin", f"file://{root}-absent")
+        with self.assertRaises(rt.EvidenceUnavailable):
+            gate().judge(root, _git(root, "rev-parse", "HEAD^1"), 481)
+
     def test_other_events_have_nothing_to_judge(self) -> None:
         self.assertIsNone(gate().change(REPO, {"GITHUB_EVENT_NAME": "schedule"}))
 
