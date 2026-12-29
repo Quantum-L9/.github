@@ -11,7 +11,7 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge befor
 
 ## When the coordinates change
 
-v3.67.0 is not admitted. The values hold only if it is admitted at the subject above. If its `semantics/` changes, or the owner decides this release without it, the base is merged in (never rebased) and the values above and `HASHES.sha256` are measured again before the owner is asked.
+v3.65.0, v3.66.0 and v3.67.0 are not admitted. The values hold only if v3.67.0 is admitted at the subject above, after the two before it. If its `semantics/` changes, or the owner decides this release without it, the base is merged in (never rebased) and the values above and `HASHES.sha256` are measured again before the owner is asked.
 
 ## Closure
 
