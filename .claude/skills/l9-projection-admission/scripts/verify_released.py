@@ -8,8 +8,8 @@ only fixtures. One reader serves the whole run, so every recursive predecessor e
 is reused (F04).
 
 Exit status:
-- 0 every successor that carries a packet is ADMITTED (a release without a packet yet is
-  a pending candidate: reported, never a failure);
+- 0 every successor that carries a packet is ADMITTED (a release without a packet yet, or
+  whose packet never took effect, is a pending candidate: reported, never a failure);
 - 1 a successor carrying a packet is not ADMITTED, or one is REFUSED;
 - 3 a successor is UNRESOLVED: evidence could not be read; never treated as admitted.
 
@@ -39,6 +39,12 @@ settled evidence, and every admitted release whose record, packet, evidence or p
 decision ADR the change touches: that release must still be ADMITTED at HEAD (``touched``),
 else exit 1. When BASE cannot be read, everything is evaluated. Without ``--since`` every
 released successor is replayed, once each; the scheduled run does that.
+
+``--pull-request N`` judges, before the merge, every decision packet pull request N adds or
+changes (``incoming``). A decision takes effect only through the merge of the pull request
+its owner record is on, so a packet whose record is anywhere else would land and decide
+nothing (v3.65.0, #481). That, a packet that replaces one in effect, a second or renamed
+packet and a removed one are exit 1.
 """
 
 from __future__ import annotations
@@ -182,6 +188,119 @@ def narrow(checkout: Path, since: str, main_ref: str) -> tuple[str, list[str]] |
     return base, taken
 
 
+def incoming(
+    checkout: Path, main_ref: str, github: rt.GitHub, number: int
+) -> list[dict[str, Any]]:
+    """Each decision packet pull request *number* adds, changes or removes, judged at HEAD."""
+    merge_base = cac.git_out(checkout, "merge-base", main_ref, "HEAD").strip()
+    rows = []
+    versions = {
+        *rt._versions_at(checkout, "HEAD"),
+        *rt._versions_at(checkout, merge_base),
+    }
+    for version in sorted(versions, key=rt._key):
+        if not rt.is_successor(version):
+            continue
+        envelope = f"{rt.EVIDENCE_DIR}/{version}.json"
+        recorded = rt._envelope_raw(checkout, envelope, merge_base)
+        if recorded is not None and recorded != rt._envelope_raw(
+            checkout, envelope, "HEAD"
+        ):
+            reason = f"{envelope} is on main and this change edits or removes it"
+            rows.append({"version": version, "status": "REFUSED", "reasons": [reason]})
+            continue
+        before = rt._packet_texts(checkout, version, merge_base)
+        after = rt._packet_texts(checkout, version, "HEAD")
+        if before == after:
+            continue
+        try:
+            problems = _incoming_problems(
+                checkout, version, merge_base, before, after, github, number
+            )
+            status = "REFUSED" if problems else "PASS"
+        except rt.EvidenceUnavailable as exc:
+            problems, status = [str(exc)], rt.UNRESOLVED
+        except (rt.RuntimeInputError, ValueError, KeyError, TypeError) as exc:
+            problems, status = [f"unreadable packet or record: {exc}"], "REFUSED"
+        rows.append({"version": version, "status": status, "reasons": problems})
+    return rows
+
+
+def _incoming_problems(
+    checkout: Path,
+    version: str,
+    base: str,
+    before: list[tuple[str, str]],
+    after: list[tuple[str, str]],
+    github: rt.GitHub,
+    number: int,
+) -> list[str]:
+    path = f"{rt.RELEASES}/{version}/{rt.PACKET_NAME}"
+    if [name for name, _ in after] != [path]:
+        return [
+            f"{version} must hold exactly one packet, {path}: this change leaves "
+            f"{[name for name, _ in after]}"
+        ]
+    if before:
+        kept = rt.replacement_problems(
+            checkout, version, rt.landed_packet_commits(checkout, version, base), github
+        )
+        if kept:
+            return kept
+    packet = json.loads(after[0][1])
+    commit = packet["candidate_ref"]["commit"]
+    tree = rt.semantics_tree(checkout, commit)
+    if tree is None:
+        return [f"{version}'s approved subject has no semantics/ tree"]
+    problems, on = rt.authority_problems(packet, github, tree)
+    if on is not None and on != number:
+        problems.append(
+            f"{version}'s owner record is on #{on}, and this packet comes in with "
+            f"#{number}: the decision would never take effect. The owner records it on "
+            f"#{number} before it merges"
+        )
+    problems += rt.binding_problems(
+        checkout,
+        tree,
+        rt._commit_of(checkout, "HEAD") or "HEAD",
+        version=version,
+        commit=commit,
+    )
+    if problems:
+        return problems
+    # The record is good. Last, and slow: that it approves the whole subject.
+    predecessor = rt.admitted_predecessor(
+        checkout, version, github=github, main_ref=base
+    )
+    held = rt.pending_between(
+        checkout, predecessor[0], version, github=github, main_ref=base
+    )
+    if held:
+        return [
+            f"{version} is decided after {', '.join(name for name, _ in held)}, which "
+            "is not decided yet"
+        ]
+    problems = rt.packet_problems(
+        packet, rt.packet_fields(checkout, predecessor[1]), version
+    )
+    subject = rt.derive_subject(
+        checkout,
+        version,
+        commit,
+        github=github,
+        main_ref=base,
+        predecessor=predecessor,
+    )
+    if subject.refusal is not None:
+        problems.append(subject.refusal)
+    elif subject.digest != packet["candidate_digest"]:
+        problems.append(
+            f"{version}'s candidate_digest is not the subject {subject.digest} derived "
+            f"from {subject.predecessor}"
+        )
+    return problems
+
+
 def evaluate(
     checkout: Path,
     main_ref: str,
@@ -218,7 +337,10 @@ def evaluate(
         r["version"]
         for r in rows
         if r["status"] == rt.REFUSED
-        or (r["status"] == rt.NOT_ADMITTED and r["failure"] != rt.MISSING_PACKET)
+        or (
+            r["status"] == rt.NOT_ADMITTED
+            and r["failure"] not in (rt.MISSING_PACKET, rt.INEFFECTIVE_DECISION)
+        )
     ]
     lost = [r for r in changes if r["status"] != rt.ADMITTED]
     failed += [r["version"] for r in lost if r["status"] != rt.UNRESOLVED]
@@ -464,10 +586,16 @@ def corroborate(
 def exit_status(report: dict[str, Any]) -> int:
     """0 pass; 1 a refused release or a contradicted envelope; 3 anything unresolved."""
     checks = report.get("corroboration", [])
-    if report["status"] == "fail" or any(c["status"] == "MISMATCH" for c in checks):
+    packets = report.get("incoming", [])
+    if (
+        report["status"] == "fail"
+        or any(c["status"] == "MISMATCH" for c in checks)
+        or any(p["status"] == "REFUSED" for p in packets)
+    ):
         return 1
     if (
         report["status"] == "unresolved"
+        or any(p["status"] == rt.UNRESOLVED for p in packets)
         or any(c["status"] == "UNRESOLVED" for c in checks)
         or (report.get("evidence_delivery") or {}).get("status") == "INCOMPLETE"
     ):
@@ -481,14 +609,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     parser.add_argument("--main-ref", default=rt.MAIN_REF)
     parser.add_argument("--since", default=None, metavar="BASE")
+    parser.add_argument("--pull-request", type=int, default=None, metavar="N")
     parser.add_argument("--capture-missing", type=Path, default=None, metavar="DIR")
     parser.add_argument("--require-evidence", action="store_true")
     parser.add_argument("--corroborate", action="store_true")
     args = parser.parse_args(argv)
     checkout = args.checkout.resolve()
-    report = evaluate(
-        checkout, args.main_ref, rt.default_github(checkout=checkout), args.since
-    )
+    github = rt.default_github(checkout=checkout)
+    report = evaluate(checkout, args.main_ref, github, args.since)
+    if args.pull_request is not None:
+        report["incoming"] = incoming(
+            checkout, args.main_ref, github, args.pull_request
+        )
     if args.capture_missing is not None:
         report["captures"] = capture_missing(
             checkout, args.main_ref, report, args.capture_missing

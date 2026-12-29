@@ -60,7 +60,10 @@ repo-setup: ## Check node and git; provide a PyYAML + jsonschema interpreter (.v
 	  bash ops/fetch-composer.sh .cache/composer; \
 	fi
 
-repo-check: ## Static check: SHA-pin audit runs once in repo-validate
+# The one phase GitHub requires on a pull request and in the merge queue (Core's Analyze), so
+# an invalid admission decision stops here. A change without one costs a git diff.
+repo-check: ## Refuse an invalid admission decision packet; SHA-pin audit runs once in repo-validate
+	@$(USE_VENV) python3 .claude/skills/l9-projection-admission/scripts/packet_gate.py
 	@echo "repo-check: SHA-pin audit runs once in repo-validate; tracked bytecode is a Core org check"
 
 # No prerequisite: the test phase runs no setup step, no composer fetch and no
