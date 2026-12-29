@@ -6,12 +6,12 @@ Status: **ADDITIVE SUCCESSOR CANDIDATE** (not admitted). It must not merge befor
 
 - Candidate subject commit: `b3ad7719e2ef90e18e29aaeab6ab8d29e7cca782`, the last commit of this candidate that changes `semantics/`. No later commit changes it.
 - `semantics/` tree: `b298f0540bd296e42a0590e78591b05b699f7e3b`.
-- Subject digest with v3.67.0 as the admitted predecessor: `sha256:77bea9b7040a55a41096ab0b877dcd4d43e9bb4869a25bf7c4d1dd9ef656a8c7`, by `admission_runtime.derive_subject` with that predecessor supplied (`Quantum-L9/.github` #479 head `2ee81a3077545375771210a2a9124f0e165dbdc4`, its subject commit `809745697c2d93db2449f973d016402b972feedb`).
+- Subject digest with v3.67.0 as the admitted predecessor: `sha256:77bea9b7040a55a41096ab0b877dcd4d43e9bb4869a25bf7c4d1dd9ef656a8c7`, by `admission_runtime.derive_subject`. The runtime resolved that predecessor itself on `main` `4926bd02f15716e07e472630a59b0eded081c198`: v3.65.0, v3.66.0 and v3.67.0 each read ADMITTED.
 - Items (5): the changed canonical source `l9.source/domain-consumer-bindings@1`, one new projection profile, one new composition profile and two new payload schemas.
 
 ## When the coordinates change
 
-v3.65.0, v3.66.0 and v3.67.0 are not admitted. The values hold only if v3.67.0 is admitted at the subject above, after the two before it. If its `semantics/` changes, or the owner decides this release without it, the base is merged in (never rebased) and the values above and `HASHES.sha256` are measured again before the owner is asked.
+The values hold while v3.67.0 is the highest admitted release. If `semantics/` below this release changes first, `main` is merged in (never rebased) and the values above and `HASHES.sha256` are measured again before the owner is asked.
 
 ## Closure
 

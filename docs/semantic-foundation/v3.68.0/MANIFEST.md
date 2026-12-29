@@ -180,7 +180,7 @@ Checks: `scripts/validate-semantics.py` declares the successor, its additions an
 
 ## Lineage
 
-- Base: the v3.67.0 candidate (`Quantum-L9/.github` #479, open at `2ee81a30`). The highest admitted release is v3.64.0. v3.65.0, v3.66.0 and v3.67.0 are pending: `admission_runtime` reads v3.65.0 as `ineffective_decision` and v3.66.0 as `missing_packet` at `main`.
+- Base: v3.67.0, admitted by `Quantum-L9/.github` #479, merged as `4926bd02`. It is the highest admitted release.
 
 ## Replacement basis
 
