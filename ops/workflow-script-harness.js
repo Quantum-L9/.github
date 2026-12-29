@@ -319,7 +319,7 @@ function makeBranchStubs({
 }
 
 /**
- * Run the `gates` job of governance-pr.yml — the org PR-body validator every
+ * Run the `Governance gates` step of governance-pr.yml — the org PR-body validator every
  * consumer PR is judged by — against one body, in strict mode.
  *
  * The job reads STRICT from the environment. Actions stringifies the boolean
@@ -330,7 +330,12 @@ function makeBranchStubs({
  */
 function loadGovernanceGates(root) {
 	const file = path.join(root, ".github/workflows/governance-pr.yml");
-	const body = extractScript(file, 0);
+	// Found by step name, not by position: the gates are the last step of the
+	// one `body` job since 2026-12-29, after the refresh script.
+	const body = extractScript(
+		file,
+		scriptIndexAfter(file, "name: Governance gates"),
+	);
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "governance-gates-"));
 	const mod = path.join(dir, "governance-gates.script.js");
 	fs.writeFileSync(
