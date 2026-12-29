@@ -109,6 +109,7 @@ If delivery fails, the admission is still effective and nothing downstream has a
 - Add or edit the ADR after the status flip, or edit it later. Either breaks the historical proof by design.
 - Edit a historical release directory. Each release is immutable once cut, so changes go in a successor directory.
 - Replace, rename, number or remove a decision packet on main. The one exception is a packet that never took effect (`ineffective_decision`), replaced once with `materialize_packet.py`.
+- Weaken, skip or move `packet_gate.py` out of `make check` in a change that also brings a decision packet. A pull request runs its own copy of the gate, so a change to the gate lands on its own, with its own review.
 - Ask the owner to record a decision on a merged pull request. It belongs on the open pull request that will add the packet, before the merge.
 - Edit an admitted profile in place. RC-028, RC-030 and RC-032 pin some profiles and schemas by canonical-JSON digest, and `membership_change_requires_new_version`. A changed meaning is `@N+1`.
 - Delete a declared constraint to turn `unknown` into `pass`. Prove equivalence or implement the criterion, and let the owner choose.
