@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import re
 import subprocess
@@ -123,6 +124,39 @@ def evidence_path(version: str) -> str:
     return f"{rt.EVIDENCE_DIR}/{version}.json"
 
 
+def pull_body(version: str, path: str, raw: bytes, envelope: dict[str, Any]) -> str:
+    """The pull request's text, with the sections pr-gates.yml requires."""
+    return "\n".join(
+        [
+            f"Adds `{path}`. Evidence, never authority. Opened and queued by "
+            "`deliver_evidence.py`.",
+            "",
+            "## Problem",
+            "",
+            f"{version} is admitted, but until its GitHub records are on the default "
+            "branch a reader without a token reports it UNRESOLVED (evidence_pending).",
+            "",
+            "## Risk",
+            "",
+            "- [x] Low — adds one evidence file and changes nothing else",
+            "- [ ] Medium",
+            "- [ ] High",
+            "",
+            "## Evidence",
+            "",
+            "Captured after the admission merge by `verify_released.py --capture-missing`. "
+            "This pull request's checks replay it offline and corroborate it against "
+            "GitHub (`verify_released.py --corroborate`).",
+            "",
+            "```text",
+            f"sha256           {hashlib.sha256(raw).hexdigest()}",
+            f"admission merge  {envelope['merge_commit_sha']}",
+            f"owner record     {envelope['authority_comment_id']}",
+            "```",
+        ]
+    )
+
+
 def deliver_one(
     checkout: Path,
     version: str,
@@ -207,16 +241,7 @@ def deliver_one(
                     "title": title,
                     "head": branch,
                     "base": base,
-                    "body": (
-                        f"Adds `{path}`: the GitHub records that verify {version} "
-                        f"ADMITTED (merge `{envelope['merge_commit_sha']}`, owner record "
-                        f"{envelope['authority_comment_id']}), captured after the "
-                        "admission merge by `verify_released.py --capture-missing`.\n\n"
-                        "Evidence, never authority. This pull request's checks replay it "
-                        "offline and corroborate it against GitHub "
-                        "(`verify_released.py --corroborate`). Opened and queued by "
-                        "`deliver_evidence.py`."
-                    ),
+                    "body": pull_body(version, path, raw, envelope),
                 },
             )
         number, head = pull["number"], pull["head"]["sha"]
