@@ -1,29 +1,36 @@
 name: Registry admission
 
-# Records the owner's decision on a registration pull request (ops/registry-admission.py).
-# The owner posts the line that registry-owner-line.yml shows. This turns that comment into
-# the decision packet on the same branch. It never merges, approves or comments, and the
-# admission runtime still judges the release after the merge, unchanged.
+# Adds the decision packet to a registration pull request (ops/registry-admission.py). The
+# packet names that pull request, so its own merge through the merge queue admits the release,
+# under the owner's standing decision (policies/admission-delegation.yaml). It never merges,
+# approves or comments, and the admission runtime still judges the release after the merge,
+# unchanged.
+#
+# It runs after each run of the "Registry decision" workflow on a registration branch. The
+# packet's own push runs that workflow again, and so this one: the second pass finds the
+# packet there and writes nothing.
 #
 # Trust boundary:
-#   - issue_comment always runs the default branch's copy of this file, so a pull request
+#   - workflow_run always runs the default branch's copy of this file, so a pull request
 #     cannot change it. The checkout is the default branch too. The pull request is fetched
-#     as git objects and read as data; none of its code runs.
-#   - Only two integers from the event reach a shell, through env. The comment is read again
-#     over REST by its id.
-#   - The first check below is a cheap filter. The decision step judges the author: a human
-#     account with admin permission, not posted through an app.
+#     as git objects and read as data; none of its code runs. No artifact or output of the
+#     run that started this is read.
+#   - Only a number and a branch name from the event reach a shell, through env. The branch is
+#     matched against the registration branch names before it is used, and everything about
+#     the pull request is read again over REST.
+#   - The first check below is a cheap filter. The decision step judges the pull request.
 #   - Every check runs with a read-only token. The one credential that can write is minted
 #     after they pass: contents only, this repository only, expiring within the hour.
 
 on:
-  issue_comment:
-    types: [created]
+  workflow_run:
+    workflows: ["Registry decision"]
+    types: [completed]
 
 permissions:
   contents: read
-  # The admission runtime reads the owner records, pull requests, checks and runs that
-  # prove the releases below this one.
+  # The admission runtime reads the comments, pull requests, checks and runs that prove the
+  # releases below this one.
   issues: read
   pull-requests: read
   checks: read
@@ -32,14 +39,15 @@ permissions:
 jobs:
   decide:
     if: >-
-      github.event.issue.pull_request &&
-      startsWith(github.event.comment.body, 'ADMIT-SUBJECT ') &&
-      contains(fromJSON('["OWNER", "MEMBER"]'), github.event.comment.author_association)
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'birth-registry/') ||
+      startsWith(github.event.workflow_run.head_branch, 'org-registry/'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: governance-distribution
     concurrency:
-      group: registry-admission-${{ github.event.issue.number }}
+      group: registry-admission-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -56,18 +64,19 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
 
-      - name: Judge the comment and build the packet (read-only)
+      - name: Judge the pull request and build its packet (read-only)
         id: judge
         env:
           GH_TOKEN: ${{ github.token }}
-          PULL: ${{ github.event.issue.number }}
-          COMMENT_ID: ${{ github.event.comment.id }}
+          # Empty when GitHub lists no pull request for the run: the branch names it then.
+          PULL: ${{ github.event.workflow_run.pull_requests[0].number }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
-          python3 ops/registry-admission.py decide --pull "$PULL" --comment-id "$COMMENT_ID" \
+          python3 ops/registry-admission.py decide ${PULL:+--pull "$PULL"} --branch "$BRANCH" \
             --out "$RUNNER_TEMP/plan.json"
 
-      # The steps below run only for a new decision. A comment on another pull request, such
-      # as a release's own decision pull request, has nothing to do here and ends green.
+      # The steps below run only for a new packet. A branch that carries its packet already has
+      # nothing to do here and ends green.
       #
       # The governance App, as in projection-admission-tests.yml (docs/DISTRIBUTION.md).
       # The default token cannot do this: a commit it pushes starts no checks, and the
@@ -79,7 +88,7 @@ jobs:
           HAS_KEY: ${{ secrets.GOVERNANCE_APP_PRIVATE_KEY != '' }}
         run: |
           if [ -z "$APP_ID" ] || [ "$HAS_KEY" != "true" ]; then
-            echo "::error::The decision is valid but cannot be recorded: environment 'governance-distribution' needs variable GOVERNANCE_APP_ID and secret GOVERNANCE_APP_PRIVATE_KEY. Record it by hand with the skill's materialize_packet.py, or add the credential and re-run this job."
+            echo "::error::The packet is valid but cannot be recorded: environment 'governance-distribution' needs variable GOVERNANCE_APP_ID and secret GOVERNANCE_APP_PRIVATE_KEY. Add the credential and re-run this job, or commit the packet by hand with the skill's materialize_packet.py --pull."
             exit 1
           fi
 

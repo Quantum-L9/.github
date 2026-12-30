@@ -1,34 +1,35 @@
 #!/usr/bin/env python3
-"""Let the owner decide a registry-only release on the pull request that proposes it.
+"""Give a registration pull request the packet that makes its own merge the decision.
 
 A registration pull request (ops/register-birth.py, ops/register-org-repository.py) adds one
 registry entry and its release record. The admission runtime admits that release only from an
-AdmissionDecisionPacket bound to the owner's ADMIT-SUBJECT record, made before the merge.
-Nothing wrote that packet, so each registration landed undecided and held every later release.
+AdmissionDecisionPacket. The packet names this pull request, so its merge through the merge
+queue decides, under the owner's standing decision (policies/admission-delegation.yaml).
+Nobody writes a comment for it.
 
-    registry-admission.py line   --head SHA
-    registry-admission.py decide --pull N --comment-id ID --out PLAN
+    registry-admission.py decide [--pull N] --branch BRANCH --out PLAN
     registry-admission.py record --plan PLAN
     registry-admission.py check  --pull N --head SHA
 
-`line` prints the exact line the owner may post on the open registration pull request.
-`decide` checks that comment and writes the packet it determines to a plan file; it only
-reads GitHub. `record` adds that packet to the pull request's branch as one commit. They
-are separate so that only `record` runs with a credential that can write. `check` passes only
-once the pull request carries the packet, and judges that packet and its comment again.
+`decide` judges the pull request and writes its packet to a plan file; it only reads GitHub.
+Without `--pull` it takes the one open pull request of `--branch`. `record` adds that packet
+to the branch as one commit. They are separate so that only `record` runs with a credential
+that can write. `check` passes only once the pull request carries the packet, and judges that
+packet again.
 
-`decide` refuses a comment that was edited, that says anything but the line, or that was
-posted before the line was shown for the exact current head: a push after the comment needs
-a new comment. A comment on any other pull request is not this path's: nothing to do.
+`decide` refuses while main's rules cannot produce the evidence the runtime reads after the
+merge: a decision merged then is never effective and cannot be changed.
 
-`line` and `decide` also refuse while main's rules cannot produce the evidence the runtime
-reads after the merge: a decision merged then is never effective and cannot be changed.
+This decides nothing. The packet is built by the skill's own materializer, and the admission
+runtime still judges it, unchanged, after the merge. Both commands refuse unless the pull
+request is exactly what the registration tool would generate again from its one new entry:
+`prove_registry_only` rebuilds the registry and the release record from the base and compares
+every byte. The candidate is only ever read as data.
 
-This decides nothing. The packet is built by the skill's own materializer from the owner's
-record, and the admission runtime still judges it, unchanged, after the merge. Both commands
-refuse unless the pull request is exactly what the registration tool would generate again from
-its one new entry: `prove_registry_only` rebuilds the registry and the release record from the
-base and compares every byte. The candidate is only ever read as data.
+A registration never changes who holds authority, which the owner did not delegate: it adds
+one registry entry. If the release below it was passed over and leaves such a change in this
+one's subject, the materializer refuses, and the owner decides with the line that
+`materialize_packet.py --line` prints.
 """
 
 from __future__ import annotations
@@ -46,7 +47,6 @@ import tarfile
 import tempfile
 import urllib.parse
 from collections.abc import Callable, Iterator
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -62,9 +62,6 @@ RECORD = ("HASHES.sha256", "MANIFEST.md", "README.md", "RELEASE_VALIDATION.md")
 PACKET = "admission-decision.json"
 BRANCH = re.compile(r"^(birth|org)-registry/[A-Za-z0-9._-]{1,100}$")
 PACKET_PATH = re.compile(rf"^{RELEASES}/v\d+\.\d+\.\d+/{re.escape(PACKET)}$")
-# The job that shows the owner's line, in registry-owner-line.yml, and the app that runs it.
-LINE_CHECK = "Registry owner line"
-ACTIONS_APP_ID = 15368
 MAIN_REF = "origin/main"
 VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -203,14 +200,15 @@ def prove_registry_only(
     return {"version": version, "entry": entry, "packet": packet, "decided": decided}
 
 
-# ─── the owner's line and the packet ─────────────────────────────────────────
+# ─── the packet ──────────────────────────────────────────────────────────────
 
 
 def require_merge_evidence(api: Callable[..., Any]) -> None:
     """Refuse while no merge into main can carry the evidence the runtime requires.
 
-    With a merge queue it needs a merge_group run, which only a required workflow starts:
-    no workflow of this repository does. Without one it needs the required checks to pass.
+    A packet that names its pull request takes effect only through the merge queue: it needs
+    a merge_group run, which only a required workflow starts. No workflow of this repository
+    does. The required checks are what an invalid packet is stopped by.
     """
     rules = api("GET", "rules/branches/main?per_page=100")
     types = {rule["type"] for rule in rules}
@@ -221,7 +219,9 @@ def require_merge_evidence(api: Callable[..., Any]) -> None:
         if rule["type"] == "required_status_checks"
     ):
         missing.append("no status check is required")
-    if "merge_queue" in types and "workflows" not in types:
+    if "merge_queue" not in types:
+        missing.append("there is no merge queue")
+    elif "workflows" not in types:
         missing.append("the merge queue is on but no `workflows` rule runs in it")
     if missing:
         raise Refused(
@@ -230,14 +230,14 @@ def require_merge_evidence(api: Callable[..., Any]) -> None:
         )
 
 
-def owner_line(
+def undecided(
     root: Path,
     head: str,
     github: Any,
     api: Callable[..., Any],
     main_ref: str = MAIN_REF,
 ) -> dict[str, Any]:
-    """The exact line for *head*, refused while an earlier release is undecided."""
+    """The registration *head* is, refused while an earlier release is undecided."""
     require_merge_evidence(api)
     proof = prove_registry_only(root, head, main_ref)
     rt = _skill("admission_runtime")
@@ -246,16 +246,7 @@ def owner_line(
     held = rt.pending_between(root, prior[0], version, github=github, main_ref=main_ref)
     if held:
         raise Refused(f"{version} waits for undecided releases: {held}")
-    subject = rt.derive_subject(
-        root, version, head, github=github, main_ref=main_ref, predecessor=prior
-    )
-    if subject.refusal or not subject.digest:
-        raise Refused(f"no complete subject: {subject.refusal}")
-    packet = {
-        "candidate_ref": {"version": version, "commit": head},
-        "candidate_digest": subject.digest,
-    }
-    return {**proof, "line": rt.owner_line(packet, rt.semantics_tree(root, head))}
+    return proof
 
 
 @contextlib.contextmanager
@@ -269,33 +260,27 @@ def _worktree(root: Path, head: str) -> Iterator[Path]:
             git(root, "worktree", "remove", "--force", str(path))
 
 
-def _shown_before(api: Callable[..., Any], head: str, comment: dict[str, Any]) -> bool:
-    """Whether the line was shown for exactly *head* before the comment was posted."""
-    query = urllib.parse.urlencode({"check_name": LINE_CHECK, "per_page": 100})
-    runs = api("GET", f"commits/{head}/check-runs?{query}")["check_runs"]
-    return any(
-        run["name"] == LINE_CHECK
-        and (run.get("app") or {}).get("id") == ACTIONS_APP_ID
-        and run["conclusion"] == "success"
-        and _instant(run["completed_at"]) <= _instant(comment["created_at"])
-        for run in runs
-    )
-
-
-def _instant(stamp: str) -> datetime:
-    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+def pull_of(branch: str, api: Callable[..., Any]) -> int | None:
+    """The one open pull request into main of *branch*, or None when there is none."""
+    if not BRANCH.match(branch):
+        raise Refused(f"not a registration branch: {branch!r}")
+    owner = REPOSITORY.split("/", 1)[0]
+    query = {"head": f"{owner}:{branch}", "state": "open", "base": "main"}
+    found = api("GET", f"pulls?{urllib.parse.urlencode(query)}")
+    if len(found) > 1:
+        raise Refused(f"{branch!r} has more than one open pull request")
+    return int(found[0]["number"]) if found else None
 
 
 def decide(
     root: Path,
     number: int,
-    comment_id: int,
     github: Any,
     api: Callable[..., Any],
     *,
     main_ref: str = MAIN_REF,
 ) -> dict[str, Any]:
-    """The plan the owner's comment determines, or a refusal. Reads only."""
+    """The plan that lets this pull request's own merge decide, or a refusal. Reads only."""
     pull = api("GET", f"pulls/{number}")
     head, branch = pull["head"]["sha"], pull["head"]["ref"]
     if not branch.startswith(("birth-registry/", "org-registry/")):
@@ -306,14 +291,8 @@ def decide(
         raise Refused(f"#{number} comes from another repository")
     if not BRANCH.match(branch):
         raise Refused(f"#{number} is not a registration branch: {branch!r}")
-    found = github.comment(comment_id)
-    if found is None or found[0] != number:
-        raise Refused(f"comment {comment_id} is not on #{number}")
-    comment = found[1]
-    if comment.get("updated_at") != comment["created_at"]:
-        raise Refused(f"comment {comment_id} was edited; post the line again")
-    # The owner decided the commit below the packet, so a packet already there is judged
-    # like a new one: everything about the comment, then every byte it determines.
+    # The decision is for the commit below the packet, so a packet already there is judged like
+    # a new one, down to every byte the materializer writes.
     carried = None
     packet = prove_registry_only(root, head, main_ref)
     if packet["decided"]:
@@ -322,25 +301,15 @@ def decide(
         if len(parents) != 1:
             raise Refused("the packet is not in one commit of its own")
         head = parents[0]
-    stated = owner_line(root, head, github, api, main_ref)
+    stated = undecided(root, head, github, api, main_ref)
     if stated["decided"]:
         raise Refused("the packet is not in one commit of its own")
-    if str(comment.get("body") or "").strip() != stated["line"]:
-        raise Refused(
-            f"comment {comment_id} is not exactly the line shown for this head"
-        )
-    if not _shown_before(api, head, comment):
-        raise Refused(
-            f"the line was not shown for head {head[:12]} before comment {comment_id}: "
-            "the branch moved after it, or the check has not run; post the line again"
-        )
     with _worktree(root, head) as candidate:
-        # Judges the author: a human account with admin permission, not through an app.
         result = _skill("materialize_packet").materialize(
             candidate,
             stated["version"],
             head,
-            comment_id,
+            pull=number,
             github=github,
             main_ref=main_ref,
             write=True,
@@ -351,7 +320,7 @@ def decide(
     if carried is not None:
         if carried != content.encode("utf-8"):
             raise Refused(
-                f"the branch carries a packet that comment {comment_id} does not determine"
+                f"the branch carries a packet that is not the one for #{number}"
             )
         return {"status": "present", "version": stated["version"]}
     return {
@@ -363,8 +332,8 @@ def decide(
         "path": stated["packet"],
         "content": content,
         "message": (
-            f"feat(admission): {stated['version']} decision packet from the owner's "
-            f"record (issue comment {comment_id})"
+            f"feat(admission): {stated['version']} decision packet for pull request "
+            f"#{number}"
         ),
     }
 
@@ -382,16 +351,12 @@ def check(
     proof = prove_registry_only(root, head, main_ref)
     if not proof["decided"]:
         raise Refused(
-            f"{proof['version']} has no decision: the owner posts the line that the "
-            f"check {LINE_CHECK!r} shows, before this merges"
+            f"{proof['version']} has no decision packet yet: registry-admission.yml adds "
+            "it to this branch, and the merge admits nothing without it"
         )
     if api("GET", f"pulls/{number}")["head"]["sha"] != head:
         raise Refused(f"#{number} moved past {head[:12]}; its newer run judges it")
-    packet = json.loads(git(root, "show", f"{head}:{proof['packet']}"))
-    comment_id = packet["authority_ref"]["id"]
-    if type(comment_id) is not int:
-        raise Refused("the packet names no comment")
-    return decide(root, number, comment_id, github, api, main_ref=main_ref)
+    return decide(root, number, github, api, main_ref=main_ref)
 
 
 def record(plan: dict[str, Any], api: Callable[..., Any]) -> dict[str, Any]:
@@ -438,11 +403,9 @@ def gh_api(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    line = commands.add_parser("line")
-    line.add_argument("--head", required=True)
     judge = commands.add_parser("decide")
-    judge.add_argument("--pull", type=int, required=True)
-    judge.add_argument("--comment-id", type=int, required=True)
+    judge.add_argument("--pull", type=int)
+    judge.add_argument("--branch", required=True)
     judge.add_argument("--out", type=Path, required=True)
     write = commands.add_parser("record")
     write.add_argument("--plan", type=Path, required=True)
@@ -455,12 +418,15 @@ def main(argv: list[str] | None = None) -> int:
             result = record(json.loads(args.plan.read_text("utf-8")), gh_api)
         else:
             github = _skill("admission_runtime").default_github(ROOT)
-            if args.command == "line":
-                result = owner_line(ROOT, args.head, github, gh_api)
-            elif args.command == "check":
+            if args.command == "check":
                 result = check(ROOT, args.pull, args.head, github, gh_api)
             else:
-                result = decide(ROOT, args.pull, args.comment_id, github, gh_api)
+                number = args.pull or pull_of(args.branch, gh_api)
+                result = (
+                    decide(ROOT, number, github, gh_api)
+                    if number is not None
+                    else {"status": "nothing to do", "reason": "no open pull request"}
+                )
                 if result["status"] == "planned":
                     args.out.write_text(json.dumps(result), "utf-8")
                     output = os.environ.get("GITHUB_OUTPUT")
@@ -472,15 +438,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"REFUSED: {type(exc).__name__}: {json.dumps(str(exc))}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2))
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary and args.command == "line" and not result["decided"]:
-        with open(summary, "a", encoding="utf-8") as handle:
-            handle.write(
-                f"To admit {result['version']} (`{result['entry']['id']}`), the repository "
-                "owner posts this line, unchanged and alone, as a comment on this pull "
-                "request before it merges. A later push needs a new comment.\n\n"
-                f"```\n{result['line']}\n```\n"
-            )
     return 0
 
 

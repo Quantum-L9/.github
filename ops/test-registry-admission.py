@@ -269,16 +269,14 @@ class Proof(Tree):
 class Decide(Tree):
     """The runtime and the materializer are stubs; the suite's rehearsal used the real ones."""
 
-    LINE = "ADMIT-SUBJECT the exact line"
-
     @staticmethod
-    def packet(version: str, commit: str, comment: int = 11) -> str:
-        """The packet the stub materializer writes for *comment* on *commit*."""
+    def packet(version: str, commit: str, pull: int = 5) -> str:
+        """The packet the stub materializer writes for *pull* on *commit*."""
         return json.dumps(
             {
                 "candidate_ref": {"version": version, "commit": commit},
                 "candidate_digest": "sha256:" + "1" * 64,
-                "authority_ref": {"id": comment},
+                "authority_ref": {"kind": "pull_request", "id": pull},
             }
         )
 
@@ -296,6 +294,7 @@ class Decide(Tree):
         self.tip = head
         self.calls: list[Any] = []
         pull = {
+            "number": 5,
             "state": "open",
             "base": {"ref": "main"},
             "head": {
@@ -307,43 +306,27 @@ class Decide(Tree):
         for key in ("state", "base"):
             pull[key] = case.get(key, pull[key])
         pull["head"] |= case.get("head", {})
-        run = {
-            "name": ra.LINE_CHECK,
-            "app": {"id": ra.ACTIONS_APP_ID},
-            "conclusion": "success",
-            "completed_at": "2026-12-23T09:00:00Z",
-        } | case.get("run", {})
-        comment = {
-            "body": self.LINE,
-            "created_at": "2026-12-23T10:00:00Z",
-            "updated_at": "2026-12-23T10:00:00Z",
-        } | case.get("comment", {})
         rt = types.SimpleNamespace(
             admitted_predecessor=lambda *a, **k: ("v3.62.0", "e" * 40, "f" * 40),
             pending_between=lambda *a, **k: case.get("held", []),
-            derive_subject=lambda *a, **k: types.SimpleNamespace(
-                refusal=None, digest="sha256:" + "1" * 64
-            ),
-            semantics_tree=lambda *a: "2" * 40,
-            owner_line=lambda *a: self.LINE,
         )
 
         def materialize(
-            checkout: Path, version: str, commit: str, comment: int, **_: Any
+            checkout: Path, version: str, commit: str, *, pull: int, **_: Any
         ) -> dict[str, Any]:
-            if case.get("not_owner"):
-                return {"status": "REFUSED", "reasons": ["not the owner"]}
+            if case.get("not_admissible"):
+                return {"status": "REFUSED", "reasons": ["not admissible"]}
             path = checkout / ra.RELEASES / version / ra.PACKET
-            path.write_text(self.packet(version, commit, comment))
+            path.write_text(self.packet(version, commit, pull))
             return {"status": "MATERIALIZED"}
 
         def api(method: str, path: str, body: Any = None) -> Any:
             self.calls.append((method, path))
             if path.startswith("rules/branches/main"):
                 return case.get("rules", [CHECK, QUEUE, WORKFLOW])
-            if "check-runs" in path:
-                shown = path.startswith(f"commits/{self.head}/")
-                return {"check_runs": [run] if shown else []}
+            if path.startswith("pulls?"):
+                self.assertIn("head=Quantum-L9%3Abirth-registry%2Fx", path)
+                return case.get("open", [pull])
             return pull
 
         modules = {
@@ -352,51 +335,32 @@ class Decide(Tree):
         }
         original, ra._skill = ra._skill, modules.__getitem__
         self.addCleanup(setattr, ra, "_skill", original)
-        on = case.get("comment_on", 5)
-        github = types.SimpleNamespace(comment=lambda _: (on, comment))
-        return github, api
+        # Nothing is read of a comment or its author: the reader has neither.
+        return types.SimpleNamespace(), api
 
     def run_decide(self, **case: Any) -> dict[str, Any]:
         github, api = self.prepare(**case)
-        return ra.decide(self.root, 5, 11, github, api)
+        return ra.decide(self.root, 5, github, api)
 
-    def test_a_valid_comment_plans_one_packet_and_writes_nothing(self) -> None:
+    def test_a_registration_plans_its_own_packet_and_writes_nothing(self) -> None:
         plan = self.run_decide()
         self.assertEqual((plan["status"], plan["head"]), ("planned", self.head))
         self.assertEqual(plan["path"], f"{ra.RELEASES}/{self.version}/{ra.PACKET}")
+        self.assertEqual(plan["content"], self.packet(self.version, self.head))
+        self.assertEqual(
+            plan["message"],
+            f"feat(admission): {self.version} decision packet for pull request #5",
+        )
         self.assertEqual({method for method, _ in self.calls}, {"GET"})
         self.assertEqual(ra.git(self.root, "status", "--porcelain"), b"")
 
     def test_refusals(self) -> None:
-        late = {"completed_at": "2026-12-23T10:00:01Z"}
         cases: dict[str, tuple[dict[str, Any], str]] = {
             "earlier release undecided": (
                 {"held": [("v3.62.1", "missing_packet")]},
                 "waits for undecided",
             ),
-            "not the owner": ({"not_owner": True}, "not the owner"),
-            "comment on another pull": ({"comment_on": 6}, "is not on #5"),
-            "edited comment": (
-                {"comment": {"updated_at": "2026-12-23T10:00:05Z"}},
-                "was edited",
-            ),
-            "line with more text": (
-                {"comment": {"body": self.LINE + "\nnot really"}},
-                "not exactly the line",
-            ),
-            "line for another head": (
-                {"comment": {"body": "ADMIT-SUBJECT other"}},
-                "not exactly the line",
-            ),
-            "push after the comment": ({"run": late}, "was not shown for head"),
-            "line check failed": (
-                {"run": {"conclusion": "failure"}},
-                "was not shown for head",
-            ),
-            "line check by another app": (
-                {"run": {"app": {"id": 1}}},
-                "was not shown for head",
-            ),
+            "the materializer refuses": ({"not_admissible": True}, "not admissible"),
             "fork": (
                 {"head": {"repo": {"full_name": "someone/.github"}}},
                 "another repository",
@@ -416,6 +380,7 @@ class Decide(Tree):
                 {"rules": [CHECK, QUEUE]},
                 "no `workflows` rule",
             ),
+            "no queue": ({"rules": [CHECK, WORKFLOW]}, "there is no merge queue"),
         }
         for label, (case, why) in cases.items():
             with self.subTest(label):
@@ -428,25 +393,24 @@ class Decide(Tree):
         self.assertEqual(plan, {"status": "present", "version": self.version})
 
     def test_a_packet_already_there_is_judged_like_a_new_one(self) -> None:
-        differs = "does not determine"
+        differs = "is not the one for #5"
         cases: dict[str, tuple[dict[str, Any], str]] = {
-            "another record": (
-                {"packet": lambda text: text.replace('"id": 11', '"id": 99')},
+            "another pull request": (
+                {"packet": lambda text: text.replace('"id": 5', '"id": 99')},
                 differs,
             ),
-            "same record, another digest": (
+            "an owner comment": (
+                {"packet": lambda t: t.replace("pull_request", "issue_comment")},
+                differs,
+            ),
+            "another digest": (
                 {"packet": lambda text: text.replace("1" * 64, "2" * 64)},
                 differs,
             ),
             "one more byte": ({"packet": lambda text: text + "\n"}, differs),
-            "not the owner": ({"packet": str, "not_owner": True}, "not the owner"),
-            "another line": (
-                {"packet": str, "comment": {"body": "ADMIT-SUBJECT other"}},
-                "not exactly the line",
-            ),
-            "never shown": (
-                {"packet": str, "run": {"conclusion": "failure"}},
-                "was not shown for head",
+            "the materializer refuses": (
+                {"packet": str, "not_admissible": True},
+                "not admissible",
             ),
             "in the registration's commit": (
                 {"packet_with_registration": True},
@@ -466,13 +430,31 @@ class Decide(Tree):
                 with self.assertRaisesRegex(ra.Refused, why):
                     self.run_decide(**case)
 
-    def test_the_line_is_refused_while_main_cannot_prove_a_merge(self) -> None:
-        github, api = self.prepare(rules=[NO_CHECK, QUEUE])
-        with self.assertRaisesRegex(ra.Refused, "cannot prove a merge"):
-            ra.owner_line(self.root, self.head, github, api)
-        for rules in ([CHECK, QUEUE, WORKFLOW], [CHECK], [NO_CHECK, CHECK]):
-            with self.subTest([rule["type"] for rule in rules]):
+    def test_only_a_queue_that_runs_the_required_checks_proves_a_merge(self) -> None:
+        ra.require_merge_evidence(lambda *_: [NO_CHECK, CHECK, QUEUE, WORKFLOW])
+        for rules in ([NO_CHECK, QUEUE], [CHECK, QUEUE], [CHECK, WORKFLOW], [CHECK]):
+            with (
+                self.subTest([rule["type"] for rule in rules]),
+                self.assertRaisesRegex(ra.Refused, "cannot prove a merge"),
+            ):
                 ra.require_merge_evidence(lambda *_, rules=rules: rules)
+
+    def test_the_branch_names_its_one_open_pull_request(self) -> None:
+        def pull(found: list[Any], branch: str = "org-registry/x") -> int | None:
+            return ra.pull_of(branch, lambda *_: found)
+
+        self.assertEqual(pull([{"number": 5}]), 5)
+        self.assertIsNone(pull([]))
+        with self.assertRaisesRegex(ra.Refused, "more than one"):
+            pull([{"number": 5}, {"number": 6}])
+        for branch in (
+            "main",
+            "birth-registry/",
+            "birth-registry/a b",
+            "x/org-registry/a",
+        ):
+            with self.subTest(branch), self.assertRaisesRegex(ra.Refused, "not a reg"):
+                pull([{"number": 5}], branch)
 
     def run_main(self, *argv: str, **case: Any) -> tuple[int, str]:
         """The command itself, and what it wrote to the step's outputs."""
@@ -509,16 +491,34 @@ class Decide(Tree):
                 False,
             ),
             "already recorded": ({"packet": str}, 0, False),
-            "refused": ({"not_owner": True}, 1, False),
+            "refused": ({"not_admissible": True}, 1, False),
         }
         for label, (case, code, planned) in cases.items():
             with self.subTest(label):
                 self.setUp()
                 plan = self.root.parent / "plan.json"
-                argv = ("decide", "--pull", "5", "--comment-id", "11", "--out")
+                argv = (
+                    "decide",
+                    "--pull",
+                    "5",
+                    "--branch",
+                    "birth-registry/x",
+                    "--out",
+                )
                 got = self.run_main(*argv, str(plan), **case)
                 self.assertEqual(got, (code, "planned=true\n" if planned else ""))
                 self.assertEqual(plan.exists(), planned)
+
+    def test_without_a_number_the_branch_is_looked_up(self) -> None:
+        for label, case, expected in (
+            ("open", {}, (0, "planned=true\n")),
+            ("closed since", {"open": []}, (0, "")),
+        ):
+            with self.subTest(label):
+                self.setUp()
+                plan = str(self.root.parent / "plan.json")
+                argv = ("decide", "--branch", "birth-registry/x", "--out", plan)
+                self.assertEqual(self.run_main(*argv, **case), expected)
 
     def test_check_passes_only_with_the_decision(self) -> None:
         argv = ("check", "--pull", "5", "--head", "HEAD")
@@ -535,7 +535,7 @@ class Decide(Tree):
 
     def test_an_undecided_pull_request_names_the_missing_decision(self) -> None:
         github, api = self.prepare()
-        with self.assertRaisesRegex(ra.Refused, "has no decision: the owner posts"):
+        with self.assertRaisesRegex(ra.Refused, "has no decision packet yet"):
             ra.check(self.root, 5, self.head, github, api)
 
 
@@ -590,19 +590,11 @@ class Workflows(unittest.TestCase):
         return text, yaml.safe_load(text)
 
     def test_the_pull_request_workflow_holds_no_credential(self) -> None:
-        text, doc = self.load("registry-owner-line.yml")
+        text, doc = self.load("registry-decision.yml")
         self.assertEqual(list(doc[True]), ["pull_request"])
         self.assertNotIn("secrets.", text)
-        self.assertNotIn("environment", doc["jobs"]["owner-line"])
-        self.assertEqual(doc["jobs"]["owner-line"]["name"], ra.LINE_CHECK)
-
-    def test_the_decision_check_is_apart_from_the_line_the_owner_needs(self) -> None:
-        _, doc = self.load("registry-owner-line.yml")
-        decision = doc["jobs"]["decision"]
-        self.assertNotEqual(decision["name"], ra.LINE_CHECK)
-        for job in doc["jobs"].values():
-            self.assertNotIn("needs", job)
-        self.assertEqual(decision["if"], doc["jobs"]["owner-line"]["if"])
+        self.assertEqual(list(doc["jobs"]), ["decision"])
+        self.assertNotIn("environment", doc["jobs"]["decision"])
 
     def test_steps_after_the_judgement_run_only_for_a_plan(self) -> None:
         _, doc = self.load("registry-admission.yml")
@@ -612,13 +604,32 @@ class Workflows(unittest.TestCase):
         for step in steps[judged + 1 :]:
             self.assertEqual(step["if"], "steps.judge.outputs.planned == 'true'")
 
-    def test_the_comment_workflow_cannot_be_changed_by_a_pull_request(self) -> None:
+    def test_the_writing_workflow_follows_the_decision_run_and_nothing_else(
+        self,
+    ) -> None:
+        # workflow_run runs the default branch's copy: a pull request cannot change it.
         text, doc = self.load("registry-admission.yml")
-        self.assertEqual(doc[True], {"issue_comment": {"types": ["created"]}})
+        _, decision = self.load("registry-decision.yml")
+        self.assertEqual(
+            doc[True],
+            {"workflow_run": {"workflows": [decision["name"]], "types": ["completed"]}},
+        )
         self.assertNotIn("GH_TOKEN: ${{ secrets.", text)
+        condition = doc["jobs"]["decide"]["if"]
+        for needed in (
+            "github.event.workflow_run.event == 'pull_request' &&",
+            "github.event.workflow_run.head_repository.full_name == github.repository &&",
+            "startsWith(github.event.workflow_run.head_branch, 'birth-registry/')",
+            "startsWith(github.event.workflow_run.head_branch, 'org-registry/')",
+        ):
+            self.assertIn(needed, condition)
+        # Nothing the run left behind is read, and no checkout or run names the event's ref.
+        self.assertNotIn("download-artifact", text)
+        for step in doc["jobs"]["decide"]["steps"]:
+            self.assertNotIn("workflow_run", str(step.get("with", "")))
 
     def test_both_run_main_with_read_only_defaults_and_no_interpolation(self) -> None:
-        for name in ("registry-owner-line.yml", "registry-admission.yml"):
+        for name in ("registry-decision.yml", "registry-admission.yml"):
             _, doc = self.load(name)
             self.assertEqual(set(doc["permissions"].values()), {"read"})
             for job in doc["jobs"].values():

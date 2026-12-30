@@ -5,13 +5,14 @@
  * registration its registrar wrote. Shared by the birth registrar
  * (repo-birth-bootstrap.yml) and the organization admission (ops/org-admission.js).
  *
- * registry-admission.yml adds one commit of its own: the owner's decision packet. That
- * commit is not foreign work. A branch whose registration is still current keeps it. A stale
- * branch is advanced without it: the owner decided another subject, and decides again.
+ * registry-admission.yml adds one commit of its own: the decision packet, which names the
+ * pull request it is on. That commit is not foreign work. A branch whose registration is
+ * still current keeps it. A stale branch is advanced without it: the packet was for another
+ * subject, and the workflow adds a new one.
  */
 
 const PACKET_SUBJECT =
-	/^feat\(admission\): v\d+\.\d+\.\d+ decision packet from the owner's record \(issue comment \d+\)$/;
+	/^feat\(admission\): v\d+\.\d+\.\d+ decision packet for pull request #\d+$/;
 const PACKET_PATH =
 	/^docs\/semantic-foundation\/v\d+\.\d+\.\d+\/admission-decision\.json$/;
 
