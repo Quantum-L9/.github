@@ -632,6 +632,18 @@ repositories:
       decision_record: ADR-040
       github_repository_id: 1514360201
       observed_at: "2026-12-30T17:46:12Z"
+  - id: supplement-pros
+    coordinate:
+      provider: github
+      organization: Quantum-L9
+      repository: supplement-pros
+    lifecycle: current
+    class_ref: l9.repository-class/l9@1
+    organization_admission:
+      basis: organization_completeness
+      decision_record: ADR-040
+      github_repository_id: 1514376224
+      observed_at: "2026-12-30T18:25:03Z"
 aliases: []
 downstream_obligations:
   resolve_repository_class_against: l9.repository-classes/global@1
