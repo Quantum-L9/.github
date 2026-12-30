@@ -514,21 +514,38 @@ class _SubjectTree(cac.Tree):
     When a successor candidate landed on main before the admission did, the admission commit's
     `semantics/` holds that successor's unadmitted meaning too. The release record admitted is
     still the one at the admission commit; the semantics it inventories are the approved tree.
+    `successor_adrs` are the ADR paths such a successor changed (`_successor_adrs`): they too
+    are read from the candidate.
     """
 
-    def __init__(self, repo: Path, commit: str, subject_commit: str) -> None:
+    def __init__(
+        self,
+        repo: Path,
+        commit: str,
+        subject_commit: str,
+        successor_adrs: frozenset[str] = frozenset(),
+    ) -> None:
         super().__init__(repo, commit)
         self.subject = cac.Tree(repo, subject_commit)
+        self.successor_adrs = successor_adrs
 
     def read(self, rel: str) -> bytes | None:
-        if rel.startswith("semantics/"):
+        if rel.startswith("semantics/") or rel in self.successor_adrs:
             return self.subject.read(rel)
         return super().read(rel)
 
     def listdir(self, rel: str) -> list[str]:
         if rel == "semantics" or rel.startswith("semantics/"):
             return self.subject.listdir(rel)
-        return super().listdir(rel)
+        names = super().listdir(rel)
+        if rel == "docs/adr" and self.successor_adrs:
+            before = set(self.subject.listdir(rel))
+            names = [
+                n
+                for n in names
+                if f"{rel}/{n}" not in self.successor_adrs or n in before
+            ]
+        return names
 
 
 def _is_ancestor(repo: Path, older: str, newer: str) -> bool:
@@ -545,15 +562,21 @@ def _newest(repo: Path, commits: list[str]) -> str | None:
     return None
 
 
-def _changed_semantics(repo: Path, older: str, newer: str) -> list[tuple[str, str]]:
+def _changed_paths(
+    repo: Path, older: str, newer: str, under: str
+) -> list[tuple[str, str]]:
     out = cac.git_out(
-        repo, "diff", "--name-status", "--no-renames", older, newer, "--", "semantics"
+        repo, "diff", "--name-status", "--no-renames", older, newer, "--", under
     )
     return [
         (line.split("\t", 1)[0], line.split("\t", 1)[1])
         for line in out.splitlines()
         if "\t" in line
     ]
+
+
+def _changed_semantics(repo: Path, older: str, newer: str) -> list[tuple[str, str]]:
+    return _changed_paths(repo, older, newer, "semantics")
 
 
 def _chain_break(
@@ -580,26 +603,10 @@ def _chain_break(
     return None
 
 
-def _successor_accounted(
-    repo: Path, at: cac.Tree, version: str, subject_commit: str
-) -> list[str]:
-    """Every semantics/ change after the candidate belongs to an unadmitted successor.
-
-    A change is accounted for only when a successor candidate above `version`, recorded at
-    the admission commit, hashes the changed file at its admission-commit bytes. Anything
-    the verifier cannot read unambiguously is a gap, never an accounting:
-      - a successor whose status is not CANDIDATE (missing README, not admitted, or any
-        other form) accounts for nothing;
-      - a successor whose HASHES.sha256 is missing or malformed accounts for nothing;
-      - a change hashed by more than one successor at different bytes is accounted for
-        only as an ordered chain (F-AUD-01d): the highest-versioned of them hashes the
-        current bytes, and each lower one hashes the bytes at its own candidate commit
-        (the last commit up to the admission commit writing its HASHES.sha256);
-        otherwise it is ambiguous;
-      - a deleted file, or a change that is not an addition or modification (type change,
-        unmerged), is never accounted for: no successor record can hash it.
-    """
-    successors: list[str] = []
+def _successor_records(
+    at: cac.Tree, version: str
+) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """The hashes of each unadmitted successor above `version`, and why others count for none."""
     recorded: dict[str, dict[str, str]] = {}
     refused: list[str] = []
     for v in cac.release_versions(at):
@@ -628,8 +635,64 @@ def _successor_accounted(
                 "it accounts for no change"
             )
             continue
-        successors.append(v)
         recorded[v] = hashes
+    return recorded, refused
+
+
+def _successor_adrs(
+    repo: Path, at: cac.Tree, version: str, subject_commit: str
+) -> frozenset[str]:
+    """ADR paths changed after the candidate that belong to an unadmitted successor.
+
+    v3.65.0 was admitted after v3.66.0's ADR-061 had landed, so the ADRs at its admission
+    commit are not the ones its record counts. A path belongs to a successor only when the
+    release's own record does not hash its admission-commit bytes and a successor's does, by
+    the accounting of `_successor_accounted`. Every other path is read at the admission
+    commit, where the inventory judges it: this release's own ADR that landed after its
+    candidate (v3.48.0) counts, and an ADR no record accounts for is still a gap.
+    """
+    raw = at.read(f"{cac.RELEASES}/{version}/HASHES.sha256")
+    own, malformed = cac._hash_lines(raw or b"", version)
+    recorded, refused = _successor_records(at, version)
+    if raw is None or malformed or refused:
+        return frozenset()
+    found = set()
+    for status, path in _changed_paths(
+        repo, subject_commit, at.ref or "HEAD", "docs/adr"
+    ):
+        data = at.read(path) if status in {"A", "M"} else None
+        if data is None:
+            continue
+        value, entry = cac.sha_bytes(data), f"./{path}"
+        named = {v: h[entry] for v, h in recorded.items() if entry in h}
+        if own.get(entry) == value or value not in named.values():
+            continue
+        if len(set(named.values())) > 1 and _chain_break(repo, at, path, value, named):
+            continue
+        found.add(path)
+    return frozenset(found)
+
+
+def _successor_accounted(
+    repo: Path, at: cac.Tree, version: str, subject_commit: str
+) -> list[str]:
+    """Every semantics/ change after the candidate belongs to an unadmitted successor.
+
+    A change is accounted for only when a successor candidate above `version`, recorded at
+    the admission commit, hashes the changed file at its admission-commit bytes. Anything
+    the verifier cannot read unambiguously is a gap, never an accounting:
+      - a successor whose status is not CANDIDATE (missing README, not admitted, or any
+        other form) accounts for nothing;
+      - a successor whose HASHES.sha256 is missing or malformed accounts for nothing;
+      - a change hashed by more than one successor at different bytes is accounted for
+        only as an ordered chain (F-AUD-01d): the highest-versioned of them hashes the
+        current bytes, and each lower one hashes the bytes at its own candidate commit
+        (the last commit up to the admission commit writing its HASHES.sha256);
+        otherwise it is ambiguous;
+      - a deleted file, or a change that is not an addition or modification (type change,
+        unmerged), is never accounted for: no successor record can hash it.
+    """
+    recorded, refused = _successor_records(at, version)
     changes = _changed_semantics(repo, subject_commit, at.ref or "HEAD")
     if not changes:
         return []
@@ -652,9 +715,7 @@ def _successor_accounted(
             continue
         value = cac.sha_bytes(data)
         named = {
-            v: recorded[v][f"./{path}"]
-            for v in successors
-            if f"./{path}" in recorded[v]
+            v: recorded[v][f"./{path}"] for v in recorded if f"./{path}" in recorded[v]
         }
         if len(set(named.values())) > 1:
             broken = _chain_break(repo, at, path, value, named)
@@ -1288,7 +1349,12 @@ def _successor_admission(repo: Path, main: cac.Tree, version: str) -> dict[str, 
         if verdict.subject_commit and verdict.approved_tree != merged_tree:
             # Candidate-first: the runtime bound the approved subject, not the merge's tree.
             proof["subject_commit"] = verdict.subject_commit
-            at = _SubjectTree(repo, commit, verdict.subject_commit)
+            at = _SubjectTree(
+                repo,
+                commit,
+                verdict.subject_commit,
+                _successor_adrs(repo, at, version, verdict.subject_commit),
+            )
             where = (
                 f"at admission commit with semantics/ of {verdict.subject_commit[:12]}"
             )
@@ -1556,7 +1622,12 @@ def _predecessor_subject(
                 "its approved subject is not separable from its admission commit: "
                 f"{unaccounted[0]}"
             )
-        tree = _SubjectTree(repo, commit, subject_commit)
+        tree = _SubjectTree(
+            repo,
+            commit,
+            subject_commit,
+            _successor_adrs(repo, cac.Tree(repo, commit), prior, subject_commit),
+        )
     inventory = cac.release_inventory(tree, prior)
     if inventory["status"] != "pass":
         return refuse(

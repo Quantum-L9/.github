@@ -327,6 +327,17 @@ class RealHistoryCandidateFirstAdmission(unittest.TestCase):
         )
         self.assertNotEqual(direct["status"], "pass")
 
+    def test_an_unadmitted_successors_adr_is_not_counted(self):
+        """v3.65.0 was admitted (#488) after v3.66.0's ADR-061 had landed (#478)."""
+        main = cac.Tree(REPO_ROOT, "HEAD")
+        tree, commit, refusal, _ = vae._predecessor_subject(REPO_ROOT, main, "v3.65.0")
+        self.assertIsNone(refusal)
+        merged = cac.Tree(REPO_ROOT, commit).listdir("docs/adr")
+        self.assertEqual(
+            sorted(set(merged) - set(tree.listdir("docs/adr"))),
+            ["ADR-061-compositional-product-realization.md"],
+        )
+
 
 # --------------------------------------------------------------------------- release status
 
