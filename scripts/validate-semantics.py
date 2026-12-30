@@ -16941,7 +16941,8 @@ DOMAIN_NAMES = (
 # contract cannot break an admitted closure and an enumerated list is never
 # edited in place.
 DOMAIN_SUCCESSORS: dict[str, tuple[int, ...]] = {
-    "contracts-conformance": (2,),
+    # 3: v3.68.0 candidate (ADR-063), pr-audit@1 selections no domain carried.
+    "contracts-conformance": (2, 3),
     # v3.65.0 candidate (ADR-060): predecessor selections of gar@1 no domain carried.
     "architecture": (2,),
     "governance": (2,),
@@ -16950,8 +16951,9 @@ DOMAIN_SUCCESSORS: dict[str, tuple[int, ...]] = {
 }
 # Selections a declared successor adds beyond ADR-043 D6, which allows only exact-id
 # invariant selectors. The owner decided each one (ADR-060). A successor carries exactly
-# these: one more, one less, or a new source class still fails closed. Invariants are named
-# by id and join the computed DOMAIN-006 closure of that successor only.
+# these: one more, one less, or an undeclared source class still fails closed. A source class
+# the predecessor does not select is new only by being declared here (ADR-063). Invariants are
+# named by id and join the computed DOMAIN-006 closure of that successor only.
 DOMAIN_SUCCESSOR_ADDITIONS: dict[tuple[str, int], dict[str, tuple[str, ...]]] = {
     ("architecture", 2): {
         "architecture_patterns": ("$.validation_rules",),
@@ -16982,6 +16984,38 @@ DOMAIN_SUCCESSOR_ADDITIONS: dict[tuple[str, int], dict[str, tuple[str, ...]]] = 
             "$.effect_class_model",
             "$.state_dimension_rules",
         ),
+    },
+    ("contracts-conformance", 3): {
+        "vocabulary": (
+            "$.terms.authority",
+            "$.terms.law",
+            "$.terms.canonical_source",
+            "$.terms.semantic_owner",
+            "$.terms.semantic_ownership",
+            "$.terms.derived_artifact",
+            "$.terms.projection",
+            "$.terms.provenance",
+            "$.terms.semantic_digest",
+            "$.terms.receipt",
+            "$.terms.validation",
+            "$.terms.validation_receipt",
+            "$.terms.mechanical_validation",
+            "$.terms.conformance",
+            "$.terms.constraint",
+            "$.terms.hard_constraint",
+            "$.terms.admission_decision",
+            "$.terms.state_change",
+            "$.terms.invalidation",
+            "$.terms.impact_analysis",
+            "$.terms.dependency_scoped_invalidation",
+            "$.terms.surgical_revision",
+            "$.terms.semantic_preservation",
+            "$.terms.semantic_equivalence",
+            "$.terms.unsat_core",
+            "$.terms.bounded_autonomy",
+            "$.terms.published",
+        ),
+        "error_taxonomy": ("$.result_domains",),
     },
 }
 DOMAIN_PROFILE_ID = re.compile(
@@ -17147,6 +17181,8 @@ DOMAIN_BINDING_IDS = tuple(
     "l9.domain-consumer-binding/gar@2",
     # Successor of gar@2 (v3.65.0 candidate, ADR-060): binds the four new domain successors.
     "l9.domain-consumer-binding/gar@3",
+    # Successor of pr-audit@1 (v3.68.0 candidate, ADR-063): every predecessor selection carried.
+    "l9.domain-consumer-binding/pr-audit@2",
 )
 DOMAIN_BINDING_VERSION = re.compile(
     r"^(l9\.domain-consumer-binding/[a-z0-9-]+)@([1-9]\d*)$"
@@ -17287,6 +17323,13 @@ DOMAIN_SUCCESSOR_PREDECESSOR_DIGESTS = {
     ): ("e17c474013e3a3a150c4eac3b67ed4f5118274e1fe599cb78655c081040e3302"),
     (COMPOSITION_PROFILES_PATH, "profiles", "l9.compose/capabilities-dependencies@1"): (
         "9a7a9d953896b69a0d670b5cd9dcf22190a5d602af330f110c15011efab6b0e3"
+    ),
+    # v3.68.0 candidate (ADR-063): each entry as v3.46.0 admitted it.
+    (PROFILES_PATH, "projection_profiles", "l9.projection/contracts-conformance@2"): (
+        "9d403d41c7dfabf9c29eb8e53a20c6056a565f54a8846c6aeef2c91b36ab38df"
+    ),
+    (COMPOSITION_PROFILES_PATH, "profiles", "l9.compose/contracts-conformance@2"): (
+        "a7f9598045a7e04e053f33bdf6f312f0ec46afe382ed5f72860cf70d588387ce"
     ),
 }
 DOMAIN_FORBIDDEN_CRITERIA = frozenset({"payload_excludes", "source_authority"})
@@ -17708,11 +17751,19 @@ def _rc034_profiles(
                 )
             # ADR-043 D6: a successor keeps its predecessor's source classes and every
             # selector; it may only add exact-id invariant selectors, plus exactly the
-            # sections DOMAIN_SUCCESSOR_ADDITIONS declares for it (ADR-060).
+            # sections DOMAIN_SUCCESSOR_ADDITIONS declares for it (ADR-060), in a source
+            # class the predecessor lacks only when declared there (ADR-063).
             additions = DOMAIN_SUCCESSOR_ADDITIONS.get((name, version), {})
             theirs_sources = _mapping((predecessor or {}).get("sources"))
             mine_sources = _mapping(profile.get("sources"))
-            narrowed = sorted(set(theirs_sources) ^ set(mine_sources))
+            new_classes = set(additions) - set(theirs_sources)
+            narrowed = sorted((set(theirs_sources) | new_classes) ^ set(mine_sources))
+            narrowed += sorted(
+                c
+                for c in new_classes & set(mine_sources)
+                if _list(_mapping(mine_sources[c]).get("selectors"))
+                != list(additions[c])
+            )
             for source_class in sorted(set(theirs_sources) & set(mine_sources)):
                 before = [
                     str(x)
@@ -17744,7 +17795,7 @@ def _rc034_profiles(
                     narrowed,
                     "a domain successor keeps its predecessor's source classes and selectors "
                     "and only adds exact-id invariant selectors (ADR-043 D6) and exactly its "
-                    "declared sections (ADR-060)",
+                    "declared sections (ADR-060, ADR-063)",
                     report,
                 )
         # DOMAIN-001 / DOMAIN-002
@@ -18979,7 +19030,7 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
             lambda d: d[P]["projection_profiles"].append(
                 dict(
                     copy.deepcopy(successor(d)),
-                    id="l9.projection/contracts-conformance@3",
+                    id="l9.projection/contracts-conformance@999",
                     successor_of="l9.projection/contracts-conformance@2",
                 )
             ),
@@ -19071,6 +19122,38 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
             ),
         ),
         (
+            "D54 domain successor drops a declared new source class",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@3].sources",
+            lambda d: by_id(d, "l9.projection/contracts-conformance@3")["sources"].pop(
+                "error_taxonomy"
+            ),
+        ),
+        (
+            "D55 domain successor adds an undeclared term to its new source class",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@3].sources",
+            lambda d: by_id(d, "l9.projection/contracts-conformance@3")["sources"][
+                "vocabulary"
+            ]["selectors"].append("$.terms.signal"),
+        ),
+        (
+            "D56 domain successor drops a declared term from its new source class",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@3].sources",
+            lambda d: by_id(d, "l9.projection/contracts-conformance@3")["sources"][
+                "vocabulary"
+            ]["selectors"].remove("$.terms.authority"),
+        ),
+        (
+            "D57 domain successor adds a second new source class",
+            P,
+            "projection_profiles[l9.projection/contracts-conformance@3].sources",
+            lambda d: by_id(d, "l9.projection/contracts-conformance@3")[
+                "sources"
+            ].update(repository_registry={"selectors": ["$.global_rules"]}),
+        ),
+        (
             "D47 binding selects an undeclared domain successor version",
             B,
             "bindings[l9.domain-consumer-binding/gar@1].profiles",
@@ -19078,7 +19161,7 @@ def _rc034_negative_cases() -> list[tuple[str, str, str, object]]:
                 binding(d, "gar")["requires"].index(
                     "l9.projection/contracts-conformance@1"
                 ),
-                "l9.projection/contracts-conformance@3",
+                "l9.projection/contracts-conformance@999",
             ),
         ),
         (

@@ -1,0 +1,13 @@
+{
+  "candidate_ref": {
+    "version": "v3.68.0",
+    "commit": "99e5c95391195d2b33035706a12457d3c8584e9f"
+  },
+  "candidate_digest": "sha256:77bea9b7040a55a41096ab0b877dcd4d43e9bb4869a25bf7c4d1dd9ef656a8c7",
+  "decision": "admit",
+  "authority_ref": {
+    "repository": "Quantum-L9/.github",
+    "kind": "issue_comment",
+    "id": 8207366954
+  }
+}
