@@ -21,6 +21,7 @@ import datetime
 import hashlib
 import json
 import os
+import pickle
 import re
 import sys
 from pathlib import Path
@@ -47,6 +48,117 @@ class Report:
 
     def ok(self, check: str, message: str) -> None:
         self.passes.append(f"PASS {check} {message}")
+
+
+_LEDGER_BYTES: dict[int, tuple[object, bytes]] = {}
+
+
+def _copy_ledger(ledger: object) -> object:
+    """copy.deepcopy(ledger) for parsed YAML: same values, same internal sharing.
+
+    The source object is held beside its bytes, so its id cannot be reused.
+    """
+    held = _LEDGER_BYTES.get(id(ledger))
+    if held is None or held[0] is not ledger:
+        held = (ledger, pickle.dumps(ledger, pickle.HIGHEST_PROTOCOL))
+        _LEDGER_BYTES[id(ledger)] = held
+    return pickle.loads(held[1])
+
+
+class CorpusCase(dict):
+    """An independent deep copy of the parsed corpus, made one ledger at a time.
+
+    Reading a ledger through any mapping access copies it first, so a mutation of the
+    case can never reach the corpus it was made from. A ledger nobody reads is never
+    copied. ``check_corpus_unchanged`` proves the source corpus did not change.
+    """
+
+    __slots__ = ("_shared",)
+
+    def __init__(self, source: dict) -> None:
+        if isinstance(source, CorpusCase):
+            shared = set(source._shared)
+            super().__init__()
+            for key in dict.keys(source):
+                value = dict.__getitem__(source, key)
+                dict.__setitem__(
+                    self, key, value if key in shared else copy.deepcopy(value)
+                )
+        else:
+            super().__init__(source)
+            shared = set(source)
+        self._shared = shared
+
+    def _own(self, key):
+        if key in self._shared:
+            dict.__setitem__(self, key, _copy_ledger(dict.__getitem__(self, key)))
+            self._shared.discard(key)
+
+    def _own_all(self):
+        for key in list(self._shared):
+            self._own(key)
+
+    def __getitem__(self, key):
+        self._own(key)
+        return dict.__getitem__(self, key)
+
+    def __setitem__(self, key, value):
+        self._shared.discard(key)
+        dict.__setitem__(self, key, value)
+
+    def __delitem__(self, key):
+        dict.__delitem__(self, key)
+        self._shared.discard(key)
+
+    def __iter__(self):  # overridden so dict(case) and {**case} go through __getitem__
+        return iter(dict.keys(self))
+
+    def __deepcopy__(self, memo):
+        return CorpusCase(self)
+
+    def get(self, key, default=None):
+        self._own(key)
+        return dict.get(self, key, default)
+
+    def items(self):
+        self._own_all()
+        return dict.items(self)
+
+    def values(self):
+        self._own_all()
+        return dict.values(self)
+
+    def pop(self, key, *default):
+        self._own(key)
+        return dict.pop(self, key, *default)
+
+    def popitem(self):
+        self._own_all()
+        return dict.popitem(self)
+
+    def setdefault(self, key, default=None):
+        self._own(key)
+        return dict.setdefault(self, key, default)
+
+    def update(self, *args, **kwargs):
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
+
+    def copy(self):
+        self._own_all()
+        return dict.copy(self)
+
+    def __or__(self, other):
+        self._own_all()
+        return dict(dict.items(self)) | other
+
+    def __ior__(self, other):
+        self.update(other)
+        return self
+
+
+def corpus_digest(docs: dict) -> str:
+    return hashlib.sha256(repr(docs).encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def sha256_file(path: Path) -> str:
@@ -960,7 +1072,7 @@ def check_rc050(docs: dict[str, dict], report: Report) -> None:
         return
 
     def m(fn):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         fn(d[RECEIPT_CATALOG_PATH])
         return d
 
@@ -2178,7 +2290,7 @@ def _evaluate_rc015(docs: dict[str, dict], report: Report) -> None:
 def _check_rc015_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     binding, _ = _unique_entry(
         case["semantics/binding_catalog.yaml"]["bindings"],
         "id",
@@ -2187,7 +2299,7 @@ def _check_rc015_negative_cases(docs: dict[str, dict], report: Report) -> None:
     binding["target"]["technology"] = "unregistered-toml"
     cases.append(("unregistered pyproject technology", case))
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     binding, _ = _unique_entry(
         case["semantics/binding_catalog.yaml"]["bindings"],
         "id",
@@ -2196,7 +2308,7 @@ def _check_rc015_negative_cases(docs: dict[str, dict], report: Report) -> None:
     binding["source_ir"] = "missing_repository_operations_ir"
     cases.append(("Makefile binding missing IR", case))
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     binding, _ = _unique_entry(
         case["semantics/binding_catalog.yaml"]["bindings"],
         "id",
@@ -2205,7 +2317,7 @@ def _check_rc015_negative_cases(docs: dict[str, dict], report: Report) -> None:
     binding["maps"]["publish"] = "publish"
     cases.append(("Makefile v1 adds publish", case))
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     profile, _ = _unique_entry(
         case["semantics/projection_profiles.yaml"]["projection_profiles"],
         "id",
@@ -2218,7 +2330,7 @@ def _check_rc015_negative_cases(docs: dict[str, dict], report: Report) -> None:
     ]
     cases.append(("profile omits repository operations IR", case))
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     profile, _ = _unique_entry(
         case["semantics/projection_profiles.yaml"]["projection_profiles"],
         "id",
@@ -2229,13 +2341,13 @@ def _check_rc015_negative_cases(docs: dict[str, dict], report: Report) -> None:
     )
     cases.append(("profile adds Node/package.json concern", case))
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case["semantics/capabilities.yaml"]["capabilities"].append(
         {"id": "l9.capability/repository-build"}
     )
     cases.append(("slice globalizes repository operation capability", case))
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case["semantics/technology_profiles.yaml"]["profiles"].append(
         {"id": "repo-build", "language": "python", "transport": "none"}
     )
@@ -2946,13 +3058,13 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
     reasoner = f"roles.{METACOGNITIVE_REASONER}"
     cases = []
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["roles"][METACOGNITIVE_REASONER]["may"].append("edit_strategic_plan")
     cases.append(
         ("Reasoner gains Strategic Plan mutation", case, model, f"{reasoner}.may")
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["roles"][METACOGNITIVE_REASONER]["strategic_authority"] = True
     cases.append(
         (
@@ -2963,7 +3075,7 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["concepts"]["current_meta_view"]["authority_class"] = "canonical"
     cases.append(
         (
@@ -2974,7 +3086,7 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["concepts"]["current_meta_view"]["properties"][
         "may_reinterpret_source_truth"
     ] = True
@@ -2987,7 +3099,7 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["roles"][PLAN_KEEPER]["owns"].append("underlying_truth_sources")
     cases.append(
         (
@@ -2998,7 +3110,7 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["roles"][PLAN_KEEPER]["may"].append(
         "revise_strategic_plan_without_authority"
     )
@@ -3011,7 +3123,7 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["roles"][PLAN_KEEPER]["may_not"].remove(
         "revise_strategic_plan_beyond_granted_strategic_authority"
     )
@@ -3024,7 +3136,7 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["authority"]["owner"] = "l9-semantic-compiler"
     cases.append(
         (
@@ -3035,7 +3147,7 @@ def _check_rc016_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     del case[authority]["strategic_cognition_authority"]["metacognition_denied"]
     cases.append(
         (
@@ -3484,14 +3596,14 @@ def _check_rc017_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated_contract() -> tuple[dict, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         contract, _ = _unique_entry(
             case[CONTRACTS_PATH]["contracts"], "id", VALIDATION_CONTRACT_ID
         )
         return case, contract
 
     def mutated_profile() -> tuple[dict, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         profile, _ = _unique_entry(
             case[PROFILES_PATH]["projection_profiles"], "id", CG_PROFILE_ID
         )
@@ -3601,7 +3713,7 @@ def _check_rc017_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[CONTRACTS_PATH]["outcome_semantics"]["global_error_taxonomy_defined_here"] = (
         True
     )
@@ -3664,7 +3776,7 @@ def _check_rc017_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     contract, _ = _unique_entry(
         case[CONTRACTS_PATH]["contracts"], "id", "l9.contract/projection@1"
     )
@@ -4263,7 +4375,7 @@ def _check_rc018_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated() -> tuple[dict, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         return case, case[model]
 
     case, ledger = mutated()
@@ -4394,7 +4506,7 @@ def _check_rc018_negative_cases(docs: dict[str, dict], report: Report) -> None:
     del ledger["relations"]
     cases.append(("relations section absent is not skipped", case, model, "relations"))
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_MODEL_PATH]["concepts"]["strategic_plan"]["owner_role"] = (
         METACOGNITIVE_REASONER
     )
@@ -4407,7 +4519,7 @@ def _check_rc018_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_MODEL_PATH]["concepts"]["strategic_plan"]["content_defined_here"] = (
         True
     )
@@ -4650,7 +4762,7 @@ def _check_rc019_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated() -> tuple[dict, list, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         profiles = case[PROFILES_PATH]["projection_profiles"]
         profile, _ = _unique_entry(profiles, "id", CG_IDENTITY_PROFILE_ID)
         return case, profiles, profile
@@ -5016,7 +5128,7 @@ def _check_rc020_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated(technology_id: str) -> tuple[dict, dict, list, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         catalog = case[TECHNOLOGIES_PATH]
         technologies = catalog["technologies"]
         entry, _ = _unique_entry(technologies, "id", technology_id)
@@ -5494,7 +5606,7 @@ def _check_rc021_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated() -> tuple[dict, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         return case, case[path][field]
 
     def add(label: str, case: dict, case_path: str, field_name: str) -> None:
@@ -5880,7 +5992,7 @@ def _check_rc022_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated() -> tuple[dict, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         contract, _ = _unique_entry(
             case[CONTRACTS_PATH]["contracts"], "id", RC022_CONTRACT_ID
         )
@@ -6957,7 +7069,7 @@ def _check_rc023_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated() -> tuple[dict, dict, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         return (
             case,
             case[RC023_CLASSES_PATH],
@@ -7976,7 +8088,7 @@ def _evaluate_rc024(docs: dict[str, dict], report: Report) -> None:
 def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_MODEL_PATH]["concepts"]["strategy"]["definition"] = (
         "The strategic direction maintained by the Strategic Plan."
     )
@@ -7989,7 +8101,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     del case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]
     cases.append(
         (
@@ -8000,7 +8112,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     del case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
         "strategic_authority_ref_resolves_to"
     ]
@@ -8013,7 +8125,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
         "strategic_authority_ref_resolves_to"
     ] = "operator_decision"
@@ -8026,7 +8138,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
         "granted_by_actor_kind"
     ] = "agent"
@@ -8039,7 +8151,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"][
         "standing_grant_permitted"
     ] = True
@@ -8052,7 +8164,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["grant"]["binds"].remove(
         "proposed_graph_digest"
     )
@@ -8065,7 +8177,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["rules"].remove(
         "resolving_strategic_authority_ref_does_not_prove_a_grant"
     )
@@ -8078,7 +8190,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["delegated_grant"] = {
         "granted_by_actor_kind": "agent"
     }
@@ -8091,7 +8203,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"]["rules"].append(
         "standing_grant_is_permitted_for_the_plan_keeper"
     )
@@ -8104,7 +8216,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_AUTHORITY_PATH]["strategic_authority"][
         "may_not_be_inferred_from"
     ] = []
@@ -8117,7 +8229,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGY_MODEL_PATH]["roles"][PLAN_KEEPER]["may"][0] = (
         "revise_strategic_direction_within_explicitly_granted_strategic_authority"
     )
@@ -8130,7 +8242,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     del case[PLAN_MODEL_PATH]["reused_concepts"]["strategy"]
     cases.append(
         (
@@ -8141,7 +8253,7 @@ def _check_rc024_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[VOCABULARY_PATH]["terms"]["strategy"]["definition"] = (
         "A maintained strategic direction."
     )
@@ -8593,7 +8705,7 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             if item.get("id") == FEDERATED_GRAPH_PATTERN_ID
         )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["properties"]["nodes"]["items"]["fields"]["kind"]["enum"].append(
         "capability"
     )
@@ -8605,7 +8717,7 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "properties.nodes.items.fields.kind.enum",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["properties"]["relations"]["items"]["fields"]["relation"][
         "enum"
     ].append("causes")
@@ -8617,7 +8729,7 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "properties.relations.items.fields.relation.enum",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["properties"]["nodes"]["items"]["fields"]["kind"]["enum"].append(
         "strategy"
     )
@@ -8629,10 +8741,10 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "properties.nodes.items.fields.kind.enum",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["required"].remove("strategic_authority_ref")
     cases.append(("authority ref becomes optional", case, model, "required"))
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["properties"]["confidence"] = {"type": "number"}
     cases.append(
         (
@@ -8642,19 +8754,19 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "forbidden_representation_keys",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["properties"]["affected_strategic_closure"] = {"type": "array"}
     cases.append(
         ("Affected Closure serialized", case, model, "forbidden_representation_keys")
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["relation_constraints"]["all"][
         "at_least_one_endpoint_must_resolve_to_local_plan_node"
     ] = False
     cases.append(
         ("world graph relation permitted", case, model, "relation_constraints.all")
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["relation_constraints"]["enables"]["hypothesis_ref_required"] = False
     cases.append(
         (
@@ -8664,7 +8776,7 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "relation_constraints.enables",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["relation_constraints"]["enables"][
         "hypothesis_ref_must_resolve_to_local_kind"
     ] = "strategic_commitment"
@@ -8676,7 +8788,7 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "relation_constraints.enables",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["relation_constraints"]["supersedes"][
         "target_must_resolve_to_same_primitive_kind"
     ] = False
@@ -8688,12 +8800,12 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "relation_constraints.supersedes",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["reference_rules"]["external_references_remain_externally_owned"] = (
         False
     )
     cases.append(("external ownership absorbed", case, model, "reference_rules"))
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["reference_rules"]["unresolved_external_reference_result"] = "resolved"
     cases.append(
         (
@@ -8703,19 +8815,19 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "reference_rules.unresolved_external_reference_result",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     pattern(case)["composition"]["output_authority_class"] = "canonical"
     cases.append(
         ("management view becomes authority", case, pattern_path, "pattern.composition")
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     pattern(case)["reference_model"]["authoritative_direction"] = (
         "upstream_to_downstream"
     )
     cases.append(
         ("upstream tracks downstream", case, pattern_path, "pattern.reference_model")
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[manifest_path]["requires"]["semantic_catalogs"].remove(
         "strategic_plan_graph.schema.yaml"
     )
@@ -8730,19 +8842,19 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "requires.semantic_catalogs",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[registry_path]["sources"] = [
         x for x in case[registry_path]["sources"] if x.get("id") != PLAN_GRAPH_SOURCE_ID
     ]
     cases.append(("schema registration removed", case, registry_path, "sources"))
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["revision_rules"][
         "plan_lineage_admits_at_most_one_initial_revision"
     ] = False
     cases.append(
         ("second initial revision", case, model, "revision_rules.initial_revision")
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["revision_rules"]["absent_revision"]["is_strategic_plan_revision"] = (
         True
     )
@@ -8754,7 +8866,7 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "revision_rules.absent_revision",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["revision_rules"]["absent_revision"]["graph_digest"] = (
         "sha256:" + "0" * 64
     )
@@ -8766,7 +8878,7 @@ def _check_rc025_negative_cases(docs: dict[str, dict], report: Report) -> None:
             "revision_rules.absent_revision",
         )
     )
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[model]["semantic_rules"].remove(_plan_digest_rule("graph_digest"))
     cases.append(
         (
@@ -9472,7 +9584,7 @@ def _evaluate_rc026(docs: dict[str, dict], report: Report) -> None:
 def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[AFFECTED_CLOSURE_SCHEMA_PATH]["instance_semantics"]["authority_class"] = (
         "canonical"
     )
@@ -9485,7 +9597,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[AFFECTED_CLOSURE_SCHEMA_PATH]["closure_rules"][
         "closure_algorithm_is_not_defined_by_this_schema"
     ] = False
@@ -9498,7 +9610,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[AFFECTED_CLOSURE_SCHEMA_PATH]["semantic_rules"].remove(
         "closure_does_not_modify_or_invalidate_strategic_plan"
     )
@@ -9511,7 +9623,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLANNING_EPISODE_SCHEMA_PATH]["instance_semantics"]["authority_class"] = (
         "canonical"
     )
@@ -9524,7 +9636,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLANNING_EPISODE_SCHEMA_PATH]["properties"]["recommendation"]["fields"][
         "authority_effect"
     ]["const"] = "strategic"
@@ -9537,7 +9649,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLANNING_EPISODE_SCHEMA_PATH]["properties"]["workspace"]["fields"][
         "candidate_paths"
     ]["items"]["fields"]["disposition"]["enum"].append("committed")
@@ -9550,7 +9662,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLANNING_EPISODE_SCHEMA_PATH]["properties"]["workspace"]["required"].remove(
         "material_unknowns"
     )
@@ -9563,7 +9675,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGIC_COGNITION_MODEL_PATH]["reasoning_artifacts"][
         "strategic_planning_episode"
     ]["schema_ref"] = "l9.schema/other@1"
@@ -9576,7 +9688,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["instance_semantics"][
         "authority_class"
     ] = "canonical"
@@ -9589,7 +9701,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["properties"]["proposed_graph"]["fields"][
         "schema_ref"
     ]["const"] = "l9.schema/other@1"
@@ -9602,7 +9714,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["candidate_rules"][
         "admission_must_bind_candidate_digest_and_proposed_graph_digest"
     ] = False
@@ -9615,7 +9727,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["semantic_rules"].remove(
         "revision_candidate_does_not_self_admit"
     )
@@ -9628,7 +9740,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[METACOG_ANALYSIS_SCHEMA_PATH]["instance_semantics"]["output_authority"] = (
         "canonical"
     )
@@ -9641,7 +9753,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[METACOG_ANALYSIS_SCHEMA_PATH]["properties"]["lessons"]["items"]["fields"][
         "authority_effect"
     ]["const"] = "strategic"
@@ -9654,7 +9766,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[METACOG_ANALYSIS_SCHEMA_PATH]["properties"]["findings"]["items"]["fields"][
         "kind"
     ]["enum"].append("strategic_decision")
@@ -9667,7 +9779,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[METACOG_ANALYSIS_SCHEMA_PATH]["analysis_rules"][
         "metacognitive_analysis_cannot_modify_or_supersede_strategic_plan"
     ] = False
@@ -9680,7 +9792,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGIC_PLAN_MODEL_PATH]["reasoning_concepts"]["affected_strategic_closure"][
         "representation_schema_ref"
     ] = "l9.schema/other@1"
@@ -9693,7 +9805,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     source_id = RC026_SOURCE_IDS[AFFECTED_CLOSURE_SCHEMA_PATH]
     case["semantics/canonical_sources.yaml"]["sources"] = [
         x
@@ -9709,7 +9821,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     filename = "strategic_planning_episode.schema.yaml"
     case["semantics/generic_compiler_manifest.yaml"]["requires"][
         "semantic_catalogs"
@@ -9726,7 +9838,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[STRATEGIC_COGNITION_MODEL_PATH]["reasoning_artifacts"][
         "strategic_plan_metacognitive_analysis"
     ]["schema_ref"] = "l9.schema/other@1"
@@ -9739,7 +9851,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["candidate_rules"][
         "absent_revision_predecessor_is_current_only_while_plan_lineage_has_no_admitted_revision"
     ] = False
@@ -9752,7 +9864,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLAN_REVISION_CANDIDATE_SCHEMA_PATH]["semantic_rules"].remove(
         _plan_digest_rule("candidate_digest")
     )
@@ -9765,7 +9877,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[AFFECTED_CLOSURE_SCHEMA_PATH]["governed_by"]["digest_ref"] = (
         "projection_engine_contract.yaml#binding_conventions.source_digest"
     )
@@ -9778,7 +9890,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLANNING_EPISODE_SCHEMA_PATH]["semantic_rules"].remove(
         RC026_EPISODE_INITIAL_RULE
     )
@@ -9791,7 +9903,7 @@ def _check_rc026_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[PLANNING_EPISODE_SCHEMA_PATH]["semantic_rules"].remove(
         "current_meta_view_is_never_a_strategic_plan_metacognitive_analysis_and_requires_no_metacognitive_reasoner"
     )
@@ -10004,7 +10116,7 @@ def _evaluate_rc027(docs: dict[str, dict], report: Report) -> int:
 def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases: list[tuple[str, dict, str, str]] = []
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     contract = _mapping(_list(case[CONTRACTS_PATH]["contracts"])[-1])
     contract["source_invariants"][0] = "L9-NOPE-999"
     cases.append(
@@ -10016,7 +10128,7 @@ def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[RC027_PROBE_CONTRACT_LEDGER][GOVERNED_BY_FIELD]["contracts"][0] = (
         "l9.contract/nope@1"
     )
@@ -10029,7 +10141,7 @@ def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[RC027_PROBE_INVARIANT_LEDGER][GOVERNED_BY_FIELD]["invariants"][0] = (
         "L9-NOPE-999"
     )
@@ -10042,7 +10154,7 @@ def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[RC027_PROBE_CONTRACT_LEDGER][GOVERNED_BY_FIELD]["contracts"] = (
         "l9.contract/product-kind@1"
     )
@@ -10055,7 +10167,7 @@ def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[RC027_PROBE_CONTRACT_LEDGER][GOVERNED_BY_FIELD] = "invalid"
     cases.append(
         (
@@ -10066,7 +10178,7 @@ def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     contracts = case[CONTRACTS_PATH]["contracts"]
     contracts.append(copy.deepcopy(contracts[0]))
     cases.append(
@@ -10078,7 +10190,7 @@ def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     invariants = case[INVARIANTS_PATH]["invariants"]
     invariants.append(copy.deepcopy(invariants[0]))
     cases.append(
@@ -10090,7 +10202,7 @@ def _check_rc027_negative_cases(docs: dict[str, dict], report: Report) -> None:
         )
     )
 
-    case = copy.deepcopy(docs)
+    case = CorpusCase(docs)
     case[CONTRACTS_PATH]["contracts"] = []
     cases.append(("contract catalog emptied", case, CONTRACTS_PATH, "contracts"))
 
@@ -10558,7 +10670,7 @@ def _check_rc028_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = []
 
     def mutated() -> tuple[dict, list, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         profiles = case[PROFILES_PATH]["projection_profiles"]
         profile, _ = _unique_entry(profiles, "id", CODING_PROFILE_ID)
         return case, profiles, profile
@@ -11313,7 +11425,7 @@ def _rc037_negative_cases(
     cases: list[tuple[str, dict, str, str]] = []
 
     def mutated() -> tuple[dict, list, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         profiles = case[PROFILES_PATH]["projection_profiles"]
         profile, _ = _unique_entry(profiles, "id", AUDITOR_PROFILE_ID)
         return case, profiles, profile
@@ -13412,7 +13524,7 @@ def _rc029_witness_cases() -> list[tuple]:
 
 
 def _rc029_case(docs: dict[str, dict], mutate) -> dict:
-    candidate = copy.deepcopy(docs)
+    candidate = CorpusCase(docs)
     mutate(candidate)
     return candidate
 
@@ -14033,7 +14145,7 @@ def _check_rc029_negative_cases(docs: dict[str, dict], report: Report) -> int:
                     f"{ordinary} witness changed outcome under an exception mutation",
                     report,
                 )
-    stripped = copy.deepcopy(docs)
+    stripped = CorpusCase(docs)
     stripped[PRODUCT_KINDS_PATH].pop("kind_exceptions", None)
     stripped[PRODUCT_KINDS_PATH].pop("kind_exception_model", None)
     for ordinary, build in RC029_WITNESSES[:2]:
@@ -15009,7 +15121,7 @@ def check_rc055(docs: dict[str, dict], report: Report) -> None:
     ]
     rejected = 0
     for label, mutate in cases:
-        candidate = copy.deepcopy(docs)
+        candidate = CorpusCase(docs)
         mutate(candidate)
         accepted = not _evaluate_rc055(candidate)
         rejected += not accepted
@@ -15428,7 +15540,7 @@ def _evaluate_rc030(docs: dict[str, dict], report: Report) -> None:
 
 def _check_rc030_negative_cases(docs: dict[str, dict], report: Report) -> None:
     def mutated(path: str, mutate) -> dict[str, dict]:
-        candidate = copy.deepcopy(docs)
+        candidate = CorpusCase(docs)
         mutate(candidate[path])
         return candidate
 
@@ -16386,7 +16498,7 @@ def _check_rc032_negative_cases(docs: dict[str, dict], report: Report) -> None:
     selectors = f"{PRA_PROFILE_LABEL}.sources.{{}}.selectors"
 
     def mutated(path: str, mutate) -> dict[str, dict]:
-        candidate = copy.deepcopy(docs)
+        candidate = CorpusCase(docs)
         mutate(candidate[path])
         return candidate
 
@@ -16869,7 +16981,7 @@ def _check_rc033_negative_cases(docs: dict[str, dict], report: Report) -> None:
         ),
     ]
     for label, mutate, field in cases:
-        candidate = copy.deepcopy(docs)
+        candidate = CorpusCase(docs)
         mutate(candidate[COMPOSITION_PROFILES_PATH])
         candidate_report = Report()
         _evaluate_rc033(candidate, candidate_report)
@@ -19129,7 +19241,7 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int | 
     cases = _rc034_negative_cases()
     unbuilt = 0
     for label, path, field, mutate in cases:
-        candidate = copy.deepcopy(docs)
+        candidate = CorpusCase(docs)
         try:
             mutate(candidate)
         except (KeyError, StopIteration, ValueError, IndexError) as exc:
@@ -19161,7 +19273,7 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int | 
     for name, versions in DOMAIN_SUCCESSORS.items():
         v1_ref = f"l9.projection/{name}@1"
         for version in versions:
-            witness = copy.deepcopy(docs)
+            witness = CorpusCase(docs)
             selecting = [
                 b
                 for b in _mapping(witness.get(DOMAIN_BINDINGS_PATH)).get("bindings")
@@ -19205,8 +19317,8 @@ def _check_rc034_negative_cases(docs: dict[str, dict], report: Report) -> int | 
             return [rekey(v) for v in value]
         return value
 
-    baseline = _evaluate_rc034(copy.deepcopy(docs), Report())["digests"]
-    permuted = _evaluate_rc034(rekey(copy.deepcopy(docs)), Report())["digests"]
+    baseline = _evaluate_rc034(CorpusCase(docs), Report())["digests"]
+    permuted = _evaluate_rc034(rekey(CorpusCase(docs)), Report())["digests"]
     expected_digests = len(DOMAIN_NAMES) + sum(map(len, DOMAIN_SUCCESSORS.values()))
     if baseline != permuted or len(baseline) != expected_digests:
         report.fail(
@@ -19950,7 +20062,7 @@ def _check_rc035_negative_cases(docs: dict[str, dict], report: Report) -> None:
     cases = _rc035_negative_cases(docs)
     for label, target, value in cases:
         path, dotted = target.split("#")
-        mutated = copy.deepcopy(docs)
+        mutated = CorpusCase(docs)
         node = mutated[path]
         *parents, last = dotted.split(".")
         for key in parents:
@@ -20629,7 +20741,7 @@ def check_rc036(root: Path, docs: dict[str, dict], report: Report) -> None:
     rejected = 0
     cases = _rc036_negative_cases()
     for label, mutate in cases:
-        mutated = copy.deepcopy(docs)
+        mutated = CorpusCase(docs)
         mutate(mutated)
         probe = Report()
         _rc036_static(mutated, probe)
@@ -21768,7 +21880,7 @@ def _evaluate_rc038(docs: dict[str, dict], report: Report) -> int:
 
 def _rc038_negative_cases(docs: dict[str, dict], report: Report) -> int:
     def mutated(sid: str) -> tuple[dict, dict]:
-        case = copy.deepcopy(docs)
+        case = CorpusCase(docs)
         entry, _ = _unique_entry(case[PROFILES_PATH]["projection_profiles"], "id", sid)
         return case, entry
 
@@ -21992,7 +22104,7 @@ def check_rc039(docs: dict[str, dict], report: Report) -> None:
         cases[2][1][1].pop("successor_of")
     rejected = 0
     for label, patterns in cases:
-        mutated = copy.deepcopy(docs)
+        mutated = CorpusCase(docs)
         mutated[PATTERNS_PATH]["patterns"] = copy.deepcopy(patterns)
         probe = Report()
         _evaluate_rc039(mutated, probe)
@@ -22913,7 +23025,7 @@ def _evaluate_rc040_selection(
                 "RC-040", RC040_W2, "selection witness", label, f"got/expected {bad}"
             )
     # installable_artifact must not resolve without the pyproject ecosystem rule
-    probe = copy.deepcopy(docs)
+    probe = CorpusCase(docs)
     for b in _list(
         _mapping(probe.get("semantics/binding_catalog.yaml")).get("bindings")
     ):
@@ -22951,7 +23063,7 @@ def check_rc040_selection(root: Path, docs: dict[str, dict], report: Report) -> 
         return
     rejected = 0
     for label, fn in _rc040_selection_mutations(w2):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         fn(d)
         missed = []
         for mode, flags in (
@@ -23217,7 +23329,7 @@ def check_rc040(docs: dict[str, dict], report: Report) -> None:
         return
 
     def m(fn):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         fn(d)
         return d
 
@@ -23636,7 +23748,7 @@ def check_rc041(docs: dict[str, dict], report: Report) -> None:
         return
 
     def m(fn):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         fn(d)
         return d
 
@@ -23861,7 +23973,7 @@ def check_rc048(docs: dict[str, dict], report: Report) -> None:
         return
 
     def m(fn):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         fn(d)
         return d
 
@@ -24340,7 +24452,7 @@ def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
     }
     rejected = 0
     for label, mutate in mutations.items():
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         try:
             mutate(d)
         except (KeyError, StopIteration, ValueError) as exc:
@@ -24359,7 +24471,7 @@ def check_rc049(root: Path, docs: dict[str, dict], report: Report) -> None:
                 "RC-049", RC049_SCHEMA, "negative case", label, "mutation was accepted"
             )
     # Positive control: narrowing PASS or FAIL to UNKNOWN is the one permitted change.
-    d = copy.deepcopy(docs)
+    d = CorpusCase(docs)
     first_sat_binding(d)["encoding"]["result_narrowing"] = [
         {"from": "PASS", "to": "UNKNOWN"},
         {"from": "FAIL", "to": "UNKNOWN"},
@@ -25631,7 +25743,7 @@ def check_rc042(root: Path, docs: dict[str, dict], report: Report) -> None:
         return
 
     def m(fn):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         r = dict(raw)
         fn(d, r)
         return d, r
@@ -26163,7 +26275,7 @@ def check_rc043(docs: dict[str, dict], report: Report) -> None:
         return
 
     def m(fn):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         fn(d)
         return d
 
@@ -26607,7 +26719,7 @@ def check_rc045(root: Path, docs: dict[str, dict], report: Report) -> None:
     ]
     rejected = 0
     for label, sha_override, fn in cases:
-        mutated = copy.deepcopy(docs)
+        mutated = CorpusCase(docs)
         fn(mutated)
         probe = Report()
         _evaluate_rc045(mutated, {**v1_sha256, **sha_override}, probe)
@@ -27216,7 +27328,7 @@ def check_rc044(docs: dict[str, dict], report: Report) -> None:
     ]
     rejected = 0
     for label, fn in cases:
-        mutated = copy.deepcopy(docs)
+        mutated = CorpusCase(docs)
         fn(mutated)
         probe = Report()
         _evaluate_rc044(mutated, probe)
@@ -27556,7 +27668,7 @@ def check_rc046(root: Path, docs: dict[str, dict], report: Report) -> None:
         return
 
     def m(fn):
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         r = dict(raw)
         fn(d, r)
         return d, r
@@ -27924,7 +28036,7 @@ def check_rc047(root: Path, docs: dict[str, dict], report: Report) -> None:
     ]
     rejected = 0
     for label, fn in cases:
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         r = fn(d, raw)
         probe = Report()
         _evaluate_rc047(d, r, probe)
@@ -29424,7 +29536,7 @@ def check_rc056(root: Path, docs: dict[str, dict], report: Report) -> None:
     rejected = 0
     pinned = _rc056_pinned_cases()
     for label, mutate in (_rc056_negative_cases() | pinned).items():
-        d = copy.deepcopy(docs)
+        d = CorpusCase(docs)
         mutate(d)
         if _rc056_pin_problems(d) if label in pinned else _rc056_problems(d, checker):
             rejected += 1
@@ -29495,6 +29607,7 @@ def main(argv: list[str]) -> int:
     report = Report()
     observed = candidate_snapshot(root)
     docs = check_sc001(root, report)
+    corpus = corpus_digest(docs)
     check_sc002(root, docs, report)
     check_sc003(docs, report)
     check_sc004(root, docs, report)
@@ -29562,6 +29675,14 @@ def main(argv: list[str]) -> int:
     check_rc054(root, docs, report)
     check_rc056(root, docs, report)
     check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
+    if corpus_digest(docs) != corpus:
+        report.fail(
+            "SC-009",
+            "semantics/",
+            "corpus",
+            "changed",
+            "a check changed the parsed corpus that every later check reads",
+        )
     check_sc009(observed, root, report)
     for line in report.passes:
         print(line)

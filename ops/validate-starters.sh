@@ -115,6 +115,17 @@ else
   FAIL=$((FAIL+1))
 fi
 
+# The per-ledger corpus copies the semantic validator gives its negative cases are as
+# independent as a whole-corpus deep copy, and a check that changes the shared corpus
+# fails the run (needs PyYAML).
+if python3 ops/test-validate-semantics-corpus.py; then
+  echo "✅ ops/test-validate-semantics-corpus.py"
+  PASS=$((PASS+1))
+else
+  echo "❌ ops/test-validate-semantics-corpus.py"
+  FAIL=$((FAIL+1))
+fi
+
 # When `make validate` runs the projection-admission suite (needs PyYAML).
 if python3 ops/test-admission-suite-scope.py; then
   echo "✅ ops/test-admission-suite-scope.py"
