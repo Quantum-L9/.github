@@ -8,18 +8,29 @@ The decision input is an AdmissionDecisionPacket (``semantics/packet_catalog.yam
    commit of the predecessor this runtime verifies ADMITTED (``admitted_predecessor``), never
    from the release under evaluation, a working copy or the highest release that merely
    carries a packet (trust bootstrap, delta section 7);
-2. the owner record ``authority_ref`` names, read over REST: a human-authored record, not
-   app-mediated, whose author holds admin permission on the repository, carrying the exact
-   ``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`` line the packet
-   binds. The 40-hex is the approved ``semantics/`` tree, as in the owner's decisions to
-   date (v3.56.0 RELEASE_VALIDATION.md): the tree of ``candidate_ref.commit``;
-3. effectiveness: the pull request holding that record is merged and its merge commit is on
+2. the authority ``authority_ref`` names. Its ``kind`` selects the rule:
+
+   - ``issue_comment``: the owner's own record, read over REST: a human-authored record, not
+     app-mediated, whose author holds admin permission on the repository, carrying the exact
+     ``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS`` line the packet
+     binds. The 40-hex is the approved ``semantics/`` tree, as in the owner's decisions to
+     date (v3.56.0 RELEASE_VALIDATION.md): the tree of ``candidate_ref.commit``;
+   - ``pull_request`` (above ``PULL_REQUEST_ABOVE`` only): the pull request that carries the
+     packet. Its own merge through the merge queue is the decision. That is not this
+     runtime's to allow: it accepts one only under the owner's standing decision, the record
+     at ``DELEGATION`` in the revision the packet landed on (``landed_decision``). The
+     pull request is read from the merge that landed the packet and the packet's claim must
+     equal it. The landing change may not touch what judges it (``GATE_PATHS``), and a
+     subject that changes who holds authority (``authority_changes``) still needs the
+     owner's own record;
+3. effectiveness: for an owner record, the pull request holding it is merged and its merge commit is on
    ``main``. How that merge is evidenced depends on whether a merge queue governed ``main``
    when it merged (M-DIR-FND-105): with a queue active, the queue built that very merge (a
    ``merge_group`` run of that pull request whose head is the merge commit); with none,
    every required check succeeded on the commit GitHub tested for it. .github has no
    queue (M-DIR-FND-118), so the no-queue path is the admission path, and an unknown
-   state depends on no queue: either evidence suffices. ``merged_by`` is never read;
+   state depends on no queue: either evidence suffices. A ``pull_request`` decision always needs the
+   queue's own evidence. ``merged_by`` is never read;
 4. subject binding: the merge commit's ``semantics/`` tree is the approved tree, so the
    owner's decision cannot admit any other semantics. A checkout that is not a git
    repository holding both commits is never admitted;
@@ -112,8 +123,31 @@ GITHUB_ACTIONS_APP_ID = 15368
 # evidence consumer (check_admission_closure.ci_verification + ci_suite_obligations), never
 # by its conclusion alone.
 CORE_CHECK = "Analyze (central Core)"
+# The two kinds of authority a packet may name, and the last release the second may not name.
+ISSUE_COMMENT, PULL_REQUEST = "issue_comment", "pull_request"
+PULL_REQUEST_ABOVE = "v3.68.0"
+# The owner's standing decision that a pull request's own merge admits a release, and the
+# canonical-JSON digest of each record that states it, without ``decision.event_id`` (a
+# pointer to the owner's message). A release is judged on the record it landed on, so a
+# digest is only ever added here: removing one would un-admit what landed under it.
+DELEGATION = "policies/admission-delegation.yaml"
+DELEGATIONS = frozenset(
+    {"sha256:26f66941222c83bbd5def5847824871dc5114b835fa4101df3b88c001345098f"}
+)
+# What judges a packet, or allows it. A packet its own merge admits never lands with a change
+# to any of these; a trailing slash names a directory.
+GATE_PATHS = (
+    ".claude/skills/l9-projection-admission/scripts/",
+    ".github/workflows/",
+    "Repo.mk",
+    DELEGATION,
+    "ops/registry-admission.py",
+)
 # F06: the recorded admission evidence of one released successor (CTO ruling, #407).
 EVIDENCE_SCHEMA_V2 = "l9.projection-admission-ci-evidence/v2"
+# The same for a release a pull request's own merge admitted: it binds that pull request where
+# v2 binds the owner's comment. v2 is unchanged, and every reader reads both.
+EVIDENCE_SCHEMA_V3 = "l9.projection-admission-ci-evidence/v3"
 EVIDENCE_DIR = f"{RELEASES}/admission-evidence"
 _PAGE = 100
 
@@ -131,6 +165,8 @@ UNMERGED = "unmerged_pull_request"
 # The packet on main names an owner record written on a pull request that had already merged:
 # it never took effect and decides nothing. Pending until it is replaced, once.
 INEFFECTIVE_DECISION = "ineffective_decision"
+# The revision a pull_request packet landed on does not carry the owner's standing decision.
+DELEGATION_ABSENT = "standing_delegation_absent"
 ADMISSION_REFUSED = "refused_admission"
 DEPENDENCY_HOLD = "dependency_hold"
 EVIDENCE_UNAVAILABLE = "evidence_unavailable"
@@ -251,6 +287,8 @@ class GitHub(Protocol):
     def decision_records(
         self, comment_id: int
     ) -> tuple[dict[str, Any], dict[str, Any]] | None: ...
+    def named_pull(self, number: int) -> dict[str, Any] | None: ...
+    def landing_pull(self, sha: str) -> int | None: ...
     def permission(self, login: str) -> str | None: ...
     def on_main(self, sha: str) -> bool: ...
     def merged_via_queue(self, number: int) -> bool: ...
@@ -290,7 +328,7 @@ class RecordedGitHub:
             return None
         return {
             k: record[k]
-            for k in ("merged", "merge_commit_sha", "merged_at")
+            for k in ("merged", "merge_commit_sha", "merged_at", "state")
             if k in record
         }
 
@@ -299,6 +337,17 @@ class RecordedGitHub:
     ) -> tuple[dict[str, Any], dict[str, Any]] | None:
         found = self.comment(comment_id)
         return None if found is None else (found[1], self.pull(found[0]) or {})
+
+    def named_pull(self, number: int) -> dict[str, Any] | None:
+        return self.pull(number)
+
+    def landing_pull(self, sha: str) -> int | None:
+        found = [
+            number
+            for number, record in self.pulls.items()
+            if record.get("merge_commit_sha") == sha and record.get("via_merge_queue")
+        ]
+        return found[0] if len(found) == 1 else None
 
     def permission(self, login: str) -> str | None:
         return self.permissions.get(login)
@@ -402,6 +451,7 @@ class RestGitHub:
             "merge_commit_sha": record.get("merge_commit_sha"),
             "merged_at": record.get("merged_at"),
             "head_sha": (record.get("head") or {}).get("sha"),
+            "state": record.get("state"),
         }
 
     def decision_records(
@@ -416,6 +466,13 @@ class RestGitHub:
         if found is None:
             return None
         return found[1], RestGitHub.pull(self, found[0]) or {}
+
+    def named_pull(self, number: int) -> dict[str, Any] | None:
+        """The pull request a packet names, whichever decision it belongs to.
+
+        For a packet that was replaced, as ``decision_records`` is for an owner record.
+        """
+        return RestGitHub.pull(self, number)
 
     def permission(self, login: str) -> str | None:
         return self._get(f"collaborators/{login}/permission").get("permission")
@@ -435,14 +492,31 @@ class RestGitHub:
         sha = (self.pull(number) or {}).get("merge_commit_sha")
         if not isinstance(sha, str) or not _SHA.match(sha):
             return False
-        runs = self._get(f"actions/runs?event=merge_group&head_sha={sha}&per_page=100")
         prefix = f"gh-readonly-queue/{self.main_ref}/pr-{number}-"
-        return any(
-            run.get("head_sha") == sha
-            and str(run.get("head_branch") or "").startswith(prefix)
-            and run.get("conclusion") == "success"
+        return any(branch.startswith(prefix) for branch in self._queue_branches(sha))
+
+    def _queue_branches(self, sha: str) -> list[str]:
+        """The branches of the successful ``merge_group`` runs whose head is *sha*."""
+        runs = self._get(f"actions/runs?event=merge_group&head_sha={sha}&per_page=100")
+        return [
+            str(run.get("head_branch") or "")
             for run in runs.get("workflow_runs") or []
-        )
+            if run.get("head_sha") == sha and run.get("conclusion") == "success"
+        ]
+
+    def landing_pull(self, sha: str) -> int | None:
+        """The one pull request whose merge the queue built as *sha*; None when it built none.
+
+        Read from the landed commit alone, by the record ``merged_via_queue`` reads: nothing a
+        packet or a pull request's text claims takes part.
+        """
+        named = re.compile(rf"^gh-readonly-queue/{re.escape(self.main_ref)}/pr-(\d+)-")
+        found = {
+            int(match[1])
+            for branch in self._queue_branches(sha)
+            if (match := named.match(branch))
+        }
+        return found.pop() if len(found) == 1 else None
 
     def queue_state(self, number: int) -> str:
         """The merge-queue state on main when this pull request merged.
@@ -688,11 +762,14 @@ class RecordingGitHub(RestGitHub):
 
     def envelope(self, verdict: Verdict, captured_at: str) -> dict[str, Any]:
         ref = verdict.authority_ref if isinstance(verdict.authority_ref, dict) else {}
+        by_pull = ref.get("kind") == PULL_REQUEST
         return {
-            "schema": EVIDENCE_SCHEMA_V2,
+            "schema": EVIDENCE_SCHEMA_V3 if by_pull else EVIDENCE_SCHEMA_V2,
             "version": self.target,
             "captured_at": captured_at,
-            "authority_comment_id": ref.get("id"),
+            "authority_pull_request" if by_pull else "authority_comment_id": ref.get(
+                "id"
+            ),
             "merge_commit_sha": verdict.merge_commit,
             "records": {
                 path: {
@@ -705,10 +782,11 @@ class RecordingGitHub(RestGitHub):
 
 
 class EnvelopeGitHub(RestGitHub):
-    """Offline replay of one release's v2 envelope: the live checks over recorded bodies.
+    """Offline replay of one release's envelope: the live checks over recorded bodies.
 
-    A body the envelope does not hold is unavailable, never fetched. The owner comment and the
-    admission pull request it serves must be the ones the envelope binds.
+    A body the envelope does not hold is unavailable, never fetched. The authority (the owner
+    comment, or in v3 the pull request) and the admission merge it serves must be the ones the
+    envelope binds.
     """
 
     def __init__(self, envelope: dict[str, Any], checkout: Path | None = None) -> None:
@@ -727,8 +805,20 @@ class EnvelopeGitHub(RestGitHub):
             )
         return self.bodies[path]
 
+    def bind(self, authority: dict[str, Any]) -> None:
+        """Refuse a packet whose pull request, or whose kind, the envelope does not bind."""
+        bound = self.envelope.get("authority_pull_request")
+        named = authority["id"] if authority["kind"] == PULL_REQUEST else None
+        if bound != named:
+            raise EvidenceUnavailable(
+                EVIDENCE_MALFORMED,
+                f"{self.envelope['version']} admission evidence binds "
+                f"{f'pull request #{bound}' if bound else 'an owner comment'}, the packet "
+                f"names {authority['kind']} {authority['id']}",
+            )
+
     def comment(self, comment_id: int) -> tuple[int, dict[str, Any]] | None:
-        bound = self.envelope["authority_comment_id"]
+        bound = self.envelope.get("authority_comment_id")
         if comment_id != bound:
             raise EvidenceUnavailable(
                 EVIDENCE_MALFORMED,
@@ -779,7 +869,7 @@ def _envelope_raw(checkout: Path, path: str, ref: str | None) -> bytes | None:
 def evidence_envelope(
     checkout: Path, version: str, ref: str | None
 ) -> dict[str, Any] | None:
-    """The v2 admission evidence of *version* at *ref*, checked; None when there is none.
+    """The admission evidence of *version* at *ref*, checked; None when there is none.
 
     A present envelope that is unreadable, malformed, bound to another release or whose body
     digests do not match raises EvidenceUnavailable (EVIDENCE_MALFORMED): typed UNRESOLVED.
@@ -798,7 +888,7 @@ def evidence_envelope(
 
 
 def checked_envelope(raw: bytes, version: str, path: str) -> dict[str, Any]:
-    """*raw* as the v2 admission evidence of *version*; EvidenceUnavailable when it is not."""
+    """*raw* as the admission evidence of *version*; EvidenceUnavailable when it is not."""
 
     def malformed(why: str) -> EvidenceUnavailable:
         return EvidenceUnavailable(EVIDENCE_MALFORMED, f"{path}: {why}")
@@ -807,15 +897,23 @@ def checked_envelope(raw: bytes, version: str, path: str) -> dict[str, Any]:
         doc = json.loads(raw)
     except ValueError as exc:
         raise malformed(f"not JSON ({exc})") from exc
-    if not isinstance(doc, dict) or doc.get("schema") != EVIDENCE_SCHEMA_V2:
-        raise malformed(f"not a {EVIDENCE_SCHEMA_V2} object")
+    schema = doc.get("schema") if isinstance(doc, dict) else None
+    if schema not in (EVIDENCE_SCHEMA_V2, EVIDENCE_SCHEMA_V3):
+        raise malformed(f"not a {EVIDENCE_SCHEMA_V2} or {EVIDENCE_SCHEMA_V3} object")
     if doc.get("version") != version:
         raise malformed(f"records {doc.get('version')!r}, not {version}")
     if not isinstance(doc.get("captured_at"), str):
         raise malformed("no capture time")
-    comment = doc.get("authority_comment_id")
-    if isinstance(comment, bool) or not isinstance(comment, int):
-        raise malformed("authority_comment_id is not an integer")
+    binds = {
+        EVIDENCE_SCHEMA_V2: "authority_comment_id",
+        EVIDENCE_SCHEMA_V3: "authority_pull_request",
+    }
+    for name in binds.values():
+        if name != binds[schema] and name in doc:
+            raise malformed(f"{schema} does not bind {name}")
+    authority = doc.get(binds[schema])
+    if isinstance(authority, bool) or not isinstance(authority, int):
+        raise malformed(f"{binds[schema]} is not an integer")
     if not isinstance(doc.get("merge_commit_sha"), str) or not _SHA.match(
         doc["merge_commit_sha"]
     ):
@@ -1000,14 +1098,28 @@ def packet_problems(packet: Any, fields: list[str], version: str) -> list[str]:
         not isinstance(authority, dict)
         or set(authority) != {"repository", "kind", "id"}
         or authority.get("repository") != REPOSITORY
-        or authority.get("kind") != "issue_comment"
-        or not isinstance(authority.get("id"), int)
+        or authority.get("kind") not in (ISSUE_COMMENT, PULL_REQUEST)
+        or type(authority.get("id")) is not int
+        or authority["id"] <= 0
     ):
         problems.append(
             f"authority_ref must be exactly {{repository, kind, id}} naming an "
-            f"issue_comment id on {REPOSITORY}"
+            f"{ISSUE_COMMENT} or {PULL_REQUEST} id on {REPOSITORY}"
+        )
+    elif authority["kind"] == PULL_REQUEST and _key(version) <= _key(
+        PULL_REQUEST_ABOVE
+    ):
+        problems.append(
+            f"a {PULL_REQUEST} decision is accepted only above {PULL_REQUEST_ABOVE}: "
+            f"{version} is admitted by the owner's own record"
         )
     return problems
+
+
+def by_pull_request(packet: Any) -> bool:
+    """Whether *packet* names a pull request, not an owner's comment, as its authority."""
+    authority = packet.get("authority_ref") if isinstance(packet, dict) else None
+    return isinstance(authority, dict) and authority.get("kind") == PULL_REQUEST
 
 
 def semantics_tree(repo: Path, commit: str) -> str | None:
@@ -1041,6 +1153,13 @@ def owner_line(packet: dict[str, Any], tree: str) -> str:
 def authority_problems(
     packet: dict[str, Any], github: GitHub, tree: str
 ) -> tuple[list[str], int | None]:
+    """Problems with the authority the packet names, and the pull request it is on.
+
+    A pull request carries no record to read: whether its merge may decide is
+    ``landed_decision`` after the merge and ``verify_released.incoming`` before it.
+    """
+    if by_pull_request(packet):
+        return [], packet["authority_ref"]["id"]
     found = github.comment(packet["authority_ref"]["id"])
     if found is None:
         return ["authority_ref names no GitHub record"], None
@@ -1309,13 +1428,25 @@ def never_took_effect(
     a merge happens once, so no later event can make such a packet effective. A packet that
     ever admitted a release cannot meet this: its record precedes the merge that carries it.
     Anything else, a missing record or time included, is not this case.
+
+    For a packet that names a pull request the same fact is: that pull request has merged,
+    and its merge brought no packet for this release at all.
     """
     try:
-        comment_id = json.loads(packet[1])["authority_ref"]["id"]
+        document = json.loads(packet[1])
+        comment_id = document["authority_ref"]["id"]
     except (ValueError, KeyError, TypeError):
         return False
     if isinstance(comment_id, bool) or not isinstance(comment_id, int):
         return False
+    if by_pull_request(document):
+        named = github.named_pull(comment_id) or {}
+        merge = named.get("merge_commit_sha")
+        return (
+            named.get("merged") is True
+            and isinstance(merge, str)
+            and not _packet_texts(checkout, version, merge)
+        )
     found = github.decision_records(comment_id)
     if found is None:
         return False
@@ -1389,7 +1520,12 @@ def decision_not_on_main(checkout: Path, version: str) -> str | None:
 def decision_order_problems(
     packet: dict[str, Any], number: int, github: GitHub
 ) -> list[str]:
-    """The owner's record precedes the decision's merge and was not edited after it."""
+    """The owner's record precedes the decision's merge and was not edited after it.
+
+    A pull request's merge is itself the decision, so it has no record to order.
+    """
+    if by_pull_request(packet):
+        return []
     found = github.comment(packet["authority_ref"]["id"])
     record = found[1] if found is not None else {}
     merged_at = (github.pull(number) or {}).get("merged_at")
@@ -1413,6 +1549,187 @@ def decision_order_problems(
             f"the owner decision was edited after its merge ({where}): retrospective"
         ]
     return []
+
+
+# --------------------------------------------------------------------------- pull requests
+
+
+def delegation_problems(checkout: Path, base: str) -> list[str]:
+    """Why *base* does not carry the owner's standing decision; empty when it does.
+
+    The record is read at one exact path and must be one the owner made (``DELEGATIONS``),
+    whole: a value added, removed or changed is another record. ``decision.event_id`` alone
+    is left out of the digest, and must still be there.
+    """
+    import check_admission_closure as cac  # local: check_admission_closure imports this
+
+    where = f"{DELEGATION} at {base[:12]}"
+    try:
+        raw = cac.Tree(checkout, base).read(DELEGATION)
+    except cac.InputError as exc:
+        raise EvidenceUnavailable(GIT_OBJECTS_UNREADABLE, f"{where}: {exc}") from exc
+    if raw is None:
+        return [f"{where} does not exist: the owner delegates no admission there"]
+    try:
+        record = cac.parse_yaml_mapping(raw, DELEGATION)
+        event = record["decision"].pop("event_id")
+        known = isinstance(event, str) and bool(event.strip())
+        known = known and cac.digest(record) in DELEGATIONS
+    except (cac.InputError, LookupError, TypeError, ValueError, AttributeError):
+        known = False
+    return [] if known else [f"{where} is not a record the owner made"]
+
+
+def gate_changes(checkout: Path, base: str, landed: str) -> list[str]:
+    """The ``GATE_PATHS`` files that differ between *base* and *landed*."""
+    done = _run(
+        ["git", "-C", str(checkout), "diff", "--name-only", "--no-renames", "-z"]
+        + [base, landed, "--", *GATE_PATHS],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise EvidenceUnavailable(
+            GIT_OBJECTS_UNREADABLE,
+            f"the change {base[:12]}..{landed[:12]} is unreadable: "
+            f"{done.stderr.strip()[-300:]}",
+        )
+    return [name for name in done.stdout.split("\0") if name]
+
+
+def standing_problems(
+    checkout: Path, base: str, landed: str
+) -> tuple[list[str], list[str]]:
+    """``(refusals, problems)`` of a pull_request packet that lands as *base*..*landed*.
+
+    What git alone decides, before the merge and after it: the owner's standing decision is
+    in the revision the packet lands on, and the packet comes with no change to what judges
+    it.
+    """
+    changed = gate_changes(checkout, base, landed)
+    refusals = [
+        f"the change that brings the packet also changes {name}: a change to what judges "
+        "a decision lands without one"
+        for name in changed
+    ]
+    return refusals, delegation_problems(checkout, base)
+
+
+def excluded_problems(changes: tuple[str, ...] | None) -> list[str]:
+    """Why a subject with these ``authority_changes`` still needs the owner's own record."""
+    if changes is None:
+        return [
+            "whether the subject changes who holds authority is not established: it needs "
+            "the owner's own ADMIT-SUBJECT comment"
+        ]
+    return [
+        f"the subject changes {name}: who holds authority changes only by the owner's own "
+        "ADMIT-SUBJECT comment"
+        for name in changes
+    ]
+
+
+@dataclass(frozen=True)
+class Landed:
+    """What the merge that landed a pull_request packet decides."""
+
+    merge: str | None
+    failure: str | None = None
+    refusals: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+
+def landed_decision(
+    checkout: Path,
+    version: str,
+    text: tuple[str, str],
+    packet: dict[str, Any],
+    tree: str,
+    landed: list[str],
+    github: GitHub,
+) -> Landed:
+    """The decision a pull_request packet records, read from the merge that landed it.
+
+    Everything starts from that merge (the newest of ``landed_packet_commits``): which pull
+    request the queue merged there, what it was merged onto, and what it carried. The number
+    in the packet is only compared with the first.
+    """
+    merge = landed[0] if landed else None
+    if merge is None or not github.on_main(merge):
+        return Landed(None, UNMERGED, [], ["the change that brings it has not merged"])
+    base = _commit_of(checkout, f"{merge}^1")
+    if base is None:
+        return Landed(
+            merge,
+            SUBJECT_MISMATCH,
+            [],
+            [f"merge commit {merge} has no parent in the checkout"],
+        )
+    replaces = len(landed) > 1
+    refusals, problems = standing_problems(checkout, base, merge)
+    failure = DELEGATION_ABSENT if problems else None
+    changed, unrelated = packet_merge_problems(
+        checkout, version, text, merge, replaces=replaces
+    )
+    refusals += changed
+    named = packet["authority_ref"]["id"]
+    number = github.landing_pull(merge)
+    if number is None:
+        problems.append(
+            f"no merge_group run built {merge}, which landed the packet: only a merge "
+            "through the merge queue decides"
+        )
+        failure = failure or UNMERGED
+    elif number != named:
+        refusals.append(
+            f"the packet names pull request #{named}, and #{number} landed it: the "
+            "merge that lands a packet is the only one it can name"
+        )
+    else:
+        pull = github.pull(number) or {}
+        if pull.get("merged") is not True or pull.get("merge_commit_sha") != merge:
+            problems.append(f"pull request #{number} did not merge as {merge}")
+            failure = failure or UNMERGED
+    unrelated += binding_problems(
+        checkout,
+        tree,
+        merge,
+        version=version,
+        commit=packet["candidate_ref"]["commit"],
+    )
+    if unrelated:
+        failure = failure or SUBJECT_MISMATCH
+    if refusals:
+        failure = ADMISSION_REFUSED
+        try:
+            if not replaces and never_took_effect(checkout, version, text, github):
+                failure = INEFFECTIVE_DECISION
+                refusals.append(
+                    f"pull request #{named} had merged without a packet: this one never "
+                    "took effect, and it may be replaced once"
+                )
+        except EvidenceUnavailable:
+            pass  # not proven, so it is not that case; the packet is refused either way
+    return Landed(merge, failure, refusals, problems + unrelated)
+
+
+def _settled_by_git(
+    checkout: Path, landed: list[str], main_ref: str
+) -> tuple[str, list[str], str] | None:
+    """The verdict git alone gives a pull_request packet *main_ref* carries, or None.
+
+    Only ever a refusal: ``standing_problems`` of the merge that landed it.
+    """
+    if not landed or not _resolves(checkout, main_ref):
+        return None
+    base = _commit_of(checkout, f"{landed[0]}^1")
+    if base is None or not _is_ancestor(checkout, landed[0], main_ref):
+        return None
+    refusals, problems = standing_problems(checkout, base, landed[0])
+    if refusals:
+        return REFUSED, refusals + problems, ADMISSION_REFUSED
+    return (NOT_ADMITTED, problems, DELEGATION_ABSENT) if problems else None
 
 
 # --------------------------------------------------------------------------- evaluation
@@ -1861,6 +2178,16 @@ def _evaluate_release(
 
     if unread is not None:
         return unmerged_or(replace(unread, **bound))
+    pulled = by_pull_request(packet)
+    if github is None and pulled:
+        # Git alone settles some packets main carries: without this, one that can never be
+        # admitted would be unresolved for ever for a reader with no token.
+        try:
+            settled = _settled_by_git(checkout, landed, main_ref or MAIN_REF)
+        except RuntimeInputError as exc:
+            return unreadable("the landed change is unreadable", exc)
+        if settled is not None:
+            return verdict(*settled)
     if github is None:
         return unmerged_or(
             verdict(
@@ -1869,70 +2196,93 @@ def _evaluate_release(
                 EVIDENCE_UNAVAILABLE,
             )
         )
-    # Every GitHub and git read of the owner record, the merge and its binding is inside
-    # one typed boundary: evidence that cannot be read is UNRESOLVED, evidence that is read
-    # and malformed is REFUSED, never an exception (F07).
-    refusals: list[str] = []
-    ineffective = False
-    failure: str | None = None
-    progress(f"{version}: reading the owner record and the admission merge")
-    try:
-        problems, number = authority_problems(packet, github, tree)
-        if problems or number is None:
-            failure = OWNER_APPROVAL_ABSENT
-        if number is not None:
-            merge_problems, merge_sha = effectiveness_problems(number, github)
-            problems += merge_problems
-            if merge_problems and failure is None:
-                failure = UNMERGED
-            order = decision_order_problems(packet, number, github)
-            problems += order
-            if order and failure is None:
+    if isinstance(github, EnvelopeGitHub):
+        try:
+            github.bind(packet["authority_ref"])
+        except EvidenceUnavailable as exc:
+            return unreadable("admission evidence unreadable", exc)
+    if pulled:
+        progress(f"{version}: reading the merge that landed the packet")
+        try:
+            decided = landed_decision(
+                checkout, version, packets[0], packet, tree, landed, github
+            )
+        except RuntimeInputError as exc:
+            failed = unreadable("admission evidence unreadable", exc)
+            return unmerged_or(failed) if failed.status == UNRESOLVED else failed
+        if decided.merge is not None:
+            bound["merge_commit"] = decided.merge
+        if decided.refusals:
+            return verdict(
+                REFUSED, decided.refusals + decided.problems, decided.failure
+            )
+        if decided.problems:
+            return verdict(NOT_ADMITTED, decided.problems, decided.failure)
+    else:
+        # Every GitHub and git read of the owner record, the merge and its binding is inside
+        # one typed boundary: evidence that cannot be read is UNRESOLVED, evidence that is read
+        # and malformed is REFUSED, never an exception (F07).
+        refusals: list[str] = []
+        ineffective = False
+        failure: str | None = None
+        progress(f"{version}: reading the owner record and the admission merge")
+        try:
+            problems, number = authority_problems(packet, github, tree)
+            if problems or number is None:
                 failure = OWNER_APPROVAL_ABSENT
-            if merge_sha is not None:
-                bound_problems = binding_problems(
-                    checkout, tree, merge_sha, version=version, commit=commit
-                )
-                problems += bound_problems
-                if bound_problems and failure is None:
-                    failure = SUBJECT_MISMATCH
-                # One chain (F03): the packet admitted is exactly the bytes the decision's
-                # own merge introduced, not what the requested revision holds. A packet
-                # re-written after that merge is tampered history: REFUSED, never skipped.
-                refusals, unrelated = packet_merge_problems(
-                    checkout, version, packets[0], merge_sha, replaces=replaces
-                )
-                ineffective = (
-                    bool(refusals)
-                    and not replaces
-                    and never_took_effect(checkout, version, packets[0], github)
-                )
-                problems += unrelated
-                if unrelated and failure is None:
-                    failure = SUBJECT_MISMATCH
-                bound["merge_commit"] = merge_sha
-    except RuntimeInputError as exc:
-        failed = unreadable("admission evidence unreadable", exc)
-        return unmerged_or(failed) if failed.status == UNRESOLVED else failed
-    if ineffective:
-        return verdict(
-            NOT_ADMITTED,
-            [
-                f"{version}'s packet never took effect: its owner record was written on "
-                "a pull request that had already merged. It may be replaced once",
-                *refusals,
-                *problems,
-            ],
-            INEFFECTIVE_DECISION,
-        )
-    if refusals:
-        return verdict(REFUSED, refusals + problems, ADMISSION_REFUSED)
-    if problems:
-        return verdict(NOT_ADMITTED, problems, failure or OWNER_APPROVAL_ABSENT)
+            if number is not None:
+                merge_problems, merge_sha = effectiveness_problems(number, github)
+                problems += merge_problems
+                if merge_problems and failure is None:
+                    failure = UNMERGED
+                order = decision_order_problems(packet, number, github)
+                problems += order
+                if order and failure is None:
+                    failure = OWNER_APPROVAL_ABSENT
+                if merge_sha is not None:
+                    bound_problems = binding_problems(
+                        checkout, tree, merge_sha, version=version, commit=commit
+                    )
+                    problems += bound_problems
+                    if bound_problems and failure is None:
+                        failure = SUBJECT_MISMATCH
+                    # One chain (F03): the packet admitted is exactly the bytes the decision's
+                    # own merge introduced, not what the requested revision holds. A packet
+                    # re-written after that merge is tampered history: REFUSED, never skipped.
+                    refusals, unrelated = packet_merge_problems(
+                        checkout, version, packets[0], merge_sha, replaces=replaces
+                    )
+                    ineffective = (
+                        bool(refusals)
+                        and not replaces
+                        and never_took_effect(checkout, version, packets[0], github)
+                    )
+                    problems += unrelated
+                    if unrelated and failure is None:
+                        failure = SUBJECT_MISMATCH
+                    bound["merge_commit"] = merge_sha
+        except RuntimeInputError as exc:
+            failed = unreadable("admission evidence unreadable", exc)
+            return unmerged_or(failed) if failed.status == UNRESOLVED else failed
+        if ineffective:
+            return verdict(
+                NOT_ADMITTED,
+                [
+                    f"{version}'s packet never took effect: its owner record was written on "
+                    "a pull request that had already merged. It may be replaced once",
+                    *refusals,
+                    *problems,
+                ],
+                INEFFECTIVE_DECISION,
+            )
+        if refusals:
+            return verdict(REFUSED, refusals + problems, ADMISSION_REFUSED)
+        if problems:
+            return verdict(NOT_ADMITTED, problems, failure or OWNER_APPROVAL_ABSENT)
     if packet["decision"] != "admit":
         return verdict(
             NOT_ADMITTED,
-            [f"the owner decision is {packet['decision']!r}"],
+            [f"the {'' if pulled else 'owner '}decision is {packet['decision']!r}"],
             ADMISSION_REFUSED,
         )
     progress(f"{version}: deriving the complete subject from {predecessor[0]}")
@@ -1960,6 +2310,8 @@ def _evaluate_release(
             ],
             SUBJECT_MISMATCH,
         )
+    if pulled and (excluded := excluded_problems(subject.authority_changes)):
+        return verdict(REFUSED, excluded, ADMISSION_REFUSED)
     return verdict(ADMITTED, [])
 
 
@@ -1973,6 +2325,41 @@ class Subject:
     predecessor: str | None
     digest: str | None
     refusal: str | None = None
+    # The changes of who holds authority (``authority_changes``); None when not established.
+    authority_changes: tuple[str, ...] | None = None
+
+
+_AUTHORITY_CONTRACT = re.compile(r"^l9\.contract/[^@]*(admission|promotion|release)")
+
+
+def authority_changes(before: Any, candidate: Any) -> tuple[str, ...]:
+    """What between two trees changes who holds authority, read from the trees themselves.
+
+    ``semantics/authority_model.yaml``, the admission and release contracts, and the decision
+    packet's own definition. A record added, changed or removed counts.
+    """
+
+    def contracts(tree: Any) -> dict[str, Any]:
+        listed = tree.yaml_or_empty("semantics/contracts.yaml").get("contracts") or []
+        return {
+            str(c["id"]): c for c in listed if _AUTHORITY_CONTRACT.match(str(c["id"]))
+        }
+
+    def packet(tree: Any) -> Any:
+        packets = tree.yaml_or_empty(PACKET_CATALOG).get("packets") or {}
+        return packets.get("admission_decision")
+
+    model = "semantics/authority_model.yaml"
+    found = [model] if before.read(model) != candidate.read(model) else []
+    old, new = contracts(before), contracts(candidate)
+    found += [
+        f"{name} in semantics/contracts.yaml"
+        for name in sorted({*old, *new})
+        if old.get(name) != new.get(name)
+    ]
+    if packet(before) != packet(candidate):
+        found.append(f"packets.admission_decision in {PACKET_CATALOG}")
+    return tuple(found)
 
 
 def _versions_at(repo: Path, ref: str) -> list[str]:
@@ -2167,6 +2554,10 @@ def derive_subject(
         if not any(subject[k] for k in cac.ITEM_KINDS):
             return Subject(prior, None, f"nothing changed since {prior}: no subject")
         registered = cac.registration(candidate, subject)
+        try:
+            changes = authority_changes(before, candidate)
+        except (cac.InputError, LookupError, TypeError, AttributeError):
+            changes = None  # not established: the owner's own record is needed
     except cac.InputError as exc:
         return Subject(prior, None, f"admission subject unresolved: {exc}")
     if (
@@ -2183,7 +2574,7 @@ def derive_subject(
             "admission subject registration is incomplete: "
             + ("; ".join(map(str, reasons)) or registered["status"]),
         )
-    return Subject(prior, cac.digest(registered["records"]))
+    return Subject(prior, cac.digest(registered["records"]), None, changes)
 
 
 # --------------------------------------------------------------------------- legacy reader

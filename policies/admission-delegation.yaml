@@ -1,0 +1,47 @@
+# The owner's standing decision that lets a pull request's own merge admit a release.
+#
+# The admission runtime reads this file in the revision a decision packet lands on (the first
+# parent of the merge that lands it), never in the pull request that brings the packet, and
+# accepts exactly this record (.claude/skills/l9-projection-admission/scripts/
+# admission_runtime.py, DELEGATIONS). Changing any value except decision.event_id, or removing
+# the file, stops every later admission by pull request.
+schema: l9.admission-delegation/v1
+artifact_id: l9.admission-delegation/pull-request@1
+status: active
+
+decision:
+  decided_by: the repository owner (Founder) of Quantum-L9/.github
+  decided_at: "2026-12-30T15:22:04Z"
+  session: session_0144YsS5CJ5tZmFY3VZBWr9J
+  event_id: "UNKNOWN (to be filled by the CI CTO before publication)"
+  words: |-
+    Authorized. Remove both the mandatory ADMIT-SUBJECT comment from me and my personal registry-owner line as admission prerequisites.
+    * Preserve all automated admission and conformance requirements.
+    * Preserve ownership metadata wherever technically necessary, without making my personal participation a prerequisite.
+    * Remove the dependencies at their authoritative enforcement points.
+    * Valid admissions must proceed autonomously.
+    * Invalid admissions must remain blocked.
+    * Preserve the merge queue and my emergency bypass authority.
+    * Reuse existing machinery. No new gates, frameworks, or approval mechanisms.
+
+delegates:
+  authority_kind: pull_request
+  releases_above: v3.68.0
+  scope:
+    - Foundation release admission by an AdmissionDecisionPacket that names the pull request carrying it
+    - registry admission by the same packet
+
+excludes:
+  rule: >-
+    a release whose subject changes one of these needs the owner's own ADMIT-SUBJECT comment
+    (authority kind issue_comment), and a change to this record needs the owner's explicit word
+  subjects:
+    - semantics/authority_model.yaml
+    - the admission and release contracts in semantics/contracts.yaml
+    - packets.admission_decision in semantics/packet_catalog.yaml
+    - policies/admission-delegation.yaml
+
+revocation:
+  by: the repository owner only
+  how: remove or change this file through a pull request that carries the owner's explicit word
+  effect: stops new admissions by pull request and never reopens a release already admitted

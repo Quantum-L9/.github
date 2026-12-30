@@ -21,7 +21,9 @@
 # admission.
 #
 # ops/test-phase-partition.js forbids a second run of the closure in any workflow. This check
-# is not one GitHub requires: a red one does not stop a merge by itself.
+# is not one GitHub requires: a red one does not stop a merge by itself. A change that carries
+# a decision packet is held to the closure by the check GitHub does require: packet_gate.py runs
+# it in `make check`, only then.
 #
 # The suite and the released-successors job are observational only: they read the tree and the
 # full history and write nothing (L9-VALIDATION-001).
@@ -52,6 +54,7 @@ on:
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
       - "docs/candidates/**"
+      - "policies/admission-delegation.yaml"
   push:
     branches: [main]
     paths:
@@ -66,13 +69,14 @@ on:
       - "ops/admission_suite_scope.py"
       - "Repo.mk"
       - "docs/candidates/**"
+      - "policies/admission-delegation.yaml"
   schedule:
     # Every released successor, once each, against live GitHub.
     - cron: "41 8 * * *"
 
 permissions:
   contents: read
-  # The released-successor step reads the owner record, the admission pull request
+  # The released-successor step reads the decision's authority, the admission pull request
   # and the checks and runs that evidence its merge, all over REST GET.
   issues: read
   pull-requests: read
