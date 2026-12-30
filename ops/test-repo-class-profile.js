@@ -287,9 +287,11 @@ try {
 		"class seeds exactly the non-inheritable, repo-local surfaces",
 	);
 	// SECURITY.md is materialized BECAUSE it carries consumer-specific routing.
-	assert.match(
-		born["SECURITY.md"],
-		/https:\/\/github\.com\/Quantum-L9\/l9-observability-core\/security\/advisories\/new/,
+	assert.ok(
+		born["SECURITY.md"].includes(
+			"https://github.com/Quantum-L9/l9-observability-core/security/advisories/new",
+		),
+		"SECURITY.md routes to the consumer's own advisory page",
 	);
 	// The passive community-health surfaces and both template sets are INHERIT
 	// for this class: asked for explicitly, they drop out of the payload and
