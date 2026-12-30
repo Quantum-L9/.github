@@ -620,6 +620,18 @@ repositories:
       org_policy_sha: 1eeddcc0544e926acde7c81e6c2cc8c0c8ee4a3e
       birth_profile: non_constellation_python
       born_at: "2026-12-22T20:20:09+00:00"
+  - id: scrap-management-inc
+    coordinate:
+      provider: github
+      organization: Quantum-L9
+      repository: scrap-management-inc
+    lifecycle: current
+    class_ref: l9.repository-class/l9@1
+    organization_admission:
+      basis: organization_completeness
+      decision_record: ADR-040
+      github_repository_id: 1514360201
+      observed_at: "2026-12-30T17:46:12Z"
 aliases: []
 downstream_obligations:
   resolve_repository_class_against: l9.repository-classes/global@1
