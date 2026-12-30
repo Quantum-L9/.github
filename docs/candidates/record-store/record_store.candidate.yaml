@@ -1,0 +1,54 @@
+# Candidate text, implemented by Quantum-L9/l9-semantic-compiler-engine#272 (docs/adr/0036) as l9.record-store/v1.
+# Nothing here is admitted.
+schema: l9.record-store-candidate/v1
+declares: how the records behind one outbound port are found, and where each field of a read comes from
+never_declares:
+- a table, a statement, an isolation level, a driver or a connection
+- a retry, a default or an outcome the port contract does not have
+- the commit protocol, because the port contract states it (l9.schema/behavior-contract@1, port operations of class commit)
+document:
+  port_ref: the port it realizes, of the ProductTopology
+  implementation_ref: where the generated adapter stands. Equal to the implementation_ref the topology binds
+  provider_binding_ref: a binding of class provider
+  scope: the parameter that names the owner of every row
+  shared_scope: optional. One scope whose rows every scope may read
+  settings: optional. Name to sort, of what the deployment has to give
+  functions: optional. Name to coordinate, of what the product computes itself
+  records: name to {key, counter, columns, absent, unique, once, exclusive}
+  operations: every operation the behaviors call on the port, and no other
+record:
+  key: the fields that name one record in its scope
+  counter: an integer raised by every write of the record. A revision
+  absent: the value a field has while the record is not there
+  unique: other sets of fields that name one record
+  once: the first version stays. Not for a record that a port contract writes
+  exclusive: once, for all scopes together
+read:
+  rows: the records it reads, each at one key, optional or needed, of its own or of the shared scope
+  found: the outcome when every needed record is there
+  missing: the outcome when one is not
+  fields: an expression for every field of the outcome
+commit:
+  rows: as in a read
+  set: expressions for fields the port contract does not pass, optionally only when a condition holds
+  conditions: what a condition parameter is compared with, when that is not the field its compares names
+  identity_within: parameters the identity is unique within
+  raises: counters of the scope that rise with every commit
+  raises_when_changed: counters that rise when one of the named fields changed
+  effects: functions of the product that write more, in the same transaction
+  in_shared_scope: whether it may write what every scope reads
+expression: {one_of: [parameter, written, record, exists, clock, const, setting, query, make, join, op], with: [otherwise, when]}
+obligations_of_a_realization:
+- a commit takes effect whole or not at all, and commits of one scope do so one after another
+- the identity is looked up first. A repeat writes nothing and gets the kept answer
+- a condition is compared with what is stored when the writes take effect, rows of the shared scope included
+- the outcome of class not_committed only when it is certain that nothing took effect. Everything else is no answer
+- a read sees one moment, and every expression of a call the same clock
+- no scope reads or writes a row of another one, but the rows of the shared scope, which it only reads
+- what cannot be returned as it was given is not written
+refused:
+- a field without an expression, an expression of another sort, or one that can be absent for a field that cannot
+- a condition compared with nothing that is stored, with the parameter itself, or with another record than the one written
+- a not over a comparison with a value that can be absent
+- an operation that is not declared, or declared and not called, and a function nobody uses
+- an operation of class external
