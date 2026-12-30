@@ -35,10 +35,10 @@ Read on 2026-12-30, as the Foundation session asked.
 
 ## Results
 
-| | Advertising-Bot (22 operations) | Synthetic register service (2) |
+| | One real service (22 operations) | Synthetic register service (2) |
 |---|---|---|
 | Operations without product code | 17 | 1 |
-| Operations that call one function of the product | 5, about money | 1 |
+| Operations that call one function of the product | 5 | 1 |
 | Shown | its 46 witnesses, 135,130 calls answered like the ports in memory | 27 checks |
 
 Both on PostgreSQL 16. The second one shares nothing with the first and was written to be small.
@@ -49,7 +49,7 @@ Both on PostgreSQL 16. The second one shares nothing with the first and was writ
 | a key another scope has taken | not committed, and nothing about who has it |
 | a value that could not be returned as given | not committed |
 | a connection that dies while it commits, before or after the commit took effect | no answer. The repeat with the same identity decides. |
-| a change of a shared row while a commit that read it is running | it waits. Without this, a launch overtook a stop for everyone. The review found it, not the tests. |
+| a change of a shared row while a commit that read it is running | it waits. Without this, a tenant's commit overtook one that is for everyone. The review found it, not the tests. |
 
 An independent reviewer attacked it three times: thirteen findings, then five, then one. All are repaired.
 
