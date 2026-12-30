@@ -127,12 +127,13 @@ CORE_CHECK = "Analyze (central Core)"
 ISSUE_COMMENT, PULL_REQUEST = "issue_comment", "pull_request"
 PULL_REQUEST_ABOVE = "v3.68.0"
 # The owner's standing decision that a pull request's own merge admits a release, and the
-# canonical-JSON digest of each record that states it, without ``decision.event_id`` (a
-# pointer to the owner's message). A release is judged on the record it landed on, so a
-# digest is only ever added here: removing one would un-admit what landed under it.
+# canonical-JSON digest of each record that states it, without the ``DELEGATION_POINTERS`` of
+# its decisions (where the owner's message is). A release is judged on the record it landed
+# on, so a digest is only ever added here: removing one would un-admit what landed under it.
 DELEGATION = "policies/admission-delegation.yaml"
+DELEGATION_POINTERS = ("decided_at", "session", "event_id")
 DELEGATIONS = frozenset(
-    {"sha256:15ac3174ec3a619424c58ab201435e0b277f56674e5af7cd7e59303db1c90a77"}
+    {"sha256:8f7b6e07ac0d4bc1fa32b3b6f86ff548e6b041fa9a080d314582be7f0d5f02bd"}
 )
 # What judges a packet, or allows it. A packet its own merge admits never lands with a change
 # to any of these; a trailing slash names a directory. Whole directories, because a new file
@@ -506,13 +507,16 @@ class RestGitHub:
         if not isinstance(sha, str) or not _SHA.match(sha):
             return False
         prefix = f"gh-readonly-queue/{self.main_ref}/pr-{number}-"
-        return any(branch.startswith(prefix) for branch in self._queue_branches(sha))
+        return any(
+            str(run.get("head_branch") or "").startswith(prefix)
+            for run in self._queue_runs(sha)
+        )
 
-    def _queue_branches(self, sha: str) -> list[str]:
-        """The branches of the successful ``merge_group`` runs whose head is *sha*."""
+    def _queue_runs(self, sha: str) -> list[dict[str, Any]]:
+        """The successful ``merge_group`` runs whose head is *sha*."""
         runs = self._get(f"actions/runs?event=merge_group&head_sha={sha}&per_page=100")
         return [
-            str(run.get("head_branch") or "")
+            run
             for run in runs.get("workflow_runs") or []
             if run.get("head_sha") == sha and run.get("conclusion") == "success"
         ]
@@ -521,13 +525,22 @@ class RestGitHub:
         """The one pull request whose merge the queue built as *sha*; None when it built none.
 
         Read from the landed commit alone, by the record ``merged_via_queue`` reads: nothing a
-        packet or a pull request's text claims takes part.
+        packet or a pull request's text claims takes part. Only the run of the workflow the
+        organization requires counts (Core's, ``CI_DEFAULT_REQUIREMENT``). GitHub serves that
+        run under ``required_workflows``, and a workflow of this repository never, whatever
+        its path or name.
         """
+        import check_admission_closure as cac  # local: check_admission_closure imports this
+
+        required = cac.CI_DEFAULT_REQUIREMENT["workflow_path"]
+        owned = f"/repos/{self.repository}/actions/required_workflows/"
         named = re.compile(rf"^gh-readonly-queue/{re.escape(self.main_ref)}/pr-(\d+)-")
         found = {
             int(match[1])
-            for branch in self._queue_branches(sha)
-            if (match := named.match(branch))
+            for run in self._queue_runs(sha)
+            if run.get("path") == required
+            and owned in str(run.get("workflow_url") or "")
+            and (match := named.match(str(run.get("head_branch") or "")))
         }
         return found.pop() if len(found) == 1 else None
 
@@ -1571,8 +1584,8 @@ def delegation_problems(checkout: Path, base: str) -> list[str]:
     """Why *base* does not carry the owner's standing decision; empty when it does.
 
     The record is read at one exact path and must be one the owner made (``DELEGATIONS``),
-    whole: a value added, removed or changed is another record. ``decision.event_id`` alone
-    is left out of the digest, and must still be there.
+    whole: a value added, removed or changed is another record. Only each decision's
+    ``DELEGATION_POINTERS`` are left out of the digest, and every one must still be there.
     """
     import check_admission_closure as cac  # local: check_admission_closure imports this
 
@@ -1585,8 +1598,8 @@ def delegation_problems(checkout: Path, base: str) -> list[str]:
         return [f"{where} does not exist: the owner delegates no admission there"]
     try:
         record = cac.parse_yaml_mapping(raw, DELEGATION)
-        event = record["decision"].pop("event_id")
-        known = isinstance(event, str) and bool(event.strip())
+        pointers = [d.pop(k) for d in record["decisions"] for k in DELEGATION_POINTERS]
+        known = all(isinstance(p, str) and p.strip() for p in pointers)
         known = known and cac.digest(record) in DELEGATIONS
     except (cac.InputError, LookupError, TypeError, ValueError, AttributeError):
         known = False
@@ -1690,8 +1703,8 @@ def landed_decision(
     number = github.landing_pull(merge)
     if number is None:
         problems.append(
-            f"no merge_group run built {merge}, which landed the packet: only a merge "
-            "through the merge queue decides"
+            f"no required merge_group run built {merge}, which landed the packet: only a "
+            "merge through the merge queue decides"
         )
         failure = failure or UNMERGED
     elif number != named:
@@ -2342,40 +2355,45 @@ class Subject:
     authority_changes: tuple[str, ...] | None = None
 
 
+# Whose change changes who holds authority: the ids of contracts and of invariants.
+_AUTHORITY_MODEL = re.compile(r"^authority_model.*\.yaml$")
 _AUTHORITY_CONTRACT = re.compile(
-    r"^l9\.contract/[^@]*(authority|admission|promotion|release)"
+    r"^l9\.contract/[^@]*(authority|admission|promotion|release|semantic-ownership)"
 )
+_AUTHORITY_INVARIANT = re.compile(r"^L9-(AUTH|ADMISSION|MONOTONIC)-|^L9-REVISION-001$")
+
+
+def _authority_records(tree: Any) -> dict[str, list[Any]]:
+    """Every record of *tree* that says who holds authority, by the name a reader knows it by."""
+    found: dict[str, list[Any]] = {}
+    for name in tree.listdir("semantics"):
+        if _AUTHORITY_MODEL.match(name):
+            found[f"semantics/{name}"] = [tree.read(f"semantics/{name}")]
+    for ledger, key, ids in (
+        ("semantics/contracts.yaml", "contracts", _AUTHORITY_CONTRACT),
+        ("semantics/invariants.yaml", "invariants", _AUTHORITY_INVARIANT),
+    ):
+        for record in tree.yaml_or_empty(ledger).get(key) or []:
+            if ids.match(str(record["id"])):
+                found.setdefault(f"{record['id']} in {ledger}", []).append(record)
+    packets = tree.yaml_or_empty(PACKET_CATALOG).get("packets") or {}
+    if "admission_decision" in packets:
+        name = f"packets.admission_decision in {PACKET_CATALOG}"
+        found[name] = [packets["admission_decision"]]
+    return found
 
 
 def authority_changes(before: Any, candidate: Any) -> tuple[str, ...]:
     """What between two trees changes who holds authority, read from the trees themselves.
 
-    ``semantics/authority_model.yaml``, every contract whose id names authority, admission,
-    promotion or release, and the decision packet's own definition. A record added, changed or
-    removed counts.
+    A record added, changed or removed counts, in any version. The owner's standing decision
+    is not among them: it is no part of a release's subject, and a packet never lands beside a
+    change to it (``GATE_PATHS``).
     """
-
-    def contracts(tree: Any) -> dict[str, Any]:
-        listed = tree.yaml_or_empty("semantics/contracts.yaml").get("contracts") or []
-        return {
-            str(c["id"]): c for c in listed if _AUTHORITY_CONTRACT.match(str(c["id"]))
-        }
-
-    def packet(tree: Any) -> Any:
-        packets = tree.yaml_or_empty(PACKET_CATALOG).get("packets") or {}
-        return packets.get("admission_decision")
-
-    model = "semantics/authority_model.yaml"
-    found = [model] if before.read(model) != candidate.read(model) else []
-    old, new = contracts(before), contracts(candidate)
-    found += [
-        f"{name} in semantics/contracts.yaml"
-        for name in sorted({*old, *new})
-        if old.get(name) != new.get(name)
-    ]
-    if packet(before) != packet(candidate):
-        found.append(f"packets.admission_decision in {PACKET_CATALOG}")
-    return tuple(found)
+    old, new = _authority_records(before), _authority_records(candidate)
+    return tuple(
+        name for name in sorted({*old, *new}) if old.get(name) != new.get(name)
+    )
 
 
 def _versions_at(repo: Path, ref: str) -> list[str]:

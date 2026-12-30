@@ -37,9 +37,13 @@ The runtime does not grant itself this. It accepts such a packet only when the r
 
 The delegation should take effect only once the Cursor-Governance path guard for `GATE_PATHS` is on its main. Until then a change to those paths that carries no packet can merge on green, and the next packet is judged by what it left.
 
-A release whose validator changes with it takes two pull requests, because a packet never lands beside the validator that passes it. The first adds the semantics, the release record as a candidate and the new validator, with no packet. The second adds the packet alone. Of the 17 releases from v3.57.0 to v3.68.0, 7 changed `scripts/validate-semantics.py` in the merge that landed their packet and an eighth changed the admission scripts; the owner's comment allowed that, and still does.
+A release whose validator changes with it takes two pull requests, because a packet never lands beside the validator that passes it. The first adds the semantics, the release record as a candidate and the new validator, with no packet. The second adds the packet alone: the candidate-first path. Of the 17 releases from v3.57.0 to v3.68.0, 7 changed `scripts/validate-semantics.py` in the merge that landed their packet and an eighth changed the admission scripts; the owner's comment allowed that, and still does.
 
 What the owner did not delegate stays theirs to say. For a subject that changes who holds authority, the packet names the owner's `ADMIT-SUBJECT` comment, under the rule that has always applied to it. A change to the delegation needs their explicit word for that change. Releases up to v3.68.0 were all decided that way, and that rule still judges them.
+
+A refused packet that lands anyway, past a red gate or by a bypass of the queue, admits nothing and holds every later release, as one that names a comment does. No tool undoes that: the way out is the owner's. The one packet that can be replaced, once, is one that never took effect.
+
+Nothing queues a registry pull request by itself yet. `registry-admission.yml` adds its packet; someone still puts it in the merge queue. That workflow reads the repository it registers with a token that sees public repositories only, so a private one is refused (`repository_unreadable`) and its packet is written with `materialize_packet.py --pull`.
 
 What says, later, what decided an admission:
 

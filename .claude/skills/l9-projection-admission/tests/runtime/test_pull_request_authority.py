@@ -52,9 +52,38 @@ GATE_FILES = (
     "ops/fetch-composer.sh",  # `make setup` runs it before the gate
     "ops/fixtures/law-ir/case.yaml",
     "ops/registry-admission.py",
+    "ops/register-birth.py",  # prove_registry_only measures by both registrars
+    "ops/register-org-repository.py",
     ".venv/bin/python3",  # Repo.mk prefers it
     ".l9/repo-workflow.json",
 )
+
+
+# The owner's message of 2026-12-30, whole, and the lines of their later one that bear on it.
+ORDER = """\
+Authorized. Remove both the mandatory ADMIT-SUBJECT comment from me and my personal \
+registry-owner line as admission prerequisites.
+
+* Preserve all automated admission and conformance requirements.
+* Preserve ownership metadata wherever technically necessary, without making my personal \
+participation a prerequisite.
+* Remove the dependencies at their authoritative enforcement points.
+* Valid admissions must proceed autonomously.
+* Invalid admissions must remain blocked.
+* Preserve the merge queue and my emergency bypass authority.
+* Reuse existing machinery. No new gates, frameworks, or approval mechanisms.
+
+Qualify end to end and merge when green."""
+EXCLUSIONS = """\
+Approved. Proceed with the following decisions:
+
+* Ordinary releases and valid admissions are fully autonomous.
+* Changes to the authority model, admission authority contracts, or standing delegation \
+require my explicit authorization.
+* Only I may revoke or amend my standing delegation."""
+
+
+ADMITTED_MAIN = "5b43e354eeaa1bb1c06a6a895ee8858ee75e4a8c"  # v3.68.0 and its evidence
 
 
 def gate() -> Any:
@@ -179,14 +208,13 @@ class ThePullRequestDecides(_Pulled):
         self.land(PULL, self.release(_named(self.subject, decision="reject")))
         self.assertEqual(self.verdict().status, runtime().NOT_ADMITTED)
 
-    def test_the_committed_record_is_one_the_runtime_accepts(self) -> None:
+    def test_the_committed_record_holds_the_owners_words_exactly(self) -> None:
         self.assertEqual(runtime().delegation_problems(self.root, "HEAD"), [])
-        for words in (
-            "Authorized. Remove both the mandatory ADMIT-SUBJECT comment from me",
-            "Preserve the merge queue and my emergency bypass authority.",
-            "No new gates, frameworks, or approval mechanisms.",
-        ):
-            self.assertIn(words, DELEGATED)
+        cac = importlib.import_module("check_admission_closure")
+        first, second = cac.load_yaml(DELEGATED)["decisions"]
+        self.assertEqual(first["words"], ORDER)
+        self.assertEqual(second["words"], EXCLUSIONS)
+        self.assertIn("excerpt", second["quotes"])
 
 
 class ThePacketIsNotThatDecision(_Pulled):
@@ -381,7 +409,16 @@ class TheOwnersStandingDecision(_Pulled):
         "removed": lambda _: None,
         "a word": lambda text: text.replace("must remain blocked", "may be admitted"),
         "an exclusion": lambda text: text.replace(
-            "    - semantics/authority_model.yaml\n", ""
+            "    - semantics/authority_model*.yaml\n", ""
+        ),
+        "the second decision": lambda text: text.replace(
+            "Only I may revoke", "Anyone may revoke"
+        ),
+        "a blank line of the words": lambda text: text.replace(
+            "prerequisites.\n\n", "prerequisites.\n"
+        ),
+        "no pointer": lambda text: text.replace(
+            'event_id: "6872097f-e033-840e-a2ed-a59805a32d2b"', 'event_id: ""'
         ),
         "a key added": lambda text: text + "note: x\n",
         "a key twice": lambda text: text + "status: active\n",
@@ -410,9 +447,12 @@ class TheOwnersStandingDecision(_Pulled):
                     (rt.NOT_ADMITTED, rt.DELEGATION_ABSENT),
                 )
 
-    def test_only_the_pointer_to_the_owners_message_may_be_filled_in(self) -> None:
-        line = next(x for x in DELEGATED.splitlines() if x.startswith("  event_id:"))
-        self.land(850, {RECORD: DELEGATED.replace(line, "  event_id: evt_1")})
+    def test_only_the_pointers_to_the_owners_messages_may_be_filled_in(self) -> None:
+        filled = re.sub(
+            r"(?m)^    (decided_at|session|event_id): .*$", r"    \1: filled", DELEGATED
+        )
+        self.assertEqual(filled.count(": filled"), 6)
+        self.land(850, {RECORD: filled})
         self.land(PULL, self.release())
         self.assertEqual(self.verdict().status, runtime().ADMITTED)
 
@@ -552,31 +592,36 @@ class WhoHoldsAuthorityIsTheOwnersToChange(_Pulled):
     def test_the_change_is_read_from_the_two_trees(self) -> None:
         rt = runtime()
         cac = importlib.import_module("check_admission_closure")
-        model, contracts, packets = (
-            "semantics/authority_model.yaml",
-            "semantics/contracts.yaml",
-            "semantics/packet_catalog.yaml",
+        model, contracts, invariants, packets = (
+            f"semantics/{name}.yaml"
+            for name in ("authority_model", "contracts", "invariants", "packet_catalog")
         )
-        law = "l9.contract/admission-and-promotion@1"
-        release = "l9.contract/product-release@1"
-        boundary = "l9.contract/authority-boundary@1"
-        other = "l9.contract/projection@1"
+        guarded = {
+            contracts: (
+                "l9.contract/authority-boundary@1",
+                "l9.contract/semantic-ownership@1",
+                "l9.contract/admission-and-promotion@1",
+                "l9.contract/product-release@1",
+            ),
+            invariants: (
+                "L9-AUTH-001",
+                "L9-AUTH-002",
+                "L9-ADMISSION-001",
+                "L9-MONOTONIC-001",
+                "L9-REVISION-001",
+            ),
+        }
+        ordinary = {
+            contracts: "l9.contract/projection@1",
+            invariants: "L9-VALIDATION-001",
+        }
 
-        def ledger(**purpose: str) -> str:
-            ids = {
-                "law": law,
-                "release": release,
-                "other": other,
-                "boundary": boundary,
-                "new": law[:-1] + "2",
-            }
-            return json.dumps(
-                {
-                    "contracts": [
-                        {"id": ids[k], "purpose": v} for k, v in purpose.items()
-                    ]
-                }
-            )
+        def ledger(name: str, **said: str) -> str:
+            key = name.removeprefix("semantics/").removesuffix(".yaml")
+            ids = [*guarded[name], ordinary[name]]
+            rows = [{"id": i, "says": said.get(i, "x")} for i in ids]
+            rows += [{"id": i, "says": v} for i, v in said.items() if i not in ids]
+            return json.dumps({key: [r for r in rows if r["says"]]})
 
         def catalog(decision: str, seed: str = "x") -> str:
             return json.dumps(
@@ -585,40 +630,48 @@ class WhoHoldsAuthorityIsTheOwnersToChange(_Pulled):
 
         start = {
             model: "a: 1\n",
-            contracts: ledger(law="x", release="x", other="x"),
+            contracts: ledger(contracts),
+            invariants: ledger(invariants),
             packets: catalog("x"),
         }
         base = self.land(850, dict(start))
         cases: dict[str, tuple[dict[str, str | None], list[str]]] = {
             "model": ({model: "a: 2\n"}, [model]),
             "model removed": ({model: None}, [model]),
-            "admission contract": (
-                {contracts: ledger(law="y", release="x", other="x")},
-                [f"{law} in {contracts}"],
-            ),
-            "release contract removed": (
-                {contracts: ledger(law="x", other="x")},
-                [f"{release} in {contracts}"],
-            ),
-            "authority contract": (
-                {contracts: ledger(law="x", release="x", other="x", boundary="x")},
-                [f"{boundary} in {contracts}"],
-            ),
-            "admission contract, next version": (
-                {contracts: ledger(law="x", release="x", other="x", new="x")},
-                [f"{law[:-1]}2 in {contracts}"],
+            "another model": (
+                {"semantics/authority_model_v2.yaml": "a: 1\n"},
+                ["semantics/authority_model_v2.yaml"],
             ),
             "packet": (
                 {packets: catalog("y")},
                 [f"packets.admission_decision in {packets}"],
             ),
-            "other contract": (
-                {contracts: ledger(law="x", release="x", other="y")},
-                [],
-            ),
             "other packet": ({packets: catalog("x", "y")}, []),
             "registry": ({"semantics/repository_registry.yaml": "x: 1\n"}, []),
+            "another schema of that name": (
+                {"semantics/authority_resolution_projection.schema.yaml": "x: 1\n"},
+                [],
+            ),
         }
+        for name, ids in guarded.items():
+            usual = ordinary[name]
+            cases[f"{usual} changed"] = ({name: ledger(name, **{usual: "y"})}, [])
+            for ident in ids:
+                shown = f"{ident} in {name}"
+                cases[f"{ident} changed"] = (
+                    {name: ledger(name, **{ident: "y"})},
+                    [shown],
+                )
+                cases[f"{ident} removed"] = (
+                    {name: ledger(name, **{ident: ""})},
+                    [shown],
+                )
+                if "@" in ident:
+                    after = ident[:-1] + "2"
+                    cases[f"{ident} replaced by the next version"] = (
+                        {name: ledger(name, **{ident: "", after: "x"})},
+                        [shown, f"{after} in {name}"],
+                    )
         for label, (files, expected) in cases.items():
             with self.subTest(label):
                 self.write(files)
@@ -629,8 +682,41 @@ class WhoHoldsAuthorityIsTheOwnersToChange(_Pulled):
                 self.assertEqual(list(found), expected)
                 _git(self.root, "reset", "-q", "--hard", base)
 
+    def test_a_record_given_twice_does_not_hide_a_change(self) -> None:
+        rt = runtime()
+        cac = importlib.import_module("check_admission_closure")
+        path, law = "semantics/contracts.yaml", "l9.contract/authority-boundary@1"
+        old, new = {"id": law, "says": "x"}, {"id": law, "says": "y"}
+        base = self.land(850, {path: json.dumps({"contracts": [old]})})
+        self.write({path: json.dumps({"contracts": [new, old]})})
+        head = _commit(self.root, "c", parent=base)
+        found = rt.authority_changes(
+            cac.Tree(self.root, base), cac.Tree(self.root, head)
+        )
+        self.assertEqual(list(found), [f"{law} in {path}"])
+
+    def test_ordinary_releases_are_not_excluded(self) -> None:
+        # The approved subjects of real releases, against the one admitted before each.
+        rt = runtime()
+        cac = importlib.import_module("check_admission_closure")
+
+        def subject(version: str) -> Any:
+            path = f"{rt.RELEASES}/{version}/{rt.PACKET_NAME}"
+            packet = json.loads(_git(REPO, "show", f"{ADMITTED_MAIN}:{path}"))
+            return cac.Tree(REPO, packet["candidate_ref"]["commit"])
+
+        for before, version in (("v3.66.0", "v3.67.0"), ("v3.67.1", "v3.68.0")):
+            with self.subTest(version):
+                changes = rt.authority_changes(subject(before), subject(version))
+                self.assertEqual(changes, ())
+
 
 API = "repos/Quantum-L9/.github"
+# What names the organization's required workflow in a run, as v3.68.0's evidence records it.
+REQUIRED_RUN = {
+    "path": ".github/workflows/org-ci.yml",
+    "workflow_url": f"https://api.github.com/{API}/actions/required_workflows/346505960",
+}
 
 
 class TheEvidence(_Pulled):
@@ -638,6 +724,7 @@ class TheEvidence(_Pulled):
 
     def bodies(self, merge: str, number: int = PULL) -> dict[str, bytes]:
         run = {
+            **REQUIRED_RUN,
             "head_sha": merge,
             "head_branch": f"gh-readonly-queue/main/pr-{number}-{'a' * 40}",
             "conclusion": "success",
@@ -722,6 +809,15 @@ class TheEvidence(_Pulled):
                     verdict,
                 )
 
+    def test_the_recorded_runs_of_admitted_releases_are_the_required_one(self) -> None:
+        rt = runtime()
+        for version, number in (("v3.65.0", 488), ("v3.68.0", 489)):
+            with self.subTest(version):
+                path = f"{rt.EVIDENCE_DIR}/{version}.json"
+                doc = json.loads(_git(REPO, "show", f"{ADMITTED_MAIN}:{path}"))
+                reader = rt.EnvelopeGitHub(doc)
+                self.assertEqual(reader.landing_pull(doc["merge_commit_sha"]), number)
+
     def test_the_landing_pull_request_is_the_queues_own_word(self) -> None:
         rt = runtime()
         merge = "2" * 40
@@ -729,8 +825,11 @@ class TheEvidence(_Pulled):
 
         def run(branch: str, **change: Any) -> dict[str, Any]:
             good = {"head_sha": merge, "conclusion": "success", "head_branch": branch}
-            return {**good, **change}
+            return {**REQUIRED_RUN, **good, **change}
 
+        local = {
+            "workflow_url": f"https://api.github.com/{API}/actions/workflows/316816329"
+        }
         ours, theirs = (f"gh-readonly-queue/main/pr-{n}-abc" for n in (7, 8))
         cases: list[tuple[list[dict[str, Any]], int | None]] = [
             ([run(ours)], 7),
@@ -739,6 +838,13 @@ class TheEvidence(_Pulled):
             ([run(ours), run(theirs)], None),
             ([run(ours, conclusion="failure")], None),
             ([run(ours, head_sha="3" * 40)], None),
+            # Another workflow's success, one of this repository's own under the same path,
+            # and a required one that is not Core's.
+            ([run(ours, path=".github/workflows/labeler.yml", **local)], None),
+            ([run(ours, **local)], None),
+            ([run(ours, path=".github/workflows/other.yml")], None),
+            ([run(ours, workflow_url=None)], None),
+            ([run(ours, **local), run(theirs)], 8),
             ([run("gh-readonly-queue/dev/pr-7-abc")], None),
             ([run("x/gh-readonly-queue/main/pr-7-abc")], None),
         ]
@@ -906,7 +1012,6 @@ class OnThisRepositorysHistory(unittest.TestCase):
     The predecessor is taken as settled, so no past release is replayed.
     """
 
-    MAIN = "5b43e354eeaa1bb1c06a6a895ee8858ee75e4a8c"  # v3.68.0 and its evidence
     RELEASE = "v3.68.1"
 
     @classmethod
@@ -918,7 +1023,7 @@ class OnThisRepositorysHistory(unittest.TestCase):
         cls.enterClassContext(
             importlib.import_module("check_admission_closure").reuse_scope()
         )
-        _git(cls.root, "checkout", "-q", "--detach", cls.MAIN)
+        _git(cls.root, "checkout", "-q", "--detach", ADMITTED_MAIN)
         cls.base = cls.commit({RECORD: DELEGATED})
         registry = "semantics/repository_registry.yaml"
         text = (cls.root / registry).read_text(encoding="utf-8")
