@@ -1057,6 +1057,107 @@ class SuccessorAccountingRefusals(_Fixture):
         self.assert_refused(conflicting, "the accounting is ambiguous")
 
 
+class SuccessorDecisionRecords(_Fixture):
+    """A successor's ADR that landed first is not one of the admitted release's ADRs.
+
+    v3.65.0 was admitted after v3.66.0's ADR-061 had landed: its record counts the ADRs it
+    was approved with, and the admission commit holds one more.
+    """
+
+    SUCCESSOR_ADR = "docs/adr/ADR-003-successor.md"
+
+    def build(self, mutate=None, *, account=True):
+        """v1.1.0 cut; v1.2.0 lands first with a ledger and an ADR; v1.1.0 admitted.
+
+        `mutate` edits the admission commit's working tree.
+        """
+        repo = self.repo
+        repo.write("semantics/x_model.yaml", LEDGERS["x_model.yaml"] + "value2: 2\n")
+        repo.release("v1.1.0", CANDIDATE)
+        self.candidate = repo.commit("candidate v1.1.0")
+        approved = repo.git("rev-parse", "HEAD:semantics")
+        repo.write("semantics/y_successor.yaml", "y: 1\n")
+        if account:
+            repo.write(self.SUCCESSOR_ADR, "# ADR-003\n")
+        repo.release("v1.2.0", CANDIDATE)
+        if not account:
+            repo.write(self.SUCCESSOR_ADR, "# ADR-003\n")
+        repo.commit("candidate v1.2.0 lands first")
+        repo.adr(
+            2,
+            "v1.1.0",
+            ["l9.source/x-model@1"],
+            tree=f"{approved}` (candidate `{self.candidate}`)",
+        )
+        # The v1.1.0 record hashes its own state: neither of the successor's files.
+        later = {}
+        for rel in ("semantics/y_successor.yaml", self.SUCCESSOR_ADR):
+            later[rel] = (repo.root / rel).read_bytes()
+            (repo.root / rel).unlink()
+        repo.release("v1.1.0", ADMITTED.format(adr="ADR-002"))
+        for rel, data in later.items():
+            (repo.root / rel).write_bytes(data)
+        if mutate:
+            mutate(repo)
+        self.admission = repo.commit("admit v1.1.0")
+
+    def adrs(self):
+        return vae._successor_adrs(
+            self.repo.root,
+            cac.Tree(self.repo.root, self.admission),
+            "v1.1.0",
+            self.candidate,
+        )
+
+    def predecessor(self):
+        return vae._predecessor_subject(
+            self.repo.root, cac.Tree(self.repo.root, "origin/main"), "v1.1.0"
+        )
+
+    def assert_still_a_gap(self, text):
+        self.assertEqual(self.adrs(), frozenset())
+        tree, _, refusal, _ = self.predecessor()
+        self.assertIsNone(tree)
+        self.assertIn(text, refusal)
+
+    def test_an_adr_its_successor_records_is_not_counted(self):
+        self.build()
+        self.assertEqual(self.adrs(), frozenset({self.SUCCESSOR_ADR}))
+        tree, commit, refusal, _ = self.predecessor()
+        self.assertIsNone(refusal)
+        self.assertEqual(commit, self.admission)
+        self.assertNotIn("ADR-003-successor.md", tree.listdir("docs/adr"))
+        self.assertIsNone(tree.read(self.SUCCESSOR_ADR))
+        # This release's own ADR landed after its candidate and still counts (v3.48.0).
+        self.assertTrue(any(n.startswith("ADR-002") for n in tree.listdir("docs/adr")))
+
+    def test_an_adr_no_successor_records_is_still_a_gap(self):
+        self.build(account=False)
+        self.assert_still_a_gap("accepted ADR count is not")
+
+    def test_an_adr_changed_after_its_successor_recorded_it_is_still_a_gap(self):
+        self.build(lambda repo: repo.write(self.SUCCESSOR_ADR, "# ADR-003 edited\n"))
+        self.assert_still_a_gap("accepted ADR count is not")
+
+    def test_an_unreadable_successor_record_accounts_for_no_adr(self):
+        def corrupt(repo):
+            path = repo.root / "docs/semantic-foundation/v1.2.0/HASHES.sha256"
+            path.write_text(path.read_text() + "not-a-hash  ./semantics/extra.yaml\n")
+
+        self.build(corrupt)
+        self.assertEqual(self.adrs(), frozenset())
+        self.assertIsNotNone(self.predecessor()[2])
+
+    def test_an_edited_adr_of_the_release_itself_is_still_a_gap(self):
+        def edit(repo):
+            path = next((repo.root / "docs/adr").glob("ADR-002*.md"))
+            path.write_text(path.read_text() + "\nedited after the record\n")
+
+        self.build(edit)
+        self.assertEqual(self.adrs(), frozenset({self.SUCCESSOR_ADR}))
+        self.assertIn("bytes differ from the release hash", self.predecessor()[2])
+
+
 class SuccessorChains(_Fixture):
     """F-AUD-01d: successors that modify one path in turn form an ordered chain.
 
