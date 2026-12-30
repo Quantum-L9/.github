@@ -9,6 +9,8 @@ technology. Every unresolved reference fails closed with file, field, and
 offending value.
 
 Usage: scripts/validate-semantics.py [--root DIR] [--release vX.Y.Z]
+The checks run in up to four forked worker processes. L9_VALIDATE_WORKERS=1 runs
+them in this process instead; the output is the same.
 Exit status: 0 when every check passes, 1 on any failure, 2 when the
 validator itself cannot run (missing dependency, unreadable tree).
 """
@@ -20,10 +22,14 @@ import copy
 import datetime
 import hashlib
 import json
+import multiprocessing
+import multiprocessing.connection
 import os
 import pickle
 import re
 import sys
+import traceback
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -29667,6 +29673,207 @@ def check_rc056(root: Path, docs: dict[str, dict], report: Report) -> None:
         )
 
 
+# One check: its id, its function, and every argument but the trailing report.
+Check = tuple[str, Callable, tuple]
+# What one check decided: passes, failures, return value, traceback if it raised, and
+# whether it changed the corpus. A plain tuple, so it crosses a pipe even when this
+# file was loaded by path and is not importable by name.
+CheckResult = tuple[list[str], list[str], object, str | None, bool]
+
+WORKERS_VARIABLE = "L9_VALIDATE_WORKERS"
+# Started first because they take longest. Only the wall time depends on this list.
+_START_FIRST = ("RC-054", "RC-052", "RC-034", "RC-021")
+
+
+def _corpus_checks(
+    root: Path, docs: dict[str, dict], release: str | None
+) -> list[Check]:
+    """Every check that reads the parsed corpus, in the order its lines are printed.
+
+    No check here may depend on another having run: each may run in its own process.
+    """
+    return [
+        ("SC-002", check_sc002, (root, docs)),
+        ("SC-003", check_sc003, (docs,)),
+        ("SC-004", check_sc004, (root, docs)),
+        ("SC-005", check_sc005, (docs,)),
+        ("SC-006", check_sc006, (docs,)),
+        ("SC-007", check_sc007, (docs,)),
+        ("SC-008", check_sc008, (root, release)),
+        (
+            "RC-001",
+            check_derivation_sources,
+            ("RC-001", "semantics/capabilities.yaml", root, docs),
+        ),
+        (
+            "RC-002",
+            check_derivation_sources,
+            ("RC-002", "semantics/lifecycle.yaml", root, docs),
+        ),
+        (
+            "RC-011",
+            check_derivation_sources,
+            ("RC-011", "semantics/receipt_catalog.yaml", root, docs),
+        ),
+        ("RC-050", check_rc050, (docs,)),
+        ("RC-003", check_rc003, (docs,)),
+        ("RC-004", check_rc004, (docs,)),
+        ("RC-005", check_rc005, (docs,)),
+        ("RC-006", check_rc006, (docs,)),
+        ("RC-009", check_rc009, (docs,)),
+        ("RC-012", check_rc012, (docs,)),
+        ("RC-013", check_rc013, (docs,)),
+        ("RC-014", check_rc014, (docs,)),
+        ("RC-015", check_rc015, (docs,)),
+        ("RC-016", check_rc016, (docs,)),
+        ("RC-017", check_rc017, (docs,)),
+        ("RC-018", check_rc018, (docs,)),
+        ("RC-019", check_rc019, (docs,)),
+        ("RC-020", check_rc020, (docs,)),
+        ("RC-021", check_rc021, (docs,)),
+        ("RC-022", check_rc022, (docs,)),
+        ("RC-023", check_rc023, (docs,)),
+        ("RC-024", check_rc024, (docs,)),
+        ("RC-025", check_rc025, (docs,)),
+        ("RC-026", check_rc026, (docs,)),
+        ("RC-027", check_rc027, (docs,)),
+        ("RC-028", check_rc028, (docs,)),
+        ("RC-029", check_rc029, (root, docs)),
+        ("RC-055", check_rc055, (docs,)),
+        ("RC-030", check_rc030, (docs,)),
+        ("RC-032", check_rc032, (docs,)),
+        ("RC-033", check_rc033, (docs,)),
+        ("RC-034", check_rc034, (docs,)),
+        ("RC-035", check_rc035, (root, docs)),
+        ("RC-036", check_rc036, (root, docs)),
+        ("RC-053", check_rc053, (root, docs)),
+        ("RC-045", check_rc045, (root, docs)),
+        ("RC-037", check_rc037, (docs,)),
+        ("RC-038", check_rc038, (docs,)),
+        ("RC-039", check_rc039, (docs,)),
+        ("RC-040", check_rc040_selection, (root, docs)),
+        ("RC-040", check_rc040, (docs,)),
+        ("RC-040", check_rc040_composition_root, (root, docs)),
+        ("RC-041", check_rc041, (docs,)),
+        ("RC-048", check_rc048, (docs,)),
+        ("RC-049", check_rc049, (root, docs)),
+        ("RC-051", check_rc051, (docs,)),
+        ("RC-052", check_rc052, (root, docs)),
+        ("RC-042", check_rc042, (root, docs)),
+        ("RC-043", check_rc043, (docs,)),
+        ("RC-044", check_rc044, (docs,)),
+        ("RC-046", check_rc046, (root, docs)),
+        ("RC-047", check_rc047, (root, docs)),
+        ("RC-054", check_rc054, (root, docs)),
+        ("RC-056", check_rc056, (root, docs)),
+    ]
+
+
+def _run_check(check: Check) -> CheckResult:
+    """Run one check in this process with its own report.
+
+    A check that raises is a named failure, and the passes it reported first are
+    dropped: it did not finish, so nothing it was verifying is proven.
+    """
+    name, function, args = check
+    report = Report()
+    try:
+        value = function(*args, report)
+    except (Exception, SystemExit) as exc:
+        report.fail(
+            name,
+            VALIDATOR_PATH,
+            function.__name__,
+            f"raised {type(exc).__name__}",
+            "the check did not finish, so what it verifies is unproven",
+        )
+        return [], report.failures, None, traceback.format_exc(), False
+    return report.passes, report.failures, value, None, False
+
+
+def _check_worker(
+    connection: multiprocessing.connection.Connection,
+    check: Check,
+    docs: dict[str, dict],
+    corpus: str,
+) -> None:
+    result = (*_run_check(check)[:4], corpus_digest(docs) != corpus)
+    connection.send(result)
+    connection.close()
+
+
+def _lost_check(check: Check, exitcode: int | None) -> CheckResult:
+    """The result of a check whose worker ended without delivering one."""
+    reason = f"worker exited {exitcode}"
+    if exitcode is not None and exitcode < 0:
+        reason = f"worker killed by signal {-exitcode}"
+    report = Report()
+    report.fail(
+        check[0],
+        VALIDATOR_PATH,
+        check[1].__name__,
+        reason,
+        "the check did not finish, so what it verifies is unproven",
+    )
+    return [], report.failures, None, None, False
+
+
+def _worker_count() -> int:
+    """How many checks run at once; 1 runs them in this process, one after another."""
+    if "fork" not in multiprocessing.get_all_start_methods():
+        return 1
+    named = os.environ.get(WORKERS_VARIABLE, "")
+    return int(named) if named else min(4, os.cpu_count() or 1)
+
+
+def _run_checks(
+    checks: list[Check], docs: dict[str, dict], corpus: str, workers: int
+) -> list[CheckResult]:
+    """Run every check and return the results in the order of ``checks``.
+
+    With more than one worker each check gets its own forked process, so it starts
+    from the corpus as parsed and cannot affect another check. Every check yields a
+    result: one whose worker raised, died or sent nothing yields a named failure.
+    """
+    if workers < 2:
+        return [_run_check(check) for check in checks]
+    context = multiprocessing.get_context("fork")
+    waiting = sorted(
+        range(len(checks)), key=lambda index: checks[index][0] not in _START_FIRST
+    )
+    running: dict[Any, tuple[int, Any]] = {}
+    results: dict[int, CheckResult] = {}
+    try:
+        while waiting or running:
+            while waiting and len(running) < workers:
+                index = waiting.pop(0)
+                receiver, sender = context.Pipe(duplex=False)
+                process = context.Process(
+                    target=_check_worker, args=(sender, checks[index], docs, corpus)
+                )
+                process.start()
+                running[receiver] = (index, process)
+                # Only the worker may hold the sending end, or its death goes unseen.
+                sender.close()
+            for receiver in multiprocessing.connection.wait(list(running)):
+                index, process = running[receiver]
+                try:
+                    result = receiver.recv()
+                except (EOFError, OSError):
+                    result = None
+                process.join()
+                receiver.close()
+                del running[receiver]
+                if result is None or process.exitcode != 0:
+                    result = _lost_check(checks[index], process.exitcode)
+                results[index] = result
+    finally:
+        for _, process in running.values():
+            process.kill()
+            process.join()
+    return [results[index] for index in range(len(checks))]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -29687,78 +29894,33 @@ def main(argv: list[str]) -> int:
     if not (root / "semantics").is_dir():
         print(f"FAIL SC-000 validator: {root} has no semantics/ directory")
         return 2
+    try:
+        workers = _worker_count()
+    except ValueError as exc:
+        print(f"FAIL SC-000 validator: {WORKERS_VARIABLE} is not a number: {exc}")
+        return 2
     report = Report()
     observed = candidate_snapshot(root)
     docs = check_sc001(root, report)
     corpus = corpus_digest(docs)
-    check_sc002(root, docs, report)
-    check_sc003(docs, report)
-    check_sc004(root, docs, report)
-    check_sc005(docs, report)
-    check_sc006(docs, report)
-    check_sc007(docs, report)
     release = _release_under_validation(root, args.release)
-    check_sc008(root, release, report)
-    check_derivation_sources(
-        "RC-001", "semantics/capabilities.yaml", root, docs, report
+    checks = _corpus_checks(root, docs, release)
+    results = _run_checks(checks, docs, corpus, workers)
+    values: dict[str, object] = {}
+    for (check, _, _), (passes, failures, value, error, _) in zip(
+        checks, results, strict=True
+    ):
+        report.passes += passes
+        report.failures += failures
+        values[check] = value
+        if error:
+            sys.stderr.write(error)
+    # Two checks return how many negative cases they ran; the record check reads both.
+    check_rc037_release_record(
+        root, release, values["RC-037"], values["RC-034"], report
     )
-    check_derivation_sources("RC-002", "semantics/lifecycle.yaml", root, docs, report)
-    check_derivation_sources(
-        "RC-011", "semantics/receipt_catalog.yaml", root, docs, report
-    )
-    check_rc050(docs, report)
-    check_rc003(docs, report)
-    check_rc004(docs, report)
-    check_rc005(docs, report)
-    check_rc006(docs, report)
-    check_rc009(docs, report)
-    check_rc012(docs, report)
-    check_rc013(docs, report)
-    check_rc014(docs, report)
-    check_rc015(docs, report)
-    check_rc016(docs, report)
-    check_rc017(docs, report)
-    check_rc018(docs, report)
-    check_rc019(docs, report)
-    check_rc020(docs, report)
-    check_rc021(docs, report)
-    check_rc022(docs, report)
-    check_rc023(docs, report)
-    check_rc024(docs, report)
-    check_rc025(docs, report)
-    check_rc026(docs, report)
-    check_rc027(docs, report)
-    check_rc028(docs, report)
-    check_rc029(root, docs, report)
-    check_rc055(docs, report)
-    check_rc030(docs, report)
-    check_rc032(docs, report)
-    check_rc033(docs, report)
-    rc034_cases = check_rc034(docs, report)
-    check_rc035(root, docs, report)
-    check_rc036(root, docs, report)
-    check_rc053(root, docs, report)
-    check_rc045(root, docs, report)
-    rc037_cases = check_rc037(docs, report)
-    check_rc038(docs, report)
-    check_rc039(docs, report)
-    check_rc040_selection(root, docs, report)
-    check_rc040(docs, report)
-    check_rc040_composition_root(root, docs, report)
-    check_rc041(docs, report)
-    check_rc048(docs, report)
-    check_rc049(root, docs, report)
-    check_rc051(docs, report)
-    check_rc052(root, docs, report)
-    check_rc042(root, docs, report)
-    check_rc043(docs, report)
-    check_rc044(docs, report)
-    check_rc046(root, docs, report)
-    check_rc047(root, docs, report)
-    check_rc054(root, docs, report)
-    check_rc056(root, docs, report)
-    check_rc037_release_record(root, release, rc037_cases, rc034_cases, report)
-    if corpus_digest(docs) != corpus:
+    changed = any(result[4] for result in results)
+    if changed or corpus_digest(docs) != corpus:
         report.fail(
             "SC-009",
             "semantics/",

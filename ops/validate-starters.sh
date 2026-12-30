@@ -126,6 +126,17 @@ else
   FAIL=$((FAIL+1))
 fi
 
+# The semantic validator runs its checks in worker processes: the output equals the
+# serial run's whatever the order, and a check whose worker raised or died is a named
+# failure (needs PyYAML).
+if python3 ops/test-validate-semantics-parallel.py; then
+  echo "✅ ops/test-validate-semantics-parallel.py"
+  PASS=$((PASS+1))
+else
+  echo "❌ ops/test-validate-semantics-parallel.py"
+  FAIL=$((FAIL+1))
+fi
+
 # When `make validate` runs the projection-admission suite (needs PyYAML).
 if python3 ops/test-admission-suite-scope.py; then
   echo "✅ ops/test-admission-suite-scope.py"
