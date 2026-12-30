@@ -593,6 +593,9 @@ const APP_TOKEN_PINS = {
 	// #282's pin. action.yml declares client-id and marks app-id deprecated; main.js
 	// reads `getInput("client-id") || getInput("app-id")`, so both carry the same value.
 	"f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc": { version: "v3.4.0", clientId: true },
+	// The Dependabot bump of 2026-12-29 (#484). Checked against the upstream tag: this is
+	// v3.5.0, and its action.yml still declares client-id and marks app-id deprecated.
+	"acaece7d8da19e4b5d04e168913c70a76932682e": { version: "v3.5.0", clientId: true },
 };
 const APP_TOKEN_ENV = "governance-distribution";
 // Either credential, read in property (vars.X) or index (vars['X']) form. Matched
