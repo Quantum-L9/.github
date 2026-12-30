@@ -9,8 +9,10 @@ request only while that pull request adds the one envelope and nothing else.
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib
 import json
+import re
 from typing import Any
 
 from .test_admission_runtime import _Case, _commit, _git, _subject_commit, runtime
@@ -80,6 +82,7 @@ class _GitHub:
             pull = {
                 "number": 500 + len(self.pulls),
                 "head": {"ref": body["head"], "sha": "b" * 40},
+                "body": body["body"],
             }
             self.pulls.append(pull)
             return pull
@@ -120,6 +123,17 @@ class Deliver(_Case):
         self.assertEqual(self.github.contents, {(BRANCH, PATH): self.raw})
         self.assertEqual(len(self.github.pulls), 1)
         self.assertEqual(self.github.queued, [(500, "b" * 40)])
+
+    def test_the_pull_request_text_meets_the_pr_gates(self) -> None:
+        # The rules of .github/workflows/pr-gates.yml: #490, #496, #497 and #501 failed all three.
+        self._deliver()
+        body = self.github.pulls[0]["body"]
+        sections = dict(re.findall(r"^## (\w+)\n(.*?)(?=^## |\Z)", body, re.M | re.S))
+        self.assertEqual(list(sections), ["Problem", "Risk", "Evidence"])
+        self.assertGreaterEqual(len(sections["Problem"].strip()), 30)
+        self.assertEqual(len(re.findall(r"^- \[x\]", sections["Risk"], re.M)), 1)
+        self.assertRegex(sections["Evidence"], r"(?s)```.*```")
+        self.assertIn(hashlib.sha256(self.raw).hexdigest(), sections["Evidence"])
 
     def test_a_second_run_creates_nothing_new(self) -> None:
         self._deliver()
