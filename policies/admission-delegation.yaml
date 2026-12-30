@@ -31,9 +31,9 @@ decisions:
       Qualify end to end and merge when green.
   - decides: the exclusions and the revocation rule
     decided_by: the repository owner (Founder) of Quantum-L9/.github
-    decided_at: "UNKNOWN (to be filled by the CI CTO before publication)"
-    session: "UNKNOWN (to be filled by the CI CTO before publication)"
-    event_id: "UNKNOWN (to be filled by the CI CTO before publication)"
+    decided_at: "2026-12-30T15:37:07Z"
+    session: session_0144YsS5CJ5tZmFY3VZBWr9J
+    event_id: "d6aebdb6-41b1-8e82-8304-4897341ab378"
     quotes: an excerpt, the lines that bear on this record
     words: |-
       Approved. Proceed with the following decisions:
