@@ -189,7 +189,7 @@ The birth, seed and admission workflows ask for exactly these permissions
 | `pr-token` in the `register` and both `admit` jobs | `.github` | Contents and Pull requests: write |
 | `projection-admission-tests.yml`, `deliver-evidence` job | `.github` | Contents and Pull requests: write (the admission-evidence pull request) |
 | `projection-admission-tests.yml`, `notify-consumers` job | the consumers it names (`Cursor-Governance`) | Contents: write (`repository_dispatch`) |
-| `registry-admission.yml`, `decide` job | `.github` | Contents: write (the decision packet on the pull request's branch) |
+| `registry-admission.yml`, `decide` job | `.github` | Contents: write (the decision packet on the pull request's branch; the packet names that pull request) |
 
 A permission the installation lacks fails the token step with `The permissions
 requested are not granted to this installation`. An organization owner grants it

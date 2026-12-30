@@ -15,8 +15,9 @@
 # conformance is a no-op success.
 #
 # A passing closure opens one PR carrying the ledger entries and the ADDITIVE SUCCESSOR CANDIDATE
-# release record. The owner's decision on that exact subject (and the merge) is the admission;
-# this workflow never merges.
+# release record. Its merge is the admission once the PR carries the decision packet for that
+# exact subject (l9-projection-admission, materialize_packet.py --pull); this workflow adds no
+# packet and never merges.
 #
 # Auth: as repo-birth-bootstrap.yml's register job. The clones read with the org secret
 # GH_TOKEN, a read-only token; the PR is written with a short-lived token of the
@@ -250,7 +251,8 @@ jobs:
               `bodies: \`Quantum-L9/l9-conformance@${process.env.CATALOG_SHA}\`. \`ops/admit-profiles.py\` passed the subject`,
               'closure and the semantic validator passed on this tree before this PR was opened.',
               '',
-              'Admission is the owner\'s explicit decision on this exact subject (L9-ADMISSION-001). This workflow never merges.',
+              'Admission is the merge of this pull request once it carries the decision packet for this exact subject',
+              '(L9-ADMISSION-001; `materialize_packet.py --pull`). This workflow adds no packet and never merges.',
               '',
               '## Problem',
               '',

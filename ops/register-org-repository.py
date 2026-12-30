@@ -4,9 +4,9 @@
 Since v3.43.0 (ADR-040) `semantics/repository_registry.yaml` is
 organization-complete: every repository the Quantum-L9 organization hosts must
 be registered. Hosting still confers nothing. A repository is a member only
-through its entry, and the owner admits that exact entry with an ADMIT-SUBJECT
-record before the merge (ops/registry-admission.py). This tool proposes the entry for a repository created after v3.43.0
-so that nobody types it by hand:
+through its entry, and the merge of the pull request that adds the entry with its
+decision packet admits it (ops/registry-admission.py). This tool proposes the entry for
+a repository created after v3.43.0 so that nobody types it by hand:
 
     register-org-repository.py render --repository NAME --github-id N --observed-at TS
     register-org-repository.py apply  --repository NAME --github-id N --observed-at TS \\
@@ -288,7 +288,8 @@ def cut_release(birth, root: Path, entry: dict[str, Any]) -> tuple[str, list[str
             (
                 "`Quantum-L9/.github` owns this ledger. The organization listing is evidence of "
                 "what GitHub hosts and confers no authority (L9-EVIDENCE-001). This record admits "
-                "nothing itself: admission is the owner's ADMIT-SUBJECT record, made before the merge."
+                "nothing itself: admission is the merge of the pull request that adds this record "
+                "with its decision packet."
             ),
             "",
         ],
@@ -296,8 +297,8 @@ def cut_release(birth, root: Path, entry: dict[str, Any]) -> tuple[str, list[str
             f"# Release Validation {version}",
             "",
             (
-                f"Release status: **{status.lower()}**. Admission requires the repository owner's "
-                "ADMIT-SUBJECT record for this exact subject; no admission is claimed."
+                f"Release status: **{status.lower()}**. Admission requires a decision packet for "
+                "this exact subject; no admission is claimed."
             ),
             "",
             "## Closure",
