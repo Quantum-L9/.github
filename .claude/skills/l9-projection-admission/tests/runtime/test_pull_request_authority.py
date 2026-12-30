@@ -12,6 +12,7 @@ import contextlib
 import importlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from collections.abc import Callable
@@ -42,7 +43,17 @@ GATE_FILES = (
     ".claude/skills/l9-projection-admission/scripts/admission_runtime.py",
     ".github/workflows/new.yml",
     "Repo.mk",
+    "Makefile",
+    "GNUmakefile",  # make takes it before the Makefile
+    "scripts/validate-semantics.py",
+    "scripts/law_ir.py",
+    "scripts/json.py",  # imported before the standard library's
+    "ops/admission_suite_scope.py",
+    "ops/fetch-composer.sh",  # `make setup` runs it before the gate
+    "ops/fixtures/law-ir/case.yaml",
     "ops/registry-admission.py",
+    ".venv/bin/python3",  # Repo.mk prefers it
+    ".l9/repo-workflow.json",
 )
 
 
@@ -454,6 +465,51 @@ class WhatJudgesItDoesNotComeWithIt(_Pulled):
                 self.assertEqual(verdict.status, rt.REFUSED, verdict)
                 self.assertIn(f"also changes {name}", " ".join(verdict.reasons))
 
+    def test_a_validator_weakened_beside_a_packet_lets_nothing_through(self) -> None:
+        # The gate as `make check` runs it, on the pull request's own weakened copy.
+        validator = gate().VALIDATOR
+        self.land(850, {validator: "raise SystemExit('FAIL RC-001')\n"})
+        here = self.root / ".claude/skills/l9-projection-admission/scripts/x.py"
+        judge = gate().judge
+        for label, files, said in (
+            ("weakened", {validator: "print('PASS')\n"}, f"also changes {validator}"),
+            ("left alone", {}, "FAIL RC-001"),
+        ):
+            with self.subTest(label):
+                self.write({**self.release(), **files})
+                _commit(self.root, "candidate", parent=self.tip)
+                shown = io.StringIO()
+                with (
+                    mock.patch.object(gate(), "__file__", str(here)),
+                    mock.patch.object(gate(), "change", lambda *_: (self.tip, PULL)),
+                    mock.patch.object(
+                        gate(), "judge", lambda *a: judge(*a, github=self.github)
+                    ),
+                    mock.patch.object(runtime(), "MAIN_REF", self.tip),
+                    contextlib.redirect_stdout(shown),
+                    contextlib.redirect_stderr(shown),
+                ):
+                    self.assertEqual(gate().main(), 1, shown.getvalue())
+                self.assertIn(said, shown.getvalue())
+                _git(self.root, "reset", "-q", "--hard", self.tip)
+
+    def test_whatever_the_required_check_starts_is_guarded(self) -> None:
+        # `make setup` and `make check` are what Core runs before and as the gate.
+        recipes = (REPO / "Repo.mk").read_text(encoding="utf-8")
+        recipes = re.sub(r"(?m)^#.*$", "", recipes)
+        ran = "".join(
+            recipes.split(f"\n{target}:", 1)[1].split("\n\n", 1)[0]
+            for target in ("repo-setup", "repo-check")
+        )
+        named = set(re.findall(r"(?<![\w./$-])(?:\.\w+|\w+)/[\w./-]+", ran))
+        named.add(gate().VALIDATOR)
+        self.assertIn("ops/fetch-composer.sh", named)
+        self.assertIn(".venv/bin/python3", named)
+        guarded = runtime().GATE_PATHS
+        for path in sorted(named - {".cache/composer", "bin/pip"}):
+            with self.subTest(path):
+                self.assertTrue(path.startswith(guarded), path)
+
     def test_a_gate_file_moved_away_counts(self) -> None:
         self.land(850, {"Repo.mk": "x:\n"})
         files = {**self.release(), "Repo.mk": None, "Other.mk": "x:\n"}
@@ -503,6 +559,7 @@ class WhoHoldsAuthorityIsTheOwnersToChange(_Pulled):
         )
         law = "l9.contract/admission-and-promotion@1"
         release = "l9.contract/product-release@1"
+        boundary = "l9.contract/authority-boundary@1"
         other = "l9.contract/projection@1"
 
         def ledger(**purpose: str) -> str:
@@ -510,6 +567,7 @@ class WhoHoldsAuthorityIsTheOwnersToChange(_Pulled):
                 "law": law,
                 "release": release,
                 "other": other,
+                "boundary": boundary,
                 "new": law[:-1] + "2",
             }
             return json.dumps(
@@ -541,6 +599,10 @@ class WhoHoldsAuthorityIsTheOwnersToChange(_Pulled):
             "release contract removed": (
                 {contracts: ledger(law="x", other="x")},
                 [f"{release} in {contracts}"],
+            ),
+            "authority contract": (
+                {contracts: ledger(law="x", release="x", other="x", boundary="x")},
+                [f"{boundary} in {contracts}"],
             ),
             "admission contract, next version": (
                 {contracts: ledger(law="x", release="x", other="x", new="x")},

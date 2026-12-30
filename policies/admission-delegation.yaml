@@ -37,7 +37,7 @@ excludes:
     (authority kind issue_comment), and a change to this record needs the owner's explicit word
   subjects:
     - semantics/authority_model.yaml
-    - the admission and release contracts in semantics/contracts.yaml
+    - the authority, admission, promotion and release contracts in semantics/contracts.yaml
     - packets.admission_decision in semantics/packet_catalog.yaml
     - policies/admission-delegation.yaml
 

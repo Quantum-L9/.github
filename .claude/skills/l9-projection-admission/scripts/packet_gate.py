@@ -11,13 +11,19 @@ admission: ``admission_runtime`` does, after the merge.
 
 A pull request runs its own copy of this gate. When a change touches these scripts, its packets
 are judged by the copy it lands on as well (``base_rows``), and both must pass. That does not
-hold for a change to what starts the gate: this file, ``Repo.mk`` and the ``Makefile``. A packet
-that names its own pull request is refused beside a change to the first two, as beside any
-other in ``admission_runtime.GATE_PATHS``.
+hold for a change to what starts the gate: this file and the makefiles. A packet that names its
+own pull request is refused beside a change to any of them, or to anything else in
+``admission_runtime.GATE_PATHS``.
 
 A change whose packets all pass is then held to the semantic validator
 (``scripts/validate-semantics.py``), here because this is the check GitHub requires: the
 ``admission-suite`` job that also runs it is not. A change without a packet does not wait for it.
+The validator is the change's own copy. For a packet that names its pull request that is the
+base's copy too: ``GATE_PATHS`` holds the validator and all it imports, so a packet beside a
+change to it never gets this far. A release that needs a newer validator lands it first, with
+its semantics as a candidate, and the packet alone after it. For a packet that names an owner's
+comment the owner decided beside whatever the change does, and a validator that comes with the
+semantics it checks is ordinary.
 
 Core gives ``make`` no GitHub token. The owner's record is public, so it is read without one.
 Whether its author holds admin permission is not public: it is read from the newest admission

@@ -132,16 +132,29 @@ PULL_REQUEST_ABOVE = "v3.68.0"
 # digest is only ever added here: removing one would un-admit what landed under it.
 DELEGATION = "policies/admission-delegation.yaml"
 DELEGATIONS = frozenset(
-    {"sha256:26f66941222c83bbd5def5847824871dc5114b835fa4101df3b88c001345098f"}
+    {"sha256:15ac3174ec3a619424c58ab201435e0b277f56674e5af7cd7e59303db1c90a77"}
 )
 # What judges a packet, or allows it. A packet its own merge admits never lands with a change
-# to any of these; a trailing slash names a directory.
+# to any of these; a trailing slash names a directory. Whole directories, because a new file
+# can change what runs as well as an edited one: a module put in scripts/ is imported before
+# the standard library's, and make takes a GNUmakefile before the Makefile.
 GATE_PATHS = (
+    # The gate, this runtime, and the workflows.
     ".claude/skills/l9-projection-admission/scripts/",
     ".github/workflows/",
+    # The semantic validator, the modules it imports, and in ops/fixtures/ the cases it must
+    # reject; what `make setup` and `make check` run; the registry tool.
+    "scripts/",
+    "ops/",
+    # What starts them: the makefiles make looks for, the interpreter Repo.mk prefers, and
+    # the declaration Core reads.
+    "GNUmakefile",
+    "makefile",
+    "Makefile",
     "Repo.mk",
+    ".venv/",
+    ".l9/",
     DELEGATION,
-    "ops/registry-admission.py",
 )
 # F06: the recorded admission evidence of one released successor (CTO ruling, #407).
 EVIDENCE_SCHEMA_V2 = "l9.projection-admission-ci-evidence/v2"
@@ -2329,14 +2342,17 @@ class Subject:
     authority_changes: tuple[str, ...] | None = None
 
 
-_AUTHORITY_CONTRACT = re.compile(r"^l9\.contract/[^@]*(admission|promotion|release)")
+_AUTHORITY_CONTRACT = re.compile(
+    r"^l9\.contract/[^@]*(authority|admission|promotion|release)"
+)
 
 
 def authority_changes(before: Any, candidate: Any) -> tuple[str, ...]:
     """What between two trees changes who holds authority, read from the trees themselves.
 
-    ``semantics/authority_model.yaml``, the admission and release contracts, and the decision
-    packet's own definition. A record added, changed or removed counts.
+    ``semantics/authority_model.yaml``, every contract whose id names authority, admission,
+    promotion or release, and the decision packet's own definition. A record added, changed or
+    removed counts.
     """
 
     def contracts(tree: Any) -> dict[str, Any]:

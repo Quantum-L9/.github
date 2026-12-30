@@ -35,6 +35,10 @@ An admission is the owner's decision, never a tool's: `validation_evidence_does_
 
 The runtime does not grant itself this. It accepts such a packet only when the revision the packet landed on already carried that record, every value unchanged, and it refuses a packet that arrives with a change to the record or to anything that judges packets. A green check is still not a decision: without the record nothing is admitted, whatever passed.
 
+The delegation should take effect only once the Cursor-Governance path guard for `GATE_PATHS` is on its main. Until then a change to those paths that carries no packet can merge on green, and the next packet is judged by what it left.
+
+A release whose validator changes with it takes two pull requests, because a packet never lands beside the validator that passes it. The first adds the semantics, the release record as a candidate and the new validator, with no packet. The second adds the packet alone. Of the 17 releases from v3.57.0 to v3.68.0, 7 changed `scripts/validate-semantics.py` in the merge that landed their packet and an eighth changed the admission scripts; the owner's comment allowed that, and still does.
+
 What the owner did not delegate stays theirs to say. For a subject that changes who holds authority, the packet names the owner's `ADMIT-SUBJECT` comment, under the rule that has always applied to it. A change to the delegation needs their explicit word for that change. Releases up to v3.68.0 were all decided that way, and that rule still judges them.
 
 What says, later, what decided an admission:
@@ -129,7 +133,7 @@ If delivery fails, the admission is still effective and nothing downstream has a
 - Add or edit the ADR after the status flip, or edit it later. Either breaks the historical proof by design.
 - Edit a historical release directory. Each release is immutable once cut, so changes go in a successor directory.
 - Replace, rename, number or remove a decision packet on main. The one exception is a packet that never took effect (`ineffective_decision`), replaced once with `materialize_packet.py`.
-- Weaken, skip or move `packet_gate.py` out of `make check` in a change that also brings a decision packet. A pull request runs its own copy of the gate, so a change to the gate lands on its own, with its own review. A packet that names its pull request is refused beside one (`GATE_PATHS`), by the gate and by the runtime. Neither stops a change without a packet that weakens them: only its review does.
+- Weaken, skip or move `packet_gate.py` out of `make check` in a change that also brings a decision packet. A pull request runs its own copy of the gate, so a change to the gate lands on its own, with its own review. A packet that names its pull request is refused beside one (`GATE_PATHS`), by the gate and by the runtime. Neither stops a change without a packet that weakens them: only its review does, or a guard on those paths outside this repository.
 - Ask the owner for a comment on a delegated subject, or to record any decision on a merged pull request. An owner record belongs on the open pull request that will add the packet, before the merge.
 - Edit an admitted profile in place. RC-028, RC-030 and RC-032 pin some profiles and schemas by canonical-JSON digest, and `membership_change_requires_new_version`. A changed meaning is `@N+1`.
 - Delete a declared constraint to turn `unknown` into `pass`. Prove equivalence or implement the criterion, and let the owner choose.
