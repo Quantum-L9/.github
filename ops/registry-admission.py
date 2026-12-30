@@ -26,6 +26,13 @@ request is exactly what the registration tool would generate again from its one 
 `prove_registry_only` rebuilds the registry and the release record from the base and compares
 every byte. The candidate is only ever read as data.
 
+Before it plans a packet, `decide` also reads the repository being registered. GitHub must
+serve it under the exact name the entry gives, not archived, with the id the entry records
+when it records one. The token of that step reads this repository and every public one. A
+private repository looks missing to it, so it is refused (`repository_unreadable`), never
+assumed: once someone has checked it, `materialize_packet.py --pull N --write` writes the
+same packet.
+
 A registration never changes who holds authority, which the owner did not delegate: it adds
 one registry entry. If the release below it was passed over and leaves such a change in this
 one's subject, the materializer refuses, and the owner decides with the line that
@@ -272,6 +279,29 @@ def pull_of(branch: str, api: Callable[..., Any]) -> int | None:
     return int(found[0]["number"]) if found else None
 
 
+def require_hosted(entry: dict[str, Any], api: Callable[..., Any]) -> None:
+    """Refuse an entry whose repository GitHub does not serve as the entry describes it."""
+    where = entry["coordinate"]
+    name = f"{where['organization']}/{where['repository']}"
+    try:
+        hosted = api("GET", f"/repos/{urllib.parse.quote(name)}")
+    except Refused as exc:
+        raise Refused(
+            f"repository_unreadable: {name} does not exist or is private to this token: {exc}"
+        ) from exc
+    recorded = (entry.get("organization_admission") or {}).get("github_repository_id")
+    # GitHub answers a renamed or moved repository's old name with the new one.
+    if hosted.get("full_name") != name or (
+        recorded is not None and hosted.get("id") != recorded
+    ):
+        raise Refused(
+            f"repository_mismatch: the entry names {name} (id {recorded}), GitHub serves "
+            f"{hosted.get('full_name')} (id {hosted.get('id')})"
+        )
+    if hosted.get("archived") is not False:
+        raise Refused(f"repository_archived: {name} is archived, not current")
+
+
 def decide(
     root: Path,
     number: int,
@@ -304,6 +334,8 @@ def decide(
     stated = undecided(root, head, github, api, main_ref)
     if stated["decided"]:
         raise Refused("the packet is not in one commit of its own")
+    if carried is None:
+        require_hosted(stated["entry"], api)
     with _worktree(root, head) as candidate:
         result = _skill("materialize_packet").materialize(
             candidate,
@@ -385,7 +417,9 @@ def record(plan: dict[str, Any], api: Callable[..., Any]) -> dict[str, Any]:
 
 
 def gh_api(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
-    argv = ["gh", "api", "--method", method, f"repos/{REPOSITORY}/{path}"]
+    """This repository's *path*, or with a leading slash any path of the API."""
+    where = path.removeprefix("/") if path[0] == "/" else f"repos/{REPOSITORY}/{path}"
+    argv = ["gh", "api", "--method", method, where]
     if body is not None:
         argv += ["--input", "-"]
     done = subprocess.run(

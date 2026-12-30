@@ -67,6 +67,8 @@ jobs:
       - name: Judge the pull request and build its packet (read-only)
         id: judge
         env:
+          # Reads this repository and every public one. The repository being registered is read
+          # with it too: a private one is refused, never assumed.
           GH_TOKEN: ${{ github.token }}
           # Empty when GitHub lists no pull request for the run: the branch names it then.
           PULL: ${{ github.event.workflow_run.pull_requests[0].number }}

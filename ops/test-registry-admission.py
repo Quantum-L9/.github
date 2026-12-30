@@ -71,6 +71,7 @@ NO_CHECK = {
     "parameters": {"required_status_checks": []},
 }
 QUEUE = {"type": "merge_queue"}
+HOSTED = {"id": 7, "full_name": "Quantum-L9/l9-fixture-node", "archived": False}
 WORKFLOW = {"type": "workflows"}
 
 
@@ -282,7 +283,7 @@ class Decide(Tree):
 
     def prepare(self, **case: Any) -> tuple[Any, Any]:
         """The branch, the stubs in place of the skill, and the two GitHub readers."""
-        release = self.register()
+        release = self.register(case.get("entry", BIRTH))
         if case.get("packet_with_registration"):
             (release / ra.PACKET).write_text(self.packet(release.name, "0" * 40))
         head = self.commit(self.root)
@@ -324,6 +325,11 @@ class Decide(Tree):
             self.calls.append((method, path))
             if path.startswith("rules/branches/main"):
                 return case.get("rules", [CHECK, QUEUE, WORKFLOW])
+            if path.startswith("/repos/"):
+                self.assertEqual(path, "/repos/Quantum-L9/l9-fixture-node")
+                if case.get("hosted", "") is None:
+                    raise ra.Refused("GitHub GET: Not Found (HTTP 404)")
+                return HOSTED | case.get("hosted", {})
             if path.startswith("pulls?"):
                 self.assertIn("head=Quantum-L9%3Abirth-registry%2Fx", path)
                 return case.get("open", [pull])
@@ -372,6 +378,23 @@ class Decide(Tree):
             ),
             "closed": ({"state": "closed"}, "not an open pull request"),
             "other base": ({"base": {"ref": "dev"}}, "not an open pull request"),
+            "repository missing or private": (
+                {"hosted": None},
+                "repository_unreadable: Quantum-L9/l9-fixture-node .* private to this",
+            ),
+            "another id": (
+                {"entry": ORG, "hosted": {"id": 8}},
+                "repository_mismatch: .*id 7.*id 8",
+            ),
+            "renamed": (
+                {"hosted": {"full_name": "Quantum-L9/l9-Fixture-Node"}},
+                "repository_mismatch",
+            ),
+            "archived": ({"hosted": {"archived": True}}, "repository_archived"),
+            "archived not said": (
+                {"hosted": {"archived": None}},
+                "repository_archived",
+            ),
             "no required check, queue on": (
                 {"rules": [NO_CHECK, QUEUE]},
                 "no status check is required; the merge queue is on",
@@ -387,6 +410,17 @@ class Decide(Tree):
                 self.setUp()
                 with self.assertRaisesRegex(ra.Refused, why):
                     self.run_decide(**case)
+
+    def test_a_recorded_id_is_compared_and_a_birth_records_none(self) -> None:
+        for case in ({"entry": ORG}, {"hosted": {"id": 8}}):
+            with self.subTest(case):
+                self.setUp()
+                self.assertEqual(self.run_decide(**case)["status"], "planned")
+
+    def test_a_packet_already_there_does_not_read_the_repository_again(self) -> None:
+        # The check on the pull request holds no token that reads a private repository.
+        plan = self.run_decide(packet=str, hosted=None)
+        self.assertEqual(plan["status"], "present")
 
     def test_the_exact_packet_already_there_is_a_no_op(self) -> None:
         plan = self.run_decide(packet=str)
