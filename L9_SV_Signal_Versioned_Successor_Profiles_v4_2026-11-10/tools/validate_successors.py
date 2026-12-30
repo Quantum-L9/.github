@@ -22,7 +22,7 @@ DIALECT='l9.schema-dialect/candidate-v2@1'
 OPERATORS={'type','fields','required','additional_properties','items','min_items','const','enum'}
 TYPES={'object','array','string_list','string','boolean','integer','number','null'}
 FILTER_ID=re.compile(r'^\$\.(?:invariants|contracts)\[\?\(@\.id=="([^"\\]+)"\)\]$')
-SELECTOR=re.compile(r'^\$\.[a-z_][a-z_0-9]*(?:\.[a-z_0-9]+|\[\*\](?:\.[a-z_0-9]+)?|\[\?\(@\.(?:id|scope)=="[a-zA-Z0-9_./@-]+"\)\])*$')
+SELECTOR=re.compile(r'^\$\.[a-z_][a-z_0-9]*(?:\.[a-z_0-9]+|\[\*\]|\[\?\(@\.(?:id|scope)=="[a-zA-Z0-9_./@-]+"\)\])*$')
 
 class Rejected(ValueError):pass
 
