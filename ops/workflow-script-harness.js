@@ -574,16 +574,16 @@ function makeRegistryPrRunner({
 }
 
 /**
- * A registrar and the owner's decision packet on its branch: a stale branch is advanced
+ * A registrar and the decision packet on its branch: a stale branch is advanced
  * without the packet, a current one keeps it, and nothing else passes as a packet.
  */
 async function assertDecisionPacketRules({ run, subject, baseSha }) {
 	const sha = "9".repeat(40);
 	const message =
-		"feat(admission): v3.62.3 decision packet from the owner's record (issue comment 11)";
+		"feat(admission): v3.68.1 decision packet for pull request #7";
 	const packet = {
 		status: "added",
-		filename: "docs/semantic-foundation/v3.62.3/admission-decision.json",
+		filename: "docs/semantic-foundation/v3.68.1/admission-decision.json",
 	};
 	const decided = (change = {}, after = []) => ({
 		branch: {

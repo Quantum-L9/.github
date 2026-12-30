@@ -8,8 +8,8 @@
  * every repository the organization hosts must be registered. The entry and
  * its release record are rendered by ops/register-org-repository.py; this
  * module decides whether the target is this path's to admit, and opens or
- * updates the PR. It never merges, and the merge alone does not admit: the owner's
- * ADMIT-SUBJECT record before it does (ops/registry-admission.py).
+ * updates the PR. It never merges, and a merge admits only with the decision packet
+ * registry-admission.yml adds to the PR first (ops/registry-admission.py).
  *
  * A factory-born repository (it carries .l9/birth-receipt.json) is the birth
  * path's to register (ADR-039, repo-birth-bootstrap.yml `register`), and an
@@ -84,7 +84,7 @@ async function classifyAdmissionTarget({ github, name }) {
  * Open or update the admission PR for an `apply` result of
  * ops/register-org-repository.py. Mirrors the birth registrar's branch
  * discipline: a branch carrying any commit this job did not author is left
- * alone (the owner's decision packet is not such a commit, ops/registry-branch.js),
+ * alone (the decision packet is not such a commit, ops/registry-branch.js),
  * a stale branch is advanced by a merge commit over the current base
  * (never force-moved), and an up-to-date branch is not rewritten.
  *
@@ -242,7 +242,9 @@ async function openAdmissionPr({
 		"passed on this tree before the PR was opened.",
 		"",
 		"Registration is organization membership only: no ProductKind, no Node, no constellation",
-		"participation. The merge alone does not admit it. Before the merge, the owner posts the ADMIT-SUBJECT line that the `Registry owner line` check shows. This workflow never merges.",
+		"participation. `registry-admission.yml` adds the decision packet to this pull request, and its",
+		"merge through the merge queue then admits it. Merge it once `Registry decision` is green: without",
+		"the packet the merge admits nothing. This workflow never merges.",
 		"",
 		"## Problem",
 		"",

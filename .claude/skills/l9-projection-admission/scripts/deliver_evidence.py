@@ -157,7 +157,11 @@ def pull_body(version: str, path: str, raw: bytes, envelope: dict[str, Any]) -> 
             "```text",
             f"sha256           {hashlib.sha256(raw).hexdigest()}",
             f"admission merge  {envelope['merge_commit_sha']}",
-            f"owner record     {envelope['authority_comment_id']}",
+            (
+                f"pull request     #{envelope['authority_pull_request']}"
+                if "authority_pull_request" in envelope
+                else f"owner record     {envelope['authority_comment_id']}"
+            ),
             "```",
         ]
     )

@@ -13,7 +13,7 @@ Exit status:
 - 1 a successor carrying a packet is not ADMITTED, or one is REFUSED;
 - 3 a successor is UNRESOLVED: evidence could not be read; never treated as admitted.
 
-``--capture-missing DIR`` (F06, l9.projection-admission-ci-evidence/v2) also records, for
+``--capture-missing DIR`` (F06, l9.projection-admission-ci-evidence/v2 and v3) also records, for
 each released successor that is ADMITTED and has no admission evidence in the checkout, every
 GitHub record the runtime read to verify it, verbatim, to ``DIR/<version>.json``. A capture
 is written only for an ADMITTED release, is evidence and never authority, and is replayed
@@ -28,8 +28,8 @@ while the evidence every offline verifier replays does not exist.
 ``--corroborate`` checks every envelope the checkout adds or changes against *main_ref*
 with GitHub itself. An envelope's digests prove its bodies are intact, never where they came
 from, and a release whose envelope is in the tree is otherwise verified from it alone. So the
-release is captured again live and the two must agree: ADMITTED both ways, the same owner
-record and merge, the same set of records, and the same owner comment and pull request
+release is captured again live and the two must agree: ADMITTED both ways, the same
+authority and merge, the same set of records, and the same owner comment and pull request
 facts. A disagreement is exit 1; a live read that cannot complete is exit 3.
 
 ``--since BASE`` judges only what the change brings in. A release is *settled* when its packet
@@ -42,9 +42,11 @@ released successor is replayed, once each; the scheduled run does that.
 
 ``--pull-request N`` judges, before the merge, every decision packet pull request N adds or
 changes (``incoming``). A decision takes effect only through the merge of the pull request
-its owner record is on, so a packet whose record is anywhere else would land and decide
-nothing (v3.65.0, #481). That, a packet that replaces one in effect, a second or renamed
-packet and a removed one are exit 1.
+its owner record is on, or that it names itself, so a packet whose authority is anywhere else
+would land and decide nothing (v3.65.0, #481). That, a packet that replaces one in effect, a
+second or renamed packet and a removed one are exit 1. So is a packet that names its pull
+request while the revision it lands on carries no standing decision of the owner, together
+with a change to what judges it, or for a subject that changes who holds authority.
 """
 
 from __future__ import annotations
@@ -253,7 +255,16 @@ def _incoming_problems(
     if tree is None:
         return [f"{version}'s approved subject has no semantics/ tree"]
     problems, on = rt.authority_problems(packet, github, tree)
-    if on is not None and on != number:
+    pulled = rt.by_pull_request(packet)
+    if pulled:
+        refusals, undelegated = rt.standing_problems(checkout, base, "HEAD")
+        problems += refusals + undelegated
+        if on != number:
+            problems.append(
+                f"{version}'s packet names pull request #{on}, and it comes in with "
+                f"#{number}: a packet can only name the pull request that carries it"
+            )
+    elif on is not None and on != number:
         problems.append(
             f"{version}'s owner record is on #{on}, and this packet comes in with "
             f"#{number}: the decision would never take effect. The owner records it on "
@@ -268,7 +279,7 @@ def _incoming_problems(
     )
     if problems:
         return problems
-    # The record is good. Last, and slow: that it approves the whole subject.
+    # The authority is good. Last, and slow: that it approves the whole subject.
     predecessor = rt.admitted_predecessor(
         checkout, version, github=github, main_ref=base
     )
@@ -298,6 +309,8 @@ def _incoming_problems(
             f"{version}'s candidate_digest is not the subject {subject.digest} derived "
             f"from {subject.predecessor}"
         )
+    if pulled and subject.refusal is None:
+        problems += rt.excluded_problems(subject.authority_changes)
     return problems
 
 
@@ -380,6 +393,10 @@ def capture(checkout: Path, version: str, main_ref: str) -> tuple[int, dict[str,
     return 0, recorder.envelope(verdict, captured)
 
 
+# What an envelope binds as the decision: v2 the owner's comment, v3 the pull request.
+_AUTHORITY = ("authority_comment_id", "authority_pull_request")
+
+
 def capture_missing(
     checkout: Path, main_ref: str, report: dict[str, Any], out: Path
 ) -> list[dict[str, Any]]:
@@ -404,7 +421,7 @@ def capture_missing(
                     "status": "CAPTURED",
                     "path": str(target),
                     "records": len(doc["records"]),
-                    "authority_comment_id": doc["authority_comment_id"],
+                    **{k: doc[k] for k in _AUTHORITY if k in doc},
                     "merge_commit_sha": doc["merge_commit_sha"],
                 }
             )
@@ -490,7 +507,7 @@ def envelope_disagreements(
 ) -> list[str]:
     """Why a committed envelope is not the evidence GitHub serves for the same release."""
     problems = []
-    for key in ("version", "authority_comment_id", "merge_commit_sha"):
+    for key in ("version", *_AUTHORITY, "merge_commit_sha"):
         if committed.get(key) != live.get(key):
             problems.append(
                 f"{key}: the envelope records {committed.get(key)!r}, "

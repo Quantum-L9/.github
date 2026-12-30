@@ -372,9 +372,10 @@ jobs:
   # REGISTER at birth (ADR-039): turn the newborn's attested birth record into
   # one reviewable repository-registry PR on this repository. The entry is
   # derived only from the factory's receipt, root commit and integrity
-  # verifier (ops/register-birth.py), never from operator input. The owner
-  # admits that exact entry with an ADMIT-SUBJECT record before the merge
-  # (registry-admission.yml), and this job never merges. Runs only after a passing, non-dry-run attestation.
+  # verifier (ops/register-birth.py), never from operator input. The merge of
+  # that PR admits the entry once the PR carries its decision packet
+  # (registry-admission.yml), and this job never merges. Runs only after a
+  # passing, non-dry-run attestation.
   register:
     needs: bootstrap
     if: ${{ success() && inputs.dry_run != true }}
@@ -477,7 +478,7 @@ jobs:
             }
             // Never discard work the registrar did not author: every commit the
             // branch carries beyond the base must be a registration commit or
-            // the owner's decision packet (ops/registry-branch.js).
+            // the decision packet (ops/registry-branch.js).
             let decided = false;
             if (branchSha) {
               const cmp = await github.rest.repos.compareCommitsWithBasehead({
@@ -559,7 +560,9 @@ jobs:
               '(`ops/register-birth.py`). The semantic validator passed on this tree before the PR was opened.',
               '',
               'Registration is repository identity and RepositoryClass assignment only — not product admission.',
-              'The merge alone does not admit it. Before the merge, the owner posts the ADMIT-SUBJECT line that the `Registry owner line` check shows. This workflow never merges.',
+              '`registry-admission.yml` adds the decision packet to this pull request, and its merge through the',
+              'merge queue then admits it. Merge it once `Registry decision` is green: without the packet the merge',
+              'admits nothing. This workflow never merges.',
               '',
               // pr-gates.yml requires these three sections on every PR, including this one.
               '## Problem',

@@ -1,0 +1,61 @@
+name: Registry decision
+
+# Says whether a registration pull request carries the decision packet that makes its own merge
+# admit it (ops/registry-admission.py check). It decides and writes nothing.
+# registry-admission.yml starts when this workflow, by the name above, has finished, adds the
+# packet when it is missing, and that push runs this again.
+#
+# Kept apart from registry-admission.yml on purpose. A pull request can rewrite a workflow
+# that runs on pull_request, so this one names no secret and no environment.
+#
+# It runs the default branch's code. The pull request is fetched as git objects and read as
+# data; none of its code runs.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "semantics/repository_registry.yaml"
+
+permissions:
+  contents: read
+  # The admission runtime reads the comments, pull requests, checks and runs that prove the
+  # releases below this one.
+  issues: read
+  pull-requests: read
+  checks: read
+  actions: read
+
+jobs:
+  # Red until the pull request carries its packet, so an undecided registration never looks
+  # ready. Nothing requires it, so it cannot stop a merge: the packet gate in `make check`
+  # refuses an invalid packet, and a merge without one admits nothing.
+  decision:
+    name: Registry decision
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (startsWith(github.head_ref, 'birth-registry/') || startsWith(github.head_ref, 'org-registry/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned parsers
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: "pyyaml==6.0.2" "jsonschema==4.23.0"
+
+      - name: Require the decision packet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 ops/registry-admission.py check --pull "$PULL" --head "$HEAD_SHA"

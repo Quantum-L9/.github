@@ -26,8 +26,34 @@ status: active
 | Candidate | agent | Overlays and evidence on a candidate branch. Nothing under `semantics/` on `main`. |
 | REGISTERED | agent, on an admission branch from freshly fetched `main` | Every surface in `registration-surfaces.md`, with the digest cascade rebound. |
 | RELEASED_CANDIDATE | agent | Successor release directory with status `ADDITIVE SUCCESSOR CANDIDATE`. `make validate check test` passes. The subject is closed (`subject-closure.md`). |
-| ADMITTED | **owner only** | The owner gives an explicit decision for the exact subject. The agent then writes the ADR that records it, flips the release status lines, bumps the ADR count and index, regenerates `HASHES.sha256`, and the PR merges to `main`. |
+| ADMITTED | **the owner's decision**: standing for a delegated subject, their own record for any other ("Who decides" below) | The packet for the exact subject lands through the merge queue. The agent writes the ADR that records it, flips the release status lines, bumps the ADR count and index, regenerates `HASHES.sha256`, and the PR merges to `main`. |
 | DOWNSTREAM_USABLE | agent, post-merge | Real projection and composition PASS at the `main` revision, independently verified. Consumers then bundle, verify and replay. |
+
+## Who decides
+
+An admission is the owner's decision, never a tool's: `validation_evidence_does_not_admit_a_release` is admitted law (`l9.contract/product-release@1`), and self-admission without target-class authority is forbidden (`semantics/authority_model.yaml`). The owner made that decision once, on 2026-12-30, for every release a pull request carries a packet for. Their words, the scope, the exclusions and how it is revoked are recorded in one place, `policies/admission-delegation.yaml`. Read it there; do not restate it.
+
+The runtime does not grant itself this. It accepts such a packet only when the revision the packet landed on already carried that record, every value unchanged, and it refuses a packet that arrives with a change to the record or to anything that judges packets. A green check is still not a decision: without the record nothing is admitted, whatever passed.
+
+The delegation should take effect only once the Cursor-Governance path guard for `GATE_PATHS` is on its main. Until then a change to those paths that carries no packet can merge on green, and the next packet is judged by what it left.
+
+A release whose validator changes with it takes two pull requests, because a packet never lands beside the validator that passes it. The first adds the semantics, the release record as a candidate and the new validator, with no packet. The second adds the packet alone: the candidate-first path. Of the 17 releases from v3.57.0 to v3.68.0, 7 changed `scripts/validate-semantics.py` in the merge that landed their packet and an eighth changed the admission scripts; the owner's comment allowed that, and still does.
+
+What the owner did not delegate stays theirs to say. For a subject that changes who holds authority, the packet names the owner's `ADMIT-SUBJECT` comment, under the rule that has always applied to it. A change to the delegation needs their explicit word for that change. Releases up to v3.68.0 were all decided that way, and that rule still judges them.
+
+A refused packet that lands anyway, past a red gate or by a bypass of the queue, admits nothing and holds every later release, as one that names a comment does. No tool undoes that: the way out is the owner's. The one packet that can be replaced, once, is one that never took effect.
+
+Nothing queues a registry pull request by itself yet. `registry-admission.yml` adds its packet; someone still puts it in the merge queue. That workflow reads the repository it registers with a token that sees public repositories only, so a private one is refused (`repository_unreadable`) and its packet is written with `materialize_packet.py --pull`.
+
+What says, later, what decided an admission:
+
+| Record | What it says |
+| --- | --- |
+| `docs/semantic-foundation/<version>/admission-decision.json` | The subject commit, the subject digest, and the pull request (or the owner's comment) that is the authority. |
+| The merge that landed it | The queue's `merge_group` run on that commit names the pull request it merged. Its first parent holds the delegation it was admitted under. |
+| `docs/semantic-foundation/admission-evidence/<version>.json` | GitHub's own bodies of the pull request, that run and its place on main, each with its sha256, and the merge commit they prove. |
+
+Whoever can queue a pull request with a valid packet admits a release.
 
 ## The precedent to copy: ADR-025 / commit `c6ee11d`
 
@@ -78,7 +104,7 @@ Releases before v3.28.0 predate this record shape. Identities unchanged since v3
 
 ## After the merge: evidence delivery and activation (successors)
 
-Founder decision, 2026-12-20, after v3.62.0: the owner decides once, for an exact subject. Everything after that decision is mechanical. Three states are kept apart, and no tool reports one as another.
+Founder decision, 2026-12-20, after v3.62.0: everything after the decision is mechanical. Three states are kept apart, and no tool reports one as another.
 
 | State | True when | Who can see it |
 | --- | --- | --- |
@@ -92,7 +118,7 @@ What closes the gap, with no person in the loop:
 
 1. The push that lands the admission runs `verify_released.py --since BEFORE --capture-missing DIR --require-evidence --corroborate`. It verifies the release live, takes every release already settled on main as it is, and writes the new envelope. An `ADMITTED` release with neither an envelope in the tree nor a capture from this run is `evidence_delivery: INCOMPLETE`, exit 3.
 2. The `deliver-evidence` job runs `deliver_evidence.py`. It opens, or finds, the one pull request on branch `admission-evidence/<version>` that adds exactly that envelope, and puts it in the merge queue. Re-running is safe: evidence already on main is `DELIVERED`, the branch and pull request are reused, and bytes that differ from what main or the branch holds are `REFUSED`, never overwritten.
-3. The evidence pull request's own run replays the envelope offline and corroborates it against GitHub (`--corroborate`): `ADMITTED` both ways, the same owner record and merge, the same set of records, the same owner comment and pull request facts. `deliver_evidence.py --guard` fails an evidence branch that changes anything else.
+3. The evidence pull request's own run replays the envelope offline and corroborates it against GitHub (`--corroborate`): `ADMITTED` both ways, the same authority and merge, the same set of records, the same owner comment and pull request facts. `deliver_evidence.py --guard` fails an evidence branch that changes anything else.
 4. When the envelope lands, every reader verifies the release offline and consumers activate it.
 
 An envelope is evidence, never authority. Its digests prove its bodies are intact. They do not prove GitHub served them, and a release whose envelope is in the tree is verified from it alone, so corroboration is the only check of origin. Never merge an evidence pull request whose corroboration did not pass, whoever opened it.
@@ -105,12 +131,14 @@ If delivery fails, the admission is still effective and nothing downstream has a
 
 ## What an agent must never do
 
-- Write `Accepted`, flip a status line to ADMITTED, or fill a decider reference without the owner's explicit decision in the conversation or on GitHub. A gate passing is evidence. It is not a decision.
+- Write `Accepted`, flip a status line to ADMITTED, or fill a decider reference without the owner's decision: the standing one for a delegated subject, their own words in the conversation or on GitHub for any other. A gate passing is evidence. It is not a decision.
+- Edit, move or remove `policies/admission-delegation.yaml`, or add a digest to `admission_runtime.DELEGATIONS`, without the owner's explicit word for that change. Never remove a digest: a release is judged on the record it landed on.
+- Name a comment to get past a refusal of `--pull`, or a pull request to get past the owner's own record. The kind follows from the subject.
 - Add or edit the ADR after the status flip, or edit it later. Either breaks the historical proof by design.
 - Edit a historical release directory. Each release is immutable once cut, so changes go in a successor directory.
 - Replace, rename, number or remove a decision packet on main. The one exception is a packet that never took effect (`ineffective_decision`), replaced once with `materialize_packet.py`.
-- Weaken, skip or move `packet_gate.py` out of `make check` in a change that also brings a decision packet. A pull request runs its own copy of the gate, so a change to the gate lands on its own, with its own review.
-- Ask the owner to record a decision on a merged pull request. It belongs on the open pull request that will add the packet, before the merge.
+- Weaken, skip or move `packet_gate.py` out of `make check` in a change that also brings a decision packet. A pull request runs its own copy of the gate, so a change to the gate lands on its own, with its own review. A packet that names its pull request is refused beside one (`GATE_PATHS`), by the gate and by the runtime. Neither stops a change without a packet that weakens them: only its review does, or a guard on those paths outside this repository.
+- Ask the owner for a comment on a delegated subject, or to record any decision on a merged pull request. An owner record belongs on the open pull request that will add the packet, before the merge.
 - Edit an admitted profile in place. RC-028, RC-030 and RC-032 pin some profiles and schemas by canonical-JSON digest, and `membership_change_requires_new_version`. A changed meaning is `@N+1`.
 - Delete a declared constraint to turn `unknown` into `pass`. Prove equivalence or implement the criterion, and let the owner choose.
 - Treat a verified consumer bundle as admission. `PROJECTION_PUBLICATION.md` says it is "verified, not admitted".

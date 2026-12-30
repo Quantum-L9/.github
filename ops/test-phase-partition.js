@@ -204,7 +204,8 @@ function assertAdmissionReplaysAreNightly(mk, starters, workflows) {
  * The SHA-pin audit, the semantic validator and verify-pack.sh run in repo-validate, which
  * Core runs at night (l9-ci-core docs/test-phase-nightly.md, 2026-12-26). One workflow job
  * runs the validator on a pull request, once: admission-suite. No other workflow runs any of
- * them.
+ * them. The packet gate in repo-check runs the validator too, only on a change that carries a
+ * decision packet, because GitHub requires that check and not admission-suite.
  */
 const VALIDATOR_RUN = /python3?\s+(\.\/)?scripts\/validate-semantics\.py/;
 const SINGLE_RUN_INVOCATIONS = [
@@ -222,7 +223,7 @@ function assertAdmissionJobValidates(workflows) {
 	assert.strictEqual(
 		runs(text.slice(start, end)),
 		1,
-		"admission-suite runs the semantic validator exactly once; nothing else does on a pull request",
+		"admission-suite runs the semantic validator exactly once; no other workflow job does on a pull request",
 	);
 	assert.strictEqual(
 		runs(text),

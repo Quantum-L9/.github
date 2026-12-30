@@ -1,0 +1,70 @@
+# The owner's standing decision that lets a pull request's own merge admit a release.
+#
+# The admission runtime reads this file in the revision a decision packet lands on (the first
+# parent of the merge that lands it), never in the pull request that brings the packet, and
+# accepts exactly this record (.claude/skills/l9-projection-admission/scripts/
+# admission_runtime.py, DELEGATIONS). Only where each decision was made (its session, event_id
+# and decided_at) is left out of that comparison. Changing anything else, or removing the
+# file, stops every later admission by pull request.
+schema: l9.admission-delegation/v1
+artifact_id: l9.admission-delegation/pull-request@1
+status: active
+
+decisions:
+  - decides: the delegation
+    decided_by: the repository owner (Founder) of Quantum-L9/.github
+    decided_at: "2026-12-30T15:22:04Z"
+    session: session_0144YsS5CJ5tZmFY3VZBWr9J
+    event_id: "6872097f-e033-840e-a2ed-a59805a32d2b"
+    quotes: the whole message
+    words: |-
+      Authorized. Remove both the mandatory ADMIT-SUBJECT comment from me and my personal registry-owner line as admission prerequisites.
+
+      * Preserve all automated admission and conformance requirements.
+      * Preserve ownership metadata wherever technically necessary, without making my personal participation a prerequisite.
+      * Remove the dependencies at their authoritative enforcement points.
+      * Valid admissions must proceed autonomously.
+      * Invalid admissions must remain blocked.
+      * Preserve the merge queue and my emergency bypass authority.
+      * Reuse existing machinery. No new gates, frameworks, or approval mechanisms.
+
+      Qualify end to end and merge when green.
+  - decides: the exclusions and the revocation rule
+    decided_by: the repository owner (Founder) of Quantum-L9/.github
+    decided_at: "2026-12-30T15:37:07Z"
+    session: session_0144YsS5CJ5tZmFY3VZBWr9J
+    event_id: "d6aebdb6-41b1-8e82-8304-4897341ab378"
+    quotes: an excerpt, the lines that bear on this record
+    words: |-
+      Approved. Proceed with the following decisions:
+
+      * Ordinary releases and valid admissions are fully autonomous.
+      * Changes to the authority model, admission authority contracts, or standing delegation require my explicit authorization.
+      * Only I may revoke or amend my standing delegation.
+
+delegates:
+  authority_kind: pull_request
+  releases_above: v3.68.0
+  scope:
+    - Foundation release admission by an AdmissionDecisionPacket that names the pull request carrying it
+    - registry admission by the same packet
+
+excludes:
+  rule: >-
+    a release whose subject changes one of these needs the owner's own ADMIT-SUBJECT comment
+    (authority kind issue_comment), and a change to this record needs the owner's explicit word
+  subjects:
+    - semantics/authority_model*.yaml
+    - >-
+      the contracts in semantics/contracts.yaml, in every version, whose id names authority,
+      admission, promotion, release or semantic-ownership
+    - >-
+      the invariants L9-AUTH-*, L9-ADMISSION-*, L9-MONOTONIC-* and L9-REVISION-001 in
+      semantics/invariants.yaml
+    - packets.admission_decision in semantics/packet_catalog.yaml
+    - policies/admission-delegation.yaml
+
+revocation:
+  by: the repository owner only, who alone may amend it too
+  how: remove or change this file through a pull request that carries the owner's explicit word
+  effect: stops new admissions by pull request and never reopens a release already admitted

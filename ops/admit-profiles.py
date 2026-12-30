@@ -44,9 +44,10 @@ reported). Exit 2: an input is unreadable or malformed (UNRESOLVED, never a pass
 `apply` refuses unless `check` passes. It then adds the admissible coordinates to
 the ledger, cuts the successor release record SC-008 requires, and runs the
 semantic validator. Any failure restores the tree. The record is an
-ADDITIVE SUCCESSOR CANDIDATE: this tool decides nothing. Admission is the owner's
-decision on that exact subject (l9-projection-admission AUTHORIZE/ADMIT), and the
-merge of the pull request carries it. Re-running with nothing new is `present`.
+ADDITIVE SUCCESSOR CANDIDATE: this tool decides nothing. Admission is the merge of the
+pull request once it carries the decision packet for that exact subject
+(l9-projection-admission AUTHORIZE/ADMIT, `materialize_packet.py --pull`). Re-running with
+nothing new is `present`.
 
 Dependencies: Python 3.11+, PyYAML.
 """
@@ -438,8 +439,8 @@ def cut_release(
             (
                 "`Quantum-L9/.github` owns this ledger; `l9-conformance` owns the profile bodies "
                 "(l9.conformance-model/global@1). This record admits nothing itself: admission is "
-                "the owner's explicit decision on this exact subject (L9-ADMISSION-001), and the "
-                "merge of this record carries it."
+                "the merge of the pull request that carries the decision packet for this exact "
+                "subject (L9-ADMISSION-001)."
             ),
             "",
         ],

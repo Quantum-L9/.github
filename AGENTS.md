@@ -194,3 +194,16 @@ anything itself.
 >   file only, never the live ruleset.
 > - `make check` runs no audit of its own; the SHA-pin audit runs once, in
 >   `make validate` (`Repo.mk`, pinned by `ops/test-phase-partition.js`).
+
+> **2026-12-30 correction (additive; this file is append-only).**
+> "Repository-owned skill" above says the procedure admits new semantics "only on
+> the owner's decision". That decision is now a standing one. The owner recorded it
+> on 2026-12-30 in `policies/admission-delegation.yaml`: a pull request that
+> carries a valid decision packet admits its release when the merge queue merges
+> it, with no comment from the owner. A registry pull request gets its packet from
+> `registry-admission.yml`. The runtime reads the record in the revision the
+> packet lands on, and removing the file revokes it for later packets. A subject
+> that changes who holds authority still needs the owner's own `ADMIT-SUBJECT`
+> comment, and a change to the record needs their explicit word.
+> `make check` also runs `scripts/validate-semantics.py` on a change that carries a
+> decision packet.

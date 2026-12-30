@@ -7,8 +7,8 @@
  * and forked ones included, must be registered. This module compares the live
  * organization listing with the registry and says whether that holds. It is
  * observational (L9-VALIDATION-001): it never writes the registry, never opens
- * a pull request and never admits anything. Admission stays the
- * owner's ADMIT-SUBJECT record on the pull request that proposes an entry
+ * a pull request and never admits anything. Admission is the
+ * merge of the pull request that proposes an entry, with its decision packet
  * (auto-seed-new-repo.yml `admit` job, ops/registry-admission.py).
  *
  * Verdicts:
@@ -193,7 +193,7 @@ function renderCompletenessReport(result, org) {
 			"",
 			"Each needs an explicit admission. Propose it with",
 			"`gh workflow run auto-seed-new-repo.yml -f target_repo=<name> -f dry_run=false`,",
-			"which opens a registry-admission PR (ADR-040). The owner's ADMIT-SUBJECT record on it, made before the merge, admits it.",
+			"which opens a registry-admission PR (ADR-040). Its merge admits the entry once the PR carries its decision packet.",
 		);
 	}
 	if (result.caseDrift.length) {

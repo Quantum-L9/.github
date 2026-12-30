@@ -9,22 +9,41 @@ It judges only the decision packets and admission evidence the change adds, chan
 with ``verify_released.incoming``. A change without any reads nothing from GitHub. It decides no
 admission: ``admission_runtime`` does, after the merge.
 
+A pull request runs its own copy of this gate. When a change touches these scripts, its packets
+are judged by the copy it lands on as well (``base_rows``), and both must pass. That does not
+hold for a change to what starts the gate: this file and the makefiles. A packet that names its
+own pull request is refused beside a change to any of them, or to anything else in
+``admission_runtime.GATE_PATHS``.
+
+A change whose packets all pass is then held to the semantic validator
+(``scripts/validate-semantics.py``), here because this is the check GitHub requires: the
+``admission-suite`` job that also runs it is not. A change without a packet does not wait for it.
+The validator is the change's own copy. For a packet that names its pull request that is the
+base's copy too: ``GATE_PATHS`` holds the validator and all it imports, so a packet beside a
+change to it never gets this far. A release that needs a newer validator lands it first, with
+its semantics as a candidate, and the packet alone after it. For a packet that names an owner's
+comment the owner decided beside whatever the change does, and a validator that comes with the
+semantics it checks is ordinary.
+
 Core gives ``make`` no GitHub token. The owner's record is public, so it is read without one.
 Whether its author holds admin permission is not public: it is read from the newest admission
 evidence main carries, where GitHub's own answer for that login is recorded. The pull request's
 ``released-successors`` job asks GitHub again, with a token.
 
-Exit 0: nothing to judge, or every packet is valid. Exit 1: an invalid one. Exit 3: something
-could not be read; that is never a pass, and the check can be run again.
+Exit 0: nothing to judge, or every packet is valid and the semantic validator passes. Exit 1:
+an invalid packet, or semantics that do not validate. Exit 3: something could not be read; that is never a pass, and the check can be run again.
 """
 
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import re
 import sys
+import tarfile
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -35,6 +54,17 @@ import check_admission_closure as cac
 import verify_released as vr
 
 _GROUP = re.compile(r"/gh-readonly-queue/main/pr-(\d+)-[0-9a-f]{40}$")
+SCRIPTS = ".claude/skills/l9-projection-admission/scripts"
+VALIDATOR = "scripts/validate-semantics.py"
+# Runs another revision's copy of ``judge``: its scripts, the checkout, the base, the number.
+_JUDGE = """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import packet_gate
+rows = packet_gate.judge(Path(sys.argv[2]), sys.argv[3], int(sys.argv[4]))
+print(json.dumps(rows))
+"""
 
 
 class PublicGitHub(rt.RestGitHub):
@@ -139,6 +169,56 @@ def judge(
     return vr.incoming(root, base, github or PublicGitHub(root, base), number)
 
 
+def base_rows(root: Path, base: str, number: int) -> list[dict[str, Any]]:
+    """What *base*'s own copy of the admission scripts says of the same change.
+
+    Empty when the change leaves the scripts alone: the copy that judged is then *base*'s.
+    """
+    if not cac.git_out(
+        root, "diff", "--name-only", "--no-renames", base, "HEAD", "--", SCRIPTS
+    ).strip():
+        return []
+    packed = rt._run(
+        ["git", "-C", str(root), "archive", "--format=tar", base, "--", SCRIPTS],
+        capture_output=True,
+    )
+    if packed.returncode != 0:
+        raise rt.EvidenceUnavailable(
+            rt.GIT_OBJECTS_UNREADABLE, f"{SCRIPTS} at {base[:12]} is unreadable"
+        )
+    with tempfile.TemporaryDirectory() as tmp:
+        with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as archive:
+            archive.extractall(tmp, filter="data")
+        done = rt._run(
+            [sys.executable, "-B", "-c", _JUDGE, str(Path(tmp) / SCRIPTS)]
+            + [str(root), base, str(number)],
+            capture_output=True,
+            text=True,
+            cwd=tmp,
+        )
+    if done.returncode != 0:
+        raise rt.EvidenceUnavailable(
+            rt.EVIDENCE_UNAVAILABLE,
+            f"the gate of {base[:12]} did not finish: {done.stderr.strip()[-500:]}",
+        )
+    return [dict(row) for row in json.loads(done.stdout)]
+
+
+def semantics_valid(root: Path) -> bool:
+    """Whether the semantic validator passes on *root*; its report is printed when not."""
+    done = rt._run(
+        [sys.executable, str(root / VALIDATOR)],
+        capture_output=True,
+        text=True,
+        cwd=root,
+    )
+    verdict = "PASS" if done.returncode == 0 else "FAIL"
+    print(f"admission packets: {VALIDATOR}: {verdict}")
+    if done.returncode != 0:
+        print((done.stdout + done.stderr)[-20000:])
+    return done.returncode == 0
+
+
 @cac.reuse_invocation
 def main() -> int:
     root = Path(__file__).resolve().parents[4]
@@ -147,7 +227,7 @@ def main() -> int:
         if found is None:
             print("admission packets: no pull request or merge group to judge")
             return 0
-        rows = judge(root, *found)
+        rows = judge(root, *found) + base_rows(root, *found)
     except (
         rt.RuntimeInputError,
         ImportError,
@@ -164,7 +244,14 @@ def main() -> int:
             print(f"  {reason}")
     if not rows:
         print("admission packets: this change brings none")
-    return vr.exit_status({"status": "pass", "incoming": rows})
+    code = vr.exit_status({"status": "pass", "incoming": rows})
+    if rows and code == 0:
+        try:
+            code = 0 if semantics_valid(root) else 1
+        except rt.RuntimeInputError as exc:
+            print(f"admission packets: UNRESOLVED: {exc}", file=sys.stderr)
+            return 3
+    return code
 
 
 if __name__ == "__main__":

@@ -13,7 +13,9 @@
 #   make validate  repo-validate  SHA pins and semantic-foundation closure (no
 #                                 starter suite); in CI, also the
 #                                 projection-admission suite when it applies
-#   make check     repo-check     static subset: none (the SHA-pin audit runs
+#   make check     repo-check     the decision packets a change brings, and
+#                                 for such a change the semantic closure; no
+#                                 other static subset (the SHA-pin audit runs
 #                                 once, in validate; tracked bytecode is a
 #                                 Core org check)
 #   make test      repo-test      test subset: ops/validate-starters.sh suites,
@@ -24,7 +26,8 @@
 # `make validate` no longer runs the starter suite; `make test` runs it once.
 # Core runs setup and check, in order, on a pull request and in the merge queue,
 # and validate and test nightly (l9-ci-core docs/test-phase-nightly.md), so each
-# check runs in exactly one phase. On a pull request that changes the Foundation or
+# check runs in exactly one phase, with one exception: `make check` also runs the
+# semantic closure on a change that carries a decision packet. On a pull request that changes the Foundation or
 # the admission code, .github/workflows/projection-admission-tests.yml runs the
 # semantic closure and the admission suite. repo-validate also runs scripts/verify-pack.sh
 # (offline): it is the only gate on the recorded canonical CI ruleset. Tracked
@@ -61,7 +64,9 @@ repo-setup: ## Check node and git; provide a PyYAML + jsonschema interpreter (.v
 	fi
 
 # The one phase GitHub requires on a pull request and in the merge queue (Core's Analyze), so
-# an invalid admission decision stops here. A change without one costs a git diff.
+# an invalid admission decision stops here, and so does one whose semantics do not validate:
+# the packet gate runs scripts/validate-semantics.py when a change brings valid packets. A
+# change without a packet costs a git diff.
 repo-check: ## Refuse an invalid admission decision packet; SHA-pin audit runs once in repo-validate
 	@$(USE_VENV) python3 .claude/skills/l9-projection-admission/scripts/packet_gate.py
 	@echo "repo-check: SHA-pin audit runs once in repo-validate; tracked bytecode is a Core org check"

@@ -545,8 +545,8 @@ jobs:
   # class, lifecycle current, no ProductKind — plus the registry-only release
   # record, as one reviewable PR on this repository
   # (ops/register-org-repository.py, ops/org-admission.js). It never merges, and
-  # the merge alone does not admit: the owner's ADMIT-SUBJECT record on the open
-  # pull request does (registry-admission.yml). A
+  # a merge admits only with the decision packet registry-admission.yml adds to
+  # the open pull request. A
   # factory-born repository is skipped (repo-birth-bootstrap.yml registers it,
   # ADR-039), and so is an archived one (admitted by hand, lifecycle retired).
   # A sweep (no target) admits nothing: registry-completeness.yml reports every

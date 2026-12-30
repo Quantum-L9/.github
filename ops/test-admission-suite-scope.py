@@ -38,6 +38,7 @@ REQUIRED = (
     ".github/workflows/projection-admission-tests.yml",
     "ops/admission-suite-paths.txt",
     "ops/admission_suite_scope.py",
+    "policies/admission-delegation.yaml",
     "Repo.mk",
     "docs/semantic-foundation/**",
     # An admission pull request holds only its record until the owner decides.

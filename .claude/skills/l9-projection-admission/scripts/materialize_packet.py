@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
-"""Materialize a successor's AdmissionDecisionPacket from the owner's GitHub record (F01).
+"""Materialize a successor's AdmissionDecisionPacket (F01).
 
-The owner decides once, on GitHub, with the line
+``--pull N`` names the open pull request that will carry the packet: its own merge through
+the merge queue is then the decision, under the owner's standing one
+(``admission_runtime.DELEGATION``). The digest is derived, and nothing is read from a comment.
+
+``--comment-id ID`` names the owner's own record. It is the way for a subject that changes who
+holds authority, which ``--pull`` refuses, and it stays valid for any other. ``--line`` prints
+the exact line for the owner to write, and writes nothing.
+
+The owner decides, on GitHub, with the line
 ``ADMIT-SUBJECT <version> <semantics tree> sha256:<digest> verify=PASS``. This writes the
 packet that line already determines, so nothing is transcribed by hand:
 
@@ -9,7 +17,8 @@ packet that line already determines, so nothing is transcribed by hand:
   ``semantics/`` tree must be the tree the owner named;
 - ``candidate_digest`` = the digest the owner named;
 - ``decision`` = ``admit``;
-- ``authority_ref`` = ``{repository, kind: issue_comment, id}`` of that record.
+- ``authority_ref`` = ``{repository, kind: issue_comment, id}`` of that record, or
+  ``{repository, kind: pull_request, id}`` of that pull request.
 
 The field set is the AdmissionDecisionPacket entry of ``semantics/packet_catalog.yaml`` at
 the admission commit of the admitted predecessor, the same trust base the runtime verifies
@@ -19,10 +28,11 @@ bytes are UNCHANGED, and different bytes already in place are REFUSED, never ove
 The one exception is a packet on main that never took effect: it is REPLACED, once
 (``admission_runtime.replacement_problems``).
 
-The record must be on the pull request that will add the packet, while that is open. One
-written on a pull request that had already merged can never take effect: REFUSED.
+An owner record must be on the pull request that will add the packet, while that is open. One
+written on a pull request that had already merged can never take effect: REFUSED. So is a
+pull request that is not open.
 
-Statuses (stdout JSON): MATERIALIZED, REPLACED, UNCHANGED, PLANNED (no --write), REFUSED (exit 1),
+Statuses (stdout JSON): MATERIALIZED, REPLACED, UNCHANGED, PLANNED (no --write), LINE, REFUSED (exit 1),
 UNRESOLVED (exit 3, evidence that could not be read). The runtime, not this tool, decides
 admission: the packet is effective only once its pull request merges (T9).
 """
@@ -55,21 +65,68 @@ def _result(status: str, version: str, **fields: Any) -> dict[str, Any]:
     return {"status": status, "version": version, **fields}
 
 
+def owner_line(
+    checkout: Path, version: str, commit: str, *, github: rt.GitHub, main_ref: str
+) -> dict[str, Any]:
+    """The exact line the owner writes to admit *commit* as *version*. Decides nothing."""
+    try:
+        if not rt.is_successor(version):
+            raise rt.RuntimeInputError(f"{version} takes no packet")
+        tree = rt.semantics_tree(checkout, commit)
+        if tree is None:
+            raise rt.EvidenceUnavailable(
+                rt.GIT_OBJECTS_UNREADABLE, f"{commit} has no semantics/ tree here"
+            )
+        subject = rt.derive_subject(
+            checkout, version, commit, github=github, main_ref=main_ref
+        )
+    except rt.EvidenceUnavailable as exc:
+        return _result(rt.UNRESOLVED, version, failure=exc.failure, reasons=[str(exc)])
+    except rt.RuntimeInputError as exc:
+        return _result(
+            rt.REFUSED, version, failure=rt.EVIDENCE_MALFORMED, reasons=[str(exc)]
+        )
+    if subject.refusal is not None:
+        return _result(
+            rt.REFUSED,
+            version,
+            failure=rt.ADMISSION_REFUSED,
+            reasons=[subject.refusal],
+        )
+    packet = {
+        "candidate_ref": {"version": version, "commit": commit},
+        "candidate_digest": subject.digest,
+    }
+    return _result(
+        "LINE",
+        version,
+        line=rt.owner_line(packet, tree),
+        needs_the_owner=rt.excluded_problems(subject.authority_changes),
+    )
+
+
 def materialize(
     checkout: Path,
     version: str,
     commit: str,
-    comment_id: int,
+    comment_id: int | None = None,
     *,
+    pull: int | None = None,
     github: rt.GitHub,
     main_ref: str,
     write: bool,
 ) -> dict[str, Any]:
-    """Build, check and (with *write*) persist the packet the owner's record determines."""
+    """Build, check and (with *write*) persist the packet one authority determines.
+
+    The authority is the owner's record *comment_id*, or the open pull request *pull* that
+    will carry the packet: exactly one of them.
+    """
 
     def refused(reason: str, failure: str = rt.EVIDENCE_MALFORMED) -> dict[str, Any]:
         return _result(rt.REFUSED, version, failure=failure, reasons=[reason])
 
+    if (comment_id is None) == (pull is None):
+        return refused("name exactly one authority: a comment or a pull request")
     if not rt.is_successor(version):
         return refused(f"{version} is at or below the cutover: it takes no packet")
     target = checkout / rt.RELEASES / version / PACKET_NAME
@@ -78,40 +135,55 @@ def materialize(
             f"{target.parent} does not exist: the release is not in this checkout"
         )
     try:
-        found = github.comment(comment_id)
-        if found is None:
-            return refused(
-                f"comment {comment_id} does not exist", rt.OWNER_APPROVAL_ABSENT
-            )
-        number, record = found
-        late = [
-            p
-            for p in rt.decision_order_problems(
-                {"authority_ref": {"id": comment_id}}, number, github
-            )
-            if "recorded after its merge" in p
-        ]
-        if late:
-            return refused(
-                f"{late[0]}. The owner records the decision on the open pull request that "
-                "adds the packet, before it merges",
-                rt.INEFFECTIVE_DECISION,
-            )
-        distinct = {
-            (match["tree"], match["digest"])
-            for line in str(record.get("body") or "").splitlines()
-            if (match := _LINE.match(line.strip())) and match["version"] == version
-        }
-        if not distinct:
-            return refused(
-                f"comment {comment_id} carries no ADMIT-SUBJECT {version} line",
-                rt.OWNER_APPROVAL_ABSENT,
-            )
-        if len(distinct) > 1:
-            return refused(
-                f"comment {comment_id} names {version} with more than one subject"
-            )
-        tree, digest = distinct.pop()
+        tree = digest = (
+            None  # what the owner's line names; a pull request names neither
+        )
+        if comment_id is not None:
+            found = github.comment(comment_id)
+            if found is None:
+                return refused(
+                    f"comment {comment_id} does not exist", rt.OWNER_APPROVAL_ABSENT
+                )
+            number, record = found
+            late = [
+                p
+                for p in rt.decision_order_problems(
+                    {"authority_ref": {"id": comment_id}}, number, github
+                )
+                if "recorded after its merge" in p
+            ]
+            if late:
+                return refused(
+                    f"{late[0]}. The owner records the decision on the open pull request "
+                    "that adds the packet, before it merges",
+                    rt.INEFFECTIVE_DECISION,
+                )
+            distinct = {
+                (match["tree"], match["digest"])
+                for line in str(record.get("body") or "").splitlines()
+                if (match := _LINE.match(line.strip())) and match["version"] == version
+            }
+            if not distinct:
+                return refused(
+                    f"comment {comment_id} carries no ADMIT-SUBJECT {version} line",
+                    rt.OWNER_APPROVAL_ABSENT,
+                )
+            if len(distinct) > 1:
+                return refused(
+                    f"comment {comment_id} names {version} with more than one subject"
+                )
+            tree, digest = distinct.pop()
+        else:
+            assert pull is not None
+            if (github.pull(pull) or {}).get("state") != "open":
+                return refused(
+                    f"pull request #{pull} is not open: only a merge still to come can "
+                    "decide",
+                    rt.INEFFECTIVE_DECISION,
+                )
+            undelegated = rt.delegation_problems(checkout, main_ref)
+            if undelegated:
+                return refused(undelegated[0], rt.DELEGATION_ABSENT)
         actual = rt.semantics_tree(checkout, commit)
         if actual is None:
             return _result(
@@ -120,6 +192,8 @@ def materialize(
                 failure=rt.GIT_OBJECTS_UNREADABLE,
                 reasons=[f"{commit} has no semantics/ tree in this checkout"],
             )
+        if tree is None:
+            tree = actual
         if actual != tree:
             return refused(
                 f"{commit}'s semantics/ tree {actual} is not the approved tree {tree}",
@@ -127,12 +201,11 @@ def materialize(
             )
         values: dict[str, Any] = {
             "candidate_ref": {"version": version, "commit": commit},
-            "candidate_digest": digest,
             "decision": "admit",
             "authority_ref": {
                 "repository": rt.REPOSITORY,
-                "kind": "issue_comment",
-                "id": comment_id,
+                "kind": rt.ISSUE_COMMENT if pull is None else rt.PULL_REQUEST,
+                "id": comment_id if pull is None else pull,
             },
         }
         predecessor = rt.admitted_predecessor(
@@ -149,6 +222,12 @@ def materialize(
         )
         if subject.refusal is not None:
             return refused(subject.refusal, rt.ADMISSION_REFUSED)
+        if pull is not None:
+            digest = subject.digest
+            excluded = rt.excluded_problems(subject.authority_changes)
+            if excluded:
+                return refused("; ".join(excluded), rt.ADMISSION_REFUSED)
+        values["candidate_digest"] = digest
         if subject.digest != digest:
             return refused(
                 f"the approved digest {digest} is not the complete admission subject "
@@ -216,20 +295,40 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True, help="candidate subject commit")
-    parser.add_argument("--comment-id", type=int, required=True)
+    authority = parser.add_mutually_exclusive_group(required=True)
+    authority.add_argument(
+        "--pull", type=int, help="the open pull request that will carry the packet"
+    )
+    authority.add_argument("--comment-id", type=int, help="the owner's own record")
+    authority.add_argument(
+        "--line",
+        action="store_true",
+        help="print the line for the owner; write nothing",
+    )
     parser.add_argument("--main-ref", default=rt.MAIN_REF)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
     checkout = args.checkout.resolve()
-    result = materialize(
-        checkout,
-        args.version,
-        args.commit,
-        args.comment_id,
-        github=rt.default_github(checkout=checkout),
-        main_ref=args.main_ref,
-        write=args.write,
-    )
+    github = rt.default_github(checkout=checkout)
+    if args.line:
+        result = owner_line(
+            checkout,
+            args.version,
+            args.commit,
+            github=github,
+            main_ref=args.main_ref,
+        )
+    else:
+        result = materialize(
+            checkout,
+            args.version,
+            args.commit,
+            args.comment_id,
+            pull=args.pull,
+            github=github,
+            main_ref=args.main_ref,
+            write=args.write,
+        )
     print(json.dumps(result, indent=2, sort_keys=True))
     return {rt.REFUSED: 1, rt.UNRESOLVED: 3}.get(result["status"], 0)
 
