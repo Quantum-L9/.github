@@ -55,6 +55,8 @@ global_rules:
   ingestion_state_is_not_recorded_here: true
   memory_state_is_not_recorded_here: true
   credentials_are_not_recorded_here: true
+  active_l9_scope_is_recorded_in_this_registry_only: true
+  active_scope_consumers_must_derive_never_relist: true
 does_not_own:
   - repository_domain_semantics
   - source_code_meaning
@@ -121,6 +123,62 @@ organization_completeness:
     observed_at: the time the organization listing returned the repository
   pinned_entries_never_carry_organization_admission: true
   organization_admission_and_birth_provenance_are_exclusive: true
+active_l9_scope:
+  decision_record: >-
+    Founder decision 2027-01-01: Foundation active-scope authority confirmed
+    (organization_current 64, active_l9 36, stale_projection_count 60).
+  selector: >-
+    A registry id is an active L9 scope member if and only if it is listed
+    in members below and its repository entry lifecycle is current.
+  basis: >-
+    The 36 members reconcile the observability adoption assessment
+    (services, platform and not_a_service repositories) with the
+    repositories carrying an execution workflow (.l9/repo-workflow.json),
+    minus adoption-superseded repositories. This section is the single
+    source of active L9 membership: CI registration, memory namespace
+    derivation, telemetry adoption and the Command Center fleet derive
+    from it and never maintain an independent membership list.
+    Registration (ADR-039 factory birth or ADR-040 organization
+    admission) confers no active membership; admission to and removal
+    from the active scope are explicit member-list changes in a scoped
+    registry release, validated fail-closed by RC-023.
+  members:
+    - cognitive-engine-graphs
+    - constellation-gate
+    - cursor-governance
+    - dot-github
+    - enrichment-inference-engine
+    - gate-sdk
+    - ideaos
+    - infisical-config
+    - l9-assurance
+    - l9-ci-core
+    - l9-ci-debt-intelligence
+    - l9-ci-debt-lsp
+    - l9-ci-debt-resolver
+    - l9-ci-sdk
+    - l9-cognitive-runtime
+    - l9-command-center
+    - l9-conformance
+    - l9-constellation-ingest
+    - l9-constellation-topology
+    - l9-dependency-template
+    - l9-deploy
+    - l9-feedback-gateway
+    - l9-graphiti-memory
+    - l9-harness
+    - l9-meta-injector
+    - l9-observability-core
+    - l9-ops-mcp
+    - l9-pr-repair
+    - l9-repo-template
+    - l9-semantic-compiler-engine
+    - l9-state
+    - llm-router
+    - mack-5-0
+    - seo-bot
+    - splitwisely-ai
+    - website-bot
 factory_born_entries:
   decision_record: ADR-039
   identification: >
@@ -657,3 +715,4 @@ downstream_obligations:
   preserve_lifecycle_in_generated_views: true
   preserve_class_ref_in_generated_views: true
   generated_views_are_non_authoritative: true
+  derive_membership_from_active_l9_scope: true

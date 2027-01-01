@@ -6222,6 +6222,9 @@ RC023_VIEW_KEY = "l9_memory_namespace"
 RC023_VIEW_ID = "l9.repository-view/memory-namespace-l9@1"
 RC023_VIEW_LIFECYCLES = ["current", "superseded", "retired"]
 RC023_VIEW_PRESERVE_FIELDS = ["id", "coordinate", "lifecycle", "class_ref"]
+RC023_ACTIVE_VIEW_KEY = "l9_active_memory_namespace"
+RC023_ACTIVE_VIEW_ID = "l9.repository-view/active-memory-namespace-l9@1"
+RC023_ACTIVE_VIEW_LIFECYCLES = ["current"]
 RC023_LIFECYCLES = ("current", "superseded", "retired")
 RC023_PROVIDER = "github"
 RC023_ORGANIZATION = "Quantum-L9"
@@ -6371,6 +6374,51 @@ RC023_REPOSITORY_LIFECYCLES = {"golden-repo": "retired"}
 # not fold to them. `.github` folds to no valid id at all. Every other entry,
 # pinned, factory-born or organization-admitted, has id == fold(name).
 RC023_GRANDFATHERED_IDS = {"dot-github": ".github"}
+# v3.69.0 (Founder decision 2027-01-01): the authoritative active L9 scope,
+# recorded in the registry itself (active_l9_scope.members) and pinned here
+# fail-closed. Membership change is an explicit scoped registry release;
+# registration (factory birth or organization admission) confers none.
+RC023_ACTIVE_L9_IDS = frozenset(
+    {
+        "cognitive-engine-graphs",
+        "constellation-gate",
+        "cursor-governance",
+        "dot-github",
+        "enrichment-inference-engine",
+        "gate-sdk",
+        "ideaos",
+        "infisical-config",
+        "l9-assurance",
+        "l9-ci-core",
+        "l9-ci-debt-intelligence",
+        "l9-ci-debt-lsp",
+        "l9-ci-debt-resolver",
+        "l9-ci-sdk",
+        "l9-cognitive-runtime",
+        "l9-command-center",
+        "l9-conformance",
+        "l9-constellation-ingest",
+        "l9-constellation-topology",
+        "l9-dependency-template",
+        "l9-deploy",
+        "l9-feedback-gateway",
+        "l9-graphiti-memory",
+        "l9-harness",
+        "l9-meta-injector",
+        "l9-observability-core",
+        "l9-ops-mcp",
+        "l9-pr-repair",
+        "l9-repo-template",
+        "l9-semantic-compiler-engine",
+        "l9-state",
+        "llm-router",
+        "mack-5-0",
+        "seo-bot",
+        "splitwisely-ai",
+        "website-bot",
+    }
+)
+RC023_ACTIVE_L9_COUNT = 36
 # v3.42.0 (ADR-039): a factory-born entry. The census above stays a pin for the
 # repositories admitted before the factory existed. An entry that carries
 # `birth_provenance` is proposed by the reviewable PR that
@@ -6581,6 +6629,8 @@ RC023_REQUIRED_GLOBAL_RULES = (
     "unregistered_repository_has_no_implied_l9_membership",
     "repository_id_is_immutable",
     "removed_repository_entries_must_be_retained_with_retired_lifecycle",
+    "active_l9_scope_is_recorded_in_this_registry_only",
+    "active_scope_consumers_must_derive_never_relist",
 )
 RC023_ORG_COMPLETENESS = {
     "decision_record": RC023_ORG_ADMISSION_DECISION,
@@ -6716,12 +6766,13 @@ def _evaluate_rc023_classes(docs: dict[str, dict], report: Report) -> None:
             report,
         )
         return
-    if set(views) != {RC023_VIEW_KEY}:
+    if set(views) != {RC023_VIEW_KEY, RC023_ACTIVE_VIEW_KEY}:
         _rc023_fail(
             path,
             "derived_views",
             sorted(str(key) for key in views),
-            f"only the admitted view key {RC023_VIEW_KEY!r} may be defined; any "
+            f"only the admitted view keys {RC023_VIEW_KEY!r} and "
+            f"{RC023_ACTIVE_VIEW_KEY!r} may be defined; any "
             "other derived view is a new admission decision",
             report,
         )
@@ -6747,6 +6798,44 @@ def _evaluate_rc023_classes(docs: dict[str, dict], report: Report) -> None:
         path,
         f"{vfield}.output",
         view.get("output"),
+        {
+            "namespace": RC023_NAMESPACE,
+            "authority_class": "derived",
+            "preserve_fields": RC023_VIEW_PRESERVE_FIELDS,
+            "consumer_may_not_add_unregistered_members": True,
+            "consumer_may_not_remove_required_members": True,
+        },
+        report,
+    )
+    active_view = _mapping(views.get(RC023_ACTIVE_VIEW_KEY))
+    afield = f"derived_views.{RC023_ACTIVE_VIEW_KEY}"
+    _rc023_expect(path, f"{afield}.id", active_view.get("id"), RC023_ACTIVE_VIEW_ID, report)
+    aselector = _mapping(active_view.get("selector"))
+    _rc023_expect(
+        path,
+        f"{afield}.selector.class_ref",
+        aselector.get("class_ref"),
+        RC023_CLASS_ID,
+        report,
+    )
+    _rc023_expect(
+        path,
+        f"{afield}.selector.lifecycle_in",
+        aselector.get("lifecycle_in"),
+        RC023_ACTIVE_VIEW_LIFECYCLES,
+        report,
+    )
+    _rc023_expect(
+        path,
+        f"{afield}.selector.active_l9_scope",
+        aselector.get("active_l9_scope"),
+        True,
+        report,
+    )
+    _rc023_pinned(
+        path,
+        f"{afield}.output",
+        active_view.get("output"),
         {
             "namespace": RC023_NAMESPACE,
             "authority_class": "derived",
@@ -6810,6 +6899,7 @@ def _evaluate_rc023_registry(docs: dict[str, dict], report: Report) -> None:
         )
     factory_ids: set[str] = set()
     org_ids: set[str] = set()
+    lifecycles: dict[str, object] = {}
     seen_ids: dict[str, int] = {}
     seen_coordinates: dict[tuple[str, str, str], int] = {}
     for index, entry in enumerate(repositories):
@@ -6911,6 +7001,7 @@ def _evaluate_rc023_registry(docs: dict[str, dict], report: Report) -> None:
                     report,
                 )
         lifecycle = entry.get("lifecycle")
+        lifecycles[rid] = lifecycle
         if lifecycle not in RC023_LIFECYCLES:
             _rc023_fail(
                 path,
@@ -6981,6 +7072,95 @@ def _evaluate_rc023_registry(docs: dict[str, dict], report: Report) -> None:
             "repositories[].coordinate",
             "/".join(key),
             "admitted coordinate is missing from the registry",
+            report,
+        )
+    _evaluate_rc023_active_scope(registry, lifecycles, report)
+
+
+def _evaluate_rc023_active_scope(
+    registry: dict, lifecycles: dict[str, object], report: Report
+) -> None:
+    """v3.69.0: the Foundation active L9 scope (Founder decision 2027-01-01).
+
+    active_l9_scope.members is the single source of active membership for
+    every downstream consumer. It must name exactly the pinned 36 ids, each
+    once, each resolving to a current registry entry. Anything else fails
+    closed: admission and removal are explicit scoped registry releases.
+    """
+    path = RC023_REGISTRY_PATH
+    block = registry.get("active_l9_scope")
+    if not isinstance(block, dict):
+        _rc023_fail(
+            path,
+            "active_l9_scope",
+            block,
+            f"must be a mapping naming the {RC023_ACTIVE_L9_COUNT} active L9 members",
+            report,
+        )
+        return
+    members = block.get("members")
+    if not isinstance(members, list) or not all(
+        isinstance(member, str) for member in members
+    ):
+        _rc023_fail(
+            path,
+            "active_l9_scope.members",
+            members,
+            "must be a list of registry id strings",
+            report,
+        )
+        return
+    seen: dict[str, int] = {}
+    for member in members:
+        seen[member] = seen.get(member, 0) + 1
+    for member in sorted(seen):
+        if seen[member] > 1:
+            _rc023_fail(
+                path,
+                "active_l9_scope.members",
+                member,
+                "active L9 member is listed more than once",
+                report,
+            )
+        if member not in lifecycles:
+            _rc023_fail(
+                path,
+                f"active_l9_scope.members[{member}]",
+                member,
+                "active L9 member is not a registered repository id",
+                report,
+            )
+        elif lifecycles[member] != "current":
+            _rc023_fail(
+                path,
+                f"active_l9_scope.members[{member}]",
+                lifecycles[member],
+                "active L9 member must have lifecycle current",
+                report,
+            )
+    if len(members) != RC023_ACTIVE_L9_COUNT:
+        _rc023_fail(
+            path,
+            "active_l9_scope.members",
+            len(members),
+            f"active L9 scope must name exactly {RC023_ACTIVE_L9_COUNT} members",
+            report,
+        )
+    for member in sorted(RC023_ACTIVE_L9_IDS - set(members)):
+        _rc023_fail(
+            path,
+            f"active_l9_scope.members[{member}]",
+            None,
+            "pinned active L9 member is missing from active_l9_scope.members",
+            report,
+        )
+    for member in sorted(set(members) - RC023_ACTIVE_L9_IDS):
+        _rc023_fail(
+            path,
+            f"active_l9_scope.members[{member}]",
+            member,
+            "active L9 member is not admitted by this release; admission is an "
+            "explicit scoped registry release, never inferred from registration",
             report,
         )
 
@@ -7693,6 +7873,86 @@ def _check_rc023_negative_cases(docs: dict[str, dict], report: Report) -> None:
         candidate_entry[key] = value
         registry["repositories"].append(candidate_entry)
         add(label, case, rp, field_name)
+    # Active L9 scope (v3.69.0). Each mutation must fail closed at its field.
+    for label, mutate, field_name in (
+        (
+            "active scope section missing",
+            lambda r: r.pop("active_l9_scope"),
+            "active_l9_scope",
+        ),
+        (
+            "active scope member duplicated",
+            lambda r: r["active_l9_scope"]["members"].append(
+                r["active_l9_scope"]["members"][0]
+            ),
+            "active_l9_scope.members",
+        ),
+        (
+            "active scope member unknown",
+            lambda r: r["active_l9_scope"]["members"].append("l9-fixture-unknown"),
+            "active_l9_scope.members[l9-fixture-unknown]",
+        ),
+        (
+            "active scope member not admitted",
+            lambda r: r["active_l9_scope"]["members"].append("l9-goose"),
+            "active_l9_scope.members[l9-goose]",
+        ),
+        (
+            "active scope member missing",
+            lambda r: r["active_l9_scope"]["members"].remove("splitwisely-ai"),
+            "active_l9_scope.members[splitwisely-ai]",
+        ),
+        (
+            "active scope member not current",
+            lambda r: r["active_l9_scope"]["members"].append("golden-repo"),
+            "active_l9_scope.members[golden-repo]",
+        ),
+    ):
+        case, _, registry = mutated()
+        mutate(registry)
+        add(label, case, rp, field_name)
+    case, _, registry = mutated()
+    registry["global_rules"]["active_l9_scope_is_recorded_in_this_registry_only"] = False
+    add(
+        "active scope recorded only in registry dropped",
+        case,
+        rp,
+        "global_rules.active_l9_scope_is_recorded_in_this_registry_only",
+    )
+    case, _, registry = mutated()
+    registry["global_rules"]["active_scope_consumers_must_derive_never_relist"] = False
+    add(
+        "consumers must derive never relist dropped",
+        case,
+        rp,
+        "global_rules.active_scope_consumers_must_derive_never_relist",
+    )
+    for label, mutate, field_name in (
+        (
+            "active view missing selector scope",
+            lambda c: c["derived_views"][RC023_ACTIVE_VIEW_KEY]["selector"].pop(
+                "active_l9_scope"
+            ),
+            f"derived_views.{RC023_ACTIVE_VIEW_KEY}.selector.active_l9_scope",
+        ),
+        (
+            "active view selects retired lifecycle",
+            lambda c: c["derived_views"][RC023_ACTIVE_VIEW_KEY]["selector"].update(
+                lifecycle_in=["current", "retired"]
+            ),
+            f"derived_views.{RC023_ACTIVE_VIEW_KEY}.selector.lifecycle_in",
+        ),
+        (
+            "active view wrong id",
+            lambda c: c["derived_views"][RC023_ACTIVE_VIEW_KEY].update(
+                id="l9.repository-view/other@1"
+            ),
+            f"derived_views.{RC023_ACTIVE_VIEW_KEY}.id",
+        ),
+    ):
+        case, catalog, _ = mutated()
+        mutate(catalog)
+        add(label, case, cp, field_name)
     for label, candidate, case_path, field_name in cases:
         candidate_report = Report()
         try:
