@@ -187,13 +187,14 @@ request.
 
 `observed/l9-core-ci-required-on-selective-ci.json` records **L9 Core CI
 required on the selective-CI repositories** (org ruleset id `30479387`, created
-2026-12-25T05:05:57Z, last updated 2026-12-25T05:05:57Z, `active`). Like the
+2026-12-25T05:05:57Z, last updated 2026-12-29T19:34:05Z, `active`). Like the
 record above it describes live state and nothing here applies it.
 
-It was read on 2026-12-29 through
+It was read on 2026-12-29 and re-read on 2027-01-02 through
 `GET /repos/Quantum-L9/l9-ci-sdk/rulesets/30479387` and
 `GET /repos/Quantum-L9/<repository>/rules/branches/main`, and normalised the
-same way. What it enforces on a targeted repository's default branch:
+same way. The rule fields are unchanged since 2026-12-25; what changed is
+membership (below). What it enforces on a targeted repository's default branch:
 
 - the required workflow `Quantum-L9/l9-ci-core` (repository id `1285564308`) /
   `refs/heads/main` / `.github/workflows/org-ci.yml`;
@@ -202,9 +203,17 @@ same way. What it enforces on a targeted repository's default branch:
 - the bypass actor `OrganizationAdmin`, `bypass_mode: always`.
 
 The `repository_name` condition could not be read, for the reason given above.
-Which repositories it reaches was read one repository at a time: it reaches
-`main` of `l9-ci-sdk`, `l9-semantic-compiler-engine` and `Cursor-Governance`,
-and it does not reach `l9-ci-core` or `l9-deploy`.
+Which repositories it reaches was read one repository at a time. On
+2026-12-29 it reached `main` of `l9-ci-sdk`, `l9-semantic-compiler-engine`
+and `Cursor-Governance`, and not `l9-ci-core` or `l9-deploy`. **Re-read on
+2027-01-02, it reaches `main` of 19 repositories:** the three above plus
+`l9-ci-core`, `l9-deploy`, `l9-ci-debt-resolver`, `l9-ci-debt-intelligence`,
+`Cognitive.Engine.Graphs`, `Enrichment.Inference.Engine`, `l9-assurance`,
+`l9-harness`, `l9-ci-debt-lsp`, `l9-constellation-topology`, `l9-conformance`,
+`l9-state`, `l9-meta-injector`, `l9-graphiti-memory`, `l9-repo-template` and
+`l9-command-center` — every batch below, plus the two repositories this
+record previously listed as not in a batch. The extension landed
+2026-12-29T19:34:05Z (`updated_at`); strict policy is still off.
 
 #### Where Core's check is not required (read 2026-12-29)
 
@@ -216,14 +225,15 @@ job skipped and Core's check absent, such a pull request merges with no code
 check. Three repositories run their lint and type jobs again in the meantime:
 l9-deploy#243, l9-ci-debt-resolver#140, l9-ci-debt-intelligence#228.
 
-#### Readiness to be added to `30479387`
+#### Readiness to be added to `30479387` (historical; applied 2026-12-29)
 
 Adding a repository is an owner action on the live ruleset; nothing in this
 repository does it. Evidence of readiness is Core's own nightly full suite,
 which runs each repository's `setup`, `validate`, `check` and `test` phases
 through the same action the required check uses. In run `52274056172`
 (2026-12-28) every leg passed except `l9-repo-template`, whose fix is
-l9-repo-template#174.
+l9-repo-template#174. **All five batches below were applied by 2026-12-29**
+(verified 2027-01-02, above), as were `l9-ci-core` and `l9-command-center`.
 
 | Batch | Repositories | Why this order |
 | --- | --- | --- |
@@ -233,10 +243,13 @@ l9-repo-template#174.
 | 4 | l9-conformance, l9-state, l9-meta-injector, l9-graphiti-memory | Core's scanners and CodeQL do not run on their pull requests; l9-conformance and l9-state keep lint, types or tests nightly-only |
 | 5 | l9-repo-template | after l9-repo-template#174 merges and one green nightly leg |
 
-Not in a batch: `l9-ci-core` (control-plane attestation item l9-ci-core#771
-asks for it with `strict` on, a separate decision), `l9-command-center` (not in
-Core's nightly plan, so no readiness evidence), and `l9-wip` and
-`odoo-enterprise` (no `.l9/repo-workflow.json`).
+Was not in a batch: `l9-ci-core` (control-plane attestation item l9-ci-core#771
+asks for it with `strict` on, a separate decision — it was added 2026-12-29
+without strict) and `l9-command-center` (not in Core's nightly plan, so no
+readiness evidence — added anyway). Still not targeted: `l9-wip` and
+`odoo-enterprise` (no `.l9/repo-workflow.json`); neither was re-read on
+2027-01-02. Turning `strict_required_status_checks_policy` on remains the
+open decision (ledger R-02).
 
 After each batch, check one repository with
 `GET /repos/Quantum-L9/<repository>/rules/branches/main` (it lists
