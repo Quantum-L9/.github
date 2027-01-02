@@ -374,3 +374,12 @@ invariants:
     merge, publication, admission, or execution authority.
   scope: global
   owner: Quantum-L9/.github
+- id: L9-SCU-001
+  statement: >-
+    An agent exercising discretion in pursuit of an authorized objective must
+    proactively discover and evaluate available capabilities, and select and
+    compose its course of action to maximize Strategic Value within applicable
+    constraints and justified evaluation bounds. Materially superior feasible
+    capability utilization must not be omitted without justification.
+  scope: global
+  owner: Quantum-L9/.github

@@ -84,8 +84,9 @@ ProductTopology
 - ADR-061: Compiled products compose, and a service gets a target binding (v3.66.0, Proposed)
 - ADR-062: A website is realized from one product-owned contract by the successor of its target binding (v3.67.0, Proposed)
 - ADR-063: PR Audit binds only domains, and one domain successor carries the terms audits cite (v3.68.0, Proposed)
+- ADR-064: An agent with discretion must look for, weigh and use the capabilities that exist (v3.70.0, Proposed)
 
-ADR-001 through ADR-063 are the global semantic decisions. They live in this
+ADR-001 through ADR-064 are the global semantic decisions. They live in this
 directory because this repository owns that law.
 
 ## Domain decisions
