@@ -41,6 +41,8 @@ A release whose validator changes with it takes two pull requests, because a pac
 
 What the owner did not delegate stays theirs to say. For a subject that changes who holds authority, the packet names the owner's `ADMIT-SUBJECT` comment, under the rule that has always applied to it. A change to the delegation needs their explicit word for that change. Releases up to v3.68.0 were all decided that way, and that rule still judges them.
 
+Releases are decided in order. When an earlier release is on main without a packet, a packet for a later one is refused (`v3.70.0 is decided after v3.69.0, which is not decided yet`), although the later subject holds the earlier one's changes. `materialize_packet.py` still writes that packet; only the gate refuses it. Land the earlier release's packet first, then write the later one again, because its subject is then measured from the newer admitted release.
+
 A refused packet that lands anyway, past a red gate or by a bypass of the queue, admits nothing and holds every later release, as one that names a comment does. No tool undoes that: the way out is the owner's. The one packet that can be replaced, once, is one that never took effect.
 
 Nothing queues a registry pull request by itself yet. `registry-admission.yml` adds its packet; someone still puts it in the merge queue. That workflow reads the repository it registers with a token that sees public repositories only, so a private one is refused (`repository_unreadable`) and its packet is written with `materialize_packet.py --pull`.
