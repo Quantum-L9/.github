@@ -147,6 +147,29 @@ derived_views:
       consumer_may_not_add_unregistered_members: true
       consumer_may_not_remove_required_members: true
       repository_content_is_not_copied_into_this_authority_artifact: true
+  l9_active_memory_namespace:
+    id: l9.repository-view/active-memory-namespace-l9@1
+    operation: resolution
+    inputs:
+      repository_registry_ref: l9.repository-registry/global@1
+      repository_classes_ref: l9.repository-classes/global@1
+    selector:
+      class_ref: l9.repository-class/l9@1
+      lifecycle_in:
+        - current
+      active_l9_scope: true
+    output:
+      namespace: l9
+      authority_class: derived
+      preserve_fields:
+        - id
+        - coordinate
+        - lifecycle
+        - class_ref
+      membership_is_exhaustive_for_matching_registry_entries: true
+      consumer_may_not_add_unregistered_members: true
+      consumer_may_not_remove_required_members: true
+      repository_content_is_not_copied_into_this_authority_artifact: true
 catalog_status:
   admitted_classes:
     - l9.repository-class/l9@1
