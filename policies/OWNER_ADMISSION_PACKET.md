@@ -2,6 +2,11 @@
 
 Status: BLOCKED
 
+> The coordinates below are for 4.1.0. Once 4.2.0 is on `main` they no longer
+> match `policies/ORG_INVARIANTS.yaml`, and an admission signed over them would be
+> refused. Recompute the source commit and the payload digest from the merged
+> 4.2.0 commit before signing.
+
 This packet prepares owner admission of the merged 4.1.0 organization policy.
 It does not admit the policy, and it does not add a signing key.
 
